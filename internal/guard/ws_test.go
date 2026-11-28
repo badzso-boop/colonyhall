@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -153,6 +154,7 @@ func TestWSTokenChangeTriggersReconnect(t *testing.T) {
 // TestWSWakeOnEvents verifies that event and resync_required frames trigger wake signals,
 // whereas welcome and replay_done frames are ignored.
 func TestWSWakeOnEvents(t *testing.T) {
+	var connections atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := websocket.Accept(w, r, nil)
 		if err != nil {
@@ -165,6 +167,14 @@ func TestWSWakeOnEvents(t *testing.T) {
 			Token string `json:"token"`
 		}
 		if err := wsjson.Read(r.Context(), c, &h); err != nil {
+			return
+		}
+		if connections.Add(1) > 1 {
+			// A reconnect after this handler returned must not replay the
+			// frames: on a slow runner its event arrived inside the
+			// "no extra signal" window below. Hold it open until the
+			// client goes away instead.
+			_, _, _ = c.Read(r.Context())
 			return
 		}
 
