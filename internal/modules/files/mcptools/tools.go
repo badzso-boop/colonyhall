@@ -85,6 +85,7 @@ func Register(s *mcp.Server, svc *files.Service, resolver ChannelResolver, curre
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "download",
 		Description: "Download a file by its ID. Small text files (up to 64KB) are returned as text directly. " +
+			"Small images (up to 5MB) are returned as viewable image content. " +
 			"Other files return metadata and the download URL (/api/v1/files/{id}/content).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in DownloadInput) (*mcp.CallToolResult, any, error) {
 		actor, err := current(ctx)
@@ -116,6 +117,22 @@ func Register(s *mcp.Server, svc *files.Service, resolver ChannelResolver, curre
 			return text(string(data)), nil, nil
 		}
 
+		if isImageMime(f.Mime) && f.Size <= files.MaxImageDownloadSize {
+			_, rc, err := svc.OpenContent(ctx, actor, fid)
+			if err != nil {
+				return nil, nil, err
+			}
+			defer func() { _ = rc.Close() }()
+
+			data, err := io.ReadAll(rc)
+			if err != nil {
+				return nil, nil, fmt.Errorf("read file content: %w", err)
+			}
+			return &mcp.CallToolResult{Content: []mcp.Content{
+				&mcp.ImageContent{Data: data, MIMEType: f.Mime},
+			}}, nil, nil
+		}
+
 		return text(fmt.Sprintf("file %s (%s, %d bytes): download url is /api/v1/files/%s/content", f.Name, f.Mime, f.Size, f.ID)), nil, nil
 	})
 }
@@ -131,6 +148,14 @@ func resolveChannel(ctx context.Context, resolver ChannelResolver, actor identit
 		return ch, err
 	}
 	return resolver.ResolveChannel(ctx, actor, name)
+}
+
+func isImageMime(m string) bool {
+	m = strings.ToLower(m)
+	// SVG is excluded: it is markup, not a raster image, and the HTTP
+	// download endpoint treats it the same way as HTML for the same reason
+	// (handlers.go never renders it inline).
+	return strings.HasPrefix(m, "image/") && !strings.Contains(m, "svg")
 }
 
 func isTextMime(m string) bool {

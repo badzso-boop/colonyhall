@@ -93,6 +93,10 @@ const (
 	MaxFileNameLen      = 200
 	DefaultMaxUploadMB  = 25
 	MaxTextDownloadSize = 64 * 1024 // 64 KB for MCP text download
+	// MaxImageDownloadSize bounds inline image bytes returned from the MCP
+	// download tool: large enough for a chat screenshot, small enough to
+	// stay well under typical vision-input request limits.
+	MaxImageDownloadSize = 5 * 1024 * 1024 // 5 MB
 
 	DefaultMaxImageMB = 200
 	DefaultMaxFileMB  = 100
