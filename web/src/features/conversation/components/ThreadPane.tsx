@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
@@ -13,6 +13,7 @@ import { CompactionLive } from "@/features/compaction";
 import { useActors, useSession } from "@/features/identity";
 import { PreviewHeaderButton } from "@/features/previews";
 import { useChannels, useMarkThreadRead, useThread } from "../api";
+import { forgetThread, rememberThread } from "../openThreads";
 import { useAttachments } from "../attachments";
 import { useViewer } from "../viewer";
 import { openAgent, openFiles, openTerminals } from "../workPanes";
@@ -21,6 +22,9 @@ import { Composer } from "./Composer";
 import { DropZone } from "./DropZone";
 import { markMessage } from "./Feed";
 import { MessageItem } from "./MessageItem";
+
+/** Within this many pixels of the end counts as "at the end". */
+const NEAR_BOTTOM = 80;
 
 /** The thread pane (round 31, part 5): the root, its replies, a composer of its own. */
 export function ThreadPane({ rootId }: { rootId: string }) {
@@ -41,6 +45,22 @@ export function ThreadPane({ rootId }: { rootId: string }) {
   const paneBody = useRef<HTMLDivElement>(null);
   const loadedTarget = thread.data && target && (thread.data.root.id === target || thread.data.replies.some((r) => r.id === target)) ? target : null;
   useEffect(() => (loadedTarget ? markMessage(paneBody.current, loadedTarget) : undefined), [loadedTarget]);
+  // Opens at its end and stays there while replies arrive, unless the
+  // viewer scrolled up or a reply link (?msg=) points elsewhere.
+  const atBottom = useRef(true);
+  const replyCount = thread.data?.replies.length ?? 0;
+  const ready = Boolean(thread.data && actors.data);
+  useLayoutEffect(() => {
+    const el = paneBody.current;
+    if (el && ready && !target && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [ready, replyCount, target]);
+  // The conversation remembers its open thread (see ConversationPage).
+  const meId = session.data?.actor.id;
+  useEffect(() => {
+    if (!meId) return;
+    if (channelId) rememberThread(meId, channelId, rootId);
+    else if (thread.isError) forgetThread(meId, rootId);
+  }, [meId, channelId, rootId, thread.isError]);
   const handles = useMemo(() => new Set([...(actors.data?.values() ?? [])].map((a) => a.handle)), [actors.data]);
   const memberIds = useMemo(() => new Set(channel?.member_ids ?? []), [channel]);
   // "Szálaim": seeing the thread to its end marks it read (debounced, like the channel read).
@@ -86,7 +106,14 @@ export function ThreadPane({ rootId }: { rootId: string }) {
     <DropZone onFiles={tray.add} className="flex h-full min-h-0 flex-col">
       {header}
       {viewer.human ? <GrantBar channelId={channelId} threadRootId={rootId} isDm={channel?.kind === "dm"} admin={viewer.admin} /> : null}
-      <div ref={paneBody} className="min-h-0 flex-1 overflow-y-auto py-2">
+      <div
+        ref={paneBody}
+        className="min-h-0 flex-1 overflow-y-auto py-2"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
+        }}
+      >
         <MessageItem message={thread.data.root} actors={actors.data} handles={handles} viewer={viewer} locale={locale} summary={false} {...handlers} />
         <div className="my-2 flex items-center gap-3 px-4 text-meta text-fg-subtle after:h-px after:flex-1 after:bg-border">
           {t("message.replies", { count: thread.data.replies.length })}

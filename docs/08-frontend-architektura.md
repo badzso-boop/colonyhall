@@ -192,7 +192,7 @@ Kis funkciónál a fájlok elhagyhatók (például nincs `store.ts`), de a megl�
 - A **szabályok tiszta függvények**, például `shared/panes/panes.ts` (állapot + művelet → új állapot, állapot ↔ URL) és `layout/windows/windows.ts`. A panelkezelő a `shared`-ben van, mert funkciók is nyitnak panelt (a szál-összesítőre kattintva), a funkciók pedig nem importálhatnak a `layout`-ból; a kirajzolás a `layout`-ban marad. Ezeket Vitest teszteli, React nélkül.
 - A Zustand store csak becsomagolja őket: tárol, értesít, perzisztál.
 - **Ami megosztható, az az URL-ben van:** a megnyitott csatorna, a szál, a munkapanelek, egy beállítóablak füle. A link, az újratöltés és a vissza gomb így ugyanoda visz.
-- `localStorage` csak nézőnkénti kényelemre való (összecsukott csoport, téma, lebegő ablak helye). Mindig `try/catch`-ben, és nélküle is működnie kell.
+- `localStorage` csak nézőnkénti kényelemre való (összecsukott csoport, téma, lebegő ablak helye, a csatornánként utoljára nyitva hagyott szál: visszatéréskor újra megnyílik, a végére görgetve; telefonon nem). Mindig `try/catch`-ben, és nélküle is működnie kell.
 
 ### API-típusok
 

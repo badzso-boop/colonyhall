@@ -20,12 +20,14 @@ import { Composer } from "../components/Composer";
 import { DropZone } from "../components/DropZone";
 import { Feed } from "../components/Feed";
 import { conversationTitle, type Actor, type Channel } from "../model";
+import { useRestoredThread } from "../useRestoredThread";
 import { useViewer } from "../viewer";
 import { conversationAgent, openAgent, openFiles, openTerminals } from "../workPanes";
 
 function Conversation({ channel, actors, meId }: { channel: Channel; actors: Map<string, Actor>; meId: string }) {
   const { t } = useTranslation("conversation");
   const [, dispatch] = usePanes();
+  useRestoredThread(channel.id, meId);
   const session = useSession();
   const members = useMembers(channel.id);
   const tray = useAttachments(channel.id);
