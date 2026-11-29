@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { commandUsage, fullTime, type Command } from "@/shared/lib";
-import { usePanes } from "@/shared/panes";
+import { useThreadHost } from "@/shared/panes";
 import { toast } from "@/shared/ui";
 import { EmergencyStopDialog } from "@/features/admin";
 import { StopAgentDialog } from "@/features/agents";
@@ -32,7 +32,7 @@ export function useSlash({ channelId, threadRootId }: { channelId: string; threa
   const { t, i18n } = useTranslation("conversation");
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [, dispatch] = usePanes();
+  const threads = useThreadHost();
   const session = useSession();
   const me = session.data?.actor;
   const admin = me?.role === "owner" || me?.role === "admin";
@@ -121,7 +121,7 @@ export function useSlash({ channelId, threadRootId }: { channelId: string; threa
         if (threadRootId) return "clear";
         const m = thisMessage(false);
         if (!m) break;
-        dispatch({ type: "openThread", rootId: m.thread_root_id ?? m.id });
+        threads.open(m.thread_root_id ?? m.id);
         return "clear";
       }
       case "open":

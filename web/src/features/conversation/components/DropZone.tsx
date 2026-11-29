@@ -12,6 +12,7 @@ export function DropZone({ onFiles, children, className }: { onFiles: (files: Fi
   const hasFiles = (e: React.DragEvent) => [...e.dataTransfer.types].includes("Files");
   return (
     <div
+      data-conversation-pane
       className={`relative ${className ?? ""}`}
       onDragEnter={(e) => hasFiles(e) && setOver((n) => n + 1)}
       onDragLeave={(e) => hasFiles(e) && setOver((n) => Math.max(0, n - 1))}

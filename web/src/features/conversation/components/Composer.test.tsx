@@ -3,7 +3,9 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
+import { ActivePaneContext, insertIntoComposer } from "@/shared/lib";
 import { identityKeys } from "@/features/identity";
 import { Toaster, useToasts } from "@/shared/ui";
 import type { AttachmentTray } from "../attachments";
@@ -25,7 +27,7 @@ const tray: AttachmentTray = { items: [], add: vi.fn(), remove: vi.fn(), retry: 
 
 type Draft = { channel_id: string; thread_root_id?: string; body: string; attachments: []; updated_at: string };
 
-function setup(drafts: Draft[] = [], thread?: { rootId: string; channel: string }, role = "member") {
+function setup(drafts: Draft[] = [], thread?: { rootId: string; channel: string }, role = "member", around: (c: ReactNode) => ReactNode = (c) => c) {
   const qc = new QueryClient();
   qc.setQueryData(identityKeys.actors, new Map([[me.id, me], [agent.id, agent]]));
   qc.setQueryData(identityKeys.session, { actor: { ...me, role }, csrf_token: "" });
@@ -56,7 +58,7 @@ function setup(drafts: Draft[] = [], thread?: { rootId: string; channel: string 
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-      <Composer channelId="c1" threadRootId={thread?.rootId} alsoToChannel={thread?.channel} placeholder="Üzenet" memberIds={new Set(["ag"])} tray={tray} />
+      {around(<Composer channelId="c1" threadRootId={thread?.rootId} alsoToChannel={thread?.channel} placeholder="Üzenet" memberIds={new Set(["ag"])} tray={tray} />)}
       </MemoryRouter>
       <Toaster closeLabel="Bezárás" />
     </QueryClientProvider>,
@@ -237,4 +239,26 @@ test(":word suggests emoji and Enter puts the emoji in its place", async () => {
   fireEvent.keyDown(box, { key: "Enter" });
   expect(box.value).toBe("szia 👍 ");
   await waitFor(() => expect(sent).toContainEqual({ path: "/api/v1/me/emoji", body: { emoji: "👍" } }));
+});
+
+test("ArrowUp in an empty composer goes to the newest message of its own pane, not another one", () => {
+  const { box } = setup([], undefined, "member", (c) => (
+    <>
+      <div data-conversation-pane>
+        <div tabIndex={-1} data-message-id="own" />
+        {c}
+      </div>
+      <div data-conversation-pane>
+        <div tabIndex={-1} data-message-id="other" />
+      </div>
+    </>
+  ));
+  fireEvent.keyDown(box, { key: "ArrowUp" });
+  expect(document.activeElement?.getAttribute("data-message-id")).toBe("own");
+});
+
+test("text sent from elsewhere lands only in the active pane's composer", () => {
+  const { box } = setup([], undefined, "member", (c) => <ActivePaneContext.Provider value={false}>{c}</ActivePaneContext.Provider>);
+  act(() => insertIntoComposer("file.go:12"));
+  expect(box.value).toBe("");
 });

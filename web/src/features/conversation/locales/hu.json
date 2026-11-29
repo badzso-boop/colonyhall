@@ -368,5 +368,8 @@
     "choose": "Válassz…",
     "send": "Küldés",
     "done": "Válaszod: {{label}}"
+  },
+  "split": {
+    "open": "Megnyitás osztott nézetben"
   }
 }

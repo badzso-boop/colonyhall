@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { localeOf } from "@/shared/i18n";
-import { usePanes } from "@/shared/panes";
+import { usePanes, useThreadHost } from "@/shared/panes";
 import { EmptyState, IconButton, Skeleton } from "@/shared/ui";
 import { GrantBar } from "@/features/approvals";
 import { CompactionLive } from "@/features/compaction";
@@ -31,6 +31,7 @@ export function ThreadPane({ rootId }: { rootId: string }) {
   const { t, i18n } = useTranslation("conversation");
   const locale = localeOf(i18n.language);
   const [, dispatch] = usePanes();
+  const host = useThreadHost();
   const thread = useThread(rootId);
   const actors = useActors();
   const channels = useChannels();
@@ -91,7 +92,7 @@ export function ThreadPane({ rootId }: { rootId: string }) {
   }, [human, rootLoaded, lastReply]);
 
   const header = (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
+    <header className="@container flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
       <h2 className="text-title font-semibold">{t("message.thread")}</h2>
       {channel && channel.kind !== "dm" ? <span className="truncate text-ui text-fg-muted"># {channel.name}</span> : null}
       {human && channelId ? (
@@ -99,7 +100,7 @@ export function ThreadPane({ rootId }: { rootId: string }) {
           <PreviewHeaderButton channelId={channelId} threadRootId={rootId} target="thread" />
         </span>
       ) : null}
-      <IconButton className={human && channelId ? undefined : "ml-auto"} label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => dispatch({ type: "closeThread" })} />
+      <IconButton className={human && channelId ? undefined : "ml-auto"} label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => host.close(rootId)} />
     </header>
   );
   if (thread.isError) return <div className="flex h-full flex-col">{header}<EmptyState title={t("notFound")} /></div>;

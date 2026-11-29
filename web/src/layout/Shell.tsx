@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { useState } from "react";
+import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router";
@@ -22,6 +22,7 @@ import { ConnectionBar } from "./ConnectionBar";
 import { Header } from "./header/Header";
 import { SideSlot } from "./panes/SideSlot";
 import { WorkPane } from "./panes/WorkPane";
+import { SPLIT_PATH, useSplit } from "./split/useSplit";
 import { openOverlay } from "./overlays";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { Sidebar } from "./sidebar/Sidebar";
@@ -34,6 +35,8 @@ import { FloatingWindows } from "./windows/FloatingWindows";
  *  wide (≥ 1280): left slot = sidebar or the work pane, right slot = thread or work;
  *  medium: one right slot with a switcher; the sidebar is a column from 1024, a drawer below;
  *  narrow (< 768): one screen at a time with a back button, a bottom bar.
+ * The split view (/split, layout/split) is a page in the main column; the
+ * slots work beside it as anywhere else.
  */
 export function Shell() {
   const { t } = useTranslation("layout");
@@ -82,6 +85,19 @@ export function Shell() {
     else if (panes.tabs.length) dispatch({ type: "closeWork" });
   });
 
+  // In the split view a conversation picked in the sidebar fills a column
+  // (see placeChannel) instead of leaving the view; a modified click still
+  // follows the link (new tab, new window).
+  const split = useSplit();
+  const pickForSplit = (e: ReactMouseEvent) => {
+    if (location.pathname !== SPLIT_PATH || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const href = (e.target as HTMLElement).closest("a")?.getAttribute("href") ?? "";
+    const id = /\/c\/([A-Za-z0-9-]+)(?:[?#]|$)/.exec(href)?.[1];
+    if (!id) return;
+    e.preventDefault();
+    split.openChannel(id);
+  };
+
   // Rule 6: while the work pane holds the left slot, the sidebar is a drawer.
   const sidebarAsDrawer = placement.left === "work";
   const toggle = () => {
@@ -125,6 +141,7 @@ export function Shell() {
             drawer ? "block" : sidebarAsDrawer ? "hidden" : "max-lg:hidden",
             home && "max-md:static max-md:block max-md:w-full max-md:shadow-none",
           )}
+          onClickCapture={pickForSplit}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) setDrawer(false);
           }}

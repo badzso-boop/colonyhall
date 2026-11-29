@@ -7,6 +7,7 @@ export { conversationKeys, useChannels, useMessages, useSendMessage, useThread, 
 export { ConversationList, useConversationOrder, useMentionTotal } from "./components/ConversationList";
 export { ProfileTrigger } from "./components/ProfilePopover";
 export { ThreadPane } from "./components/ThreadPane";
+export { ConversationView } from "./components/ConversationView";
 export { registerConversationEvents } from "./events";
 export { buildSidebar, classifyConversation, conversationTitle, type Channel, type ConversationKind } from "./model";
 export { ThreadsEntry } from "./components/ThreadsEntry";

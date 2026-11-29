@@ -120,7 +120,7 @@ export function ChannelHeader({ channel, title, actors, admin, onSettings, extra
   const people = (members.data ?? []).map((m) => actors.get(m.actor_id)).filter((a): a is Actor => a !== undefined);
   const shown = [...people.filter((a) => a.kind === "human"), ...people.filter((a) => a.kind === "agent")].slice(0, 4);
   return (
-    <header className="shrink-0 border-b border-border bg-surface">
+    <header className="@container shrink-0 border-b border-border bg-surface">
       <div className="flex h-12 items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
         {channel.kind === "private" ? <Lock aria-hidden className="size-4 shrink-0 text-fg-subtle" /> : null}
         {channel.kind === "public" ? <Hash aria-hidden className="size-4 shrink-0 text-fg-subtle" /> : null}
@@ -147,7 +147,7 @@ export function ChannelHeader({ channel, title, actors, admin, onSettings, extra
             type="button"
             onClick={() => onSettings("tagok")}
             aria-label={t("channel.members.open", { count: members.data.length })}
-            className="flex shrink-0 items-center rounded-md px-1 py-0.5 hover:bg-surface-sunken"
+            className="flex shrink-0 items-center rounded-md px-1 py-0.5 hover:bg-surface-sunken @max-sm:hidden"
           >
             {shown.map((a, i) => (
               <Avatar

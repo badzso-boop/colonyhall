@@ -13,6 +13,7 @@ export { availableCommands, commandUsage, matchCommands, parseCommand, parseWhen
 export { activeMention, fuzzyScore, insertMention, rankMentions, type MentionCandidate } from "./mention";
 export { insertIntoComposer, useComposerInsert } from "./composerInsert";
 export { closeScheduleBuilder, openScheduleBuilder, useScheduleDraft, type ScheduleDraft } from "./scheduleDraft";
+export { ActivePaneContext, useActivePane } from "./activePane";
 export { comboOf, handleKey, installShortcuts, keyLabels, registerShortcut, useShortcut, useShortcuts, type Scope, type Shortcut } from "./shortcuts";
 export { messageHref, messageURL, type MessageRef } from "./links";
 export { interceptLink, registerLinkHandler } from "./linkIntercept";

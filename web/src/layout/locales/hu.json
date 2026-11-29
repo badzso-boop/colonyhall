@@ -88,5 +88,31 @@
   },
   "shortcutsMenu": "Billentyűparancsok",
   "administration": "Adminisztráció",
-  "myFiles": "Fájljaim"
+  "myFiles": "Fájljaim",
+  "split": {
+    "title": "Osztott nézet",
+    "columns": "Oszlopok",
+    "empty": "Üres oszlop",
+    "loading": "Betöltés…",
+    "columnMenu": "Oszlop műveletei",
+    "moveLeft": "Áthelyezés balra",
+    "moveRight": "Áthelyezés jobbra",
+    "openFull": "Megnyitás teljes nézetben",
+    "closeColumn": "Oszlop bezárása",
+    "pick": "Válassz beszélgetést",
+    "pickHint": "Vagy kattints egy beszélgetésre az oldalsávban: az első üres, különben a kijelölt oszlopba kerül.",
+    "filter": "Szűrés név szerint",
+    "alreadyOpen": "már nyitva",
+    "presets": "Mentett elrendezések",
+    "deletePreset": "„{{name}}” elrendezés törlése",
+    "save": "Elrendezés mentése",
+    "presetName": "Az elrendezés neve",
+    "presetPlaceholder": "pl. homelab + dev",
+    "saveHint": "Ebben a böngészőben marad meg. Megosztani a linkkel lehet: aki tagja a beszélgetéseknek, ugyanezt látja.",
+    "saved": "Mentve: {{name}}",
+    "copyLink": "Link másolása",
+    "linkCopied": "A link a vágólapon",
+    "copyFailed": "Nem sikerült a vágólapra másolni",
+    "addColumn": "Oszlop hozzáadása"
+  }
 }

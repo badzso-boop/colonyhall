@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type Keyboar
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { CalendarClock, Camera, FileText, FolderOpen, Image as ImageIcon, Paperclip, Plus, RotateCw, SendHorizontal, SquareTerminal, X } from "lucide-react";
-import { activeMention, cn, formatBytes, insertMention, matchCommands, openScheduleBuilder, parseCommand, randomId, rankMentions, useComposerInsert, useShortcut } from "@/shared/lib";
+import { activeMention, cn, formatBytes, insertMention, matchCommands, openScheduleBuilder, parseCommand, randomId, rankMentions, useActivePane, useComposerInsert, useShortcut } from "@/shared/lib";
 import { useWidth } from "@/shared/hooks";
 import { Avatar, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, Notice, toast } from "@/shared/ui";
 import { localeOf } from "@/shared/i18n";
@@ -95,9 +95,15 @@ export function Composer({ channelId, threadRootId, placeholder, memberIds, tray
   // A line reference (or other text) sent here from elsewhere, e.g. the file browser.
   const insert = useComposerInsert();
   const target = threadRootId ? "thread" : "main";
+  // With several conversations on screen (split view) only the active one takes it.
+  const active = useActivePane();
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
   const seen = useRef(insert.nonce);
   useEffect(() => {
-    if (insert.nonce === seen.current || insert.target !== target) return;
+    if (insert.nonce === seen.current || insert.target !== target || !activeRef.current) return;
     seen.current = insert.nonce;
     setText((s) => (s && !s.endsWith(" ") ? `${s} ` : s) + insert.text + " ");
     area.current?.focus();
@@ -236,7 +242,9 @@ export function Composer({ channelId, threadRootId, placeholder, memberIds, tray
       }
     }
     if (e.key === "ArrowUp" && !text) {
-      const last = [...document.querySelectorAll<HTMLElement>("[data-message-id]")].pop();
+      // The newest message of this pane (a thread or the conversation beside it is another pane).
+      const pane = area.current?.closest("[data-conversation-pane]") ?? document;
+      const last = [...pane.querySelectorAll<HTMLElement>("[data-message-id]")].pop();
       if (last) {
         e.preventDefault();
         last.focus();

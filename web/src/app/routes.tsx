@@ -31,7 +31,7 @@ import { SearchPage } from "@/features/search";
 import { WikiIndexPage, WikiTopicPage } from "@/features/wiki";
 import { CalendarPage, TasksPage } from "@/features/planner";
 import { WorkshopPage } from "@/features/workshop";
-import { Shell } from "@/layout";
+import { Shell, SplitPage } from "@/layout";
 import { Home } from "./Home";
 import { RequireSession } from "./session";
 
@@ -53,6 +53,7 @@ export function AppRoutes() {
       >
         <Route index element={<Home />} />
         <Route path="c/:channelId" element={<ConversationPage />} />
+        <Route path="split" element={<SplitPage />} />
         <Route path="threads" element={<ThreadsPage />} />
         <Route path="drafts" element={<DraftsPage />} />
         <Route path="saved" element={<SavedPage />} />

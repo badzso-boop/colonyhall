@@ -191,8 +191,8 @@ Kis funkciónál a fájlok elhagyhatók (például nincs `store.ts`), de a megl�
 
 - A **szabályok tiszta függvények**, például `shared/panes/panes.ts` (állapot + művelet → új állapot, állapot ↔ URL) és `layout/windows/windows.ts`. A panelkezelő a `shared`-ben van, mert funkciók is nyitnak panelt (a szál-összesítőre kattintva), a funkciók pedig nem importálhatnak a `layout`-ból; a kirajzolás a `layout`-ban marad. Ezeket Vitest teszteli, React nélkül.
 - A Zustand store csak becsomagolja őket: tárol, értesít, perzisztál.
-- **Ami megosztható, az az URL-ben van:** a megnyitott csatorna, a szál, a munkapanelek, egy beállítóablak füle. A link, az újratöltés és a vissza gomb így ugyanoda visz.
-- `localStorage` csak nézőnkénti kényelemre való (összecsukott csoport, téma, lebegő ablak helye, a csatornánként utoljára nyitva hagyott szál: visszatéréskor újra megnyílik, a végére görgetve; telefonon nem). Mindig `try/catch`-ben, és nélküle is működnie kell.
+- **Ami megosztható, az az URL-ben van:** a megnyitott csatorna, a szál, a munkapanelek, egy beállítóablak füle, az osztott nézet oszlopai. A link, az újratöltés és a vissza gomb így ugyanoda visz.
+- `localStorage` csak nézőnkénti kényelemre való (összecsukott csoport, téma, lebegő ablak helye, a csatornánként utoljára nyitva hagyott szál: visszatéréskor újra megnyílik, a végére görgetve; telefonon nem; az osztott nézet utolsó és névvel mentett elrendezései). Mindig `try/catch`-ben, és nélküle is működnie kell.
 
 ### API-típusok
 
@@ -237,7 +237,8 @@ Kis funkciónál a fájlok elhagyhatók (például nincs `store.ts`), de a megl�
 
 - Az útvonalakat az `app/routes.tsx` sorolja fel. A funkció oldalait a funkció `index.ts`-éből veszi, **lustán betöltve** (`React.lazy`), így minden funkció külön kódcsomag.
 - Az alapútvonal `/app` (`BrowserRouter basename="/app"`). A szerver minden `/app/…` útvonalra az `index.html`-t adja (`internal/httpserver/app.go`).
-- A paneleket és ablakokat leíró URL-paraméterek formáját a `shared/panes/panes.ts` határozza meg, a funkciók nem találnak ki sajátot (`?thread=…&work=kind:agent:ref,…&tab=…`).
+- A paneleket és ablakokat leíró URL-paraméterek formáját a `shared/panes/panes.ts` határozza meg, a funkciók nem találnak ki sajátot (`?thread=…&work=kind:agent:ref,…&tab=…`); az osztott nézetét a `shared/panes/split.ts` (`/split?cols=<beszélgetés>.<szál>.<szál>~<beszélgetés>`).
+- **Osztott nézet** (`/split`, `layout/split/`): legfeljebb 3 beszélgetés egymás mellett, oszloponként legfeljebb 2 nyitott szállal. Egy beszélgetés több helyen is megjelenhet, ezért két kontextus választja le az oszlopot: a `ThreadHostContext` (`shared/panes/threadHost.ts`) mondja meg, hová nyílik a szál (alapból a keret `?thread=` panele), az `ActivePaneContext` (`shared/lib/activePane.ts`) pedig, hogy melyik az aktív oszlop: csak annak a billentyűparancsai élnek, és csak az ő szerkesztője kapja a máshonnan beszúrt szöveget. Az oldalsávban kattintott beszélgetés az osztott nézetben oszlopba kerül (első üres, különben a kijelölt), nem hagyja el a nézetet.
 
 ---
 

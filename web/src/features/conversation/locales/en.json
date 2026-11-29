@@ -368,5 +368,8 @@
     "choose": "Choose…",
     "send": "Send",
     "done": "Your answer: {{label}}"
+  },
+  "split": {
+    "open": "Open in split view"
   }
 }

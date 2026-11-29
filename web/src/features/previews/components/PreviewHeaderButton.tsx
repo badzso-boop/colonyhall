@@ -10,8 +10,10 @@ import { lastPreviewFor, previewFor } from "../model";
 import { usePreviewParam } from "../pane";
 
 /** The button text, hidden on phones where the header only fits the icon. */
+// The text only where the header (a container) has room: a thread pane or a
+// split view column shows the icon, so the conversation's name stays visible.
 function Label({ children }: { children: string }) {
-  return <span className="max-sm:hidden">{children}</span>;
+  return <span className="hidden @xl:inline">{children}</span>;
 }
 
 /**
