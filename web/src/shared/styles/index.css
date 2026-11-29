@@ -13,8 +13,15 @@
     height: 100%;
   }
   body {
+    /* Set from the visual viewport (shared/pwa/viewport.ts): the height left above the keyboard. */
+    height: var(--app-height, 100%);
+    overscroll-behavior: none;
     @apply bg-bg text-body text-fg font-sans antialiased;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  /* With the keyboard open the home indicator is hidden: no bottom safe-area gap above it. */
+  html[data-keyboard] body {
+    padding-bottom: 0;
   }
   :focus-visible {
     outline: 2px solid var(--color-focus-ring);
@@ -22,5 +29,15 @@
   }
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* iOS zooms into any focused field under 16px and the page then has to be panned
+   sideways. Unlayered so it wins over the text-* utilities; touch screens only. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
   }
 }

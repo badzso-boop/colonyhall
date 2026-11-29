@@ -2,3 +2,4 @@
 // Copyright (C) 2026 Ujj Norbert
 
 export { registerServiceWorker } from "./serviceWorker";
+export { trackVisualViewport } from "./viewport";
