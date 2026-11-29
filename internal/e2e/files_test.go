@@ -368,6 +368,92 @@ func TestFilesMCP(t *testing.T) {
 		t.Errorf("expected download URL description, got %q", dlBinText)
 	}
 
+	// 3b. Upload an image and download it -> should return viewable image content
+	pngData := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4")
+	pngB64 := base64.StdEncoding.EncodeToString(pngData)
+	upImgRes, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "upload",
+		Arguments: map[string]any{
+			"channel": "general",
+			"name":    "pixel.png",
+			"content": pngB64,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upImgText := upImgRes.Content[0].(*mcp.TextContent).Text
+	imgMatches := reUUID.FindStringSubmatch(upImgText)
+	if len(imgMatches) < 2 {
+		t.Fatalf("could not extract image file id from: %s", upImgText)
+	}
+	imgFileID := imgMatches[1]
+
+	dlImgRes, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "download",
+		Arguments: map[string]any{
+			"file_id": imgFileID,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dlImgRes.IsError {
+		t.Fatalf("MCP image download failed: %+v", dlImgRes)
+	}
+	imgContent, ok := dlImgRes.Content[0].(*mcp.ImageContent)
+	if !ok {
+		t.Fatalf("expected ImageContent, got %T: %+v", dlImgRes.Content[0], dlImgRes.Content[0])
+	}
+	if imgContent.MIMEType != "image/png" {
+		t.Errorf("expected image/png, got %q", imgContent.MIMEType)
+	}
+	if !bytes.Equal(imgContent.Data, pngData) {
+		t.Errorf("image content mismatch: got %d bytes, want %d bytes", len(imgContent.Data), len(pngData))
+	}
+	if len(dlImgRes.Content) != 2 {
+		t.Fatalf("expected image plus metadata text, got %d content blocks", len(dlImgRes.Content))
+	}
+	imgInfo, ok := dlImgRes.Content[1].(*mcp.TextContent)
+	if !ok || !strings.Contains(imgInfo.Text, "/api/v1/files/"+imgFileID+"/content") {
+		t.Errorf("expected metadata text with download URL, got %T: %+v", dlImgRes.Content[1], dlImgRes.Content[1])
+	}
+
+	// 3c. An image type vision models do not accept (BMP) falls back to the URL
+	bmpData := []byte("BM\x3a\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00\x28\x00\x00\x00")
+	upBmpRes, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "upload",
+		Arguments: map[string]any{
+			"channel": "general",
+			"name":    "pixel.bmp",
+			"content": base64.StdEncoding.EncodeToString(bmpData),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upBmpText := upBmpRes.Content[0].(*mcp.TextContent).Text
+	if !strings.Contains(upBmpText, "image/bmp") {
+		t.Fatalf("expected sniffed image/bmp, got: %s", upBmpText)
+	}
+	bmpMatches := reUUID.FindStringSubmatch(upBmpText)
+	if len(bmpMatches) < 2 {
+		t.Fatalf("could not extract bmp file id from: %s", upBmpText)
+	}
+	dlBmpRes, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "download",
+		Arguments: map[string]any{"file_id": bmpMatches[1]},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dlBmpRes.Content) != 1 {
+		t.Fatalf("expected a single text block for BMP, got %d blocks", len(dlBmpRes.Content))
+	}
+	if bmpText, ok := dlBmpRes.Content[0].(*mcp.TextContent); !ok || !strings.Contains(bmpText.Text, "download url") {
+		t.Errorf("expected download URL text for BMP, got %T: %+v", dlBmpRes.Content[0], dlBmpRes.Content[0])
+	}
+
 	// 4. Send message attaching the uploaded file
 	sendRes, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name: "send",

@@ -30,3 +30,32 @@ func TestIsTextMime(t *testing.T) {
 		}
 	}
 }
+
+func TestViewableImageMime(t *testing.T) {
+	tests := []struct {
+		mime   string
+		want   string
+		wantOK bool
+	}{
+		{"image/png", "image/png", true},
+		{"image/jpeg", "image/jpeg", true},
+		{"image/gif", "image/gif", true},
+		{"image/webp", "image/webp", true},
+		{"IMAGE/PNG", "image/png", true},
+		{" image/jpeg; q=1", "image/jpeg", true},
+		{"image/svg+xml", "", false},
+		{"image/bmp", "", false},
+		{"image/x-icon", "", false},
+		{"image/tiff", "", false},
+		{"image/heic", "", false},
+		{"text/plain", "", false},
+		{"application/pdf", "", false},
+	}
+
+	for _, tt := range tests {
+		got, ok := viewableImageMime(tt.mime)
+		if got != tt.want || ok != tt.wantOK {
+			t.Errorf("viewableImageMime(%q) = (%q, %v), want (%q, %v)", tt.mime, got, ok, tt.want, tt.wantOK)
+		}
+	}
+}
