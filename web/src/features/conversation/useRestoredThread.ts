@@ -11,20 +11,22 @@ import { forgetThread, rememberedThread } from "./openThreads";
  * ThreadPane remembers it, scrolled to its end); closing the thread here
  * forgets it. Not on a phone, where an open thread would cover the
  * conversation. Runs once per conversation: the page is keyed by channel.
+ * Off where the conversation has threads of its own (a split view column).
  */
-export function useRestoredThread(channelId: string, meId: string) {
+export function useRestoredThread(channelId: string, meId: string, enabled = true) {
   const [panes, dispatch] = usePanes();
   const width = useWidth();
   const shown = useRef<string | null>(null);
   useEffect(() => {
-    if (panes.thread || width === "narrow") return;
+    if (!enabled || panes.thread || width === "narrow") return;
     const rootId = rememberedThread(meId, channelId);
     if (rootId) dispatch({ type: "openThread", rootId }, { replace: true });
     // Only on arrival: later changes are the viewer's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    if (!enabled) return;
     if (shown.current && !panes.thread) forgetThread(meId, shown.current);
     shown.current = panes.thread;
-  }, [panes.thread, meId]);
+  }, [enabled, panes.thread, meId]);
 }

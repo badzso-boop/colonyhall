@@ -88,5 +88,31 @@
   },
   "shortcutsMenu": "Keyboard shortcuts",
   "administration": "Administration",
-  "myFiles": "My files"
+  "myFiles": "My files",
+  "split": {
+    "title": "Split view",
+    "columns": "Columns",
+    "empty": "Empty column",
+    "loading": "Loading…",
+    "columnMenu": "Column actions",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "openFull": "Open full size",
+    "closeColumn": "Close column",
+    "pick": "Pick a conversation",
+    "pickHint": "Or click a conversation in the sidebar: it goes into the first empty column, otherwise the selected one.",
+    "filter": "Filter by name",
+    "alreadyOpen": "already open",
+    "presets": "Saved layouts",
+    "deletePreset": "Delete the layout “{{name}}”",
+    "save": "Save layout",
+    "presetName": "Layout name",
+    "presetPlaceholder": "e.g. homelab + dev",
+    "saveHint": "Kept in this browser. Share it with the link: anyone in these conversations sees the same.",
+    "saved": "Saved: {{name}}",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy to the clipboard",
+    "addColumn": "Add a column"
+  }
 }

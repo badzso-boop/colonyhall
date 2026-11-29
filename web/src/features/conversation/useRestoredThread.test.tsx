@@ -9,11 +9,11 @@ import { usePanes } from "@/shared/panes";
 import { rememberThread, rememberedThread } from "./openThreads";
 import { useRestoredThread } from "./useRestoredThread";
 
-function setup(url: string) {
+function setup(url: string, enabled = true) {
   const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[url]}>{children}</MemoryRouter>;
   return renderHook(
     () => {
-      useRestoredThread("chan", "me");
+      useRestoredThread("chan", "me", enabled);
       return { panes: usePanes(), search: useLocation().search };
     },
     { wrapper },
@@ -46,5 +46,12 @@ describe("useRestoredThread", () => {
   it("opens nothing when nothing is remembered", () => {
     const { result } = setup("/c/chan?work=terminal:a:x");
     expect(result.current.search).toBe("?work=terminal:a:x");
+  });
+
+  it("does nothing where the conversation has threads of its own (a split view column)", () => {
+    rememberThread("me", "chan", "root1");
+    const { result } = setup("/split?cols=chan", false);
+    expect(result.current.panes[0].thread).toBeNull();
+    expect(rememberedThread("me", "chan")).toBe("root1");
   });
 });

@@ -3,6 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
+import { useActivePane } from "./activePane";
 
 /**
  * The one keyboard shortcut registry (docs/08, 6.; round 31 part 8). Every
@@ -75,8 +76,14 @@ export function installShortcuts(): () => void {
   return () => window.removeEventListener("keydown", listener);
 }
 
-/** Declares a shortcut while the component is mounted. The handler may change between renders. */
-export function useShortcut(keys: string, scope: Scope, description: string, handler?: (e: KeyboardEvent) => void, enabled = true): void {
+/**
+ * Declares a shortcut while the component is mounted. The handler may change
+ * between renders. Outside the active pane (see activePane.ts) it is not
+ * registered, so the same conversation shortcuts can live in several panes.
+ */
+export function useShortcut(keys: string, scope: Scope, description: string, handler?: (e: KeyboardEvent) => void, on = true): void {
+  const active = useActivePane();
+  const enabled = on && active;
   const ref = useRef(handler);
   useEffect(() => {
     ref.current = handler;

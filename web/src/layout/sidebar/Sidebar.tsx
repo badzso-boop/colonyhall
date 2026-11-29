@@ -11,6 +11,7 @@ import { ConversationList, DraftsEntry, ThreadsEntry } from "@/features/conversa
 import { useSession } from "@/features/identity";
 import { SavedEntry } from "@/features/saved";
 import { adminPages, pages, type PageEntry } from "./pages";
+import { SplitEntry } from "./SplitEntry";
 
 function PageGroup({ title, entries }: { title: string; entries: PageEntry[] }) {
   const { t } = useTranslation("layout");
@@ -64,6 +65,7 @@ export function Sidebar() {
     <div className="flex h-full flex-col overflow-y-auto px-2 pt-2 pb-6">
       <ActivityEntry />
       <ThreadsEntry />
+      <SplitEntry />
       <DraftsEntry />
       <SavedEntry />
       <PageGroup title={t("workspace")} entries={pages.filter((p) => !p.adminOnly || admin)} />
