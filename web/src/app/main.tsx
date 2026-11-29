@@ -6,12 +6,14 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { i18n } from "./i18n";
 import "@/shared/styles/index.css";
-import { registerServiceWorker } from "@/shared/pwa";
+import { registerServiceWorker, trackVisualViewport } from "@/shared/pwa";
 import { toast } from "@/shared/ui";
 import { App } from "./App";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");
+
+trackVisualViewport();
 
 if (import.meta.env.PROD) {
   registerServiceWorker((activate) =>
