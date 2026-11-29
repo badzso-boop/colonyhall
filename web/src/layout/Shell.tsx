@@ -64,7 +64,13 @@ export function Shell() {
     const current = order.findIndex((r) => location.pathname === `/c/${r.channel.id}`);
     for (let i = 1; i <= order.length; i++) {
       const r = order[(current + dir * i + order.length * 2) % order.length];
-      if (r && (!unreadOnly || r.channel.unread > 0)) return navigate(`/c/${r.channel.id}${location.search}`);
+      if (!r || (unreadOnly && r.channel.unread === 0)) continue;
+      // The work panes come along; the thread belongs to the conversation
+      // left behind (the next one reopens its own, see ConversationPage).
+      const q = new URLSearchParams(location.search);
+      ["thread", "msg", "focus"].forEach((k) => q.delete(k));
+      const search = q.toString();
+      return navigate(`/c/${r.channel.id}${search ? `?${search}` : ""}`);
     }
   };
   useShortcut("alt+arrowup", "global", "prevConversation", () => step(-1, false));
