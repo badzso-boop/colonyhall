@@ -85,6 +85,7 @@ func Register(s *mcp.Server, svc *files.Service, resolver ChannelResolver, curre
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "download",
 		Description: "Download a file by its ID. Small text files (up to 64KB) are returned as text directly. " +
+			"Small PNG, JPEG, GIF and WebP images (up to 3.5MB) are returned as viewable image content plus a text line with their metadata. " +
 			"Other files return metadata and the download URL (/api/v1/files/{id}/content).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in DownloadInput) (*mcp.CallToolResult, any, error) {
 		actor, err := current(ctx)
@@ -116,7 +117,26 @@ func Register(s *mcp.Server, svc *files.Service, resolver ChannelResolver, curre
 			return text(string(data)), nil, nil
 		}
 
-		return text(fmt.Sprintf("file %s (%s, %d bytes): download url is /api/v1/files/%s/content", f.Name, f.Mime, f.Size, f.ID)), nil, nil
+		if imgMime, ok := viewableImageMime(f.Mime); ok && f.Size <= files.MaxImageDownloadSize {
+			_, rc, err := svc.OpenContent(ctx, actor, fid)
+			if err != nil {
+				return nil, nil, err
+			}
+			defer func() { _ = rc.Close() }()
+
+			data, err := io.ReadAll(rc)
+			if err != nil {
+				return nil, nil, fmt.Errorf("read file content: %w", err)
+			}
+			// The text block keeps the result useful for clients that cannot
+			// display images.
+			return &mcp.CallToolResult{Content: []mcp.Content{
+				&mcp.ImageContent{Data: data, MIMEType: imgMime},
+				&mcp.TextContent{Text: downloadInfo(f)},
+			}}, nil, nil
+		}
+
+		return text(downloadInfo(f)), nil, nil
 	})
 }
 
@@ -131,6 +151,26 @@ func resolveChannel(ctx context.Context, resolver ChannelResolver, actor identit
 		return ch, err
 	}
 	return resolver.ResolveChannel(ctx, actor, name)
+}
+
+func downloadInfo(f files.File) string {
+	return fmt.Sprintf("file %s (%s, %d bytes): download url is /api/v1/files/%s/content", f.Name, f.Mime, f.Size, f.ID)
+}
+
+// viewableImageMime reports whether m is an image format that vision models
+// accept (PNG, JPEG, GIF, WebP) and returns its normalised media type. Other
+// image types (SVG, BMP, ICO, TIFF, HEIC, ...) are rejected: an unsupported
+// image in a tool result can make the agent's model request fail. The MIME
+// type is sniffed on upload but taken from the guard's Content-Type header
+// for fetched files, so it is normalised here.
+func viewableImageMime(m string) (string, bool) {
+	base, _, _ := strings.Cut(m, ";")
+	base = strings.ToLower(strings.TrimSpace(base))
+	switch base {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+		return base, true
+	}
+	return "", false
 }
 
 func isTextMime(m string) bool {
