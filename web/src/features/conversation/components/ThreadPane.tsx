@@ -54,6 +54,20 @@ export function ThreadPane({ rootId }: { rootId: string }) {
     const el = paneBody.current;
     if (el && ready && !target && atBottom.current) el.scrollTop = el.scrollHeight;
   }, [ready, replyCount, target]);
+  // Content that grows after the first paint (images, link cards, code
+  // blocks) or a pane that gets shorter would leave the end out of view.
+  const paneContent = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = paneBody.current;
+    const inner = paneContent.current;
+    if (!el || !inner || !ready || target || typeof ResizeObserver === "undefined") return;
+    const follow = new ResizeObserver(() => {
+      if (atBottom.current) el.scrollTop = el.scrollHeight;
+    });
+    follow.observe(inner);
+    follow.observe(el);
+    return () => follow.disconnect();
+  }, [ready, target]);
   // The conversation remembers its open thread (see ConversationPage).
   const meId = session.data?.actor.id;
   useEffect(() => {
@@ -114,14 +128,16 @@ export function ThreadPane({ rootId }: { rootId: string }) {
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
         }}
       >
-        <MessageItem message={thread.data.root} actors={actors.data} handles={handles} viewer={viewer} locale={locale} summary={false} {...handlers} />
-        <div className="my-2 flex items-center gap-3 px-4 text-meta text-fg-subtle after:h-px after:flex-1 after:bg-border">
-          {t("message.replies", { count: thread.data.replies.length })}
+        <div ref={paneContent}>
+          <MessageItem message={thread.data.root} actors={actors.data} handles={handles} viewer={viewer} locale={locale} summary={false} {...handlers} />
+          <div className="my-2 flex items-center gap-3 px-4 text-meta text-fg-subtle after:h-px after:flex-1 after:bg-border">
+            {t("message.replies", { count: thread.data.replies.length })}
+          </div>
+          {thread.data.replies.map((m) => (
+            <MessageItem key={m.id} message={m} actors={actors.data} handles={handles} viewer={viewer} locale={locale} summary={false} {...handlers} />
+          ))}
+          <CompactionLive channelId={channelId} threadRootId={rootId} human={viewer.human} />
         </div>
-        {thread.data.replies.map((m) => (
-          <MessageItem key={m.id} message={m} actors={actors.data} handles={handles} viewer={viewer} locale={locale} summary={false} {...handlers} />
-        ))}
-        <CompactionLive channelId={channelId} threadRootId={rootId} human={viewer.human} />
       </div>
       <ActivityLine channelId={channelId} threadRootId={rootId} actors={actors.data} />
       <Composer
