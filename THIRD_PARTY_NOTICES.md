@@ -216,7 +216,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### MIT: github.com/jackc/pgx/v5 v5.12.0
+### MIT: github.com/jackc/pgx/v5 v5.13.0
 
 ```text
 Copyright (c) 2013-2021 Jack Christensen
@@ -270,7 +270,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### MIT: github.com/mfridman/interpolate v0.0.2
+### MIT: github.com/mfridman/interpolate v0.2.0
 
 ```text
 MIT License
@@ -520,7 +520,7 @@ CC-BY-4.0. See https://creativecommons.org/licenses/by/4.0/legalcode for
 the full license text.
 ```
 
-### Apache-2.0: github.com/oapi-codegen/runtime v1.9.0, github.com/sethvargo/go-retry v0.5.0
+### Apache-2.0: github.com/oapi-codegen/runtime v1.9.1
 
 ```text
 Apache License
@@ -726,7 +726,7 @@ Apache License
    limitations under the License.
 ```
 
-### MIT: github.com/pressly/goose/v3 v3.30.0
+### MIT: github.com/pressly/goose/v3 v3.30.2
 
 ```text
 MIT License
@@ -1115,7 +1115,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### BSD-3-Clause: golang.org/x/crypto v0.59.0, golang.org/x/net v0.62.0, golang.org/x/oauth2 v0.35.0, golang.org/x/sync v0.25.0, golang.org/x/sys v0.50.0, golang.org/x/text v0.44.0, golang.org/x/time v0.15.0
+### BSD-3-Clause: golang.org/x/crypto v0.59.0, golang.org/x/net v0.63.0, golang.org/x/oauth2 v0.35.0, golang.org/x/sync v0.25.0, golang.org/x/sys v0.50.0, golang.org/x/text v0.44.0, golang.org/x/time v0.15.0
 
 ```text
 Copyright 2009 The Go Authors.
