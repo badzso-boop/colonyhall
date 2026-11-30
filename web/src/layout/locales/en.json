@@ -114,5 +114,10 @@
     "linkCopied": "Link copied",
     "copyFailed": "Could not copy to the clipboard",
     "addColumn": "Add a column"
-  }
+  },
+  "checkUpdate": "Check for updates",
+  "updateCurrent": "You're on the latest version.",
+  "updateDownloading": "A new version is downloading; the update will be offered shortly.",
+  "updateFailed": "Couldn't check for updates. Try again later.",
+  "updateUnsupported": "App updates aren't available in this browser; reload the page."
 }
