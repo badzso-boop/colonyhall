@@ -10,6 +10,8 @@ export const SPLIT_PATH = "/split";
 /** The last split layout, per viewer: the sidebar entry reopens it. */
 export const LAST_KEY = "colony.split.last";
 export const PRESETS_KEY = "colony.split.presets";
+/** How each conversation's column looks (thread mode, thread width, colour), per viewer: see look.ts. */
+export const LOOKS_KEY = "colony.split.looks";
 
 /** The focused column: its shortcuts are live, the sidebar fills it. Not shared, so not in the URL. */
 export const useSplitFocus = create<{ col: number }>(() => ({ col: 0 }));

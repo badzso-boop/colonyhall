@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 import { Dialog as RDialog, DropdownMenu as RMenu, Popover as RPopover, Tabs as RTabs, Tooltip as RTooltip } from "radix-ui";
-import { X } from "lucide-react";
+import { Check, ChevronRight, X } from "lucide-react";
 import { cn } from "@/shared/lib";
 import { IconButton } from "./IconButton";
 
@@ -141,6 +141,47 @@ export function MenuItem({ children, onSelect, danger, icon, disabled }: { child
       {icon}
       {children}
     </RMenu.Item>
+  );
+}
+
+const menuRow = "flex h-8 cursor-pointer items-center gap-2 rounded-sm px-2 text-fg outline-none select-none data-highlighted:bg-surface-sunken data-disabled:cursor-default data-disabled:text-fg-subtle";
+
+/** A nested menu: the trigger is a row of the parent menu, the content opens beside it. */
+export function MenuSub({ label, icon, children }: { label: ReactNode; icon?: ReactNode; children: ReactNode }) {
+  return (
+    <RMenu.Sub>
+      <RMenu.SubTrigger className={cn(menuRow, "data-[state=open]:bg-surface-sunken")}>
+        {icon}
+        <span className="flex-1">{label}</span>
+        <ChevronRight aria-hidden className="size-4 text-fg-subtle" />
+      </RMenu.SubTrigger>
+      <RMenu.Portal>
+        <RMenu.SubContent sideOffset={4} className="z-(--z-overlay) min-w-44 rounded-md border border-border bg-surface-raised p-1 text-ui shadow-overlay">
+          {children}
+        </RMenu.SubContent>
+      </RMenu.Portal>
+    </RMenu.Sub>
+  );
+}
+
+/** One choice of a menu: the chosen row is checked. */
+export function MenuRadioGroup({ value, onValueChange, children }: { value: string; onValueChange: (v: string) => void; children: ReactNode }) {
+  return (
+    <RMenu.RadioGroup value={value} onValueChange={onValueChange}>
+      {children}
+    </RMenu.RadioGroup>
+  );
+}
+
+export function MenuRadioItem({ value, icon, children }: { value: string; icon?: ReactNode; children: ReactNode }) {
+  return (
+    <RMenu.RadioItem value={value} className={menuRow}>
+      {icon}
+      <span className="flex-1">{children}</span>
+      <RMenu.ItemIndicator>
+        <Check aria-hidden className="size-4" />
+      </RMenu.ItemIndicator>
+    </RMenu.RadioItem>
   );
 }
 
