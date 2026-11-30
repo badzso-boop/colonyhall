@@ -122,6 +122,7 @@ func Run(t *testing.T, newBackend func(t *testing.T) Backend) {
 	t.Run("channeledit", func(t *testing.T) { testChannelEdit(t, newBackend(t)) })
 	t.Run("drafts", func(t *testing.T) { testDrafts(t, newBackend(t)) })
 	t.Run("pins", func(t *testing.T) { testPins(t, newBackend(t)) })
+	t.Run("member archive", func(t *testing.T) { testMemberArchive(t, newBackend(t)) })
 	t.Run("notify level", func(t *testing.T) { testNotifyLevel(t, newBackend(t)) })
 	t.Run("saved", func(t *testing.T) { testSaved(t, newBackend(t)) })
 	t.Run("activity", func(t *testing.T) { testActivity(t, newBackend(t)) })
