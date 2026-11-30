@@ -36,6 +36,18 @@ type Store interface {
 	// Mutes returns the actor's mutes, including expired ones.
 	Mutes(ctx context.Context, actorID ids.ID) ([]Mute, error)
 
+	// InsertConversationArchive appends one archive or unarchive transition
+	// of an actor's own archive of a conversation.
+	InsertConversationArchive(ctx context.Context, a ConversationArchive) error
+	// ConversationArchive returns the actor's latest transition in the
+	// conversation; db.ErrNotFound when there is none.
+	ConversationArchive(ctx context.Context, channelID, actorID ids.ID) (ConversationArchive, error)
+	// ArchivedConversations lists the conversations the actor has archived
+	// now (their latest transition archives), by channel id.
+	ArchivedConversations(ctx context.Context, actorID ids.ID) ([]ConversationArchive, error)
+	// ArchivedMembers lists the actors that have archived the conversation now.
+	ArchivedMembers(ctx context.Context, channelID ids.ID) ([]ConversationArchive, error)
+
 	// SetThreadRead records that the actor has seen the thread up to at.
 	SetThreadRead(ctx context.Context, actorID, rootID ids.ID, at time.Time) error
 	// ThreadsForActor lists the threads (roots with replies, not retracted)

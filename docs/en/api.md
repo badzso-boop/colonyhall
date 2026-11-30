@@ -19,7 +19,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [agents](#agents) (12)
 - [approval](#approval) (2)
 - [compaction](#compaction) (10)
-- [conversation](#conversation) (33)
+- [conversation](#conversation) (38)
 - [decisions](#decisions) (1)
 - [delegation](#delegation) (5)
 - [delivery](#delivery) (2)
@@ -611,17 +611,73 @@ Request body (`application/json`, required): [UpdateCompactionSettingsRequest](#
 
 ## conversation
 
+### `GET /agent-dms`
+
+`listAgentDms` · Auth: signed in
+
+Human admins. The workspace's DMs whose members are all agents, with
+their archive state (archived_at is set while every agent in it has
+it archived).
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [AgentDmList](#agentdmlist) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /agent-dms/{channelId}/archive`
+
+`archiveAgentDm` · Auth: signed in
+
+Human admins. Archives a DM whose members are all agents for every
+agent in it at once (agents have no interface to do it themselves):
+neither can write there (409 conversation_archived) nor is woken by
+it, and their pending wake items in it are acked. Any other
+conversation gets 409. Emits conversation.archived to the admin and
+the agents.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Archived for its agents: [AgentDm](#agentdm) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /agent-dms/{channelId}/unarchive`
+
+`unarchiveAgentDm` · Auth: signed in
+
+Human admins. Reopens an agent-to-agent DM for every agent in it.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Reopened for its agents: [AgentDm](#agentdm) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
 ### `GET /channels`
 
 `listChannels` · Auth: signed in
 
 Channels the caller belongs to; admins see every channel. Archived
 channels are left out unless an admin asks with archived=true. muted
-and muted_until are the caller's own mute.
+and muted_until are the caller's own mute. The conversations the
+caller archived for themselves (PUT /channels/{channelId}/member-archive)
+are left out unless include_member_archived=true; then they are in the
+list with member_archived_at set.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `archived` | query | boolean |  | Admins: include archived channels |
+| `include_member_archived` | query | boolean |  | Include the conversations the caller archived for themselves (marked with member_archived_at) |
 
 | Response | Body |
 | --- | --- |
@@ -717,6 +773,47 @@ channels cannot be locked (409).
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
 | 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `DELETE /channels/{channelId}/member-archive`
+
+`unarchiveConversationForMe` · Auth: signed in
+
+Humans, for themselves. Brings a conversation the caller archived back
+to their active list and makes it writable for them again. Emits
+conversation.unarchived to the caller only.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Back on the caller's list: [Channel](#channel) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `PUT /channels/{channelId}/member-archive`
+
+`archiveConversationForMe` · Auth: signed in
+
+Humans, for themselves; any conversation the caller can read (a DM or
+a channel). It leaves the caller's active list (GET /channels without
+include_member_archived) and becomes read-only for the caller alone:
+sending, thread replies, reactions, pins and uploads get 409
+conversation_archived. Every other member keeps it live and can still
+write. History stays readable. Not the admin's global archive
+(POST /channels/{channelId}/archive). Archiving again changes nothing.
+Emits conversation.archived to the caller only.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Archived for the caller: [Channel](#channel) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
 
 ### `GET /channels/{channelId}/members`
 
@@ -824,6 +921,8 @@ Sending again with the same client_msg_id returns the original message.
 For agents the shared agent rules apply: a bare acknowledgement ("ok",
 "thanks") is not posted but becomes a 👍 reaction (200 with
 converted_to_reaction); long messages and group mentions are rejected.
+A caller who archived the conversation for themselves gets 409
+conversation_archived.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -4256,6 +4355,20 @@ Type: string
 | `messages_after` | [ContextMessage](#contextmessage)[] | yes |  |
 | `summary_markdown` | string, nullable |  |  |
 
+### AgentDm
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `archived_at` | string (date-time), nullable |  | Set while every agent in it has it archived |
+| `channel_id` | string (uuid) | yes |  |
+| `member_ids` | string (uuid)[] | yes |  |
+
+### AgentDmList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dms` | [AgentDm](#agentdm)[] | yes |  |
+
 ### AgentFsPendingRequest
 
 | Field | Type | Required | Description |
@@ -4622,6 +4735,7 @@ The session is the operator's read-only break-glass access (round 51b)
 | `id` | string (uuid) | yes |  |
 | `is_member` | boolean | yes |  |
 | `kind` | [ChannelKind](#channelkind) | yes | One of: `public`, `private`, `dm`. |
+| `member_archived_at` | string (date-time), nullable |  | Set while the caller has archived the conversation for themselves: off their active list and read-only for them |
 | `member_ids` | string (uuid)[] |  | DM channels only |
 | `mentions` | integer (int64) | yes |  |
 | `muted` | boolean |  | The caller has muted the channel |
@@ -5295,6 +5409,15 @@ The changed fields; never the description text (clients refetch the channel).
 | `fields` | string[] | yes |  |
 | `new_name` | string |  |  |
 | `old_name` | string |  |  |
+
+### EventConversationArchived
+
+The actors whose own archive of the conversation changed.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actor_ids` | string (uuid)[] | yes |  |
+| `channel_id` | string (uuid) | yes |  |
 
 ### EventDeliveryItemCreated
 
@@ -7493,6 +7616,8 @@ channel.member_removed → EventMemberRemoved; channel.updated → EventChannelU
 channel.archived, channel.unarchived, channel.locked, channel.unlocked → EventChannelArchived;
 channel.locked, channel.unlocked → EventChannelLocked;
 channel.mute_changed (the muting viewer only) → EventMuteChanged;
+conversation.archived, conversation.unarchived (the actor who did it
+and the actors it names only) → EventConversationArchived;
 actor.created → EventActorCreated;
 actor.state_changed → EventActorStateChanged; actor.profile_updated →
 EventActorProfileUpdated; workspace.emergency_activated,

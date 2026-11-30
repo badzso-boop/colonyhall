@@ -23,6 +23,9 @@ type Reader interface {
 	CanRead(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
 	// CanWrite reports whether the actor may post in the channel.
 	CanWrite(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
+	// ArchivedFor reports whether the actor archived the conversation for
+	// themselves: it is read-only for them (and an agent is not woken by it).
+	ArchivedFor(ctx context.Context, channelID, actorID ids.ID) (bool, error)
 	// MessagesInUnit returns messages in a unit (thread or main stream), oldest first.
 	MessagesInUnit(ctx context.Context, channelID, threadRootID ids.ID) ([]Message, error)
 	// AgentLockedChannels lists the workspace's channels locked against agents.

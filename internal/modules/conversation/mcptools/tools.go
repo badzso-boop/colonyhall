@@ -285,6 +285,7 @@ func resolveTarget(ctx context.Context, svc *conversation.Service, actor identit
 		if lerr != nil {
 			return ch, err
 		}
+		views = conversation.ActiveOnly(views)
 		names := make([]string, 0, len(views))
 		for _, v := range views {
 			if v.IsMember && v.Kind != conversation.KindDM {

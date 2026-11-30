@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -309,6 +310,20 @@ func (a *Agent) onChannelEvent(eventType string, data json.RawMessage) {
 	if eventType == "workspace.storage_state_changed" {
 		if a.OnStorageEvent != nil {
 			a.OnStorageEvent()
+		}
+		return
+	}
+	if eventType == "conversation.archived" {
+		// An admin closed an agent DM for its agents: stop the work there.
+		var p struct {
+			ChannelID string   `json:"channel_id"`
+			ActorIDs  []string `json:"actor_ids"`
+		}
+		if json.Unmarshal(data, &p) != nil {
+			return
+		}
+		if me := a.getMe(); me.ID != "" && slices.Contains(p.ActorIDs, me.ID) {
+			a.OnChannelLeft(p.ChannelID, "archived")
 		}
 		return
 	}

@@ -301,6 +301,17 @@ type ConsumerOffset struct {
 	UpdatedAt    time.Time
 }
 
+type ConversationArchive struct {
+	ID          uuid.UUID
+	Seq         *int64
+	WorkspaceID uuid.UUID
+	ChannelID   uuid.UUID
+	ActorID     uuid.UUID
+	Archived    bool
+	ChangedBy   uuid.UUID
+	ChangedAt   time.Time
+}
+
 type Credential struct {
 	ActorID      uuid.UUID
 	PasswordHash string

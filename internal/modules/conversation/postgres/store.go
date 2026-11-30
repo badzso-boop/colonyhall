@@ -498,3 +498,47 @@ func (s *Store) PinnedAmong(ctx context.Context, messageIDs []ids.ID) (map[ids.I
 	}
 	return out, err
 }
+
+// InsertConversationArchive implements conversation.Store.
+func (s *Store) InsertConversationArchive(ctx context.Context, a conversation.ConversationArchive) error {
+	return s.q(ctx).InsertConversationArchive(ctx, sqlcgen.InsertConversationArchiveParams{ID: a.ID, WorkspaceID: a.WorkspaceID,
+		ChannelID: a.ChannelID, ActorID: a.ActorID, Archived: a.Archived, ChangedBy: a.ChangedBy, ChangedAt: a.ChangedAt})
+}
+
+// ConversationArchive implements conversation.Store.
+func (s *Store) ConversationArchive(ctx context.Context, channelID, actorID ids.ID) (conversation.ConversationArchive, error) {
+	r, err := s.q(ctx).ConversationArchive(ctx, sqlcgen.ConversationArchiveParams{ChannelID: channelID, ActorID: actorID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return conversation.ConversationArchive{}, db.ErrNotFound
+	}
+	if err != nil {
+		return conversation.ConversationArchive{}, err
+	}
+	return conversation.ConversationArchive(r), nil
+}
+
+// ArchivedConversations implements conversation.Store.
+func (s *Store) ArchivedConversations(ctx context.Context, actorID ids.ID) ([]conversation.ConversationArchive, error) {
+	rows, err := s.q(ctx).ArchivedConversations(ctx, actorID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]conversation.ConversationArchive, len(rows))
+	for i, r := range rows {
+		out[i] = conversation.ConversationArchive(r)
+	}
+	return out, nil
+}
+
+// ArchivedMembers implements conversation.Store.
+func (s *Store) ArchivedMembers(ctx context.Context, channelID ids.ID) ([]conversation.ConversationArchive, error) {
+	rows, err := s.q(ctx).ArchivedMembers(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]conversation.ConversationArchive, len(rows))
+	for i, r := range rows {
+		out[i] = conversation.ConversationArchive(r)
+	}
+	return out, nil
+}

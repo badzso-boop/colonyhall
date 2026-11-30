@@ -285,9 +285,13 @@ paths:
       description: |
         Channels the caller belongs to; admins see every channel. Archived
         channels are left out unless an admin asks with archived=true. muted
-        and muted_until are the caller's own mute.
+        and muted_until are the caller's own mute. The conversations the
+        caller archived for themselves (PUT /channels/{channelId}/member-archive)
+        are left out unless include_member_archived=true; then they are in the
+        list with member_archived_at set.
       parameters:
         - { name: archived, in: query, schema: { type: boolean, default: false }, description: "Admins: include archived channels" }
+        - { name: include_member_archived, in: query, schema: { type: boolean, default: false }, description: "Include the conversations the caller archived for themselves (marked with member_archived_at)" }
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ChannelList" } } } }
@@ -427,6 +431,86 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /channels/{channelId}/member-archive:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    put:
+      operationId: archiveConversationForMe
+      tags: [conversation]
+      description: |
+        Humans, for themselves; any conversation the caller can read (a DM or
+        a channel). It leaves the caller's active list (GET /channels without
+        include_member_archived) and becomes read-only for the caller alone:
+        sending, thread replies, reactions, pins and uploads get 409
+        conversation_archived. Every other member keeps it live and can still
+        write. History stays readable. Not the admin's global archive
+        (POST /channels/{channelId}/archive). Archiving again changes nothing.
+        Emits conversation.archived to the caller only.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Archived for the caller, content: { application/json: { schema: { $ref: "#/components/schemas/Channel" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: unarchiveConversationForMe
+      tags: [conversation]
+      description: |
+        Humans, for themselves. Brings a conversation the caller archived back
+        to their active list and makes it writable for them again. Emits
+        conversation.unarchived to the caller only.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Back on the caller's list, content: { application/json: { schema: { $ref: "#/components/schemas/Channel" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /agent-dms:
+    get:
+      operationId: listAgentDms
+      tags: [conversation]
+      description: |
+        Human admins. The workspace's DMs whose members are all agents, with
+        their archive state (archived_at is set while every agent in it has
+        it archived).
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AgentDmList" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /agent-dms/{channelId}/archive:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: archiveAgentDm
+      tags: [conversation]
+      description: |
+        Human admins. Archives a DM whose members are all agents for every
+        agent in it at once (agents have no interface to do it themselves):
+        neither can write there (409 conversation_archived) nor is woken by
+        it, and their pending wake items in it are acked. Any other
+        conversation gets 409. Emits conversation.archived to the admin and
+        the agents.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Archived for its agents, content: { application/json: { schema: { $ref: "#/components/schemas/AgentDm" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /agent-dms/{channelId}/unarchive:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: unarchiveAgentDm
+      tags: [conversation]
+      description: Human admins. Reopens an agent-to-agent DM for every agent in it.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Reopened for its agents, content: { application/json: { schema: { $ref: "#/components/schemas/AgentDm" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /channels/{channelId}/notify:
     parameters:
       - $ref: "#/components/parameters/ChannelId"
@@ -553,6 +637,8 @@ paths:
         For agents the shared agent rules apply: a bare acknowledgement ("ok",
         "thanks") is not posted but becomes a 👍 reaction (200 with
         converted_to_reaction); long messages and group mentions are rejected.
+        A caller who archived the conversation for themselves gets 409
+        conversation_archived.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/SendMessageRequest" } } }
@@ -4269,6 +4355,19 @@ components:
         muted: { type: boolean, description: The caller has muted the channel }
         muted_until: { type: string, format: date-time, nullable: true, description: "End of the caller's mute; null while muted means forever" }
         notify_level: { $ref: "#/components/schemas/NotifyLevel" }
+        member_archived_at: { type: string, format: date-time, nullable: true, description: "Set while the caller has archived the conversation for themselves: off their active list and read-only for them" }
+    AgentDm:
+      type: object
+      required: [channel_id, member_ids]
+      properties:
+        channel_id: { type: string, format: uuid }
+        member_ids: { type: array, items: { type: string, format: uuid } }
+        archived_at: { type: string, format: date-time, nullable: true, description: Set while every agent in it has it archived }
+    AgentDmList:
+      type: object
+      required: [dms]
+      properties:
+        dms: { type: array, items: { $ref: "#/components/schemas/AgentDm" } }
     NotifyLevel:
       type: string
       enum: [all, mentions, none]
@@ -4544,6 +4643,8 @@ components:
         channel.archived, channel.unarchived, channel.locked, channel.unlocked → EventChannelArchived;
         channel.locked, channel.unlocked → EventChannelLocked;
         channel.mute_changed (the muting viewer only) → EventMuteChanged;
+        conversation.archived, conversation.unarchived (the actor who did it
+        and the actors it names only) → EventConversationArchived;
         actor.created → EventActorCreated;
         actor.state_changed → EventActorStateChanged; actor.profile_updated →
         EventActorProfileUpdated; workspace.emergency_activated,
@@ -4733,6 +4834,13 @@ components:
       properties:
         channel_id: { type: string, format: uuid }
         name: { type: string }
+    EventConversationArchived:
+      type: object
+      description: The actors whose own archive of the conversation changed.
+      required: [channel_id, actor_ids]
+      properties:
+        channel_id: { type: string, format: uuid }
+        actor_ids: { type: array, items: { type: string, format: uuid } }
     EventMuteChanged:
       type: object
       required: [channel_id, actor_id, muted]

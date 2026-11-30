@@ -26,6 +26,7 @@ type convStub struct{}
 
 func (convStub) CanRead(context.Context, identity.Actor, ids.ID) (bool, error)  { return true, nil }
 func (convStub) CanWrite(context.Context, identity.Actor, ids.ID) (bool, error) { return true, nil }
+func (convStub) ArchivedFor(context.Context, ids.ID, ids.ID) (bool, error)      { return false, nil }
 func (convStub) MessageByID(context.Context, ids.ID) (conversation.Message, error) {
 	return conversation.Message{}, db.ErrNotFound
 }
