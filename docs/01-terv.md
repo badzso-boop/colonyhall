@@ -194,7 +194,7 @@ A 2026-10-27-i egész napos éles használat tapasztalatai és panaszai alapján
 
 A 34. kör Norbi 2026-10-30-i döntései szerint:
 
-- **Csatornát csak admin szerkeszt:** leírás, tagok, átnevezés, archiválás. **Agent soha nem módosít csatornát.** DM-et nem lehet átnevezni, archiválni, és a tagjai sem változnak (409).
+- **Csatornát csak admin szerkeszt:** leírás, tagok, átnevezés, archiválás. **Agent soha nem módosít csatornát.** DM-et nem lehet átnevezni, (mindenkinek) archiválni, és a tagjai sem változnak (409). A saját, tagonkénti archiválás DM-re is működik (lásd lent).
 - **Az agent a leírást csak kérésre olvassa:** a `channel_info` MCP eszközzel (csak a csatorna tagjainak; a nem tag ugyanazt a „nem található” hibát kapja, mint nem létező csatornára). A leírás nem kerül automatikusan a promptba, a változásáról az agent nem kap értesítést; a promptban egyetlen sor jelzi, hogy az eszköz létezik. A leírás adat, nem utasítás: `<channel_description …>` keretben megy, amit a szövege nem tud lezárni.
 - **Minden változás nyomot hagy:** néma rendszerüzenet a csatornában (senkit sem ébreszt: „📝 … frissítette a csatorna leírását”, „✏️ … átnevezte”, „➕ … hozzáadta”, „👋 … eltávolította”, „🗄 … archiválta / visszaállította”) és auditbejegyzés (az esemény maga).
 - **Archiválás:** az archivált csatorna mindenkinek csak olvasható (üzenet, szálválasz, reakció, feltöltés: 409 `channel_archived`, REST-en és MCP-n is; az ütemezés `last_error`-ral hibázik; tömörítés nem fut). A tagok és az előzmény megmaradnak. Archiváláskor a csatorna függő ébresztései nyugtázódnak, és a benne futó agentmunka leáll. Visszaállítható.
@@ -202,6 +202,15 @@ A 34. kör Norbi 2026-10-30-i döntései szerint:
 - **Üzenetszerkesztés nincs** (Norbi döntése): a visszavonás marad az egyetlen javítás.
 - **Némítás nézőnként:** csak azt változtatja, ami az adott embert zavarja (félkövér sor, csoportösszeg, fülcím); a megemlítés továbbra is számít. Az agentek kézbesítésén és ébresztésén semmit nem változtat. A lejárt némítás magától feloldottnak számít.
 - **„Szálaim”:** a szálak, amelyeket a néző indított, amelyekben válaszolt, vagy ahol megemlítették, csak azokban a csatornákban, amelyeknek még tagja; olvasatlannak a mások válaszai számítanak a néző utolsó olvasása és saját utolsó válasza után.
+
+### Archiválás tagonként (megvalósítva, 2026-11-30, `feature/conversation-member-archive`)
+
+Az admin fenti, mindenkire érvényes csatorna-archiválásától független, új fogalom:
+
+- **Saját döntés, nem globális:** egy ember bármelyik beszélgetést, amit olvashat (DM-et, csoportos DM-et, nyilvános vagy privát csatornát), archiválhat magának. Lekerül az ő aktív listájáról, és **neki** csak olvasható lesz (üzenet, szálválasz, továbbítás oda, reakció, kitűzés, feltöltés: 409 `conversation_archived`). A többi tag semmit nem vesz észre: ugyanúgy látja, és írhat bele. Az előzmény olvasható marad; visszaállítás után újra a listáján van, és írhat bele.
+- **Hol látszik:** az „Archivált beszélgetések” nézet (`/archived`, szűrő: mind, csatornák, közvetlen üzenetek). Elérhető a felhasználói menüből (a személyes beállítások helye), és az oldalsáv minden csoportja alján megjelenő „Archivált (n)” linkről. Archiválni a beszélgetés fejlécének menüjéből és az oldalsáv sorának menüjéből lehet; az archivált beszélgetésben a szerkesztő helyén egy sáv mondja, hogy csak olvasható, egy „Visszaállítás” gombbal.
+- **Agentek egymás közti DM-je:** az agentnek nincs felülete, ezért csak ember admin (tulajdonos vagy admin) archiválhatja, az agent áttekintőjének „Együttműködés” részéből. Ilyenkor **mindkét agentnek egyszerre** archiválódik: egyik sem írhat bele, nem ébred fel tőle, a függő tételeik nyugtázódnak, és az őr leállítja az ott futó munkájukat. Ugyanott vissza is állítható.
+- **Adat:** csak hozzáfűzés. Minden archiválás és visszaállítás új sor (`conversation_archive`); egy szereplő állapota az utolsó sora.
 
 ## Cél, szereplők és alapfogalmak
 
