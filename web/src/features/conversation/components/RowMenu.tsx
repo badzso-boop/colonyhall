@@ -9,7 +9,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "
 import { useMoveConversation } from "../api";
 import type { Section, SidebarRow } from "../model";
 import { itemOrder } from "../sections";
-import { NotifyMenuItems } from "./ChannelHeader";
+import { MemberArchiveMenuItem, NotifyMenuItems } from "./ChannelHeader";
 import { MoveDialog } from "./SectionDialogs";
 
 type Item = { key: string; label: string; icon: ReactNode; onSelect: () => void; danger?: boolean };
@@ -60,6 +60,7 @@ export function RowMenu({ row, sections, sectionId, onShowProfile }: { row: Side
               {i.label}
             </MenuItem>
           ))}
+          <MemberArchiveMenuItem channel={row.channel} title={row.title} />
           <MenuSeparator />
           <NotifyMenuItems channel={row.channel} />
         </MenuContent>

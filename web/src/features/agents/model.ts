@@ -8,6 +8,7 @@ export type OverviewThread = Schemas["OverviewThread"];
 export type Run = Schemas["Run"];
 export type DayUsage = Schemas["DayUsage"];
 export type DelegationGrant = Schemas["DelegationGrant"];
+export type AgentDm = Schemas["AgentDm"];
 export type Host = Schemas["Host"];
 
 /** The overview header's state chip (round 33, part 3). */
@@ -80,6 +81,14 @@ export function grantsOf(grants: DelegationGrant[], agentId: string): Delegation
   return grants
     .filter((g) => !g.revoked_at && (g.agent_a_id === agentId || g.agent_b_id === agentId))
     .sort((a, b) => a.effective_expires_at.localeCompare(b.effective_expires_at));
+}
+
+/**
+ * Pure: the agent's DMs with other agents (the admin closes them, since
+ * agents have no interface), open ones first.
+ */
+export function agentDmsOf(dms: AgentDm[], agentId: string): AgentDm[] {
+  return dms.filter((d) => d.member_ids.includes(agentId)).sort((a, b) => Number(Boolean(a.archived_at)) - Number(Boolean(b.archived_at)));
 }
 
 /** Pure: the first non-empty lines of a text (the instructions preview). */

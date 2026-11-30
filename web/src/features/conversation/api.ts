@@ -20,10 +20,15 @@ export const conversationKeys = {
   myThreads: (unread: boolean) => ["conversation", "myThreads", unread] as const,
 };
 
+/**
+ * Every conversation the viewer may see, those they archived for themselves
+ * included (marked with member_archived_at), so that an archived one still
+ * opens by id. Lists of active conversations filter with activeConversations.
+ */
 export function useChannels() {
   return useQuery({
     queryKey: conversationKeys.channels,
-    queryFn: async () => unwrap(await api.GET("/channels")).channels,
+    queryFn: async () => unwrap(await api.GET("/channels", { params: { query: { include_member_archived: true } } })).channels,
   });
 }
 
@@ -256,6 +261,26 @@ export function useSetArchived(channelId: string) {
           : await api.POST("/channels/{channelId}/unarchive", { params: { path: { channelId } } }),
       ),
     onSuccess: () => refresh(channelId),
+  });
+}
+
+/**
+ * The viewer's own archive of a conversation (a DM or a channel): true puts
+ * it away (off their list, read-only for them), false brings it back.
+ */
+export function useSetMemberArchived(channelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (archive: boolean) => {
+      const params = { params: { path: { channelId } } };
+      return unwrap(archive ? await api.PUT("/channels/{channelId}/member-archive", params) : await api.DELETE("/channels/{channelId}/member-archive", params));
+    },
+    onSuccess: (c) => {
+      qc.setQueryData<Schemas["Channel"][]>(conversationKeys.channels, (list) =>
+        list?.map((x) => (x.id === c.id ? { ...x, member_archived_at: c.member_archived_at } : x)),
+      );
+      void qc.invalidateQueries({ queryKey: conversationKeys.channels });
+    },
   });
 }
 

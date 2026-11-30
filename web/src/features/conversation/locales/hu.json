@@ -371,5 +371,25 @@
   },
   "split": {
     "open": "Megnyitás osztott nézetben"
+  },
+  "memberArchive": {
+    "title": "Archivált beszélgetések",
+    "intro": "Az itt lévő csatornákat és közvetlen üzeneteket te archiváltad, csak magadnak: lekerültek a listádról, és neked csak olvashatók. A többi tag ugyanúgy látja és írhatja őket. Megnyitva a teljes előzmény olvasható; visszaállítás után újra a listádon vannak, és írhatsz beléjük.",
+    "action": "Archiválás nálam",
+    "restore": "Visszaállítás",
+    "done": "Archiválva: {{name}}. Az Archivált beszélgetések között találod.",
+    "restored": "Visszaállítva: {{name}}",
+    "state": "Te archiváltad",
+    "bar": "Ezt a beszélgetést archiváltad: neked csak olvasható. A többiek továbbra is írhatnak bele.",
+    "archivedWhen": "archiválva {{when}}",
+    "groupLink_one": "Archivált ({{count}})",
+    "groupLink_other": "Archivált ({{count}})",
+    "none": "Nincs archivált beszélgetésed",
+    "noneBody": "Egy csatornát vagy közvetlen üzenetet a menüjéből archiválhatsz: lekerül a listádról, de bármikor elolvashatod és visszaállíthatod.",
+    "filter": {
+      "all": "Mind",
+      "channels": "Csatornák",
+      "dms": "Közvetlen üzenetek"
+    }
   }
 }

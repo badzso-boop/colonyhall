@@ -147,7 +147,7 @@ export function ThreadPane({ rootId }: { rootId: string }) {
         placeholder={t("composer.threadPlaceholder")}
         memberIds={memberIds}
         tray={tray}
-        readOnly={Boolean(channel?.archived_at)}
+        readOnly={Boolean(channel?.archived_at || channel?.member_archived_at)}
         alsoToChannel={channel && channel.kind !== "dm" ? channel.name : undefined}
       />
     </DropZone>

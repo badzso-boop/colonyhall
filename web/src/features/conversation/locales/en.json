@@ -371,5 +371,25 @@
   },
   "split": {
     "open": "Open in split view"
+  },
+  "memberArchive": {
+    "title": "Archived conversations",
+    "intro": "You archived these channels and direct messages for yourself only: they are off your list and read-only for you. The other members still see them and can write in them. Open one to read its whole history; unarchive it to have it back on your list and write in it again.",
+    "action": "Archive for me",
+    "restore": "Unarchive",
+    "done": "Archived: {{name}}. You find it under Archived conversations.",
+    "restored": "Unarchived: {{name}}",
+    "state": "Archived by you",
+    "bar": "You archived this conversation: it is read-only for you. The others can still write in it.",
+    "archivedWhen": "archived {{when}}",
+    "groupLink_one": "Archived ({{count}})",
+    "groupLink_other": "Archived ({{count}})",
+    "none": "No archived conversations",
+    "noneBody": "Archive a channel or a direct message from its menu: it leaves your list, but you can read it and unarchive it any time.",
+    "filter": {
+      "all": "All",
+      "channels": "Channels",
+      "dms": "Direct messages"
+    }
   }
 }

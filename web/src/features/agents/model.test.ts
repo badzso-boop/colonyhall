@@ -3,7 +3,7 @@
 
 import type { Schemas } from "@/shared/api";
 import { bumpInbox } from "./events";
-import { contextPercent, displayState, firstLines, formatDuration, grantsOf, lastSevenDays, nearRotation, OFFLINE_AFTER_MS } from "./model";
+import { agentDmsOf, contextPercent, displayState, firstLines, formatDuration, grantsOf, lastSevenDays, nearRotation, OFFLINE_AFTER_MS } from "./model";
 
 const now = new Date("2026-11-01T10:00:00Z");
 
@@ -48,6 +48,13 @@ test("first lines and durations", () => {
   expect(firstLines("", 3)).toEqual({ lines: [], more: false });
   expect(formatDuration(64_000)).toBe("1:04");
   expect(formatDuration(3_725_000)).toBe("1:02:05");
+});
+
+test("an agent's DMs with other agents: only those it is in, open ones first", () => {
+  const dm = (id: string, members: string[], archived?: string): Schemas["AgentDm"] => ({ channel_id: id, member_ids: members, ...(archived ? { archived_at: archived } : {}) });
+  const dms = [dm("d1", ["a", "b"], "2026-11-01T10:00:00Z"), dm("d2", ["a", "c"]), dm("d3", ["b", "c"])];
+  expect(agentDmsOf(dms, "a").map((d) => d.channel_id)).toEqual(["d2", "d1"]);
+  expect(agentDmsOf(dms, "z")).toEqual([]);
 });
 
 test("an inbox item counts one more and keeps the oldest time", () => {

@@ -18,7 +18,7 @@ import { useRestoredThread } from "../useRestoredThread";
 import { useViewer } from "../viewer";
 import { conversationAgent, openAgent, openFiles, openTerminals } from "../workPanes";
 import { ActivityLine } from "./ActivityLine";
-import { ArchivedBar, ChannelHeader } from "./ChannelHeader";
+import { ArchivedBar, ChannelHeader, MemberArchivedBar } from "./ChannelHeader";
 import { ChannelSettingsDialog } from "./ChannelSettingsDialog";
 import { Composer } from "./Composer";
 import { DropZone } from "./DropZone";
@@ -88,6 +88,7 @@ function Conversation({ channel, actors, meId, headerExtra }: { channel: Channel
         title={title}
         actors={actors}
         admin={admin}
+        human={viewer.human}
         onSettings={setSettings}
         extra={
           <>
@@ -101,6 +102,8 @@ function Conversation({ channel, actors, meId, headerExtra }: { channel: Channel
       <ActivityLine channelId={channel.id} actors={actors} />
       {channel.archived_at ? (
         <ArchivedBar channel={channel} admin={admin} />
+      ) : channel.member_archived_at ? (
+        <MemberArchivedBar channel={channel} title={title} />
       ) : (
       <Composer
         channelId={channel.id}
