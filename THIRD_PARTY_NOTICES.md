@@ -1490,7 +1490,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT: @tanstack/query-core 5.107.1, @tanstack/react-query 5.107.1
+### MIT: @tanstack/query-core 5.108.4, @tanstack/react-query 5.108.4
 
 ```text
 MIT License
@@ -1654,7 +1654,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT: i18next 27.1.1
+### MIT: i18next 27.2.10
 
 ```text
 The MIT License (MIT)
@@ -1680,7 +1680,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT: lucide-react 1.72.0
+### MIT: lucide-react 1.82.0
 
 ```text
 ISC License
@@ -1780,7 +1780,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT: react-i18next 18.0.1
+### MIT: react-i18next 18.0.3
 
 ```text
 The MIT License (MIT)
@@ -1812,7 +1812,7 @@ SOFTWARE.
 (No licence file in the package; package.json declares MIT.)
 ```
 
-### MIT: react-router 8.5.1
+### MIT: react-router 8.5.3
 
 ```text
 MIT License
@@ -1840,7 +1840,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### MIT: tailwind-merge 3.7.0
+### MIT: tailwind-merge 3.7.1
 
 ```text
 MIT License
