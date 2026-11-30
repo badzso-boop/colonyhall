@@ -7,7 +7,7 @@ import { BrowserRouter } from "react-router";
 import { i18n } from "./i18n";
 import "@/shared/styles/index.css";
 import { registerServiceWorker, trackVisualViewport } from "@/shared/pwa";
-import { toast } from "@/shared/ui";
+import { toast, useToasts } from "@/shared/ui";
 import { App } from "./App";
 
 const root = document.getElementById("root");
@@ -16,9 +16,12 @@ if (!root) throw new Error("missing #root");
 trackVisualViewport();
 
 if (import.meta.env.PROD) {
-  registerServiceWorker((activate) =>
-    toast(i18n.t("update.available"), { action: { label: i18n.t("update.reload"), run: activate }, ms: 24 * 60 * 60 * 1000 }),
-  );
+  // One update toast at a time: a manual check re-offers a waiting version.
+  let shown: number | undefined;
+  registerServiceWorker((activate) => {
+    if (shown !== undefined) useToasts.getState().dismiss(shown);
+    shown = toast(i18n.t("update.available"), { action: { label: i18n.t("update.reload"), run: activate }, ms: 24 * 60 * 60 * 1000 });
+  });
 }
 
 createRoot(root).render(

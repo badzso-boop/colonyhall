@@ -4,10 +4,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { Check, FolderOpen, Keyboard, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Check, FolderOpen, Keyboard, LogOut, Monitor, Moon, RefreshCw, Sun, UserRound } from "lucide-react";
 import { languages, setLanguage } from "@/shared/i18n";
+import { checkForUpdate } from "@/shared/pwa";
 import { applyTheme, readTheme, type Theme } from "@/shared/theme";
-import { Avatar, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/shared/ui";
+import { Avatar, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
 import { ProfileDialog, SourceLink, useLogout, useSession } from "@/features/identity";
 import { openOverlay } from "../overlays";
 
@@ -26,6 +27,14 @@ export function UserMenu() {
     setTheme(th);
     applyTheme(th);
   };
+  // "available" needs no toast here: the update toast itself is shown.
+  const checkUpdate = () =>
+    void checkForUpdate().then((r) => {
+      if (r === "current") toast(t("updateCurrent"));
+      else if (r === "downloading") toast(t("updateDownloading"));
+      else if (r === "failed") toast(t("updateFailed"), { tone: "danger" });
+      else if (r === "unsupported") toast(t("updateUnsupported"));
+    });
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -68,6 +77,9 @@ export function UserMenu() {
           </MenuItem>
         ))}
         <MenuSeparator />
+        <MenuItem onSelect={checkUpdate} icon={<RefreshCw aria-hidden className="size-4" />}>
+          {t("checkUpdate")}
+        </MenuItem>
         <MenuItem onSelect={() => openOverlay("help")} icon={<Keyboard aria-hidden className="size-4" />}>
           {t("shortcutsMenu")}
         </MenuItem>

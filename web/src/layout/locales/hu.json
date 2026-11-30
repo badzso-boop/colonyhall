@@ -114,5 +114,10 @@
     "linkCopied": "A link a vágólapon",
     "copyFailed": "Nem sikerült a vágólapra másolni",
     "addColumn": "Oszlop hozzáadása"
-  }
+  },
+  "checkUpdate": "Frissítés keresése",
+  "updateCurrent": "A legfrissebb verziót használod.",
+  "updateDownloading": "Új verzió töltődik le, hamarosan frissíthetsz.",
+  "updateFailed": "Nem sikerült frissítést keresni. Próbáld újra később.",
+  "updateUnsupported": "Ebben a böngészőben nincs alkalmazás-frissítés; töltsd újra az oldalt."
 }
