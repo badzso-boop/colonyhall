@@ -395,7 +395,7 @@ func (s *Service) withMutes(ctx context.Context, actorID ids.ID, views []Channel
 }
 
 // GetChannel returns a channel the caller can read, with the caller's unread
-// counts and mute; anything else is db.ErrNotFound.
+// counts, mute and own archive; anything else is db.ErrNotFound.
 func (s *Service) GetChannel(ctx context.Context, by identity.Actor, channelID ids.ID) (ChannelView, error) {
 	ok, err := s.CanRead(ctx, by, channelID)
 	if err != nil {
@@ -421,6 +421,9 @@ func (s *Service) GetChannel(ctx context.Context, by identity.Actor, channelID i
 	}
 	views := []ChannelView{v}
 	if err := s.withMutes(ctx, by.ID, views); err != nil {
+		return ChannelView{}, err
+	}
+	if err := s.withArchives(ctx, by.ID, views); err != nil {
 		return ChannelView{}, err
 	}
 	return views[0], nil

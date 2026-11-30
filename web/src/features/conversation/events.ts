@@ -93,6 +93,9 @@ export function registerConversationEvents(qc: QueryClient): () => void {
       channels();
       threads();
     }),
+    // The viewer's own archive, from another tab or device (others never hear of it).
+    onEvent("conversation.archived", channels),
+    onEvent("conversation.unarchived", channels),
     onResync(() => void qc.invalidateQueries({ queryKey: ["conversation"] })),
   ];
   return () => offs.forEach((off) => off());

@@ -41,6 +41,8 @@ type busNotifier interface {
 type ConversationReader interface {
 	CanRead(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
 	CanWrite(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
+	// ArchivedFor: the actor archived the conversation for themselves (read-only for them).
+	ArchivedFor(ctx context.Context, channelID, actorID ids.ID) (bool, error)
 	MessageByID(ctx context.Context, id ids.ID) (conversation.Message, error)
 	MemberIDs(ctx context.Context, channelID ids.ID) ([]ids.ID, error)
 	ChannelByID(ctx context.Context, id ids.ID) (conversation.Channel, error)
@@ -119,6 +121,11 @@ func (s *Service) Upload(ctx context.Context, by identity.Actor, channelID ids.I
 		return File{}, conversation.ErrChannelArchived
 	} else if by.Kind == identity.KindAgent && c.AgentLocked() {
 		return File{}, conversation.ErrChannelLocked
+	}
+	if archived, err := s.Conversation.ArchivedFor(ctx, channelID, by.ID); err != nil {
+		return File{}, err
+	} else if archived {
+		return File{}, conversation.ErrArchivedForYou
 	}
 	return s.upload(ctx, by, channelID, filename, r)
 }

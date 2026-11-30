@@ -121,6 +121,30 @@ func TestArchiveStopsEveryRunInTheChannel(t *testing.T) {
 	other.waitStopped(t)
 }
 
+// An admin archiving an agent DM names its agents: only their runs there stop.
+func TestAgentDMArchiveStopsTheNamedAgentsRuns(t *testing.T) {
+	a := newChannelLeftEnv(t, "agent-1", "c1")
+	b := newChannelLeftEnv(t, "agent-2", "c1")
+	notNamed := newChannelLeftEnv(t, "agent-3", "c1")
+	elsewhere := newChannelLeftEnv(t, "agent-1", "c2")
+
+	ev := json.RawMessage(`{"channel_id":"c1","actor_ids":["agent-1","agent-2"]}`)
+	for _, env := range []*channelLeftEnv{a, b, notNamed, elsewhere} {
+		env.agent.onChannelEvent("conversation.archived", ev)
+	}
+	a.waitStopped(t)
+	b.waitStopped(t)
+	notNamed.stillRunning(t)
+	elsewhere.stillRunning(t)
+	// Unarchiving starts nothing and stops nothing.
+	notNamed.agent.onChannelEvent("conversation.unarchived", json.RawMessage(`{"channel_id":"c1","actor_ids":["agent-3"]}`))
+	notNamed.stillRunning(t)
+	notNamed.agent.OnChannelLeft("c1", "archived")
+	notNamed.waitStopped(t)
+	elsewhere.agent.OnChannelLeft("c2", "archived")
+	elsewhere.waitStopped(t)
+}
+
 func TestDecideSkipsItemsOfALeftChannel(t *testing.T) {
 	var mu sync.Mutex
 	var sent []string

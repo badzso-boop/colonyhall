@@ -17,6 +17,7 @@ export const agentKeys = {
   error: (id: string) => ["agents", "error", id] as const,
   actors: (archived: boolean) => ["agents", "actors", archived] as const,
   rules: ["agents", "shared-rules"] as const,
+  agentDms: ["agents", "agent-dms"] as const,
 };
 
 /** The overview; live events patch it, otherwise it is refetched at most every 15 s. */
@@ -142,6 +143,28 @@ export function useSetAgentState(agentId: string) {
       qc.setQueryData<Schemas["AgentOverview"]>(agentKeys.overview(agentId), (o) => (o ? { ...o, state } : o));
       void qc.invalidateQueries({ queryKey: agentKeys.overview(agentId) });
     },
+  });
+}
+
+/** Admins: the DMs between agents, with their archive state. */
+export function useAgentDms(enabled: boolean) {
+  return useQuery({
+    queryKey: agentKeys.agentDms,
+    enabled,
+    retry: false,
+    queryFn: async () => unwrap(await api.GET("/agent-dms")).dms,
+  });
+}
+
+/** Admins: archives an agent-to-agent DM for both agents at once, or reopens it. */
+export function useSetAgentDmArchived() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ channelId, archive }: { channelId: string; archive: boolean }) => {
+      const params = { params: { path: { channelId } } };
+      return unwrap(archive ? await api.POST("/agent-dms/{channelId}/archive", params) : await api.POST("/agent-dms/{channelId}/unarchive", params));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: agentKeys.agentDms }),
   });
 }
 

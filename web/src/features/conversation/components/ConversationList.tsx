@@ -3,8 +3,8 @@
 
 import { createContext, useContext, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink } from "react-router";
-import { ArrowDown, ArrowUp, BellOff, CheckCheck, ChevronDown, ChevronRight, Eye, Hash, Lock, LockKeyhole, MoreHorizontal, Pencil, PencilLine, Plus, Trash2 } from "lucide-react";
+import { Link, NavLink } from "react-router";
+import { Archive, ArrowDown, ArrowUp, BellOff, CheckCheck, ChevronDown, ChevronRight, Eye, Hash, Lock, LockKeyhole, MoreHorizontal, Pencil, PencilLine, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/shared/lib";
 import { useLocalStorage, useNow } from "@/shared/hooks";
 import { Avatar, Badge, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tooltip, toast } from "@/shared/ui";
@@ -16,7 +16,7 @@ import { NewConversationDialog } from "./NewConversationDialog";
 import { ProfileAnchor } from "./ProfilePopover";
 import { RowMenu } from "./RowMenu";
 import { DeleteSectionDialog, SectionNameDialog } from "./SectionDialogs";
-import { buildSidebar, dmPeers, unreadTotals, type Actor, type Section, type SidebarGroup, type SidebarRow } from "../model";
+import { activeConversations, archivedByGroup, archivedFilterOf, buildSidebar, dmPeers, unreadTotals, type Actor, type Section, type SidebarGroup, type SidebarRow } from "../model";
 import { dropIndex, itemOrder, sectionOf, sectionOrder } from "../sections";
 
 /* ---------- Drag and drop (round 34, part 2) ---------- */
@@ -247,7 +247,7 @@ function SectionMenu({ section, sections }: { section: Section; sections: Sectio
   );
 }
 
-function Group({ group, actors, meId, sections, human }: GroupProps) {
+function Group({ group, actors, meId, sections, human, archived = 0 }: GroupProps & { archived?: number }) {
   const { t } = useTranslation("conversation");
   const dnd = useDnd();
   const move = useMoveConversation();
@@ -274,7 +274,7 @@ function Group({ group, actors, meId, sections, human }: GroupProps) {
         },
       )
     : {};
-  if (!group.custom && group.rows.length === 0 && group.id === "agentAgent") return null;
+  if (!group.custom && group.rows.length === 0 && archived === 0 && group.id === "agentAgent") return null;
   const totals = unreadTotals(group.rows);
   const addLabel = group.id === "channels" ? t("actions.newChannel") : group.id === "dms" ? t("actions.newDm") : group.id === "agentDms" ? t("actions.newAgentDm") : null;
   return (
@@ -316,6 +316,15 @@ function Group({ group, actors, meId, sections, human }: GroupProps) {
             <Row key={r.channel.id} row={r} actors={actors} meId={meId} sections={sections} sectionId={group.custom ? group.id : null} human={human} />
           ))}
           {group.custom && group.rows.length === 0 ? <p className="px-2 py-1 text-meta text-fg-subtle">{t("sections.empty")}</p> : null}
+          {archived > 0 ? (
+            <Link
+              to={`/archived?kind=${archivedFilterOf(group.id)}`}
+              className="flex h-7 items-center gap-2 rounded-md px-2 text-meta text-fg-subtle hover:bg-surface-sunken hover:text-fg"
+            >
+              <Archive aria-hidden className="size-3.5" />
+              <span className="flex-1">{t("memberArchive.groupLink", { count: archived })}</span>
+            </Link>
+          ) : null}
         </div>
       )}
     </section>
@@ -378,19 +387,20 @@ export function ConversationList() {
   const fixed = groups.filter((g) => !g.custom);
   const ai = fixed.filter((g) => g.id === "agentDms" || g.id === "agentAgent");
   const props = { actors: actors.data, meId, sections: list, human };
+  const archived = archivedByGroup(channels.data ?? [], actors.data, meId);
   return (
     <nav aria-label={t("groups.channels")}>
-      {human ? <ListMenu anyUnread={(channels.data ?? []).some((c) => c.unread > 0 || c.mentions > 0)} /> : null}
+      {human ? <ListMenu anyUnread={activeConversations(channels.data ?? []).some((c) => c.unread > 0 || c.mentions > 0)} /> : null}
       <DndProvider>
         {groups.filter((g) => g.custom).map((g) => (
           <Group key={g.id} group={g} {...props} />
         ))}
         {fixed.filter((g) => g.id === "channels" || g.id === "dms").map((g) => (
-          <Group key={g.id} group={g} {...props} />
+          <Group key={g.id} group={g} {...props} archived={archived[g.id]} />
         ))}
         <p className="mt-4 px-1 text-meta font-semibold tracking-wide text-fg-subtle uppercase">{t("groups.ai")}</p>
         {ai.map((g) => (
-          <Group key={g.id} group={g} {...props} />
+          <Group key={g.id} group={g} {...props} archived={archived[g.id]} />
         ))}
       </DndProvider>
       {human ? (
@@ -412,7 +422,7 @@ export function ConversationList() {
 export function useMentionTotal(): number {
   const channels = useChannels();
   const now = new Date();
-  return (channels.data ?? []).reduce((n, c) => n + rowBadge(c, now).count, 0);
+  return activeConversations(channels.data ?? []).reduce((n, c) => n + rowBadge(c, now).count, 0);
 }
 
 /** The conversations in sidebar order (keyboard navigation, the command palette). */

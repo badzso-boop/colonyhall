@@ -18,11 +18,17 @@ const (
 	EventChannelLocked    = "channel.locked"
 	EventChannelUnlocked  = "channel.unlocked"
 	// EventMuteChanged reaches only the viewer who muted (their other tabs).
-	EventMuteChanged      = "channel.mute_changed"
-	EventMessageCreated   = "message.created"
-	EventMessageRetracted = "message.retracted"
-	EventReactionAdded    = "reaction.added"
-	EventReactionRemove   = "reaction.removed"
+	EventMuteChanged = "channel.mute_changed"
+	// EventConversationArchived and EventConversationUnarchived: one or more
+	// actors archived a conversation for themselves (or an admin did it for
+	// the agents of an agent-to-agent DM). They reach only the actor who did
+	// it and the actors it was done for, never the other members.
+	EventConversationArchived   = "conversation.archived"
+	EventConversationUnarchived = "conversation.unarchived"
+	EventMessageCreated         = "message.created"
+	EventMessageRetracted       = "message.retracted"
+	EventReactionAdded          = "reaction.added"
+	EventReactionRemove         = "reaction.removed"
 	// EventMessageAction: a person clicked a button or chose an option of
 	// an interactive message (round 56c).
 	EventMessageAction = "message.action"
@@ -92,6 +98,13 @@ type MuteChanged struct {
 	Muted      bool        `json:"muted"`
 	MutedUntil *time.Time  `json:"muted_until,omitempty"`
 	Level      NotifyLevel `json:"level,omitempty"`
+}
+
+// ConversationArchived is the payload of EventConversationArchived and
+// EventConversationUnarchived. ActorIDs are the actors whose state changed.
+type ConversationArchived struct {
+	ChannelID string   `json:"channel_id"`
+	ActorIDs  []string `json:"actor_ids"`
 }
 
 // MemberRemoved is the payload of EventMemberRemoved.

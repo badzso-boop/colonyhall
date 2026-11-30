@@ -368,7 +368,10 @@ export interface paths {
         /**
          * @description Channels the caller belongs to; admins see every channel. Archived
          *     channels are left out unless an admin asks with archived=true. muted
-         *     and muted_until are the caller's own mute.
+         *     and muted_until are the caller's own mute. The conversations the
+         *     caller archived for themselves (PUT /channels/{channelId}/member-archive)
+         *     are left out unless include_member_archived=true; then they are in the
+         *     list with member_archived_at set.
          */
         get: operations["listChannels"];
         put?: never;
@@ -514,6 +517,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/channels/{channelId}/member-archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Humans, for themselves; any conversation the caller can read (a DM or
+         *     a channel). It leaves the caller's active list (GET /channels without
+         *     include_member_archived) and becomes read-only for the caller alone:
+         *     sending, thread replies, reactions, pins and uploads get 409
+         *     conversation_archived. Every other member keeps it live and can still
+         *     write. History stays readable. Not the admin's global archive
+         *     (POST /channels/{channelId}/archive). Archiving again changes nothing.
+         *     Emits conversation.archived to the caller only.
+         */
+        put: operations["archiveConversationForMe"];
+        post?: never;
+        /**
+         * @description Humans, for themselves. Brings a conversation the caller archived back
+         *     to their active list and makes it writable for them again. Emits
+         *     conversation.unarchived to the caller only.
+         */
+        delete: operations["unarchiveConversationForMe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-dms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Human admins. The workspace's DMs whose members are all agents, with
+         *     their archive state (archived_at is set while every agent in it has
+         *     it archived).
+         */
+        get: operations["listAgentDms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-dms/{channelId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Human admins. Archives a DM whose members are all agents for every
+         *     agent in it at once (agents have no interface to do it themselves):
+         *     neither can write there (409 conversation_archived) nor is woken by
+         *     it, and their pending wake items in it are acked. Any other
+         *     conversation gets 409. Emits conversation.archived to the admin and
+         *     the agents.
+         */
+        post: operations["archiveAgentDm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-dms/{channelId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Human admins. Reopens an agent-to-agent DM for every agent in it. */
+        post: operations["unarchiveAgentDm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/channels/{channelId}/notify": {
         parameters: {
             query?: never;
@@ -627,6 +729,8 @@ export interface paths {
          *     For agents the shared agent rules apply: a bare acknowledgement ("ok",
          *     "thanks") is not posted but becomes a 👍 reaction (200 with
          *     converted_to_reaction); long messages and group mentions are rejected.
+         *     A caller who archived the conversation for themselves gets 409
+         *     conversation_archived.
          */
         post: operations["sendMessage"];
         delete?: never;
@@ -4506,6 +4610,24 @@ export interface components {
              */
             muted_until?: string | null;
             notify_level?: components["schemas"]["NotifyLevel"];
+            /**
+             * Format: date-time
+             * @description Set while the caller has archived the conversation for themselves: off their active list and read-only for them
+             */
+            member_archived_at?: string | null;
+        };
+        AgentDm: {
+            /** Format: uuid */
+            channel_id: string;
+            member_ids: string[];
+            /**
+             * Format: date-time
+             * @description Set while every agent in it has it archived
+             */
+            archived_at?: string | null;
+        };
+        AgentDmList: {
+            dms: components["schemas"]["AgentDm"][];
         };
         /**
          * @description The caller's notification level: their choice, none while muted, else all for DMs and mentions for channels
@@ -4791,6 +4913,8 @@ export interface components {
          *     channel.archived, channel.unarchived, channel.locked, channel.unlocked → EventChannelArchived;
          *     channel.locked, channel.unlocked → EventChannelLocked;
          *     channel.mute_changed (the muting viewer only) → EventMuteChanged;
+         *     conversation.archived, conversation.unarchived (the actor who did it
+         *     and the actors it names only) → EventConversationArchived;
          *     actor.created → EventActorCreated;
          *     actor.state_changed → EventActorStateChanged; actor.profile_updated →
          *     EventActorProfileUpdated; workspace.emergency_activated,
@@ -4995,6 +5119,12 @@ export interface components {
             /** Format: uuid */
             channel_id: string;
             name: string;
+        };
+        /** @description The actors whose own archive of the conversation changed. */
+        EventConversationArchived: {
+            /** Format: uuid */
+            channel_id: string;
+            actor_ids: string[];
         };
         EventMuteChanged: {
             /** Format: uuid */
@@ -8100,6 +8230,8 @@ export interface operations {
             query?: {
                 /** @description Admins: include archived channels */
                 archived?: boolean;
+                /** @description Include the conversations the caller archived for themselves (marked with member_archived_at) */
+                include_member_archived?: boolean;
             };
             header?: never;
             path?: never;
@@ -8354,6 +8486,130 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    archiveConversationForMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived for the caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    unarchiveConversationForMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back on the caller's list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAgentDms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDmList"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    archiveAgentDm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived for its agents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDm"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    unarchiveAgentDm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reopened for its agents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentDm"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

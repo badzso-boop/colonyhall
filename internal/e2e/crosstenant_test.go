@@ -25,6 +25,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"colonyhall/internal/apispec"
 	"colonyhall/internal/fakeagent"
 	"colonyhall/internal/modules/approval"
 	"colonyhall/internal/modules/compaction"
@@ -141,6 +142,13 @@ func (s *ctSuite) seed() {
 	s.obj["reply"] = r.ID
 	must(a.do("PUT", "/api/v1/messages/"+m.ID+"/reactions/%F0%9F%91%8D", owner, nil, nil), http.StatusNoContent, "reaction")
 	s.obj["file"] = s.upload(a, owner, s.obj["channel"], acmeData+" file")
+	// A DM between two agents, archived for both by the owner: beta must
+	// neither list it nor reopen it.
+	must(a.do("POST", "/api/v1/agents", owner, map[string]any{"handle": acmeRef + "-bot2", "display_name": acmeData + " bot2", "api_key": true}, &created), http.StatusCreated, "second agent")
+	agent2 := created.Actor.ID
+	must(a.do("POST", "/api/v1/dms", s.acmeAgent, map[string]any{"actor_ids": []string{agent2}}, &created), http.StatusOK, "agent DM")
+	s.obj["agentDM"] = created.ID
+	must(a.do("POST", "/api/v1/agent-dms/"+created.ID+"/archive", owner, nil, nil), http.StatusOK, "agent DM archive")
 	// Wiki, task, schedule, sidebar section, token, git mapping.
 	must(a.do("POST", "/api/v1/wiki", owner, map[string]any{"title": acmeData + " page", "body": acmeData + " wiki body"}, &created), http.StatusCreated, "wiki")
 	s.obj["wiki"] = created.Slug
@@ -355,6 +363,9 @@ func send(t *testing.T, req *http.Request) (int, string) {
 func (s *ctSuite) pathParam(path, name string) (string, bool) {
 	switch name {
 	case "channelId":
+		if strings.HasPrefix(path, "/agent-dms/") {
+			return s.obj["agentDM"], true
+		}
 		return s.obj["channel"], true
 	case "messageId":
 		return s.obj["message"], true
@@ -923,6 +934,11 @@ func (s *ctSuite) intact() {
 	check("/api/v1/questions", acmeData+" question")
 	check("/api/v1/git/mappings", acmeRef+"/repo")
 	check("/api/v1/me/emoji", acmeEmoji)
+	var dms apispec.AgentDmList
+	if st := a.do("GET", "/api/v1/agent-dms", owner, nil, &dms); st != http.StatusOK || len(dms.Dms) != 1 ||
+		dms.Dms[0].ChannelId.String() != s.obj["agentDM"] || dms.Dms[0].ArchivedAt == nil {
+		t.Errorf("acme's archived agent DM after the suite: %d %+v", st, dms)
+	}
 	if st, body := s.beta.raw("GET", "/api/v1/me/emoji", betaOwnerToken, nil); st != http.StatusOK || strings.Contains(body, acmeEmoji) {
 		t.Errorf("beta's emoji usage: %d %.200s", st, body)
 	}

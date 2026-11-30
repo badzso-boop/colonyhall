@@ -534,6 +534,9 @@ func (s *Service) SendMessage(ctx context.Context, by identity.Actor, in SendInp
 	if c.Archived() {
 		return SendResult{}, ErrChannelArchived
 	}
+	if err := s.checkNotArchivedForMe(ctx, c.ID, by.ID); err != nil {
+		return SendResult{}, err
+	}
 	if by.Kind == identity.KindAgent && c.AgentLocked() {
 		return SendResult{}, ErrChannelLocked
 	}
@@ -858,8 +861,9 @@ func MessageCreatedPayload(m Message) MessageCreated {
 }
 
 // ListChannels lists the channels the actor may see, with unread counts and
-// the actor's own mutes. Archived channels are left out unless an admin asks
-// for them.
+// the actor's own mutes and archives. Archived channels are left out unless
+// an admin asks for them. The conversations the actor archived for
+// themselves are in the list, marked (MemberArchivedAt); ActiveOnly drops them.
 func (s *Service) ListChannels(ctx context.Context, by identity.Actor, archived bool) ([]ChannelView, error) {
 	all, err := s.Store.ChannelsForActor(ctx, by.WorkspaceID, by.ID, by.IsAdmin())
 	if err != nil {
@@ -873,6 +877,9 @@ func (s *Service) ListChannels(ctx context.Context, by identity.Actor, archived 
 		}
 	}
 	if err := s.withMutes(ctx, by.ID, views); err != nil {
+		return nil, err
+	}
+	if err := s.withArchives(ctx, by.ID, views); err != nil {
 		return nil, err
 	}
 	for i := range views {

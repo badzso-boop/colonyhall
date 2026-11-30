@@ -781,10 +781,30 @@ var personalEvents = map[string]bool{
 	identity.EventBreakGlassRead: true,
 }
 
+// namesActor reports whether a conversation archive event names the actor.
+func namesActor(payload []byte, actorID ids.ID) bool {
+	var p conversation.ConversationArchived
+	if json.Unmarshal(payload, &p) != nil {
+		return false
+	}
+	for _, id := range p.ActorIDs {
+		if id == actorID.String() {
+			return true
+		}
+	}
+	return false
+}
+
 // visible decides whether the actor may see an event.
 func (c *connection) visible(ctx context.Context, e eventlog.Event) (bool, error) {
 	if e.WorkspaceID != c.actor.WorkspaceID {
 		return false, nil
+	}
+	if e.Type == conversation.EventConversationArchived || e.Type == conversation.EventConversationUnarchived {
+		// A personal archive: the actor who did it and those it names (the
+		// agents of an agent DM, whose guards stop their work there), never
+		// the other members, admins included.
+		return e.ActorID == c.actor.ID || namesActor(e.Payload, c.actor.ID), nil
 	}
 	if personalEvents[e.Type] {
 		// The viewer's own state (a mute, a draft): theirs alone, even

@@ -49,6 +49,60 @@ export function conversationTitle(ch: Channel, actors: Map<string, Actor>, meId:
   return peers.map((a) => (a.kind === "agent" || agentAgent ? `@${a.handle}` : a.display_name || a.handle)).join(agentAgent ? " ↔ " : ", ");
 }
 
+/**
+ * Whether the viewer archived the conversation for themselves: it is off
+ * their active list and read-only for them alone (the other members keep it
+ * live). Not the admin's global archive (`archived_at`).
+ */
+export function isMemberArchived(ch: Channel): boolean {
+  return Boolean(ch.member_archived_at);
+}
+
+/** The viewer's active conversations: everything they did not archive for themselves. */
+export function activeConversations(channels: Channel[]): Channel[] {
+  return channels.filter((c) => !isMemberArchived(c));
+}
+
+export type ArchivedFilter = "all" | "channels" | "dms";
+
+/**
+ * The Archived view: the conversations the viewer archived, filtered by
+ * kind (channels, or DMs of every sort), the latest archived first.
+ */
+export function memberArchivedList(channels: Channel[], filter: ArchivedFilter): Channel[] {
+  return channels
+    .filter((c) => isMemberArchived(c) && (filter === "all" || (filter === "dms") === (c.kind === "dm")))
+    .sort((a, b) => (b.member_archived_at ?? "").localeCompare(a.member_archived_at ?? ""));
+}
+
+/** The fixed sidebar group of each kind of conversation. */
+const groupOfKind: Record<ConversationKind, string> = {
+  channel: "channels",
+  "human-dm": "dms",
+  self: "dms",
+  "agent-dm": "agentDms",
+  "agent-agent": "agentAgent",
+};
+
+/**
+ * How many conversations the viewer archived for themselves, per fixed
+ * sidebar group: each group links to its part of the Archived view.
+ */
+export function archivedByGroup(channels: Channel[], actors: Map<string, Actor>, meId: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of channels) {
+    if (!isMemberArchived(c)) continue;
+    const g = groupOfKind[classifyConversation(c, actors, meId)];
+    out[g] = (out[g] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** The Archived view's filter for a sidebar group's link. */
+export function archivedFilterOf(groupId: string): ArchivedFilter {
+  return groupId === "channels" ? "channels" : "dms";
+}
+
 export type { SidebarRow as ConversationRow };
 export type SidebarRow = { channel: Channel; kind: ConversationKind; title: string; observed: boolean };
 export type SidebarGroup = { id: string; title: string | null; custom: boolean; collapsed: boolean; rows: SidebarRow[] };
@@ -59,7 +113,9 @@ export type SidebarGroup = { id: string; title: string | null; custom: boolean; 
  * egymás közt). A conversation placed in a section is not repeated below.
  * Group titles of the fixed groups are i18n keys, filled in by the UI.
  */
-export function buildSidebar(channels: Channel[], sections: Section[], actors: Map<string, Actor>, meId: string): SidebarGroup[] {
+export function buildSidebar(all: Channel[], sections: Section[], actors: Map<string, Actor>, meId: string): SidebarGroup[] {
+  // What the viewer archived for themselves is in the Archived view, not here.
+  const channels = activeConversations(all);
   const byId = new Map(channels.map((c) => [c.id, c]));
   const row = (c: Channel): SidebarRow => ({
     channel: c,

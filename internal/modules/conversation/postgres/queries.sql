@@ -219,3 +219,29 @@ SELECT count(*) FROM message_pin WHERE channel_id = $1 AND pinned_by = $2 AND pi
 
 -- name: PinnedAmong :many
 SELECT message_id FROM message_pin WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) AND unpinned_at IS NULL;
+
+-- Per-member archive (append-only transitions; the latest row per actor is
+-- the state).
+
+-- name: InsertConversationArchive :exec
+INSERT INTO conversation_archive (id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: ConversationArchive :one
+SELECT id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at
+FROM conversation_archive WHERE channel_id = $1 AND actor_id = $2
+ORDER BY seq DESC LIMIT 1;
+
+-- name: ArchivedConversations :many
+SELECT id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at FROM (
+    SELECT DISTINCT ON (channel_id) id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at
+    FROM conversation_archive WHERE actor_id = $1
+    ORDER BY channel_id, seq DESC
+) latest WHERE archived ORDER BY channel_id;
+
+-- name: ArchivedMembers :many
+SELECT id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at FROM (
+    SELECT DISTINCT ON (actor_id) id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at
+    FROM conversation_archive WHERE channel_id = $1
+    ORDER BY actor_id, seq DESC
+) latest WHERE archived ORDER BY actor_id;

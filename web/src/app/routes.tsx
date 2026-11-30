@@ -15,6 +15,7 @@ import { AgentsPage } from "@/features/agents";
 import {
   ConversationPage,
   DraftsPage,
+  ArchivedPage,
   ThreadsPage,
 } from "@/features/conversation";
 import { DecisionsPage } from "@/features/decisions";
@@ -56,6 +57,7 @@ export function AppRoutes() {
         <Route path="split" element={<SplitPage />} />
         <Route path="threads" element={<ThreadsPage />} />
         <Route path="drafts" element={<DraftsPage />} />
+        <Route path="archived" element={<ArchivedPage />} />
         <Route path="saved" element={<SavedPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="agents" element={<AgentsPage />} />

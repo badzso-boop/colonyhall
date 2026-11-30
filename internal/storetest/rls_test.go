@@ -112,6 +112,23 @@ func TestPostgresRowLevelSecurity(t *testing.T) {
 		t.Fatal("an actor of workspace B joined a channel of workspace A")
 	}
 
+	// The per-member archive: B's scope can neither write A's row nor read it.
+	arch := conversation.ConversationArchive{ID: gen.New(), WorkspaceID: a.ID, ChannelID: chA.ID, ActorID: alice.ID,
+		Archived: true, ChangedBy: alice.ID, ChangedAt: t0}
+	if err := conv.InsertConversationArchive(inB, arch); err == nil {
+		t.Fatal("workspace B's scope wrote workspace A's conversation archive")
+	}
+	must(t, conv.InsertConversationArchive(inA, arch))
+	if _, err := conv.ConversationArchive(inB, chA.ID, alice.ID); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("workspace B read workspace A's conversation archive: %v", err)
+	}
+	if got, err := conv.ArchivedConversations(inB, alice.ID); err != nil || len(got) != 0 {
+		t.Fatalf("workspace B listed workspace A's archives: %+v %v", got, err)
+	}
+	if got, err := conv.ArchivedMembers(inA, chA.ID); err != nil || len(got) != 1 {
+		t.Fatalf("workspace A reads its own archive: %+v %v", got, err)
+	}
+
 	// Reads: each scope sees its own rows only; no scope sees nothing.
 	if _, err := ids.ActorByID(inB, alice.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("workspace B read workspace A's actor: %v", err)

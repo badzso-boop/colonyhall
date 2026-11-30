@@ -97,6 +97,9 @@ func (s *Service) reactInTx(ctx context.Context, by identity.Actor, messageID id
 	if c.Archived() {
 		return 0, ErrChannelArchived
 	}
+	if err := s.checkNotArchivedForMe(ctx, c.ID, by.ID); err != nil {
+		return 0, err
+	}
 	if by.Kind == identity.KindAgent && c.AgentLocked() {
 		return 0, ErrChannelLocked
 	}

@@ -122,7 +122,14 @@
       "toHumans": "humans",
       "deadline": "deadline {{when}}",
       "channels": "Common channels",
-      "none": "none"
+      "none": "none",
+      "agentDms": "Direct messages with other agents",
+      "agentDmAlone": "only this agent is left in it",
+      "agentDmIsArchived": "archived",
+      "agentDmArchive": "Archive for both",
+      "agentDmRestore": "Unarchive",
+      "agentDmArchived": "The DM is archived for both agents: neither can write in it or is woken by it.",
+      "agentDmRestored": "The DM is open again for both agents."
     },
     "notes": {
       "title": "Notes",

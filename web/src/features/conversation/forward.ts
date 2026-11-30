@@ -9,7 +9,8 @@ import type { Channel } from "./model";
  * new message). The server checks write access again.
  */
 export function forwardTargets(channels: Channel[]): Channel[] {
-  return channels.filter((c) => c.is_member && !c.archived_at);
+  // Neither a globally archived conversation nor one the viewer archived for themselves takes messages.
+  return channels.filter((c) => c.is_member && !c.archived_at && !c.member_archived_at);
 }
 
 /** Forwarding out of a private channel (or a DM) into another conversation needs a confirmation. */

@@ -122,7 +122,14 @@
       "toHumans": "embereknek",
       "deadline": "határidő {{when}}",
       "channels": "Közös csatornák",
-      "none": "nincs"
+      "none": "nincs",
+      "agentDms": "Közvetlen üzenetek más agentekkel",
+      "agentDmAlone": "csak ez az agent maradt benne",
+      "agentDmIsArchived": "archivált",
+      "agentDmArchive": "Archiválás mindkettőnek",
+      "agentDmRestore": "Visszaállítás",
+      "agentDmArchived": "A DM archiválva mindkét agentnek: egyik sem írhat bele, és nem ébred fel tőle.",
+      "agentDmRestored": "A DM újra nyitva mindkét agentnek."
     },
     "notes": {
       "title": "Jegyzetek",

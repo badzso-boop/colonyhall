@@ -32,6 +32,8 @@ func init() {
 	httpx.RegisterStatus(http.StatusConflict, conversation.ErrLastAdmin, conversation.ErrDMUnchangeable)
 	httpx.RegisterProblemType(http.StatusConflict, "channel_locked", conversation.ErrChannelLocked)
 	httpx.RegisterProblemType(http.StatusConflict, "channel_archived", conversation.ErrChannelArchived)
+	httpx.RegisterProblemType(http.StatusConflict, "conversation_archived", conversation.ErrArchivedForYou)
+	httpx.RegisterStatus(http.StatusConflict, conversation.ErrNotAgentDM)
 	httpx.RegisterValidation(conversation.ErrBadBlocks, conversation.ErrUnknownAction)
 	httpx.RegisterValidation(conversation.ErrNothingToUpdate, conversation.ErrBadMuteUntil, conversation.ErrBadChannelKind)
 	httpx.RegisterStatus(http.StatusNotFound, conversation.ErrMemberNotFound)
@@ -152,6 +154,7 @@ func channelToAPI(c conversation.ChannelView) apispec.Channel {
 	}
 	out.ArchivedAt = c.ArchivedAt
 	out.AgentLockedAt = c.AgentLockedAt
+	out.MemberArchivedAt = c.MemberArchivedAt
 	if c.Muted {
 		out.Muted = httpx.Ptr(true)
 		out.MutedUntil = c.MutedUntil
@@ -160,6 +163,14 @@ func channelToAPI(c conversation.ChannelView) apispec.Channel {
 		out.NotifyLevel = httpx.Ptr(apispec.NotifyLevel(c.NotifyLevel))
 	}
 	return out
+}
+
+func agentDMToAPI(dm conversation.AgentDM) apispec.AgentDm {
+	members := dm.MemberIDs
+	if members == nil {
+		members = []ids.ID{}
+	}
+	return apispec.AgentDm{ChannelId: dm.Channel.ID, MemberIds: members, ArchivedAt: dm.ArchivedAt}
 }
 
 // ChannelToAPI converts a domain Channel to an OpenAPI Channel.
@@ -197,10 +208,14 @@ func Register(mux *http.ServeMux, svc *conversation.Service, auth identity.Reque
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(auth, h) }
 
 	mux.Handle("GET /api/v1/channels", wrap(func(w http.ResponseWriter, r *http.Request) {
-		list, err := svc.ListChannels(r.Context(), httpx.Actor(r), r.URL.Query().Get("archived") == "true")
+		q := r.URL.Query()
+		list, err := svc.ListChannels(r.Context(), httpx.Actor(r), q.Get("archived") == "true")
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
+		}
+		if q.Get("include_member_archived") != "true" {
+			list = conversation.ActiveOnly(list)
 		}
 		out := apispec.ChannelList{Channels: make([]apispec.Channel, 0, len(list))}
 		for _, c := range list {
@@ -331,6 +346,60 @@ func Register(mux *http.ServeMux, svc *conversation.Service, auth identity.Reque
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
+
+	memberArchive := func(on bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			channelID, ok := httpx.PathID(w, r, "id")
+			if !ok {
+				return
+			}
+			do := svc.UnarchiveForMe
+			if on {
+				do = svc.ArchiveForMe
+			}
+			v, err := do(r.Context(), httpx.Actor(r), channelID)
+			if err != nil {
+				httpx.Error(w, r, err)
+				return
+			}
+			httpx.JSON(w, http.StatusOK, channelToAPI(v))
+		}
+	}
+	mux.Handle("PUT /api/v1/channels/{id}/member-archive", wrap(memberArchive(true)))
+	mux.Handle("DELETE /api/v1/channels/{id}/member-archive", wrap(memberArchive(false)))
+
+	mux.Handle("GET /api/v1/agent-dms", wrap(func(w http.ResponseWriter, r *http.Request) {
+		dms, err := svc.AgentDMs(r.Context(), httpx.Actor(r))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		out := apispec.AgentDmList{Dms: make([]apispec.AgentDm, 0, len(dms))}
+		for _, dm := range dms {
+			out.Dms = append(out.Dms, agentDMToAPI(dm))
+		}
+		httpx.JSON(w, http.StatusOK, out)
+	}))
+	agentDMArchive := func(on bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			channelID, ok := httpx.PathID(w, r, "id")
+			if !ok {
+				return
+			}
+			do := svc.UnarchiveAgentDM
+			if on {
+				do = svc.ArchiveAgentDM
+			}
+			dm, err := do(r.Context(), httpx.Actor(r), channelID)
+			if err != nil {
+				httpx.Error(w, r, err)
+				return
+			}
+			httpx.JSON(w, http.StatusOK, agentDMToAPI(dm))
+		}
+	}
+	mux.Handle("POST /api/v1/agent-dms/{id}/archive", wrap(agentDMArchive(true)))
+	mux.Handle("POST /api/v1/agent-dms/{id}/unarchive", wrap(agentDMArchive(false)))
 
 	mux.Handle("PUT /api/v1/channels/{id}/notify", wrap(func(w http.ResponseWriter, r *http.Request) {
 		channelID, ok := httpx.PathID(w, r, "id")

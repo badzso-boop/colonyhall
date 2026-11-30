@@ -3,11 +3,11 @@
 
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Archive, AtSign, Bell, BellOff, BellRing, Check, Hash, Lock, LockKeyhole, LockKeyholeOpen, Settings } from "lucide-react";
+import { Archive, ArchiveRestore, AtSign, Bell, BellOff, BellRing, Check, Hash, Lock, LockKeyhole, LockKeyholeOpen, Settings } from "lucide-react";
 import { useNow } from "@/shared/hooks";
 import { cn, fullTime, hueVar } from "@/shared/lib";
 import { Avatar, Button, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
-import { useMembers, useMute, useNotifyLevel, useSetArchived, useSetLocked } from "../api";
+import { useMembers, useMute, useNotifyLevel, useSetArchived, useSetLocked, useSetMemberArchived } from "../api";
 import { isMuted, muteChoices, muteUntil, notifyLevel, notifyLevels, type ChannelTab, type NotifyLevel } from "../channel";
 import type { Actor, Channel } from "../model";
 import { PinsButton } from "./PinsButton";
@@ -91,15 +91,37 @@ export function MuteMenuItems({ channel, timedOnly }: { channel: Channel; timedO
 }
 
 /**
+ * "Archiválás nálam" / "Visszaállítás az archívumból": the viewer's own
+ * archive of the conversation (people only; the others are not affected).
+ */
+export function MemberArchiveMenuItem({ channel, title }: { channel: Channel; title: string }) {
+  const { t } = useTranslation("conversation");
+  const set = useSetMemberArchived(channel.id);
+  const archived = Boolean(channel.member_archived_at);
+  const run = () =>
+    set.mutate(!archived, {
+      onSuccess: () => toast(t(archived ? "memberArchive.restored" : "memberArchive.done", { name: title })),
+      onError: (e) => toast(e.message, { tone: "danger" }),
+    });
+  return (
+    <MenuItem icon={archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />} onSelect={run}>
+      {t(archived ? "memberArchive.restore" : "memberArchive.action")}
+    </MenuItem>
+  );
+}
+
+/**
  * The conversation header (round 34, 1.3): the name, the description
  * on one line ("több" expands it), the member stack that opens the members,
  * the mute state and ⚙ for admins.
  */
-export function ChannelHeader({ channel, title, actors, admin, onSettings, extra }: {
+export function ChannelHeader({ channel, title, actors, admin, human, onSettings, extra }: {
   channel: Channel;
   title: string;
   actors: Map<string, Actor>;
   admin: boolean;
+  /** A person: they may archive the conversation for themselves. */
+  human?: boolean;
   onSettings: (tab: ChannelTab) => void;
   extra?: ReactNode;
 }) {
@@ -126,6 +148,7 @@ export function ChannelHeader({ channel, title, actors, admin, onSettings, extra
         {channel.kind === "public" ? <Hash aria-hidden className="size-4 shrink-0 text-fg-subtle" /> : null}
         <h1 className="min-w-0 truncate text-title font-semibold whitespace-nowrap max-sm:flex-1">{title}</h1>
         {channel.archived_at ? <Archive aria-label={t("channel.archivedBar")} className="size-4 shrink-0 text-fg-subtle" /> : null}
+        {!channel.archived_at && channel.member_archived_at ? <Archive aria-label={t("memberArchive.state")} className="size-4 shrink-0 text-fg-subtle" /> : null}
         {muted ? <BellOff aria-label={t("mute.muted")} className="size-4 shrink-0 text-fg-subtle" /> : null}
         {locked ? <LockKeyhole aria-label={t("channel.lock.locked")} className="size-4 shrink-0 text-warning" /> : null}
         {channel.description && !open ? (
@@ -169,6 +192,12 @@ export function ChannelHeader({ channel, title, actors, admin, onSettings, extra
           </MenuTrigger>
           <MenuContent>
             <NotifyMenuItems channel={channel} />
+            {human ? (
+              <>
+                <MenuSeparator />
+                <MemberArchiveMenuItem channel={channel} title={title} />
+              </>
+            ) : null}
             {isChannel ? (
               <>
                 <MenuSeparator />
@@ -212,6 +241,33 @@ export function ChannelHeader({ channel, title, actors, admin, onSettings, extra
         </div>
       ) : null}
     </header>
+  );
+}
+
+/**
+ * Replaces the composer in a conversation the viewer archived for
+ * themselves: read-only for them alone, until they unarchive it.
+ */
+export function MemberArchivedBar({ channel, title }: { channel: Channel; title: string }) {
+  const { t } = useTranslation("conversation");
+  const restore = useSetMemberArchived(channel.id);
+  return (
+    <div role="status" className="flex shrink-0 items-center gap-2 border-t border-border bg-surface-sunken px-4 py-3 text-ui text-fg-muted">
+      <Archive aria-hidden className="size-4 shrink-0" />
+      <span className="flex-1">{t("memberArchive.bar")}</span>
+      <Button
+        size="sm"
+        loading={restore.isPending}
+        onClick={() =>
+          restore.mutate(false, {
+            onSuccess: () => toast(t("memberArchive.restored", { name: title })),
+            onError: (e) => toast(e.message, { tone: "danger" }),
+          })
+        }
+      >
+        {t("memberArchive.restore")}
+      </Button>
+    </div>
   );
 }
 

@@ -30,6 +30,9 @@ type Store struct {
 	reads    map[memberKey]time.Time // (thread root, actor) -> last read
 	pins     []conversation.Pin
 	actions  []conversation.Action
+	// archives is append-only, oldest first: the latest row per (channel,
+	// actor) is the state.
+	archives []conversation.ConversationArchive
 }
 
 // InsertAction implements conversation.Store.
@@ -771,5 +774,61 @@ func (s *Store) PinnedAmong(_ context.Context, messageIDs []ids.ID) (map[ids.ID]
 			out[p.MessageID] = true
 		}
 	}
+	return out, nil
+}
+
+// InsertConversationArchive implements conversation.Store.
+func (s *Store) InsertConversationArchive(_ context.Context, a conversation.ConversationArchive) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.archives = append(s.archives, a)
+	return nil
+}
+
+// ConversationArchive implements conversation.Store.
+func (s *Store) ConversationArchive(_ context.Context, channelID, actorID ids.ID) (conversation.ConversationArchive, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for i := len(s.archives) - 1; i >= 0; i-- {
+		if a := s.archives[i]; a.ChannelID == channelID && a.ActorID == actorID {
+			return a, nil
+		}
+	}
+	return conversation.ConversationArchive{}, db.ErrNotFound
+}
+
+// latestArchives returns the latest row per (channel, actor) among the rows
+// keep selects, the archived ones only. The caller holds the lock.
+func (s *Store) latestArchives(keep func(conversation.ConversationArchive) bool) []conversation.ConversationArchive {
+	latest := map[memberKey]conversation.ConversationArchive{}
+	for _, a := range s.archives {
+		if keep(a) {
+			latest[memberKey{a.ChannelID, a.ActorID}] = a
+		}
+	}
+	var out []conversation.ConversationArchive
+	for _, a := range latest {
+		if a.Archived {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// ArchivedConversations implements conversation.Store.
+func (s *Store) ArchivedConversations(_ context.Context, actorID ids.ID) ([]conversation.ConversationArchive, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := s.latestArchives(func(a conversation.ConversationArchive) bool { return a.ActorID == actorID })
+	sort.Slice(out, func(i, j int) bool { return bytes.Compare(out[i].ChannelID[:], out[j].ChannelID[:]) < 0 })
+	return out, nil
+}
+
+// ArchivedMembers implements conversation.Store.
+func (s *Store) ArchivedMembers(_ context.Context, channelID ids.ID) ([]conversation.ConversationArchive, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := s.latestArchives(func(a conversation.ConversationArchive) bool { return a.ChannelID == channelID })
+	sort.Slice(out, func(i, j int) bool { return bytes.Compare(out[i].ActorID[:], out[j].ActorID[:]) < 0 })
 	return out, nil
 }

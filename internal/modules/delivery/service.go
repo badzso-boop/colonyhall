@@ -88,6 +88,27 @@ func (s *Service) HandleEvent(ctx context.Context, e eventlog.Event) error {
 		// An archived channel wakes nobody.
 		_, err := s.Store.AckByChannel(ctx, e.ChannelID, ids.Nil, e.At)
 		return err
+	case conversation.EventConversationArchived:
+		// Whoever archived a conversation for themselves (an agent, when an
+		// admin closed an agent DM) has nothing pending there any more.
+		var p conversation.ConversationArchived
+		if err := json.Unmarshal(e.Payload, &p); err != nil {
+			return fmt.Errorf("delivery: bad %s payload: %w", e.Type, err)
+		}
+		channelID, err := ids.Parse(p.ChannelID)
+		if err != nil {
+			return nil
+		}
+		for _, a := range p.ActorIDs {
+			actorID, err := ids.Parse(a)
+			if err != nil {
+				continue
+			}
+			if _, err := s.Store.AckByChannel(ctx, channelID, actorID, e.At); err != nil {
+				return err
+			}
+		}
+		return nil
 	case conversation.EventReactionAdded:
 		var p conversation.ReactionEvent
 		if err := json.Unmarshal(e.Payload, &p); err != nil {
@@ -274,6 +295,15 @@ func (s *Service) onMessage(ctx context.Context, e eventlog.Event, p conversatio
 				return err
 			}
 			if !canWrite {
+				continue
+			}
+			// Nor does an agent that archived the conversation (an admin
+			// closed the agent DM): it could not answer there either.
+			archived, err := s.Conversation.ArchivedFor(ctx, ch.ID, a.ID)
+			if err != nil {
+				return err
+			}
+			if archived {
 				continue
 			}
 		}

@@ -115,6 +115,9 @@ func (s *Service) pinTarget(ctx context.Context, by identity.Actor, messageID id
 	if c.Archived() {
 		return Message{}, Channel{}, ErrChannelArchived
 	}
+	if err := s.checkNotArchivedForMe(ctx, c.ID, by.ID); err != nil {
+		return Message{}, Channel{}, err
+	}
 	if by.Kind == identity.KindAgent && c.AgentLocked() {
 		return Message{}, Channel{}, ErrChannelLocked
 	}

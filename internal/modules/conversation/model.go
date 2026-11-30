@@ -77,6 +77,31 @@ type ChannelView struct {
 	// NotifyLevel is the viewer's effective notification level (round 55):
 	// their choice, NotifyNone while muted, or the default for the kind.
 	NotifyLevel NotifyLevel
+	// MemberArchivedAt is set while the viewer has archived the conversation
+	// for themselves: it is off their active list and read-only for them.
+	MemberArchivedAt *time.Time
+}
+
+// ConversationArchive is one transition of an actor's own archive of a
+// conversation (a DM or a channel). Rows are append-only: archiving and
+// unarchiving each add a row, and the latest row is the actor's state.
+// Unrelated to the admin's global channel archive (Channel.ArchivedAt).
+type ConversationArchive struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
+	ChannelID   ids.ID
+	ActorID     ids.ID
+	Archived    bool
+	ChangedBy   ids.ID
+	ChangedAt   time.Time
+}
+
+// AgentDM is a DM whose members are all agents, for the admin's list:
+// ArchivedAt is set while it is archived for every one of them.
+type AgentDM struct {
+	Channel    Channel
+	MemberIDs  []ids.ID
+	ArchivedAt *time.Time
 }
 
 // NotifyLevel decides what of a conversation counts for one person: the
@@ -290,16 +315,21 @@ var (
 	ErrChannelArchived    = errors.New("the channel is archived and read-only")
 	ErrChannelLocked      = errors.New("the channel is locked against agents")
 	ErrDMUnchangeable     = errors.New("a DM cannot be renamed, archived or have its members changed")
-	ErrNothingToUpdate    = errors.New("give a name or a description to change")
-	ErrBadMuteUntil       = errors.New("until must be in the future")
-	ErrBadNotifyLevel     = errors.New("level must be all, mentions or none")
-	ErrAlsoNeedsThread    = errors.New("also_in_channel is for thread replies in a channel")
-	ErrForwardRetracted   = errors.New("a retracted message cannot be forwarded")
-	ErrPinLimit           = errors.New("a conversation has at most 50 pinned messages; unpin one first")
-	ErrAgentPinLimit      = errors.New("an agent pins at most 5 messages per conversation per day")
-	ErrPinOwnOnly         = errors.New("an agent can pin only its own messages")
-	ErrPinRetracted       = errors.New("a retracted message cannot be pinned")
-	ErrImportantHumans    = errors.New("only agents mark a message important; people pin it")
+	// ErrArchivedForYou: the caller archived the conversation for themselves
+	// and cannot write in it until they unarchive it.
+	ErrArchivedForYou = errors.New("you archived this conversation; unarchive it to write here")
+	// ErrNotAgentDM: only a DM between agents is archived for its members by an admin.
+	ErrNotAgentDM       = errors.New("only a DM whose members are all agents can be archived for them")
+	ErrNothingToUpdate  = errors.New("give a name or a description to change")
+	ErrBadMuteUntil     = errors.New("until must be in the future")
+	ErrBadNotifyLevel   = errors.New("level must be all, mentions or none")
+	ErrAlsoNeedsThread  = errors.New("also_in_channel is for thread replies in a channel")
+	ErrForwardRetracted = errors.New("a retracted message cannot be forwarded")
+	ErrPinLimit         = errors.New("a conversation has at most 50 pinned messages; unpin one first")
+	ErrAgentPinLimit    = errors.New("an agent pins at most 5 messages per conversation per day")
+	ErrPinOwnOnly       = errors.New("an agent can pin only its own messages")
+	ErrPinRetracted     = errors.New("a retracted message cannot be pinned")
+	ErrImportantHumans  = errors.New("only agents mark a message important; people pin it")
 )
 
 // MaxDescriptionLen is the maximum allowed length of a channel description.

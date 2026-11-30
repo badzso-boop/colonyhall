@@ -2354,6 +2354,19 @@ type AgentContext struct {
 	SummaryMarkdown *string             `json:"summary_markdown,omitempty"`
 }
 
+// AgentDm defines model for AgentDm.
+type AgentDm struct {
+	// ArchivedAt Set while every agent in it has it archived
+	ArchivedAt *time.Time           `json:"archived_at,omitempty"`
+	ChannelId  openapi_types.UUID   `json:"channel_id"`
+	MemberIds  []openapi_types.UUID `json:"member_ids"`
+}
+
+// AgentDmList defines model for AgentDmList.
+type AgentDmList struct {
+	Dms []AgentDm `json:"dms"`
+}
+
 // AgentFsPendingRequest defines model for AgentFsPendingRequest.
 type AgentFsPendingRequest struct {
 	KilledBy  *string                 `json:"killed_by,omitempty"`
@@ -2749,6 +2762,9 @@ type Channel struct {
 	Id                     openapi_types.UUID `json:"id"`
 	IsMember               bool               `json:"is_member"`
 	Kind                   ChannelKind        `json:"kind"`
+
+	// MemberArchivedAt Set while the caller has archived the conversation for themselves: off their active list and read-only for them
+	MemberArchivedAt *time.Time `json:"member_archived_at,omitempty"`
 
 	// MemberIds DM channels only
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
@@ -5790,6 +5806,9 @@ type ListAgentNotesParams struct {
 type ListChannelsParams struct {
 	// Archived Admins: include archived channels
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// IncludeMemberArchived Include the conversations the caller archived for themselves (marked with member_archived_at)
+	IncludeMemberArchived *bool `form:"include_member_archived,omitempty" json:"include_member_archived,omitempty"`
 }
 
 // GetChannelCompactionParams defines parameters for GetChannelCompaction.

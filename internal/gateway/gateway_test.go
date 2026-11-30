@@ -55,6 +55,9 @@ func (m *mockConvReader) CanRead(_ context.Context, by identity.Actor, channelID
 func (m *mockConvReader) CanWrite(_ context.Context, _ identity.Actor, _ ids.ID) (bool, error) {
 	return true, nil
 }
+func (m *mockConvReader) ArchivedFor(_ context.Context, _, _ ids.ID) (bool, error) {
+	return false, nil
+}
 func (m *mockConvReader) MessagesInUnit(_ context.Context, _, _ ids.ID) ([]conversation.Message, error) {
 	return nil, nil
 }

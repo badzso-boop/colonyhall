@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
-import { conversationTitle, useChannels } from "@/features/conversation";
+import { conversationTitle, isMemberArchived, useChannels } from "@/features/conversation";
 import { useActors, useSession } from "@/features/identity";
 import { localeOf } from "@/shared/i18n";
 import { cn, type ScheduleDraft } from "@/shared/lib";
@@ -97,8 +97,12 @@ export function ScheduleDialog({ draft, onClose }: { draft: ScheduleDraft; onClo
   const allZones = useMemo(() => zones(), []);
 
   const meId = session.data?.actor.id ?? "";
-  // The server posts in the creator's name, so only conversations they are in.
-  const open = useMemo(() => (channels.data ?? []).filter((c) => c.is_member || c.id === draft.channelId), [channels.data, draft.channelId]);
+  // The server posts in the creator's name, so only conversations they are in
+  // (and did not archive for themselves: those are read-only for them).
+  const open = useMemo(
+    () => (channels.data ?? []).filter((c) => (c.is_member && !isMemberArchived(c)) || c.id === draft.channelId),
+    [channels.data, draft.channelId],
+  );
   const channelId = chosen || open[0]?.id || "";
   const channel = open.find((c) => c.id === channelId);
   const channelName = channel && actors.data ? conversationTitle(channel, actors.data, meId) : "";

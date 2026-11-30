@@ -8,8 +8,9 @@ import { useNow } from "@/shared/hooks";
 import { localeOf } from "@/shared/i18n";
 import { relativeTime } from "@/shared/lib";
 import { Button, toast } from "@/shared/ui";
-import { useDelegationGrants, useReleaseLease, useRevokeGrant } from "../api";
-import { grantsOf, placeHref, type AgentOverview } from "../model";
+import { useActors } from "@/features/identity";
+import { useAgentDms, useDelegationGrants, useReleaseLease, useRevokeGrant, useSetAgentDmArchived } from "../api";
+import { agentDmsOf, grantsOf, placeHref, type AgentDm, type AgentOverview } from "../model";
 import { Section } from "./Section";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -37,6 +38,55 @@ export function CommonChannels({ overview }: { overview: AgentOverview }) {
     </ul>
   ) : (
     <p className="text-fg-muted">{t("overview.collab.none")}</p>
+  );
+}
+
+/**
+ * The agent's DMs with other agents (admins): archiving closes one for both
+ * agents at once (neither writes there nor is woken by it); it stays
+ * readable and can be reopened.
+ */
+function AgentDms({ agentId }: { agentId: string }) {
+  const { t } = useTranslation("agents");
+  const dms = useAgentDms(true);
+  const actors = useActors();
+  const set = useSetAgentDmArchived();
+  const mine = agentDmsOf(dms.data ?? [], agentId);
+  const others = (dm: AgentDm) =>
+    dm.member_ids
+      .filter((id) => id !== agentId)
+      .map((id) => `@${actors.data?.get(id)?.handle ?? "…"}`)
+      .join(", ");
+  const run = (dm: AgentDm) => {
+    const archive = !dm.archived_at;
+    set.mutate(
+      { channelId: dm.channel_id, archive },
+      {
+        onSuccess: () => toast(t(archive ? "overview.collab.agentDmArchived" : "overview.collab.agentDmRestored")),
+        onError: (e) => toast(e.message, { tone: "danger" }),
+      },
+    );
+  };
+  if (!mine.length) return <p className="text-fg-muted">{t("overview.collab.none")}</p>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {mine.map((dm) => (
+        <li key={dm.channel_id} className="flex items-center gap-2">
+          <Link to={placeHref(dm.channel_id)} className="min-w-0 flex-1 truncate hover:underline">
+            {others(dm) || t("overview.collab.agentDmAlone")}
+          </Link>
+          {dm.archived_at ? <span className="text-meta text-fg-subtle">{t("overview.collab.agentDmIsArchived")}</span> : null}
+          <Button
+            size="sm"
+            variant={dm.archived_at ? "ghost" : "danger"}
+            loading={set.isPending && set.variables?.channelId === dm.channel_id}
+            onClick={() => run(dm)}
+          >
+            {t(dm.archived_at ? "overview.collab.agentDmRestore" : "overview.collab.agentDmArchive")}
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -77,6 +127,11 @@ export function CollaborationSection({ overview, admin }: { overview: AgentOverv
             ) : (
               <p className="text-fg-muted">{t("overview.collab.none")}</p>
             )}
+          </Group>
+        ) : null}
+        {admin ? (
+          <Group title={t("overview.collab.agentDms")}>
+            <AgentDms agentId={agentId} />
           </Group>
         ) : null}
         <Group title={t("overview.collab.leases")}>

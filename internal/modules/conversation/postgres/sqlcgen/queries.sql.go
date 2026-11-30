@@ -126,6 +126,98 @@ func (q *Queries) AgentLockedChannels(ctx context.Context, workspaceID uuid.UUID
 	return items, nil
 }
 
+const archivedConversations = `-- name: ArchivedConversations :many
+SELECT id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at FROM (
+    SELECT DISTINCT ON (channel_id) id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at
+    FROM conversation_archive WHERE actor_id = $1
+    ORDER BY channel_id, seq DESC
+) latest WHERE archived ORDER BY channel_id
+`
+
+type ArchivedConversationsRow struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ChannelID   uuid.UUID
+	ActorID     uuid.UUID
+	Archived    bool
+	ChangedBy   uuid.UUID
+	ChangedAt   time.Time
+}
+
+func (q *Queries) ArchivedConversations(ctx context.Context, actorID uuid.UUID) ([]ArchivedConversationsRow, error) {
+	rows, err := q.db.Query(ctx, archivedConversations, actorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArchivedConversationsRow
+	for rows.Next() {
+		var i ArchivedConversationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ChannelID,
+			&i.ActorID,
+			&i.Archived,
+			&i.ChangedBy,
+			&i.ChangedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const archivedMembers = `-- name: ArchivedMembers :many
+SELECT id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at FROM (
+    SELECT DISTINCT ON (actor_id) id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at
+    FROM conversation_archive WHERE channel_id = $1
+    ORDER BY actor_id, seq DESC
+) latest WHERE archived ORDER BY actor_id
+`
+
+type ArchivedMembersRow struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ChannelID   uuid.UUID
+	ActorID     uuid.UUID
+	Archived    bool
+	ChangedBy   uuid.UUID
+	ChangedAt   time.Time
+}
+
+func (q *Queries) ArchivedMembers(ctx context.Context, channelID uuid.UUID) ([]ArchivedMembersRow, error) {
+	rows, err := q.db.Query(ctx, archivedMembers, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArchivedMembersRow
+	for rows.Next() {
+		var i ArchivedMembersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ChannelID,
+			&i.ActorID,
+			&i.Archived,
+			&i.ChangedBy,
+			&i.ChangedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bumpThread = `-- name: BumpThread :exec
 UPDATE message SET reply_count = reply_count + 1, last_reply_at = $1::timestamptz WHERE id = $2
 `
@@ -269,6 +361,42 @@ func (q *Queries) ChannelsForActor(ctx context.Context, arg ChannelsForActorPara
 	return items, nil
 }
 
+const conversationArchive = `-- name: ConversationArchive :one
+SELECT id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at
+FROM conversation_archive WHERE channel_id = $1 AND actor_id = $2
+ORDER BY seq DESC LIMIT 1
+`
+
+type ConversationArchiveParams struct {
+	ChannelID uuid.UUID
+	ActorID   uuid.UUID
+}
+
+type ConversationArchiveRow struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ChannelID   uuid.UUID
+	ActorID     uuid.UUID
+	Archived    bool
+	ChangedBy   uuid.UUID
+	ChangedAt   time.Time
+}
+
+func (q *Queries) ConversationArchive(ctx context.Context, arg ConversationArchiveParams) (ConversationArchiveRow, error) {
+	row := q.db.QueryRow(ctx, conversationArchive, arg.ChannelID, arg.ActorID)
+	var i ConversationArchiveRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ChannelID,
+		&i.ActorID,
+		&i.Archived,
+		&i.ChangedBy,
+		&i.ChangedAt,
+	)
+	return i, err
+}
+
 const countActivePins = `-- name: CountActivePins :one
 SELECT count(*) FROM message_pin WHERE channel_id = $1 AND unpinned_at IS NULL
 `
@@ -365,6 +493,37 @@ func (q *Queries) IncrementMsgCount(ctx context.Context, id uuid.UUID) (int64, e
 	var msg_count int64
 	err := row.Scan(&msg_count)
 	return msg_count, err
+}
+
+const insertConversationArchive = `-- name: InsertConversationArchive :exec
+
+INSERT INTO conversation_archive (id, workspace_id, channel_id, actor_id, archived, changed_by, changed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertConversationArchiveParams struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ChannelID   uuid.UUID
+	ActorID     uuid.UUID
+	Archived    bool
+	ChangedBy   uuid.UUID
+	ChangedAt   time.Time
+}
+
+// Per-member archive (append-only transitions; the latest row per actor is
+// the state).
+func (q *Queries) InsertConversationArchive(ctx context.Context, arg InsertConversationArchiveParams) error {
+	_, err := q.db.Exec(ctx, insertConversationArchive,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.ChannelID,
+		arg.ActorID,
+		arg.Archived,
+		arg.ChangedBy,
+		arg.ChangedAt,
+	)
+	return err
 }
 
 const insertMessage = `-- name: InsertMessage :exec

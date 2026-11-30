@@ -34,6 +34,9 @@ export function registerOverviewEvents(qc: QueryClient): () => void {
     onUntypedEvent("run.reported", () => void qc.invalidateQueries({ queryKey: agentKeys.recentRuns })),
     // A run that ends leaves the place: its sessions, runs and usage changed.
     onActivity((f) => f.state !== "working" && runFinished(f.agent_id)),
+    // An agent DM archived or reopened (the admin's other tabs, the agents themselves).
+    onEvent("conversation.archived", () => void qc.invalidateQueries({ queryKey: agentKeys.agentDms })),
+    onEvent("conversation.unarchived", () => void qc.invalidateQueries({ queryKey: agentKeys.agentDms })),
     ...["delegation.grant_created", "delegation.grant_revoked"].map((t) => onUntypedEvent(t, () => void qc.invalidateQueries({ queryKey: agentKeys.grants }))),
     ...["lease.acquired", "lease.released", "question.asked", "question.answered", "question.expired", "question.withdrawn"].map((t) => onUntypedEvent(t, overviews)),
     onResync(() => void qc.invalidateQueries({ queryKey: agentKeys.all })),

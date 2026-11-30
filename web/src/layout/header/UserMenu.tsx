@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { Check, FolderOpen, Keyboard, LogOut, Monitor, Moon, RefreshCw, Sun, UserRound } from "lucide-react";
+import { Archive, Check, FolderOpen, Keyboard, LogOut, Monitor, Moon, RefreshCw, Sun, UserRound } from "lucide-react";
 import { languages, setLanguage } from "@/shared/i18n";
 import { checkForUpdate } from "@/shared/pwa";
 import { applyTheme, readTheme, type Theme } from "@/shared/theme";
@@ -56,6 +56,11 @@ export function UserMenu() {
         {me.kind === "human" ? (
           <MenuItem onSelect={() => navigate("/files")} icon={<FolderOpen aria-hidden className="size-4" />}>
             {t("myFiles")}
+          </MenuItem>
+        ) : null}
+        {me.kind === "human" ? (
+          <MenuItem onSelect={() => navigate("/archived")} icon={<Archive aria-hidden className="size-4" />}>
+            {t("archivedConversations")}
           </MenuItem>
         ) : null}
         <MenuSeparator />
