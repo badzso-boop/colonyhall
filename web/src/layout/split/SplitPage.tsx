@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as RPointerEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { ArrowLeft, ArrowRight, Columns2, Link2, Maximize2, Plus, Save, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, Columns2, Link2, Maximize2, MessageSquare, MessagesSquare, Palette, PanelTop, Plus, Save, X } from "lucide-react";
 import { useLocalStorage, useWidth } from "@/shared/hooks";
-import { ActivePaneContext, cn } from "@/shared/lib";
+import { ActivePaneContext, cn, hueVar, hues, isHue } from "@/shared/lib";
 import {
   MAX_COLUMNS,
   MAX_PRESET_NAME,
@@ -23,15 +23,18 @@ import {
   type SplitPreset,
   type ThreadHost,
 } from "@/shared/panes";
-import { Button, IconButton, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
-import { ConversationView, ThreadPane, useConversationOrder } from "@/features/conversation";
-import { LAST_KEY, PRESETS_KEY, focusColumn, splitHref, useSplit, useSplitFocus } from "./useSplit";
+import { Button, IconButton, Input, Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuTrigger, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { ConversationView, ThreadPane, useConversationOrder, useThread } from "@/features/conversation";
+import { MAX_THREAD_SHARE, MIN_THREAD_SHARE, clampShare, parseLooks, threadMode, threadShare, withLook, type ColumnLook, type LookPatch, type ThreadMode } from "./look";
+import { LAST_KEY, LOOKS_KEY, PRESETS_KEY, focusColumn, splitHref, useSplit, useSplitFocus } from "./useSplit";
 
 /**
  * The split view (/split?cols=…): conversations side by side, each column
  * with its own open threads. Wide screens show every column; narrower ones
  * one column at a time with tabs. The focused column holds the shortcuts
- * and takes a conversation picked in the sidebar.
+ * and takes a conversation picked in the sidebar. Each column opens its
+ * threads beside the conversation (the edge between them drags) or over
+ * the whole column, and may have a colour of its own (see look.ts).
  */
 export default function SplitPage() {
   const { t } = useTranslation("layout");
@@ -42,6 +45,9 @@ export default function SplitPage() {
   const width = useWidth();
   const rows = useConversationOrder();
   const titles = useMemo(() => new Map(rows.map((r) => [r.channel.id, r.title])), [rows]);
+  const [storedLooks, setStoredLooks] = useLocalStorage<unknown>(LOOKS_KEY, {});
+  const looks = useMemo(() => parseLooks(storedLooks), [storedLooks]);
+  const setLook = useCallback((channelId: string, patch: LookPatch) => setStoredLooks(withLook(looks, channelId, patch)), [looks, setStoredLooks]);
 
   // No layout in the address: the last one (or two empty columns), without a history entry.
   useEffect(() => {
@@ -57,6 +63,7 @@ export default function SplitPage() {
 
   const title = (c: SplitColumn) => (c.channel ? (titles.get(c.channel) ?? t("split.loading")) : t("split.empty"));
   const wide = width === "wide";
+  const framed = wide && state.cols.length > 1;
   const shown = wide ? state.cols.map((c, i) => [c, i] as const) : state.cols.flatMap((c, i) => (i === focus ? [[c, i] as const] : []));
 
   return (
@@ -73,70 +80,298 @@ export default function SplitPage() {
               onClick={() => focusColumn(i)}
               className={cn("h-7 max-w-48 shrink-0 truncate rounded-md px-2 text-ui text-fg-muted hover:bg-surface-sunken", i === focus && "bg-accent-soft font-semibold text-fg")}
             >
+              {c.channel && looks[c.channel]?.hue ? <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: hueVar(looks[c.channel]?.hue) }} /> : null}
               {title(c)}
             </button>
           ))}
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1">
+      <div className={cn("flex min-h-0 flex-1", framed && "gap-1.5 bg-border p-1.5")}>
         {shown.map(([c, i]) => (
-          <Column key={c.channel ?? `empty-${i}`} col={c} index={i} count={state.cols.length} focused={i === focus} marked={wide && state.cols.length > 1 && i === focus} narrow={width === "narrow"} dispatch={dispatch} label={title(c)} />
+          <Column
+            key={c.channel ?? `empty-${i}`}
+            col={c}
+            index={i}
+            count={state.cols.length}
+            visible={shown.length}
+            focused={i === focus}
+            framed={framed}
+            narrow={width === "narrow"}
+            dispatch={dispatch}
+            label={title(c)}
+            look={c.channel ? looks[c.channel] : undefined}
+            setLook={setLook}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function Column({ col, index, count, focused, marked, narrow, dispatch, label }: {
+function Column({
+  col,
+  index,
+  count,
+  visible,
+  focused,
+  framed,
+  narrow,
+  dispatch,
+  label,
+  look,
+  setLook,
+}: {
   col: SplitColumn;
   index: number;
   count: number;
+  /** Columns on screen at once (the narrower screens show one at a time). */
+  visible: number;
   focused: boolean;
-  marked: boolean;
+  /** Several columns side by side: each is a card with its own frame. */
+  framed: boolean;
   narrow: boolean;
   dispatch: (a: SplitAction) => void;
   label: string;
+  look: ColumnLook | undefined;
+  setLook: (channelId: string, patch: LookPatch) => void;
 }) {
+  const { t } = useTranslation("layout");
+  // A phone swipes between the conversation and its threads, whatever the mode.
+  const mode = narrow ? "side" : threadMode(look, visible);
+  // Full mode shows one thing at a time: the conversation (null) or one of its threads.
+  const [view, setView] = useState<string | null>(() => col.threads.at(-1) ?? null);
+  const shownThread = view !== null && col.threads.includes(view) ? view : null;
+  const channelId = col.channel;
   const host = useMemo<ThreadHost>(
     () => ({
-      open: (rootId) => dispatch({ type: "openThread", col: index, rootId }),
+      open: (rootId) => {
+        dispatch({ type: "openThread", col: index, rootId });
+        setView(rootId);
+      },
       close: (rootId) => dispatch({ type: "closeThread", col: index, rootId }),
       restore: false,
+      actions: (rootId) =>
+        narrow || !channelId ? null : mode === "full" ? (
+          <>
+            <IconButton size="sm" label={t("split.backToConversation")} icon={<ArrowLeft className="size-4" />} onClick={() => setView(null)} />
+            <IconButton size="sm" label={t("split.threadSide")} icon={<Columns2 className="size-4" />} onClick={() => setLook(channelId, { mode: "side" })} />
+          </>
+        ) : (
+          <IconButton
+            size="sm"
+            label={t("split.threadFull")}
+            icon={<Maximize2 className="size-4" />}
+            onClick={() => {
+              setLook(channelId, { mode: "full" });
+              setView(rootId);
+            }}
+          />
+        ),
     }),
-    [dispatch, index],
+    [dispatch, index, narrow, channelId, mode, setLook, t],
   );
-  // A phone swipes between the conversation and its threads; wider screens show them side by side.
-  const pane = narrow ? "w-full shrink-0 snap-start" : "min-w-0";
+  const color = hueVar(look?.hue) ?? "var(--color-accent)";
+  const bar = framed && (focused || look?.hue !== undefined);
   return (
     <ActivePaneContext.Provider value={focused}>
       <ThreadHostContext.Provider value={host}>
         <section
           aria-label={label}
           data-focused={focused || undefined}
+          data-mode={col.threads.length ? mode : undefined}
           onPointerDownCapture={() => focusColumn(index)}
           onFocusCapture={() => focusColumn(index)}
-          className={cn("relative flex min-w-0 flex-1 basis-0 border-r border-border last:border-r-0", narrow ? "snap-x snap-mandatory overflow-x-auto" : "overflow-x-auto")}
+          style={{ "--col": color } as CSSProperties}
+          className={cn("relative flex min-w-0 flex-1 basis-0 flex-col bg-bg", framed ? cn("overflow-hidden rounded-md", focused ? "ring-2 ring-(--col)" : "ring-1 ring-border-strong/40") : "border-r border-border last:border-r-0")}
         >
-          {marked ? <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-(--z-pane) h-0.5 bg-accent" /> : null}
-          <div className={cn(pane, "h-full", !narrow && "min-w-[300px] flex-[3_1_0%]")}>
-            {col.channel ? (
-              <ConversationView channelId={col.channel} headerExtra={<ColumnMenu channelId={col.channel} index={index} count={count} dispatch={dispatch} />} />
-            ) : (
-              <ChannelPicker index={index} count={count} dispatch={dispatch} />
-            )}
-          </div>
-          {col.threads.map((rootId) => (
-            <div key={rootId} className={cn(pane, "h-full border-l border-border bg-surface", !narrow && "min-w-[280px] flex-[2_1_0%]")}>
-              <ThreadPane rootId={rootId} />
-            </div>
-          ))}
+          {bar ? <span aria-hidden data-testid="column-bar" className="h-1 shrink-0 bg-(--col)" /> : null}
+          {col.channel && mode === "full" && col.threads.length ? <ViewTabs label={label} threads={col.threads} shown={shownThread} onShow={setView} /> : null}
+          <ColumnBody col={col} index={index} count={count} narrow={narrow} mode={mode} shownThread={shownThread} dispatch={dispatch} look={look} setLook={setLook} />
         </section>
       </ThreadHostContext.Provider>
     </ActivePaneContext.Provider>
   );
 }
 
-function ColumnMenu({ channelId, index, count, dispatch }: { channelId: string; index: number; count: number; dispatch: (a: SplitAction) => void }) {
+function ColumnBody({
+  col,
+  index,
+  count,
+  narrow,
+  mode,
+  shownThread,
+  dispatch,
+  look,
+  setLook,
+}: {
+  col: SplitColumn;
+  index: number;
+  count: number;
+  narrow: boolean;
+  mode: ThreadMode;
+  shownThread: string | null;
+  dispatch: (a: SplitAction) => void;
+  look: ColumnLook | undefined;
+  setLook: (channelId: string, patch: LookPatch) => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  // The threads' part while dragging; stored when the drag ends.
+  const [dragged, setDragged] = useState<number | null>(null);
+  const share = dragged ?? threadShare(look);
+  if (!col.channel) {
+    return (
+      <div className="min-h-0 flex-1">
+        <ChannelPicker index={index} count={count} dispatch={dispatch} />
+      </div>
+    );
+  }
+  const channelId = col.channel;
+  const conversation = <ConversationView channelId={channelId} headerExtra={<ColumnMenu channelId={channelId} index={index} count={count} mode={mode} look={look} setLook={setLook} dispatch={dispatch} />} />;
+
+  if (narrow) {
+    // A phone swipes between the conversation and its threads.
+    return (
+      <div className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto">
+        <div className="h-full w-full shrink-0 snap-start">{conversation}</div>
+        {col.threads.map((rootId) => (
+          <div key={rootId} className="h-full w-full shrink-0 snap-start border-l border-border bg-surface">
+            <ThreadPane rootId={rootId} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (mode === "full") {
+    // One at a time; the others stay mounted (hidden) so drafts and scroll positions survive.
+    return (
+      <div className="relative min-h-0 flex-1">
+        <div hidden={shownThread !== null} className="h-full">
+          {conversation}
+        </div>
+        {col.threads.map((rootId) => (
+          <div key={rootId} hidden={rootId !== shownThread} className="h-full bg-surface">
+            <ThreadPane rootId={rootId} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div ref={row} className="flex min-h-0 flex-1 overflow-x-auto">
+      <div className="h-full min-w-[200px]" style={{ flex: `${col.threads.length ? 1 - share : 1} 1 0%` }}>
+        {conversation}
+      </div>
+      {col.threads.length ? <ShareHandle row={row} share={share} onDrag={setDragged} onSet={(next) => setLook(channelId, { share: next })} /> : null}
+      {col.threads.map((rootId) => (
+        <div key={rootId} className="h-full min-w-[200px] border-l border-border bg-surface" style={{ flex: `${share / col.threads.length} 1 0%` }}>
+          <ThreadPane rootId={rootId} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const SHARE_STEP = 0.05;
+
+/** The edge between a conversation and its threads: drag it (or use the arrow keys) to share the column. */
+function ShareHandle({ row, share, onDrag, onSet }: { row: RefObject<HTMLDivElement | null>; share: number; onDrag: (share: number | null) => void; onSet: (share: number | null) => void }) {
+  const { t } = useTranslation("layout");
+  const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
+    const rect = row.current?.getBoundingClientRect();
+    if (e.button !== 0 || !rect || rect.width <= 0) return;
+    e.preventDefault();
+    const target = e.currentTarget;
+    let last = share;
+    target.setPointerCapture(e.pointerId);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    const move = (ev: PointerEvent) => {
+      last = clampShare((rect.right - ev.clientX) / rect.width);
+      onDrag(last);
+    };
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      if (last !== share) onSet(last);
+      onDrag(null);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const next = e.key === "ArrowLeft" ? share + SHARE_STEP : e.key === "ArrowRight" ? share - SHARE_STEP : e.key === "Home" ? MAX_THREAD_SHARE : e.key === "End" ? MIN_THREAD_SHARE : null;
+    if (next === null) return;
+    e.preventDefault();
+    onSet(clampShare(next));
+  };
+  const percent = Math.round(share * 100);
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t("split.threadWidth")}
+      aria-valuenow={percent}
+      aria-valuemin={Math.round(MIN_THREAD_SHARE * 100)}
+      aria-valuemax={Math.round(MAX_THREAD_SHARE * 100)}
+      aria-valuetext={t("split.threadWidthValue", { percent })}
+      tabIndex={0}
+      title={t("split.threadWidthHint")}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onDoubleClick={() => onSet(null)}
+      className="relative z-(--z-pane) -mx-0.75 w-1.5 shrink-0 cursor-col-resize touch-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/60 focus-visible:outline-none"
+    />
+  );
+}
+
+/** Full mode: switch between the conversation and its threads. */
+function ViewTabs({ label, threads, shown, onShow }: { label: string; threads: string[]; shown: string | null; onShow: (rootId: string | null) => void }) {
+  const { t } = useTranslation("layout");
+  const tab = (selected: boolean) => cn("flex h-7 max-w-48 min-w-0 shrink items-center gap-1.5 rounded-md px-2 text-ui text-fg-muted hover:bg-surface-sunken", selected && "bg-accent-soft font-semibold text-fg");
+  return (
+    <div role="tablist" aria-label={t("split.views")} className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-1">
+      <button type="button" role="tab" aria-selected={shown === null} onClick={() => onShow(null)} className={tab(shown === null)}>
+        <MessageSquare aria-hidden className="size-3.5 shrink-0" />
+        <span className="truncate">{label}</span>
+      </button>
+      {threads.map((rootId, i) => (
+        <button key={rootId} type="button" role="tab" aria-selected={shown === rootId} onClick={() => onShow(rootId)} className={tab(shown === rootId)}>
+          <MessagesSquare aria-hidden className="size-3.5 shrink-0" />
+          <ThreadLabel rootId={rootId} fallback={threads.length > 1 ? t("split.threadN", { n: i + 1 }) : t("split.thread")} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A thread's tab: the start of its first message. */
+function ThreadLabel({ rootId, fallback }: { rootId: string; fallback: string }) {
+  const thread = useThread(rootId);
+  const text = thread.data?.root?.body?.replace(/\s+/g, " ").trim().slice(0, 60);
+  return <span className="truncate">{text || fallback}</span>;
+}
+
+function ColumnMenu({
+  channelId,
+  index,
+  count,
+  mode,
+  look,
+  setLook,
+  dispatch,
+}: {
+  channelId: string;
+  index: number;
+  count: number;
+  mode: ThreadMode;
+  look: ColumnLook | undefined;
+  setLook: (channelId: string, patch: LookPatch) => void;
+  dispatch: (a: SplitAction) => void;
+}) {
   const { t } = useTranslation("layout");
   const navigate = useNavigate();
   return (
@@ -154,6 +389,28 @@ function ColumnMenu({ channelId, index, count, dispatch }: { channelId: string; 
         <MenuItem icon={<Maximize2 className="size-4" />} onSelect={() => void navigate(`/c/${channelId}`)}>
           {t("split.openFull")}
         </MenuItem>
+        <MenuSeparator />
+        {mode === "full" ? (
+          <MenuItem icon={<Columns2 className="size-4" />} onSelect={() => setLook(channelId, { mode: "side" })}>
+            {t("split.threadsSide")}
+          </MenuItem>
+        ) : (
+          <MenuItem icon={<PanelTop className="size-4" />} onSelect={() => setLook(channelId, { mode: "full" })}>
+            {t("split.threadsFull")}
+          </MenuItem>
+        )}
+        <MenuSub label={t("split.color")} icon={<Palette className="size-4" style={{ color: hueVar(look?.hue) }} />}>
+          <MenuRadioGroup value={look?.hue ?? ""} onValueChange={(v) => setLook(channelId, { hue: isHue(v) ? v : null })}>
+            <MenuRadioItem value="" icon={<Ban className="size-4 text-fg-subtle" />}>
+              {t("split.noColor")}
+            </MenuRadioItem>
+            {hues.map((h) => (
+              <MenuRadioItem key={h} value={h} icon={<span aria-hidden className="size-4 rounded-full" style={{ background: hueVar(h) }} />}>
+                {t(`split.hues.${h}`)}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuSub>
         <MenuSeparator />
         <MenuItem icon={<X className="size-4" />} onSelect={() => dispatch({ type: "closeColumn", col: index })}>
           {t("split.closeColumn")}

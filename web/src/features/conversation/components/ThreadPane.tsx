@@ -95,12 +95,11 @@ export function ThreadPane({ rootId }: { rootId: string }) {
     <header className="@container flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
       <h2 className="text-title font-semibold">{t("message.thread")}</h2>
       {channel && channel.kind !== "dm" ? <span className="truncate text-ui text-fg-muted"># {channel.name}</span> : null}
-      {human && channelId ? (
-        <span className="ml-auto">
-          <PreviewHeaderButton channelId={channelId} threadRootId={rootId} target="thread" />
-        </span>
-      ) : null}
-      <IconButton className={human && channelId ? undefined : "ml-auto"} label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => host.close(rootId)} />
+      <span className="ml-auto flex shrink-0 items-center gap-1">
+        {human && channelId ? <PreviewHeaderButton channelId={channelId} threadRootId={rootId} target="thread" /> : null}
+        {host.actions?.(rootId)}
+        <IconButton label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => host.close(rootId)} />
+      </span>
     </header>
   );
   if (thread.isError) return <div className="flex h-full flex-col">{header}<EmptyState title={t("notFound")} /></div>;
