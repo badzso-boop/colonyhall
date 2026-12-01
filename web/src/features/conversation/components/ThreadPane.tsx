@@ -77,7 +77,6 @@ export function ThreadPane({ rootId }: { rootId: string }) {
     else if (thread.isError) forgetThread(meId, rootId);
   }, [meId, channelId, rootId, thread.isError]);
   const handles = useMemo(() => new Set([...(actors.data?.values() ?? [])].map((a) => a.handle)), [actors.data]);
-  const memberIds = useMemo(() => new Set(channel?.member_ids ?? []), [channel]);
   // "Szálaim": seeing the thread to its end marks it read (debounced, like the channel read).
   const markRead = useMarkThreadRead();
   const human = session.data?.actor.kind === "human";
@@ -144,7 +143,6 @@ export function ThreadPane({ rootId }: { rootId: string }) {
         channelId={channelId}
         threadRootId={rootId}
         placeholder={t("composer.threadPlaceholder")}
-        memberIds={memberIds}
         tray={tray}
         readOnly={Boolean(channel?.archived_at)}
         alsoToChannel={channel && channel.kind !== "dm" ? channel.name : undefined}

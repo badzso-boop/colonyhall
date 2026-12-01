@@ -12,7 +12,7 @@ import { localeOf } from "@/shared/i18n";
 import { EmojiButton, emojiName, insertAtColon, useEmojiSuggest, useRecordEmoji } from "@/features/emoji";
 import { useActors, useSession } from "@/features/identity";
 import { answerSuggestions, useAnswerQuestion, useOpenQuestions } from "@/features/questions";
-import { useCreateSchedule, useRetract, useSendMessage } from "../api";
+import { useCreateSchedule, useMembers, useRetract, useSendMessage } from "../api";
 import type { AttachmentTray } from "../attachments";
 import { useDraft } from "../useDraft";
 import { useSlash } from "../useSlash";
@@ -21,7 +21,6 @@ type Props = {
   channelId: string;
   threadRootId?: string;
   placeholder: string;
-  memberIds: Set<string>;
   tray: AttachmentTray;
   readOnly?: boolean;
   /** A thread reply in a channel: offer "also send to #name" (round 55, part G). */
@@ -74,7 +73,7 @@ function Tray({ tray }: { tray: AttachmentTray }) {
 }
 
 /** The message composer (round 31, part 5). */
-export function Composer({ channelId, threadRootId, placeholder, memberIds, tray, readOnly, alsoToChannel, onOpenFiles, onOpenTerminals }: Props) {
+export function Composer({ channelId, threadRootId, placeholder, tray, readOnly, alsoToChannel, onOpenFiles, onOpenTerminals }: Props) {
   const { t, i18n } = useTranslation("conversation");
   const width = useWidth();
   const actors = useActors();
@@ -117,6 +116,9 @@ export function Composer({ channelId, threadRootId, placeholder, memberIds, tray
   const slashRun = useSlash({ channelId, threadRootId });
   const draft = useDraft({ channelId, threadRootId, enabled: session.data?.actor.kind === "human" && !readOnly, text, setText, tray });
 
+  // @ suggestions offer the channel's members only (DMs and thread replies alike).
+  const members = useMembers(channelId);
+  const memberIds = useMemo(() => new Set((members.data ?? []).map((m) => m.actor_id)), [members.data]);
   const mention = activeMention(text, caret);
   const mentionList = useMemo(
     () => (mention && actors.data ? rankMentions(mention.query, [...actors.data.values()], memberIds) : []),

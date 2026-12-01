@@ -25,19 +25,21 @@ export function fuzzyScore(target: string, query: string): number {
   return qi === q.length ? 400 - Math.min(200, gaps) : 0;
 }
 
-/** Up to 8 actors for "@query": channel members first, halted ones left out. */
+/**
+ * Up to 8 actors for "@query": only the channel's members (a mention of
+ * someone outside the channel reaches nobody), halted ones left out.
+ */
 export function rankMentions<A extends MentionCandidate>(query: string, actors: A[], memberIds: Set<string>): A[] {
   const q = query.trim().toLowerCase();
   const scored: Array<{ a: A; score: number }> = [];
   for (const a of actors) {
-    if (a.halted) continue;
-    const member = memberIds.has(a.id) ? 10000 : 0;
+    if (a.halted || !memberIds.has(a.id)) continue;
     if (!q) {
-      scored.push({ a, score: member });
+      scored.push({ a, score: 0 });
       continue;
     }
-    const base = Math.max(fuzzyScore(a.handle, q), fuzzyScore(a.display_name, q));
-    if (base > 0) scored.push({ a, score: member + base });
+    const score = Math.max(fuzzyScore(a.handle, q), fuzzyScore(a.display_name, q));
+    if (score > 0) scored.push({ a, score });
   }
   scored.sort((x, y) => y.score - x.score || x.a.handle.localeCompare(y.a.handle));
   return scored.slice(0, 8).map((s) => s.a);
