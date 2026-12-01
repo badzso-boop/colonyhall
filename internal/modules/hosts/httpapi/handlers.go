@@ -24,7 +24,7 @@ func init() {
 		hosts.ErrBadState, hosts.ErrNotAssigned, hosts.ErrHostRevoked, hosts.ErrBadAgentMode, hosts.ErrBadRootDir,
 		hosts.ErrWorktreeDirectOnly, hosts.ErrPreviewFullAccess, hosts.ErrWebReadSandboxedOnly, hosts.ErrNoSandboxOnHost, hosts.ErrBadApprovals, hosts.ErrApprovalsChatClient,
 		hosts.ErrBadWriteScope, hosts.ErrDocsOnlyClient, hosts.ErrDocsOnlyApprovals, hosts.ErrDocsOnlyPreview, hosts.ErrPartnerRequired,
-		hosts.ErrPartnerDocsOnly, hosts.ErrBadPartner)
+		hosts.ErrPartnerDocsOnly, hosts.ErrBadPartner, hosts.ErrBadModel)
 	httpx.RegisterStatus(http.StatusUnauthorized, hosts.ErrBadCode, hosts.ErrBadHostToken)
 }
 
@@ -237,6 +237,28 @@ func Register(mux *http.ServeMux, svc *hosts.Service, auth identity.RequestAuthe
 			return
 		}
 		httpx.JSON(w, http.StatusOK, apispec.AgentLimits{DailyTokenLimit: a.DailyTokenLimit, MaxSessionTokens: a.MaxSessionTokens})
+	}))
+
+	mux.Handle("PATCH /api/v1/agents/{agentId}/model", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "agentId")
+		if !ok {
+			return
+		}
+		var in apispec.AgentModelRequest
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		workModel := ""
+		if in.WorkModel != nil {
+			workModel = *in.WorkModel
+		}
+		a, err := svc.SetModel(r.Context(), httpx.Actor(r), id, in.Model, workModel)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, apispec.AgentModel{Model: a.Model, WorkModel: a.WorkModel})
 	}))
 
 	mux.Handle("POST /api/v1/host/report", requireHost(svc, func(w http.ResponseWriter, r *http.Request) {

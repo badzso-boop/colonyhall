@@ -186,6 +186,46 @@ func TestAgentLimits(t *testing.T) {
 	}
 }
 
+func TestAgentModel(t *testing.T) {
+	e := newEnv(t)
+	host, hostToken := e.enroll("box")
+	id, _ := e.newAgent("retuned", "Retuned", map[string]any{"host_id": host, "client": "claude-code", "model": "sonnet", "mode": "compact"}, nil)
+	_, memberToken := e.createActor("human", "anna", "member")
+	for _, tok := range []string{memberToken, server.DevAgentToken} {
+		if s := e.do("PATCH", "/api/v1/agents/"+id+"/model", tok, map[string]any{"model": "opus"}, nil); s != http.StatusForbidden {
+			t.Fatalf("non-admin changes the model: %d", s)
+		}
+	}
+	if s := e.do("PATCH", "/api/v1/agents/"+id+"/model", server.DevAdminToken, map[string]any{"model": ""}, nil); s != http.StatusBadRequest {
+		t.Fatalf("empty model: %d", s)
+	}
+	var m struct {
+		Model     string `json:"model"`
+		WorkModel string `json:"work_model"`
+	}
+	if s := e.do("PATCH", "/api/v1/agents/"+id+"/model", server.DevAdminToken, map[string]any{"model": "opus"}, &m); s != http.StatusOK ||
+		m.Model != "opus" || m.WorkModel != "opus" {
+		t.Fatalf("model, work_model defaults to it: %d %+v", s, m)
+	}
+	if s := e.do("PATCH", "/api/v1/agents/"+id+"/model", server.DevAdminToken, map[string]any{"model": "opus", "work_model": "haiku"}, &m); s != http.StatusOK ||
+		m.Model != "opus" || m.WorkModel != "haiku" {
+		t.Fatalf("model, distinct work_model: %d %+v", s, m)
+	}
+	var cfg struct{ Agents []hostAgent }
+	e.do("GET", "/api/v1/host/config", hostToken, nil, &cfg)
+	if len(cfg.Agents) != 1 || cfg.Agents[0].Model != "opus" || cfg.Agents[0].WorkModel != "haiku" || cfg.Agents[0].Mode != "compact" {
+		t.Fatalf("config still has the rest of the assignment: %+v", cfg)
+	}
+
+	// The model of an archived agent cannot change.
+	if s := e.do("DELETE", "/api/v1/agents/"+id, server.DevAdminToken, nil, nil); s != http.StatusNoContent {
+		t.Fatalf("archive: %d", s)
+	}
+	if s := e.do("PATCH", "/api/v1/agents/"+id+"/model", server.DevAdminToken, map[string]any{"model": "sonnet"}, nil); s != http.StatusConflict {
+		t.Fatalf("model of an archived agent: %d", s)
+	}
+}
+
 func TestArchiveAgentAndReuseHandle(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

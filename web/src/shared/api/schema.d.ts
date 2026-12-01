@@ -2189,6 +2189,25 @@ export interface paths {
         patch: operations["setAgentLimits"];
         trace?: never;
     };
+    "/agents/{agentId}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Human admins. The model is operational state and may change without recreating the agent (audited, event host.agent_model_changed); the guard starts a fresh session on its next run. */
+        patch: operations["setAgentModel"];
+        trace?: never;
+    };
     "/agents/{agentId}/instructions": {
         parameters: {
             query?: never;
@@ -5393,6 +5412,15 @@ export interface components {
             /** Format: int64 */
             daily_token_limit: number;
             max_session_tokens: number;
+        };
+        AgentModelRequest: {
+            model: string;
+            /** @description Absent or empty: same as model */
+            work_model?: string;
+        };
+        AgentModel: {
+            model: string;
+            work_model: string;
         };
         AgentOwnInstructions: {
             /** @description Empty when the agent has none */
@@ -11074,6 +11102,36 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    setAgentModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentModelRequest"];
+            };
+        };
+        responses: {
+            /** @description The model now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentModel"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
