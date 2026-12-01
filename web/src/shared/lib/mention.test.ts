@@ -12,12 +12,12 @@ test("fuzzyScore ranks exact, prefix, word start, subsequence", () => {
   expect(fuzzyScore("backend-claude", "xyz")).toBe(0);
 });
 
-test("rankMentions: members first, halted left out, at most 8", () => {
-  const actors = [a("1", "backend-claude"), a("2", "backup", "Backup"), a("3", "bob", "Bob", true), ...Array.from({ length: 10 }, (_, i) => a(`x${i}`, `b${i}`))];
-  const r = rankMentions("ba", actors, new Set(["2"]));
-  expect(r[0]!.handle).toBe("backup");
-  expect(r.map((x) => x.handle)).not.toContain("bob");
-  expect(rankMentions("", actors, new Set())).toHaveLength(8);
+test("rankMentions: channel members only, halted left out, at most 8", () => {
+  const extra = Array.from({ length: 10 }, (_, i) => a(`x${i}`, `b${i}`));
+  const actors = [a("1", "backend-claude"), a("2", "backup", "Backup"), a("3", "bob", "Bob", true), ...extra];
+  expect(rankMentions("ba", actors, new Set(["2", "3"])).map((x) => x.handle)).toEqual(["backup"]);
+  expect(rankMentions("ba", actors, new Set())).toEqual([]);
+  expect(rankMentions("", actors, new Set(actors.map((x) => x.id)))).toHaveLength(8);
 });
 
 test("activeMention and insertMention work at the caret", () => {

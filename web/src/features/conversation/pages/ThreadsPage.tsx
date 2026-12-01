@@ -20,8 +20,7 @@ import { useViewer } from "../viewer";
 function ReplyBox({ thread }: { thread: MyThread }) {
   const { t } = useTranslation("conversation");
   const tray = useAttachments(thread.channel_id);
-  const memberIds = useMemo(() => new Set<string>(), []);
-  return <Composer channelId={thread.channel_id} threadRootId={thread.root.id} placeholder={t("composer.threadPlaceholder")} memberIds={memberIds} tray={tray} />;
+  return <Composer channelId={thread.channel_id} threadRootId={thread.root.id} placeholder={t("composer.threadPlaceholder")} tray={tray} />;
 }
 
 function ThreadCard({ thread, actors, viewer, onOpen }: { thread: MyThread; actors: Map<string, Actor>; viewer: Viewer; onOpen: () => void }) {

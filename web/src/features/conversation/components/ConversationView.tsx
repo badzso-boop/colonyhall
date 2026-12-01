@@ -34,7 +34,6 @@ function Conversation({ channel, actors, meId, headerExtra }: { channel: Channel
   const members = useMembers(channel.id);
   const tray = useAttachments(channel.id);
   const title = conversationTitle(channel, actors, meId);
-  const memberIds = useMemo(() => new Set((members.data ?? []).map((m) => m.actor_id)), [members.data]);
   const agents = useMemo(
     () => (members.data ?? []).filter((m) => m.kind === "agent").map((m) => actors.get(m.actor_id)).filter((a): a is Actor => a !== undefined),
     [members.data, actors],
@@ -105,7 +104,6 @@ function Conversation({ channel, actors, meId, headerExtra }: { channel: Channel
       <Composer
         channelId={channel.id}
         placeholder={t("composer.placeholder", { name: channel.kind === "dm" ? title : `#${title}` })}
-        memberIds={memberIds}
         tray={tray}
         readOnly={readOnly}
         onOpenFiles={agent ? () => dispatch(openFiles(agent.id)) : undefined}
