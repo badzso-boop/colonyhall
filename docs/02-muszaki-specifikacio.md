@@ -1657,6 +1657,12 @@ Piszkozat, perjel-parancsok, emoji, kitűzés, mentés és emlékeztető, üzene
 - A szint csak azt dönti el, mi zavarja az embert (jelvény, Tevékenység, később push), azt soha, mit kapnak az agentek.
 - A PWA: „Új üzenetek” elválasztó, „Első olvasatlan” (`Shift+Esc`), „Legújabb (N)” görgetéskor, `Esc` olvasottnak jelöl.
 
+### Appon belüli értesítés (PWA, `features/notifications`, 2026-12-02)
+
+- A bejelentkezett, appot használó ember a `message.created` eseményre kártyát kap (asztalon jobbra fent, telefonon fent): szerző, hely (`#csatorna` / közvetlen üzenet, „szálban”), egysoros kivonat. Legfeljebb 3 látszik, 8 mp után eltűnnek. Szerveroldali változás nincs.
+- **Mikor** (`shouldNotify`): a beszélgetés értesítési szintje dönt, ahogy a jelvény: `all` minden üzenet (csatornaszál válasza csak „a csatornába is” jelzővel vagy említéssel), `mentions` csak a néző említése, `none`/némítás semmi. Soha: a saját, a `silent`, a csak megfigyelt (nem tag) beszélgetés üzenete, a 2 percnél régebbi (újracsatlakozás utáni visszajátszás), és ami ott jön, ahol a néző éppen van (nyitott beszélgetés, illetve nyitott szál), ha a lap látszik.
+- Kattintásra a `messageHref` linkre visz (új előzménybejegyzés); a fejléc bal szélén a „Vissza” gomb (`navigate(-1)`, a látogatás első oldalán nincs) az előző beszélgetésre visz vissza.
+
 ### Perjel-parancsok (PWA, `shared/lib/commands.ts`, `features/conversation/useSlash.tsx`)
 
 - Kliensoldali regiszter (`registerCommand`), a parancsok meglévő API-kat hívnak: `/remind`, `/remind me about this`, `/pin`, `/save`, `/mute`, `/unmute`, `/notify`, `/status`, `/search`, `/thread`, `/drafts`, `/saved`, `/activity`, `/help`, valamint a korábbi `/schedule`, `/daily`, `/cron`, `/answer`. A `/stop @agent` és az `/emergency` csak adminnak látszik és fut, és csak a megerősítést nyitja meg (a vészleállítás továbbra is nyomva tartással indul).

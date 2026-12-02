@@ -16,6 +16,7 @@ import { AgentDialogs } from "@/features/agents";
 import { BreakGlassBanner, useSession } from "@/features/identity";
 import { ScheduleBuilderHost } from "@/features/schedules";
 import { StorageBanner } from "@/features/files";
+import { MessageNotifications } from "@/features/notifications";
 import { BottomBar } from "./BottomBar";
 import { CommandPalette } from "./CommandPalette";
 import { ConnectionBar } from "./ConnectionBar";
@@ -186,6 +187,7 @@ export function Shell() {
       <FloatingWindows />
       <ScheduleBuilderHost />
       <AgentDialogs />
+      <MessageNotifications />
       <CommandPalette />
       <ShortcutHelp />
     </div>
