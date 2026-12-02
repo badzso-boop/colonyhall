@@ -198,6 +198,7 @@ export function useMembers(channelId: string) {
   return useQuery({
     queryKey: conversationKeys.members(channelId),
     queryFn: async () => unwrap(await api.GET("/channels/{channelId}/members", { params: { path: { channelId } } })).members,
+    enabled: channelId !== "",
   });
 }
 

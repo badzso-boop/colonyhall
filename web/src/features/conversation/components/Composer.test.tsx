@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { ActivePaneContext, insertIntoComposer } from "@/shared/lib";
 import { identityKeys } from "@/features/identity";
 import { Toaster, useToasts } from "@/shared/ui";
+import { conversationKeys } from "../api";
 import type { AttachmentTray } from "../attachments";
 import { Composer } from "./Composer";
 
@@ -16,6 +17,7 @@ const actor = (id: string, kind: "human" | "agent", handle: string) => ({
 });
 const me = actor("me", "human", "norbi");
 const agent = actor("ag", "agent", "fake-agent");
+const outsider = actor("out", "agent", "far-away-agent");
 
 const question = (id: string, number: number, text: string) => ({
   id, number, formatted_number: `Q-${number}`, workspace_id: "w", asked_by: "ag", asked_by_handle: "fake-agent", to_human: true,
@@ -29,7 +31,8 @@ type Draft = { channel_id: string; thread_root_id?: string; body: string; attach
 
 function setup(drafts: Draft[] = [], thread?: { rootId: string; channel: string }, role = "member", around: (c: ReactNode) => ReactNode = (c) => c) {
   const qc = new QueryClient();
-  qc.setQueryData(identityKeys.actors, new Map([[me.id, me], [agent.id, agent]]));
+  qc.setQueryData(identityKeys.actors, new Map([[me.id, me], [agent.id, agent], [outsider.id, outsider]]));
+  qc.setQueryData(conversationKeys.members("c1"), [{ actor_id: "me" }, { actor_id: "ag" }]);
   qc.setQueryData(identityKeys.session, { actor: { ...me, role }, csrf_token: "" });
   const sent: unknown[] = [];
   const draftCalls: Array<{ method: string; body?: unknown; query?: string }> = [];
@@ -51,6 +54,7 @@ function setup(drafts: Draft[] = [], thread?: { rootId: string; channel: string 
         const state = new URL(req.url).searchParams.get("state");
         return new Response(JSON.stringify({ questions: state === "open" ? questions : [] }), { headers: { "Content-Type": "application/json" } });
       }
+      if (req.method === "GET" && path.endsWith("/members")) return new Response(JSON.stringify({ members: [{ actor_id: "me" }, { actor_id: "ag" }] }), { headers: { "Content-Type": "application/json" } });
       if (req.method === "GET") return new Response(JSON.stringify({ actors: [me, agent] }), { headers: { "Content-Type": "application/json" } });
       return new Response(JSON.stringify({ message: { id: "m1" } }), { status: 201, headers: { "Content-Type": "application/json" } });
     }),
@@ -58,7 +62,7 @@ function setup(drafts: Draft[] = [], thread?: { rootId: string; channel: string 
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-      {around(<Composer channelId="c1" threadRootId={thread?.rootId} alsoToChannel={thread?.channel} placeholder="Üzenet" memberIds={new Set(["ag"])} tray={tray} />)}
+      {around(<Composer channelId="c1" threadRootId={thread?.rootId} alsoToChannel={thread?.channel} placeholder="Üzenet" tray={tray} />)}
       </MemoryRouter>
       <Toaster closeLabel="Bezárás" />
     </QueryClientProvider>,
@@ -75,7 +79,9 @@ afterEach(() => {
 test("@ suggests members and inserts the chosen handle", () => {
   const { box } = setup();
   fireEvent.change(box, { target: { value: "szia @fa", selectionStart: 8 } });
-  expect(screen.getByRole("listbox", { name: "Megemlíthető résztvevők" })).toBeTruthy();
+  const list = screen.getByRole("listbox", { name: "Megemlíthető résztvevők" });
+  // @far-away-agent matches too, but is not in the channel.
+  expect(list.textContent).not.toContain("far-away-agent");
   fireEvent.keyDown(box, { key: "Enter" });
   expect(box.value).toBe("szia @fake-agent ");
 });
