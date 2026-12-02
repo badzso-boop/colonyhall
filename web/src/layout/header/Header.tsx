@@ -3,8 +3,8 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useMatch } from "react-router";
-import { CircleHelp, Menu as MenuIcon, Search, ShieldAlert, Zap } from "lucide-react";
+import { Link, useMatch, useNavigate } from "react-router";
+import { CircleHelp, Menu as MenuIcon, Search, Settings, ShieldAlert, Zap } from "lucide-react";
 import { cn } from "@/shared/lib";
 import { BrandMark, HoldButton, IconButton, Kbd, Tooltip } from "@/shared/ui";
 import { EmergencyReleaseDialog, useEmergency, useEmergencyStop } from "@/features/admin";
@@ -69,6 +69,7 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const stop = useEmergencyStop();
   const stopped = emergency.data?.active === true;
   const [release, setRelease] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <>
@@ -131,6 +132,7 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
               className="hidden sm:inline-flex"
             />
           ) : null}
+          <IconButton label={t("settings.open")} icon={<Settings className="size-5" />} onClick={() => navigate("/settings")} className={stopped ? "text-accent-fg" : ""} />
           <UserMenu />
         </div>
       </header>

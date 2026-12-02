@@ -10,11 +10,13 @@ import { ActivityEntry } from "@/features/activity";
 import { ConversationList, DraftsEntry, ThreadsEntry } from "@/features/conversation";
 import { useSession } from "@/features/identity";
 import { SavedEntry } from "@/features/saved";
-import { adminPages, pages, type PageEntry } from "./pages";
+import { pagesFor, type PageEntry } from "./pages";
 import { SplitEntry } from "./SplitEntry";
+import { useHiddenPages, visiblePages } from "./visibility";
 
 function PageGroup({ title, entries }: { title: string; entries: PageEntry[] }) {
   const { t } = useTranslation("layout");
+  if (entries.length === 0) return null;
   return (
     <>
       <p className="mt-3 px-1 text-meta font-semibold tracking-wide text-fg-subtle uppercase">{title}</p>
@@ -55,12 +57,17 @@ function PageGroup({ title, entries }: { title: string; entries: PageEntry[] }) 
   );
 }
 
-/** The sidebar: the workspace pages (with pop-out where a page floats), then the conversation groups. */
+/**
+ * The sidebar, top to bottom: the viewer's own views (activity, threads, split
+ * view, drafts, saved), the conversations (sections, channels, DMs, AI
+ * conversations, agents among themselves), then the workspace and
+ * administration pages the viewer did not switch off on the settings page.
+ */
 export function Sidebar() {
   const { t } = useTranslation("layout");
   const session = useSession();
-  const role = session.data?.actor.role;
-  const admin = role === "owner" || role === "admin";
+  const hidden = useHiddenPages((s) => s.hidden);
+  const groups = pagesFor(session.data?.actor.role);
   return (
     <div className="flex h-full flex-col overflow-y-auto px-2 pt-2 pb-6">
       <ActivityEntry />
@@ -68,9 +75,9 @@ export function Sidebar() {
       <SplitEntry />
       <DraftsEntry />
       <SavedEntry />
-      <PageGroup title={t("workspace")} entries={pages.filter((p) => !p.adminOnly || admin)} />
-      {admin ? <PageGroup title={t("administration")} entries={adminPages.filter((p) => !p.ownerOnly || role === "owner")} /> : null}
       <ConversationList />
+      <PageGroup title={t("workspace")} entries={visiblePages(groups.workspace, hidden)} />
+      <PageGroup title={t("administration")} entries={visiblePages(groups.admin, hidden)} />
     </div>
   );
 }

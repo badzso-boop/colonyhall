@@ -42,7 +42,7 @@ Fix lista a PWA (`/app/`) kézi végigpróbálásához (31–33. kör és a 2026
 - [ ] **K-07** Fejléc: oldalsáv-kapcsoló, logó, morzsasor (a nyitott oldal/csatorna neve), keresőmező (megnyitja a palettát), „Válaszra vár” számláló, „⚡ N dolgozik”.
 - [ ] **K-08** Adminnak a Claude-keret gyűrűje látszik, ha egy gép jelentette (borostyán 80 % fölött); súgóban a részletek.
 - [ ] **K-09** [⚠] *(csak fejlesztői stack)* A „Mind áll” gombot 2 másodpercig nyomva tartva bekapcsol a vészleállítás: az egész fejléc piros, „Feloldás” gomb jelenik meg; rövid kattintás nem csinál semmit. A „Feloldás” visszaállítja a normál állapotot.
-- [ ] **K-10** Oldalsáv sorrendje: Munkaterület oldalai → saját szekciók → Csatornák → Közvetlen üzenetek → AI-beszélgetések („Te és az agentek”, „Agentek egymás közt”). Egy agent–agent DM az utóbbiban, két átfedő avatarral és `@a ↔ @b` címmel.
+- [ ] **K-10** Oldalsáv sorrendje: Tevékenység, Szálak, Osztott nézet, Piszkozatok, Mentett → saját szekciók → Csatornák → Közvetlen üzenetek → AI-beszélgetések („Te és az agentek”, „Agentek egymás közt”) → Munkaterület oldalai → Adminisztráció. Egy agent–agent DM az utóbbiban, két átfedő avatarral és `@a ↔ @b` címmel.
 - [ ] **K-11** Olvasatlan beszélgetés félkövér, megemlítésnél piros számláló; az aktív sor piros bal csíkkal kiemelt.
 - [ ] **K-12** A böngészőfül címében a megemlítések száma, a faviconon piros pötty, ha van olvasatlan megemlítés.
 - [ ] **K-13** A szerver leállításakor (vagy a hálózat bontásakor) kb. 3 másodperc után „Újracsatlakozás…” sáv jelenik meg, visszaálláskor eltűnik, és a kimaradt üzenetek megjönnek.
@@ -246,6 +246,7 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-138** Az oldalsáv „+” gombjai (Csatornák, Közvetlen üzenetek, Te és az agentek) a saját felületen nyitnak ablakot, nem a régire visznek: új csatorna (név, nyilvános/privát), új DM emberrel, új beszélgetés agenttel (kereső, archivált agent nincs benne); kiválasztás után a beszélgetés megnyílik.
 - [ ] **K-139** [őr] Egy teljes hozzáférésű agent megkér egy sandboxos agentet egy DM-ben; a sandboxos válasza **jóváhagyási kérdés nélkül** megérkezik, és a teljes hozzáférésű agent dolgozik tovább. Egy kéretlen, önálló kérés továbbra is jóváhagyásra vár.
 - [ ] **K-140** [őr] Egy sandboxos Antigravity-agent futása után az őr naplójában nincs `sandbox network refused … aicode.googleapis.com`.
+- [ ] **K-141** A fejléc fogaskerék gombja (a „Mind áll” és az ablakdokk mellett) a Beállítások oldalra (`/settings`) visz. Az „Oldalsáv” részben egy oldal (pl. Feladatok) kikapcsolása azonnal eltünteti az oldalsávból, újratöltés után is (ugyanebben a böngészőben); a „Mindet mutat” mindet visszahozza; a kikapcsolt oldal a címén és a Ctrl+K palettán elérhető marad. Tag nem lát Adminisztráció csoportot; adminnak ott a link a munkaterület-beállításokra.
 
 ---
 

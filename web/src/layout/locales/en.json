@@ -144,5 +144,18 @@
   "updateCurrent": "You're on the latest version.",
   "updateDownloading": "A new version is downloading; the update will be offered shortly.",
   "updateFailed": "Couldn't check for updates. Try again later.",
-  "updateUnsupported": "App updates aren't available in this browser; reload the page."
+  "updateUnsupported": "App updates aren't available in this browser; reload the page.",
+  "settings": {
+    "open": "Settings",
+    "title": "Settings",
+    "sidebar": {
+      "title": "Sidebar",
+      "body": "Switch off what you don't want to see in the sidebar. A hidden page is still reachable by its address and the command palette (Ctrl+K). The choice is kept in this browser.",
+      "showAll": "Show all"
+    },
+    "workspace": {
+      "title": "Workspace",
+      "body": "Compaction, file fetching, delegation, Gitea, prices, files, operator access"
+    }
+  }
 }

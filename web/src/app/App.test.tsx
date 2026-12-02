@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "./App";
 
@@ -98,4 +98,39 @@ test("Ctrl+K opens the palette and ? the shortcut help with the registered short
   const help = await screen.findByRole("dialog", { name: "Billentyűparancsok" });
   expect(help.textContent).toContain("Parancspaletta megnyitása");
   expect(help.textContent).toContain("Következő olvasatlan beszélgetés");
+  // The overlay state is global: leave nothing open for the next test.
+  fireEvent.keyDown(help, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("the header's settings button opens /settings, where a sidebar page can be switched off", async () => {
+  localStorage.removeItem("colony.sidebar.pagesHidden");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path.endsWith("/auth/session")) return json(session);
+      if (path.endsWith("/actors")) return json({ actors: [session.actor] });
+      if (path.endsWith("/channels")) return json({ channels: [] });
+      if (path.endsWith("/sidebar/sections")) return json({ sections: [] });
+      if (path.endsWith("/questions")) return json({ questions: [] });
+      return json({});
+    }),
+  );
+  renderAt("/");
+  const sidebar = await screen.findByRole("complementary", { name: "Oldalsáv" });
+  const tasksLink = await within(sidebar).findByRole("link", { name: "Feladatok" });
+  // The pages come after the conversations.
+  const conversations = within(sidebar).getByRole("navigation");
+  expect(conversations.compareDocumentPosition(tasksLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Beállítások" }));
+  expect(await screen.findByRole("heading", { name: "Oldalsáv" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("switch", { name: "Feladatok" }));
+  await waitFor(() => expect(within(sidebar).queryByRole("link", { name: "Feladatok" })).toBeNull());
+  expect(within(sidebar).getByRole("link", { name: "Naptár" })).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("colony.sidebar.pagesHidden")!)).toEqual(["tasks"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Mindet mutat" }));
+  expect(await within(sidebar).findByRole("link", { name: "Feladatok" })).toBeTruthy();
 });

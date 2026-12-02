@@ -82,3 +82,12 @@ export const adminPages: PageEntry[] = [
   { id: "adminAudit", route: "/admin/audit", icon: FileClock, adminOnly: true },
   { id: "adminStatus", route: "/admin/status", icon: Gauge, adminOnly: true },
 ];
+
+/** The pages a role may open: the workspace group and the administration group (empty for members). */
+export function pagesFor(role: string | undefined): { workspace: PageEntry[]; admin: PageEntry[] } {
+  const admin = role === "owner" || role === "admin";
+  return {
+    workspace: pages.filter((p) => !p.adminOnly || admin),
+    admin: admin ? adminPages.filter((p) => !p.ownerOnly || role === "owner") : [],
+  };
+}
