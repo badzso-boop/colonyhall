@@ -688,6 +688,44 @@ func (s *Service) SetLimits(ctx context.Context, by identity.Actor, agentID ids.
 	return a, err
 }
 
+// SetModel changes an agent's model and work_model without recreating it
+// (round 55, Norbi's decision: the model is operational state, like the
+// token limits — a config change here is still just one new session away,
+// so the old all-or-nothing immutability bought nothing). An empty
+// workModel means "same as model". The guard picks it up on the agent's
+// next run.
+func (s *Service) SetModel(ctx context.Context, by identity.Actor, agentID ids.ID, model, workModel string) (Assignment, error) {
+	if err := admin(by); err != nil {
+		return Assignment{}, err
+	}
+	if model == "" {
+		return Assignment{}, ErrBadModel
+	}
+	if workModel == "" {
+		workModel = model
+	}
+	agent, err := s.agent(ctx, by, agentID)
+	if err != nil {
+		return Assignment{}, err
+	}
+	if agent.ArchivedAt != nil {
+		return Assignment{}, identity.ErrAgentConfigImmutable
+	}
+	a, err := s.Store.AssignmentByAgent(ctx, agent.ID)
+	if errors.Is(err, db.ErrNotFound) {
+		return Assignment{}, ErrNotAssigned
+	}
+	if err != nil {
+		return Assignment{}, err
+	}
+	a.Model = model
+	a.WorkModel = workModel
+	err = s.record(ctx, by.WorkspaceID, by.ID, EventAgentModel, a.HostID,
+		AssignmentEvent{AgentID: agent.ID.String(), HostID: a.HostID.String(), Model: a.Model, WorkModel: a.WorkModel},
+		func(ctx context.Context) error { return s.Store.SetAssignment(ctx, a) })
+	return a, err
+}
+
 func (s *Service) agent(ctx context.Context, by identity.Actor, agentID ids.ID) (identity.Actor, error) {
 	a, err := s.Directory.ActorByID(ctx, agentID)
 	if err != nil {

@@ -2041,6 +2041,23 @@ paths:
         "200": { description: The limits now, content: { application/json: { schema: { $ref: "#/components/schemas/AgentLimits" } } } }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /agents/{agentId}/model:
+    parameters:
+      - { name: agentId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: setAgentModel
+      tags: [agents]
+      description: "Human admins. The model is operational state and may change without recreating the agent (audited, event host.agent_model_changed); the guard starts a fresh session on its next run."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AgentModelRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: The model now, content: { application/json: { schema: { $ref: "#/components/schemas/AgentModel" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /agents/{agentId}/instructions:
     parameters:
       - { name: agentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5087,6 +5104,18 @@ components:
       properties:
         daily_token_limit: { type: integer, format: int64 }
         max_session_tokens: { type: integer }
+    AgentModelRequest:
+      type: object
+      required: [model]
+      properties:
+        model: { type: string, minLength: 1, maxLength: 100 }
+        work_model: { type: string, maxLength: 100, description: "Absent or empty: same as model" }
+    AgentModel:
+      type: object
+      required: [model, work_model]
+      properties:
+        model: { type: string }
+        work_model: { type: string }
     AgentOwnInstructions:
       type: object
       required: [text, effective]

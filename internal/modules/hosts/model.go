@@ -215,6 +215,7 @@ var (
 	ErrApprovalsChatClient  = errors.New("approvals=chat requires client claude-code")
 	ErrBadMaxSessionTokens  = errors.New("max_session_tokens must be non-negative")
 	ErrBadDailyTokenLimit   = errors.New("daily_token_limit must be non-negative")
+	ErrBadModel             = errors.New("model is required")
 	ErrBadName              = errors.New("host name must be 1-64 characters")
 	ErrBadColor             = errors.New("color must be one of the palette hues")
 	ErrOutsideRoots         = errors.New("the path is outside the folders the machine reported (its guard.yaml roots)")

@@ -2440,6 +2440,20 @@ type AgentLimitsRequest struct {
 	MaxSessionTokens *int `json:"max_session_tokens,omitempty"`
 }
 
+// AgentModel defines model for AgentModel.
+type AgentModel struct {
+	Model     string `json:"model"`
+	WorkModel string `json:"work_model"`
+}
+
+// AgentModelRequest defines model for AgentModelRequest.
+type AgentModelRequest struct {
+	Model string `json:"model"`
+
+	// WorkModel Absent or empty: same as model
+	WorkModel *string `json:"work_model,omitempty"`
+}
+
 // AgentNote defines model for AgentNote.
 type AgentNote struct {
 	AgentId      openapi_types.UUID `json:"agent_id"`
@@ -6089,6 +6103,9 @@ type AssignAgentJSONRequestBody = AssignRequest
 
 // SetAgentLimitsJSONRequestBody defines body for SetAgentLimits for application/json ContentType.
 type SetAgentLimitsJSONRequestBody = AgentLimitsRequest
+
+// SetAgentModelJSONRequestBody defines body for SetAgentModel for application/json ContentType.
+type SetAgentModelJSONRequestBody = AgentModelRequest
 
 // SetAgentOwnerJSONRequestBody defines body for SetAgentOwner for application/json ContentType.
 type SetAgentOwnerJSONRequestBody = SetOwnerRequest

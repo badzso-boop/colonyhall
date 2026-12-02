@@ -16,7 +16,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [activity](#activity) (2)
 - [admin](#admin) (7)
 - [agentrules](#agentrules) (4)
-- [agents](#agents) (12)
+- [agents](#agents) (13)
 - [approval](#approval) (2)
 - [compaction](#compaction) (10)
 - [conversation](#conversation) (33)
@@ -370,6 +370,25 @@ Request body (`application/json`, required): [AgentLimitsRequest](#agentlimitsre
 | --- | --- |
 | 200 | The limits now: [AgentLimits](#agentlimits) (`application/json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `PATCH /agents/{agentId}/model`
+
+`setAgentModel` · Auth: signed in
+
+Human admins. The model is operational state and may change without recreating the agent (audited, event host.agent_model_changed); the guard starts a fresh session on its next run.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `agentId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [AgentModelRequest](#agentmodelrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | The model now: [AgentModel](#agentmodel) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
 
 ### `PUT /agents/{agentId}/owner`
 
@@ -4333,6 +4352,20 @@ Type: string
 | --- | --- | --- | --- |
 | `daily_token_limit` | integer (int64) |  | 0 = none |
 | `max_session_tokens` | integer |  | 0 = none |
+
+### AgentModel
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | string | yes |  |
+| `work_model` | string | yes |  |
+
+### AgentModelRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | string | yes |  |
+| `work_model` | string |  | Absent or empty: same as model |
 
 ### AgentNote
 
