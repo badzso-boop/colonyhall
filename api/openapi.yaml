@@ -1722,6 +1722,29 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Removed }
 
+  /sidebar/preferences:
+    get:
+      operationId: getSidebarPreferences
+      tags: [sidebar]
+      description: Humans only. The calling user's sidebar preferences (the same on every device they sign in from); empty when never set.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/SidebarPreferences" } } }
+    put:
+      operationId: setSidebarPreferences
+      tags: [sidebar]
+      description: Humans only. Replace the calling user's sidebar preferences. Page identifiers are the client's; the server only checks their form and drops duplicates.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SidebarPreferences" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Saved
+          content: { application/json: { schema: { $ref: "#/components/schemas/SidebarPreferences" } } }
+
   /agent/inbox:
     get:
       operationId: getInbox
@@ -4251,6 +4274,16 @@ components:
         section_ids:
           type: array
           items: { type: string, format: uuid }
+
+    SidebarPreferences:
+      type: object
+      required: [hidden_pages]
+      properties:
+        hidden_pages:
+          type: array
+          description: The sidebar pages the user switched off (client page identifiers).
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 40, pattern: "^[A-Za-z0-9_-]+$" }
 
     SetSidebarItemRequest:
       type: object

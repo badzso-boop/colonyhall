@@ -151,6 +151,7 @@ func (s *ctSuite) seed() {
 	s.obj["schedule"] = created.ID
 	must(a.do("POST", "/api/v1/sidebar/sections", owner, map[string]any{"name": acmeData + " section"}, &created), http.StatusCreated, "section")
 	s.obj["section"] = created.ID
+	must(a.do("PUT", "/api/v1/sidebar/preferences", owner, map[string]any{"hidden_pages": []string{acmeData}}, nil), http.StatusOK, "sidebar preferences")
 	// Round 55: a saved message with a reminder, and a draft.
 	must(a.do("POST", "/api/v1/me/saved", owner, map[string]any{"message_id": s.obj["message"], "note": acmeData + " reminder",
 		"remind_at": a.clock.Now().Add(48 * time.Hour).Format(time.RFC3339)}, &created), http.StatusOK, "saved")
@@ -915,6 +916,7 @@ func (s *ctSuite) intact() {
 	check("/api/v1/planner/tasks", acmeData+" task")
 	check("/api/v1/schedules", acmeData+" schedule")
 	check("/api/v1/sidebar/sections", acmeData+" section")
+	check("/api/v1/sidebar/preferences", acmeData)
 	check("/api/v1/actors/"+s.obj["actor"]+"/tokens", s.obj["token"])
 	check("/api/v1/agents/"+s.obj["agent"]+"/overview", acmeRef+"-bot")
 	check("/api/v1/hosts", acmeRef+"-pc", `"approved"`)

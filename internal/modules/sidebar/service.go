@@ -5,6 +5,7 @@ package sidebar
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"colonyhall/internal/modules/identity"
@@ -198,4 +199,69 @@ func (s *Service) ReorderItems(ctx context.Context, by identity.Actor, sectionID
 		return ErrSectionNotFound
 	}
 	return s.Store.ReorderItems(ctx, sectionID, channelIDs)
+}
+
+// Preferences returns the caller's sidebar preferences.
+func (s *Service) Preferences(ctx context.Context, by identity.Actor) (Preferences, error) {
+	if by.Kind != identity.KindHuman {
+		return Preferences{}, ErrForbidden
+	}
+	p, err := s.Store.GetPreferences(ctx, by.WorkspaceID, by.ID)
+	if err != nil {
+		return Preferences{}, err
+	}
+	if p.HiddenPages == nil {
+		p.HiddenPages = []string{}
+	}
+	return p, nil
+}
+
+// SetPreferences replaces the caller's sidebar preferences. The page
+// identifiers belong to the client: only their form is checked, and a
+// repeated one is kept once.
+func (s *Service) SetPreferences(ctx context.Context, by identity.Actor, hiddenPages []string) (Preferences, error) {
+	if err := s.checkHuman(by); err != nil {
+		return Preferences{}, err
+	}
+	pages, err := cleanPages(hiddenPages)
+	if err != nil {
+		return Preferences{}, err
+	}
+	p := Preferences{HiddenPages: pages, UpdatedAt: s.Clock.Now()}
+	if err := s.Store.SetPreferences(ctx, by.WorkspaceID, by.ID, p); err != nil {
+		return Preferences{}, err
+	}
+	return p, nil
+}
+
+func cleanPages(in []string) ([]string, error) {
+	out := make([]string, 0, len(in))
+	for _, id := range in {
+		if !validPageID(id) {
+			return nil, ErrInvalidPages
+		}
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	if len(out) > MaxHiddenPages {
+		return nil, ErrInvalidPages
+	}
+	return out, nil
+}
+
+func validPageID(id string) bool {
+	if id == "" || len(id) > MaxPageIDLen {
+		return false
+	}
+	for _, r := range id {
+		if !pageIDRune(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func pageIDRune(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_'
 }

@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -2865,6 +2866,31 @@ func testSidebar(t *testing.T, b Backend) {
 	must(t, err)
 	if len(list) != 1 || list[0].ID != sec1.ID {
 		t.Fatalf("delete section failed: %+v", list)
+	}
+
+	// Preferences: none until set, then replaced as a whole, per person.
+	p, err := st.GetPreferences(ctx, f.ws.ID, f.human.ID)
+	must(t, err)
+	if len(p.HiddenPages) != 0 {
+		t.Fatalf("preferences before any set: %+v", p)
+	}
+	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"tasks", "wiki"}, UpdatedAt: t0}))
+	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"adminAudit"}, UpdatedAt: t0.Add(time.Minute)}))
+	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
+	must(t, err)
+	if !slices.Equal(p.HiddenPages, []string{"adminAudit"}) || !p.UpdatedAt.Equal(t0.Add(time.Minute)) {
+		t.Fatalf("preferences after replace: %+v", p)
+	}
+	other, err := st.GetPreferences(ctx, f.ws.ID, f.agent.ID)
+	must(t, err)
+	if len(other.HiddenPages) != 0 {
+		t.Fatalf("another actor sees the preferences: %+v", other)
+	}
+	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{UpdatedAt: t0.Add(2 * time.Minute)}))
+	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
+	must(t, err)
+	if len(p.HiddenPages) != 0 {
+		t.Fatalf("preferences after clearing: %+v", p)
 	}
 }
 
