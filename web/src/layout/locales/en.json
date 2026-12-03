@@ -150,8 +150,9 @@
     "title": "Settings",
     "sidebar": {
       "title": "Sidebar",
-      "body": "Switch off what you don't want to see in the sidebar. A hidden page is still reachable by its address and the command palette (Ctrl+K). The choice is kept in this browser.",
-      "showAll": "Show all"
+      "body": "Switch off what you don't want to see in the sidebar. A hidden page is still reachable by its address and the command palette (Ctrl+K). The choice belongs to your account: every device you sign in from shows the same.",
+      "showAll": "Show all",
+      "failed": "Could not save the sidebar setting."
     },
     "workspace": {
       "title": "Workspace",

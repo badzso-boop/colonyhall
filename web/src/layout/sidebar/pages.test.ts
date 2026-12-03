@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Ujj Norbert
+
+import { pages, pagesFor, visiblePages } from "./pages";
+
+test("visiblePages drops the hidden ones", () => {
+  const ids = visiblePages(pages, ["tasks", "calendar"]).map((p) => p.id);
+  expect(ids).not.toContain("tasks");
+  expect(ids).not.toContain("calendar");
+  expect(ids).toContain("notes");
+});
+
+test("pagesFor gives members no admin pages and admins no owner-only ones", () => {
+  expect(pagesFor("member").admin).toEqual([]);
+  expect(pagesFor("member").workspace.map((p) => p.id)).not.toContain("workshop");
+  expect(pagesFor("admin").admin.map((p) => p.id)).not.toContain("adminUsers");
+  expect(pagesFor("owner").admin.map((p) => p.id)).toContain("adminUsers");
+});

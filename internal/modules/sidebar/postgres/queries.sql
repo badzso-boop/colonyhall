@@ -69,3 +69,14 @@ WHERE section_id = $1 AND channel_id = $2;
 UPDATE sidebar_item
 SET position = $3
 WHERE section_id = $1 AND channel_id = $2;
+
+-- name: GetPreference :one
+SELECT hidden_pages, updated_at
+FROM sidebar_preference
+WHERE workspace_id = $1 AND owner_id = $2;
+
+-- name: UpsertPreference :exec
+INSERT INTO sidebar_preference (workspace_id, owner_id, hidden_pages, updated_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (workspace_id, owner_id) DO UPDATE
+SET hidden_pages = EXCLUDED.hidden_pages, updated_at = EXCLUDED.updated_at;

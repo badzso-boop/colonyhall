@@ -231,3 +231,26 @@ func (s *Store) ReorderItems(ctx context.Context, sectionID ids.ID, channelIDs [
 	}
 	return nil
 }
+
+// GetPreferences returns the owner's preferences, or none.
+func (s *Store) GetPreferences(ctx context.Context, workspaceID, ownerID ids.ID) (sidebar.Preferences, error) {
+	r, err := s.q(ctx).GetPreference(ctx, sqlcgen.GetPreferenceParams{WorkspaceID: workspaceID, OwnerID: ownerID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return sidebar.Preferences{}, nil
+	}
+	if err != nil {
+		return sidebar.Preferences{}, err
+	}
+	return sidebar.Preferences{HiddenPages: r.HiddenPages, UpdatedAt: r.UpdatedAt}, nil
+}
+
+// SetPreferences replaces the owner's preferences.
+func (s *Store) SetPreferences(ctx context.Context, workspaceID, ownerID ids.ID, p sidebar.Preferences) error {
+	pages := p.HiddenPages
+	if pages == nil {
+		pages = []string{}
+	}
+	return s.q(ctx).UpsertPreference(ctx, sqlcgen.UpsertPreferenceParams{
+		WorkspaceID: workspaceID, OwnerID: ownerID, HiddenPages: pages, UpdatedAt: p.UpdatedAt,
+	})
+}

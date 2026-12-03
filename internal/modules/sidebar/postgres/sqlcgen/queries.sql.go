@@ -85,6 +85,29 @@ func (q *Queries) DeleteItemsBySectionID(ctx context.Context, sectionID uuid.UUI
 	return err
 }
 
+const getPreference = `-- name: GetPreference :one
+SELECT hidden_pages, updated_at
+FROM sidebar_preference
+WHERE workspace_id = $1 AND owner_id = $2
+`
+
+type GetPreferenceParams struct {
+	WorkspaceID uuid.UUID
+	OwnerID     uuid.UUID
+}
+
+type GetPreferenceRow struct {
+	HiddenPages []string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) GetPreference(ctx context.Context, arg GetPreferenceParams) (GetPreferenceRow, error) {
+	row := q.db.QueryRow(ctx, getPreference, arg.WorkspaceID, arg.OwnerID)
+	var i GetPreferenceRow
+	err := row.Scan(&i.HiddenPages, &i.UpdatedAt)
+	return i, err
+}
+
 const getSectionByID = `-- name: GetSectionByID :one
 SELECT id, workspace_id, owner_id, name, position, collapsed, created_at, updated_at, deleted_at
 FROM sidebar_section
@@ -322,5 +345,29 @@ type UpsertItemParams struct {
 
 func (q *Queries) UpsertItem(ctx context.Context, arg UpsertItemParams) error {
 	_, err := q.db.Exec(ctx, upsertItem, arg.SectionID, arg.ChannelID, arg.Position)
+	return err
+}
+
+const upsertPreference = `-- name: UpsertPreference :exec
+INSERT INTO sidebar_preference (workspace_id, owner_id, hidden_pages, updated_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (workspace_id, owner_id) DO UPDATE
+SET hidden_pages = EXCLUDED.hidden_pages, updated_at = EXCLUDED.updated_at
+`
+
+type UpsertPreferenceParams struct {
+	WorkspaceID uuid.UUID
+	OwnerID     uuid.UUID
+	HiddenPages []string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) UpsertPreference(ctx context.Context, arg UpsertPreferenceParams) error {
+	_, err := q.db.Exec(ctx, upsertPreference,
+		arg.WorkspaceID,
+		arg.OwnerID,
+		arg.HiddenPages,
+		arg.UpdatedAt,
+	)
 	return err
 }

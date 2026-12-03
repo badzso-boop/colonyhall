@@ -103,8 +103,9 @@ test("Ctrl+K opens the palette and ? the shortcut help with the registered short
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
-test("the header's settings button opens /settings, where a sidebar page can be switched off", async () => {
-  localStorage.removeItem("colony.sidebar.pagesHidden");
+test("the header's settings button opens /settings, where a sidebar page is switched off on the server", async () => {
+  let hidden: string[] = [];
+  const puts: string[][] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (req: Request) => {
@@ -113,6 +114,13 @@ test("the header's settings button opens /settings, where a sidebar page can be 
       if (path.endsWith("/actors")) return json({ actors: [session.actor] });
       if (path.endsWith("/channels")) return json({ channels: [] });
       if (path.endsWith("/sidebar/sections")) return json({ sections: [] });
+      if (path.endsWith("/sidebar/preferences")) {
+        if (req.method === "PUT") {
+          hidden = (await req.json()).hidden_pages;
+          puts.push(hidden);
+        }
+        return json({ hidden_pages: hidden });
+      }
       if (path.endsWith("/questions")) return json({ questions: [] });
       return json({});
     }),
@@ -125,12 +133,13 @@ test("the header's settings button opens /settings, where a sidebar page can be 
   expect(conversations.compareDocumentPosition(tasksLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Beállítások" }));
-  expect(await screen.findByRole("heading", { name: "Oldalsáv" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Oldalsáv" }, { timeout: 5000 })).toBeTruthy();
   fireEvent.click(screen.getByRole("switch", { name: "Feladatok" }));
   await waitFor(() => expect(within(sidebar).queryByRole("link", { name: "Feladatok" })).toBeNull());
   expect(within(sidebar).getByRole("link", { name: "Naptár" })).toBeTruthy();
-  expect(JSON.parse(localStorage.getItem("colony.sidebar.pagesHidden")!)).toEqual(["tasks"]);
+  await waitFor(() => expect(puts).toEqual([["tasks"]]));
 
   fireEvent.click(screen.getByRole("button", { name: "Mindet mutat" }));
   expect(await within(sidebar).findByRole("link", { name: "Feladatok" })).toBeTruthy();
+  await waitFor(() => expect(puts).toEqual([["tasks"], []]));
 });

@@ -5228,6 +5228,12 @@ type SidebarItem struct {
 	Position  int                `json:"position"`
 }
 
+// SidebarPreferences defines model for SidebarPreferences.
+type SidebarPreferences struct {
+	// HiddenPages The sidebar pages the user switched off (client page identifiers).
+	HiddenPages []string `json:"hidden_pages"`
+}
+
 // SidebarSection defines model for SidebarSection.
 type SidebarSection struct {
 	Collapsed bool               `json:"collapsed"`
@@ -6283,6 +6289,9 @@ type UpdateFileFetchSettingsJSONRequestBody = UpdateFileFetchSettingsRequest
 
 // AddPriceJSONRequestBody defines body for AddPrice for application/json ContentType.
 type AddPriceJSONRequestBody = AddPriceRequest
+
+// SetSidebarPreferencesJSONRequestBody defines body for SetSidebarPreferences for application/json ContentType.
+type SetSidebarPreferencesJSONRequestBody = SidebarPreferences
 
 // CreateSidebarSectionJSONRequestBody defines body for CreateSidebarSection for application/json ContentType.
 type CreateSidebarSectionJSONRequestBody = CreateSidebarSectionRequest

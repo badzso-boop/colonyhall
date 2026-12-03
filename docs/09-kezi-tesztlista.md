@@ -246,7 +246,7 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-138** Az oldalsáv „+” gombjai (Csatornák, Közvetlen üzenetek, Te és az agentek) a saját felületen nyitnak ablakot, nem a régire visznek: új csatorna (név, nyilvános/privát), új DM emberrel, új beszélgetés agenttel (kereső, archivált agent nincs benne); kiválasztás után a beszélgetés megnyílik.
 - [ ] **K-139** [őr] Egy teljes hozzáférésű agent megkér egy sandboxos agentet egy DM-ben; a sandboxos válasza **jóváhagyási kérdés nélkül** megérkezik, és a teljes hozzáférésű agent dolgozik tovább. Egy kéretlen, önálló kérés továbbra is jóváhagyásra vár.
 - [ ] **K-140** [őr] Egy sandboxos Antigravity-agent futása után az őr naplójában nincs `sandbox network refused … aicode.googleapis.com`.
-- [ ] **K-141** A fejléc fogaskerék gombja (a „Mind áll” és az ablakdokk mellett) a Beállítások oldalra (`/settings`) visz. Az „Oldalsáv” részben egy oldal (pl. Feladatok) kikapcsolása azonnal eltünteti az oldalsávból, újratöltés után is (ugyanebben a böngészőben); a „Mindet mutat” mindet visszahozza; a kikapcsolt oldal a címén és a Ctrl+K palettán elérhető marad. Tag nem lát Adminisztráció csoportot; adminnak ott a link a munkaterület-beállításokra.
+- [ ] **K-141** A fejléc fogaskerék gombja (a „Mind áll” és az ablakdokk mellett) a Beállítások oldalra (`/settings`) visz. Az „Oldalsáv” részben egy oldal (pl. Feladatok) kikapcsolása azonnal eltünteti az oldalsávból, újratöltés után és egy másik eszközön (ugyanazzal a fiókkal belépve) is; a „Mindet mutat” mindet visszahozza; a kikapcsolt oldal a címén és a Ctrl+K palettán elérhető marad. Tag nem lát Adminisztráció csoportot; adminnak ott a link a munkaterület-beállításokra.
 
 ---
 

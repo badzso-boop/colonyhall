@@ -13,6 +13,7 @@ export const PAGE_SIZE = 50;
 export const conversationKeys = {
   channels: ["conversation", "channels"] as const,
   sections: ["conversation", "sections"] as const,
+  sidebarPreferences: ["conversation", "sidebarPreferences"] as const,
   messages: (channelId: string) => ["conversation", "messages", channelId] as const,
   thread: (rootId: string) => ["conversation", "thread", rootId] as const,
   members: (channelId: string) => ["conversation", "members", channelId] as const,
@@ -31,6 +32,59 @@ export function useSections() {
   return useQuery({
     queryKey: conversationKeys.sections,
     queryFn: async () => unwrap(await api.GET("/sidebar/sections")).sections,
+  });
+}
+
+/**
+ * The sidebar pages the viewer switched off. Kept on the server per person,
+ * so every device they sign in from shows the same sidebar; refetched when
+ * the window regains focus, to pick up a change made on another device.
+ * Agents have no sidebar: none hidden.
+ */
+export function useHiddenPages(enabled: boolean): string[] {
+  const q = useQuery({
+    queryKey: conversationKeys.sidebarPreferences,
+    queryFn: async () => unwrap(await api.GET("/sidebar/preferences")).hidden_pages,
+    enabled,
+    refetchOnWindowFocus: true,
+  });
+  return q.data ?? noPages;
+}
+
+const noPages: string[] = [];
+const prefsMutation = ["conversation", "setSidebarPreferences"] as const;
+
+/** The list after showing (visible) or hiding one page, or after showing all (id null). */
+export function nextHidden(hidden: string[], id: string | null, visible: boolean): string[] {
+  if (id === null) return [];
+  const rest = hidden.filter((h) => h !== id);
+  return visible ? rest : [...rest, id];
+}
+
+/**
+ * Shows or hides a sidebar page ({ id: null, visible: true } shows all):
+ * applied to the cache at once, rolled back when the server refuses it.
+ */
+export function useSetPageVisible() {
+  const qc = useQueryClient();
+  const key = conversationKeys.sidebarPreferences;
+  return useMutation({
+    mutationKey: prefsMutation,
+    onMutate: async (v: { id: string | null; visible: boolean }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<string[]>(key) ?? [];
+      qc.setQueryData<string[]>(key, nextHidden(before, v.id, v.visible));
+      return { before };
+    },
+    // onMutate has run by now, so the cache holds the changed list.
+    mutationFn: async () => unwrap(await api.PUT("/sidebar/preferences", { body: { hidden_pages: qc.getQueryData<string[]>(key) ?? [] } })).hidden_pages,
+    onSuccess: (saved) => {
+      // A later toggle still in flight owns the cache.
+      if (qc.isMutating({ mutationKey: prefsMutation }) <= 1) qc.setQueryData(key, saved);
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx) qc.setQueryData(key, ctx.before);
+    },
   });
 }
 

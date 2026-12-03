@@ -91,3 +91,8 @@ export function pagesFor(role: string | undefined): { workspace: PageEntry[]; ad
     admin: admin ? adminPages.filter((p) => !p.ownerOnly || role === "owner") : [],
   };
 }
+
+/** The entries left after the viewer switched some off on the settings page. */
+export function visiblePages(entries: PageEntry[], hidden: string[]): PageEntry[] {
+  return entries.filter((p) => !hidden.includes(p.id));
+}

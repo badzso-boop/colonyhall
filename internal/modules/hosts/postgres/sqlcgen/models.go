@@ -922,6 +922,13 @@ type SidebarItem struct {
 	WorkspaceID uuid.UUID
 }
 
+type SidebarPreference struct {
+	WorkspaceID uuid.UUID
+	OwnerID     uuid.UUID
+	HiddenPages []string
+	UpdatedAt   time.Time
+}
+
 type SidebarSection struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID

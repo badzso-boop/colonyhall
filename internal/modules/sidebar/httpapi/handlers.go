@@ -18,6 +18,7 @@ func init() {
 	httpx.RegisterForbidden(sidebar.ErrForbidden)
 	httpx.RegisterStatus(http.StatusNotFound, sidebar.ErrSectionNotFound)
 	httpx.RegisterValidation(sidebar.ErrInvalidName)
+	httpx.RegisterValidation(sidebar.ErrInvalidPages)
 }
 
 func sectionToAPI(s sidebar.Section) apispec.SidebarSection {
@@ -40,6 +41,29 @@ func sectionToAPI(s sidebar.Section) apispec.SidebarSection {
 // Register mounts the sidebar routes on mux.
 func Register(mux *http.ServeMux, svc *sidebar.Service, auth identity.RequestAuthenticator) {
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(auth, h) }
+
+	mux.Handle("GET /api/v1/sidebar/preferences", wrap(func(w http.ResponseWriter, r *http.Request) {
+		p, err := svc.Preferences(r.Context(), httpx.Actor(r))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, apispec.SidebarPreferences{HiddenPages: p.HiddenPages})
+	}))
+
+	mux.Handle("PUT /api/v1/sidebar/preferences", wrap(func(w http.ResponseWriter, r *http.Request) {
+		var in apispec.SidebarPreferences
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		p, err := svc.SetPreferences(r.Context(), httpx.Actor(r), in.HiddenPages)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, apispec.SidebarPreferences{HiddenPages: p.HiddenPages})
+	}))
 
 	mux.Handle("GET /api/v1/sidebar/sections", wrap(func(w http.ResponseWriter, r *http.Request) {
 		sections, err := svc.List(r.Context(), httpx.Actor(r))

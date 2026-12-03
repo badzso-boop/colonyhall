@@ -150,8 +150,9 @@
     "title": "Beállítások",
     "sidebar": {
       "title": "Oldalsáv",
-      "body": "Kapcsold ki, amit nem akarsz látni az oldalsávban. A kikapcsolt oldal a címén és a parancspalettán (Ctrl+K) továbbra is elérhető. A választás ebben a böngészőben marad meg.",
-      "showAll": "Mindet mutat"
+      "body": "Kapcsold ki, amit nem akarsz látni az oldalsávban. A kikapcsolt oldal a címén és a parancspalettán (Ctrl+K) továbbra is elérhető. A választás a fiókodhoz tartozik: minden eszközön, ahol belépsz, ugyanígy látod.",
+      "showAll": "Mindet mutat",
+      "failed": "Nem sikerült menteni az oldalsáv beállítását."
     },
     "workspace": {
       "title": "Munkaterület",
