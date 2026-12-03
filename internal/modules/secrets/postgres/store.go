@@ -50,13 +50,13 @@ func (s *Store) Get(ctx context.Context, workspaceID, id ids.ID) (secrets.Secret
 func (s *Store) Replace(ctx context.Context, workspaceID, id ids.ID, sealed secretbox.Sealed, hint string, at time.Time) error {
 	n, err := s.q(ctx).ReplaceSecret(ctx, sqlcgen.ReplaceSecretParams{WorkspaceID: workspaceID, ID: id,
 		KeyID: sealed.KeyID, Nonce: sealed.Nonce, Ciphertext: sealed.Ciphertext, Hint: hint, RotatedAt: &at})
-	return rows(n, err)
+	return db.Affected(n, err)
 }
 
 // Delete implements secrets.Store.
 func (s *Store) Delete(ctx context.Context, workspaceID, id ids.ID, at time.Time) error {
 	n, err := s.q(ctx).DeleteSecret(ctx, sqlcgen.DeleteSecretParams{WorkspaceID: workspaceID, ID: id, DeletedAt: &at})
-	return rows(n, err)
+	return db.Affected(n, err)
 }
 
 // ListForRotation implements secrets.Store.
@@ -78,15 +78,5 @@ func (s *Store) ListForRotation(ctx context.Context, activeKey string) ([]secret
 func (s *Store) Reseal(ctx context.Context, workspaceID, id ids.ID, sealed secretbox.Sealed) error {
 	n, err := s.q(ctx).ResealSecret(ctx, sqlcgen.ResealSecretParams{WorkspaceID: workspaceID, ID: id,
 		KeyID: sealed.KeyID, Nonce: sealed.Nonce, Ciphertext: sealed.Ciphertext})
-	return rows(n, err)
-}
-
-func rows(n int64, err error) error {
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return db.ErrNotFound
-	}
-	return nil
+	return db.Affected(n, err)
 }

@@ -7,6 +7,8 @@ package mcptools
 import (
 	"context"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/git"
@@ -37,10 +39,6 @@ func Register(s *mcp.Server, svc *git.Service, current CurrentActor) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return text(status), nil, nil
+		return mcpx.Text(status), nil, nil
 	})
-}
-
-func text(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }

@@ -4,7 +4,6 @@
 package guard
 
 import (
-	"colonyhall/internal/apispec"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +21,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // Version is reported to the server; a release sets it with
@@ -898,7 +900,7 @@ func (s *Supervisor) handleTerminalStart(meta *TerminalMeta) {
 	if meta == nil {
 		return
 	}
-	s.Log.Info("guard: terminal started", "agent", "@"+meta.Handle, "name", meta.Name, "command", Redact(clip(meta.Command, 120)), "cwd", meta.Cwd)
+	s.Log.Info("guard: terminal started", "agent", "@"+meta.Handle, "name", meta.Name, "command", Redact(textutil.Fit(meta.Command, 120)), "cwd", meta.Cwd)
 
 	s.mu.Lock()
 	var client *Client
@@ -1040,7 +1042,7 @@ func clientVersion(ctx context.Context, bin string) (string, bool) {
 		return "", true
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	return clip(line, 60), true
+	return textutil.Fit(line, 60), true
 }
 
 // hostTokens supplies an assigned agent's short-lived token, renewing it

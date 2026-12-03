@@ -14,10 +14,16 @@ package eventlog
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"colonyhall/internal/platform/ids"
 )
+
+// ErrNoTransaction is returned by Append called outside a transaction: the
+// event would commit apart from its data, so a crash between the two would
+// leave one without the other.
+var ErrNoTransaction = errors.New("eventlog: Append outside a transaction (wrap the data write and the event in one TxRunner.InTx)")
 
 // Event is one recorded state change.
 type Event struct {
@@ -36,7 +42,10 @@ type Event struct {
 
 // Store persists events and consumer positions.
 type Store interface {
-	// Append assigns e.Seq and stores e. It must run inside db.TxRunner.InTx.
+	// Append assigns e.Seq and stores e. It must run inside db.TxRunner.InTx,
+	// the transaction that writes the data the event describes (the
+	// transactional outbox, CLAUDE.md rule 5); outside one it returns
+	// ErrNoTransaction and writes nothing.
 	Append(ctx context.Context, e *Event) error
 	// Since returns up to limit events with Seq > after, in Seq order.
 	Since(ctx context.Context, after int64, limit int) ([]Event, error)

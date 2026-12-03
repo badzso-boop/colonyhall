@@ -53,7 +53,23 @@ export default defineConfig({
     // Each file builds its own jsdom; with a worker per core, workers on a
     // busy WSL host miss the start-up timeout.
     maxWorkers: "25%",
+    // Coverage instrumentation and a host running every CI job at once
+    // (make ci) slow a long component test past the default 5 s.
+    testTimeout: 15_000,
     include: ["src/**/*.test.{ts,tsx,mjs}"],
     setupFiles: ["src/app/test-setup.ts"],
+    // Coverage (web/RULES.md UI-T1), measured by `make web-coverage` and the
+    // CI's web-test job on the whole suite (never on a --changed subset):
+    // below a threshold the run fails. Lines and statements must stay at
+    // 75%; functions and branches have a floor just under today's value, to
+    // be raised towards 75% as tests are added.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.d.ts", "src/shared/testing/**", "src/app/test-setup.ts"],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "coverage",
+      thresholds: { lines: 75, statements: 75, functions: 65, branches: 65 },
+    },
   },
 });

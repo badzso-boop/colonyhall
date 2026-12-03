@@ -6,10 +6,7 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"colonyhall/internal/modules/planner"
 	"colonyhall/internal/modules/planner/postgres/sqlcgen"
@@ -21,13 +18,6 @@ import (
 type Store struct{ DB *db.Postgres }
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
-
-func notFound(err error) error {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return db.ErrNotFound
-	}
-	return err
-}
 
 func task(r sqlcgen.PlannerTask) planner.Task {
 	return planner.Task{ID: r.ID, WorkspaceID: r.WorkspaceID, OwnerID: r.OwnerID, Title: r.Title, Description: r.Description,
@@ -61,7 +51,7 @@ func (s *Store) UpdateTask(ctx context.Context, t planner.Task) error {
 func (s *Store) TaskByID(ctx context.Context, id ids.ID) (planner.Task, error) {
 	r, err := s.q(ctx).TaskByID(ctx, id)
 	if err != nil {
-		return planner.Task{}, notFound(err)
+		return planner.Task{}, db.NotFound(err)
 	}
 	return task(r), nil
 }
@@ -97,7 +87,7 @@ func access(r sqlcgen.PlannerAccess) planner.Access {
 func (s *Store) Access(ctx context.Context, ownerID ids.ID) (planner.Access, error) {
 	r, err := s.q(ctx).Access(ctx, ownerID)
 	if err != nil {
-		return planner.Access{}, notFound(err)
+		return planner.Access{}, db.NotFound(err)
 	}
 	return access(r), nil
 }
@@ -151,7 +141,7 @@ func (s *Store) InsertCalendar(ctx context.Context, c planner.Calendar) error {
 func (s *Store) CalendarByID(ctx context.Context, id ids.ID) (planner.Calendar, error) {
 	r, err := s.q(ctx).CalendarByID(ctx, id)
 	if err != nil {
-		return planner.Calendar{}, notFound(err)
+		return planner.Calendar{}, db.NotFound(err)
 	}
 	return calendar(r), nil
 }

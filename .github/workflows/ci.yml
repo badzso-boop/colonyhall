@@ -221,6 +221,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 200
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -229,6 +230,20 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
+      # A migration that ran is never changed (migrations/RULES.md DB-01):
+      # compare with the pull request's base, or with the commit before a push.
+      - name: Migrations unchanged
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) git fetch --no-tags --depth=200 origin "$BASE_REF" && base=$(git merge-base HEAD FETCH_HEAD) ;;
+            push) git fetch --no-tags --depth=1 origin "$BEFORE" && base=$BEFORE ;;
+            *) echo "no base for a $EVENT run"; exit 0 ;;
+          esac
+          scripts/check-migrations.sh "$base"
 
   gen-check:
     needs: changes
@@ -318,8 +333,10 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: 1
         # vite.config.ts takes a quarter of the cores (for a busy WSL host);
-        # a runner has only this job, so use them all.
-        run: make web-vitest VITEST_ARGS="--shard=$SHARD/$SHARDS --maxWorkers=100%"
+        # a runner has only this job, so use them all. With one shard the run
+        # also checks the coverage thresholds (web/RULES.md UI-T1); more
+        # shards would need their reports merged first.
+        run: make web-coverage VITEST_ARGS="--shard=$SHARD/$SHARDS --maxWorkers=100%"
 
   devpage-test:
     needs: changes

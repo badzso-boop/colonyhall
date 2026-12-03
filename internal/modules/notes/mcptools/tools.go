@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/identity"
@@ -31,14 +33,6 @@ type NoteGetInput struct {
 type NoteSetInput struct {
 	Text   string `json:"text" jsonschema:"note content for this thread (max 2000 characters)"`
 	Thread string `json:"thread,omitempty" jsonschema:"message id in the thread (default: current thread)"`
-}
-
-func textResult(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{
-		Content: []mcp.Content{
-			&mcp.TextContent{Text: s},
-		},
-	}
 }
 
 func resolveThreadID(inThread string, r *http.Request) (ids.ID, error) {
@@ -73,12 +67,12 @@ func Register(s *mcp.Server, svc *notes.Service, current CurrentActor, r *http.R
 		}
 		note, err := svc.GetLatestNote(ctx, actor, threadID)
 		if errors.Is(err, db.ErrNotFound) {
-			return textResult("No note for this thread yet."), nil, nil
+			return mcpx.Text("No note for this thread yet."), nil, nil
 		}
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(note.Text), nil, nil
+		return mcpx.Text(note.Text), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -98,6 +92,6 @@ func Register(s *mcp.Server, svc *notes.Service, current CurrentActor, r *http.R
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(fmt.Sprintf("Note saved (created at %s).", note.CreatedAt.Format("15:04:05"))), nil, nil
+		return mcpx.Text(fmt.Sprintf("Note saved (created at %s).", note.CreatedAt.Format("15:04:05"))), nil, nil
 	})
 }

@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/conversation"
@@ -121,12 +123,12 @@ func Register(s *mcp.Server, svc *conversation.Service, dir identity.Directory, 
 			return nil, nil, err
 		}
 		if r := res.ConvertedToReaction; r != nil {
-			return text(fmt.Sprintf("not posted: acknowledgements become a %s reaction (added to message=%s)", r.Emoji, r.MessageID)), nil, nil
+			return mcpx.Text(fmt.Sprintf("not posted: acknowledgements become a %s reaction (added to message=%s)", r.Emoji, r.MessageID)), nil, nil
 		}
 		if res.Message.Pinned {
-			return text(fmt.Sprintf("sent message=%s to %s, marked important and pinned", res.Message.ID, label(ch))), nil, nil
+			return mcpx.Text(fmt.Sprintf("sent message=%s to %s, marked important and pinned", res.Message.ID, label(ch))), nil, nil
 		}
-		return text(fmt.Sprintf("sent message=%s to %s", res.Message.ID, label(ch))), nil, nil
+		return mcpx.Text(fmt.Sprintf("sent message=%s to %s", res.Message.ID, label(ch))), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -146,7 +148,7 @@ func Register(s *mcp.Server, svc *conversation.Service, dir identity.Directory, 
 		if err := svc.Pin(ctx, actor, id); err != nil {
 			return nil, nil, err
 		}
-		return text("pinned message=" + id.String()), nil, nil
+		return mcpx.Text("pinned message=" + id.String()), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -167,7 +169,7 @@ func Register(s *mcp.Server, svc *conversation.Service, dir identity.Directory, 
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(formatMessages(ctx, dir, "thread "+root.ID.String(), append([]conversation.Message{root}, replies...))), nil, nil
+			return mcpx.Text(formatMessages(ctx, dir, "thread "+root.ID.String(), append([]conversation.Message{root}, replies...))), nil, nil
 		}
 		ch, err := resolveTarget(ctx, svc, actor, in.Channel)
 		if err != nil {
@@ -184,7 +186,7 @@ func Register(s *mcp.Server, svc *conversation.Service, dir identity.Directory, 
 		if err != nil {
 			return nil, nil, err
 		}
-		return text(formatMessages(ctx, dir, label(ch), msgs)), nil, nil
+		return mcpx.Text(formatMessages(ctx, dir, label(ch), msgs)), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -207,7 +209,7 @@ func Register(s *mcp.Server, svc *conversation.Service, dir identity.Directory, 
 		if err != nil {
 			return nil, nil, err
 		}
-		return text("ok"), nil, nil
+		return mcpx.Text("ok"), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -230,7 +232,7 @@ func Register(s *mcp.Server, svc *conversation.Service, dir identity.Directory, 
 		if err != nil {
 			return nil, nil, fmt.Errorf("channel %q not found", ref)
 		}
-		return text(FormatChannelInfo(info)), nil, nil
+		return mcpx.Text(FormatChannelInfo(info)), nil, nil
 	})
 }
 
@@ -340,8 +342,4 @@ func formatMessages(ctx context.Context, dir identity.Directory, title string, m
 		fmt.Fprintf(&b, "\n  %q", m.Body)
 	}
 	return b.String()
-}
-
-func text(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }

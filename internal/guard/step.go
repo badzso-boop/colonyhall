@@ -10,6 +10,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"colonyhall/internal/platform/textutil"
 )
 
 const (
@@ -109,15 +111,7 @@ func Redact(s string) string {
 	s = reJWT.ReplaceAllString(s, "***")
 	s = reLongHexB64.ReplaceAllString(s, "***")
 
-	// Collapse whitespace
-	s = strings.Join(strings.Fields(s), " ")
-
-	// Cap at 80 characters
-	runes := []rune(s)
-	if len(runes) > 80 {
-		s = string(runes[:80])
-	}
-	return s
+	return textutil.Truncate(textutil.OneLine(s), 80)
 }
 
 // RelPath returns a relative path if path is inside any of the baseDirs.

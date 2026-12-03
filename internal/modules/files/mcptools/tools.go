@@ -13,6 +13,8 @@ import (
 	"io"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/conversation"
@@ -79,7 +81,7 @@ func Register(s *mcp.Server, svc *files.Service, resolver ChannelResolver, curre
 			return nil, nil, err
 		}
 
-		return text(fmt.Sprintf("uploaded file id=%s name=%s (%d bytes, %s)", f.ID, f.Name, f.Size, f.Mime)), nil, nil
+		return mcpx.Text(fmt.Sprintf("uploaded file id=%s name=%s (%d bytes, %s)", f.ID, f.Name, f.Size, f.Mime)), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -114,7 +116,7 @@ func Register(s *mcp.Server, svc *files.Service, resolver ChannelResolver, curre
 			if err != nil {
 				return nil, nil, fmt.Errorf("read file content: %w", err)
 			}
-			return text(string(data)), nil, nil
+			return mcpx.Text(string(data)), nil, nil
 		}
 
 		if imgMime, ok := viewableImageMime(f.Mime); ok && f.Size <= files.MaxImageDownloadSize {
@@ -136,7 +138,7 @@ func Register(s *mcp.Server, svc *files.Service, resolver ChannelResolver, curre
 			}}, nil, nil
 		}
 
-		return text(downloadInfo(f)), nil, nil
+		return mcpx.Text(downloadInfo(f)), nil, nil
 	})
 }
 
@@ -185,8 +187,4 @@ func isTextMime(m string) bool {
 		return true
 	}
 	return false
-}
-
-func text(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }

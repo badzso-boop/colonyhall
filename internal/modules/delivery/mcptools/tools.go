@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/delivery"
@@ -77,7 +79,7 @@ func Register(s *mcp.Server, svc *delivery.Service, current CurrentActor) {
 			}
 			out.Items = append(out.Items, o)
 		}
-		return text(FormatInbox(actor.Handle, items, total)), out, nil
+		return mcpx.Text(FormatInbox(actor.Handle, items, total)), out, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -100,7 +102,7 @@ func Register(s *mcp.Server, svc *delivery.Service, current CurrentActor) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return text(fmt.Sprintf("acknowledged %d item(s)", n)), nil, nil
+		return mcpx.Text(fmt.Sprintf("acknowledged %d item(s)", n)), nil, nil
 	})
 }
 
@@ -147,8 +149,4 @@ func FormatInbox(handle string, items []delivery.InboxItem, total int) string {
 		fmt.Fprintf(&b, "\n   %q", body)
 	}
 	return b.String()
-}
-
-func text(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }

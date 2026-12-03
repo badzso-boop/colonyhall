@@ -22,14 +22,6 @@ type Store struct{ DB *db.Postgres }
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
 
-func uuidPtr(id ids.ID) *uuid.UUID {
-	if id == ids.Nil {
-		return nil
-	}
-	u := uuid.UUID(id)
-	return &u
-}
-
 func fromUUIDPtr(u *uuid.UUID) ids.ID {
 	if u == nil {
 		return ids.Nil
@@ -76,7 +68,7 @@ func (s *Store) UpsertSettings(ctx context.Context, st compaction.Settings) erro
 	return s.q(ctx).UpsertSettings(ctx, sqlcgen.UpsertSettingsParams{
 		WorkspaceID:            uuid.UUID(st.WorkspaceID),
 		CompactThresholdTokens: int32(st.CompactThresholdTokens),
-		CompactorAgentID:       uuidPtr(st.CompactorAgentID),
+		CompactorAgentID:       ids.NilAsNull(st.CompactorAgentID),
 		UpdatedAt:              st.UpdatedAt,
 	})
 }
@@ -102,7 +94,7 @@ func (s *Store) SetChannelThreshold(ctx context.Context, channelID ids.ID, thres
 func (s *Store) GetUnit(ctx context.Context, channelID, threadRootID ids.ID) (compaction.CompactionUnit, error) {
 	row, err := s.q(ctx).GetUnit(ctx, sqlcgen.GetUnitParams{
 		ChannelID:    uuid.UUID(channelID),
-		ThreadRootID: uuidPtr(threadRootID),
+		ThreadRootID: ids.NilAsNull(threadRootID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return compaction.CompactionUnit{}, db.ErrNotFound
@@ -133,10 +125,10 @@ func (s *Store) UpsertUnit(ctx context.Context, u compaction.CompactionUnit) err
 			ID:                uuid.UUID(id),
 			WorkspaceID:       uuid.UUID(u.WorkspaceID),
 			ChannelID:         uuid.UUID(u.ChannelID),
-			ThreadRootID:      uuidPtr(u.ThreadRootID),
+			ThreadRootID:      ids.NilAsNull(u.ThreadRootID),
 			ApproxTokensSince: int32(u.ApproxTokensSince),
 			MessagesSince:     int32(u.MessagesSince),
-			LastCompactionID:  uuidPtr(u.LastCompactionID),
+			LastCompactionID:  ids.NilAsNull(u.LastCompactionID),
 			UpdatedAt:         u.UpdatedAt,
 		})
 	}
@@ -147,7 +139,7 @@ func (s *Store) UpsertUnit(ctx context.Context, u compaction.CompactionUnit) err
 		ID:                uuid.UUID(existing.ID),
 		ApproxTokensSince: int32(u.ApproxTokensSince),
 		MessagesSince:     int32(u.MessagesSince),
-		LastCompactionID:  uuidPtr(u.LastCompactionID),
+		LastCompactionID:  ids.NilAsNull(u.LastCompactionID),
 		UpdatedAt:         u.UpdatedAt,
 	})
 }
@@ -168,7 +160,7 @@ func (s *Store) AddTokensToUnit(ctx context.Context, workspaceID, channelID, thr
 			ID:                uuid.UUID(unit.ID),
 			WorkspaceID:       uuid.UUID(workspaceID),
 			ChannelID:         uuid.UUID(channelID),
-			ThreadRootID:      uuidPtr(threadRootID),
+			ThreadRootID:      ids.NilAsNull(threadRootID),
 			ApproxTokensSince: int32(tokens),
 			MessagesSince:     int32(msgs),
 			LastCompactionID:  nil,
@@ -188,7 +180,7 @@ func (s *Store) AddTokensToUnit(ctx context.Context, workspaceID, channelID, thr
 		ID:                uuid.UUID(existing.ID),
 		ApproxTokensSince: int32(existing.ApproxTokensSince),
 		MessagesSince:     int32(existing.MessagesSince),
-		LastCompactionID:  uuidPtr(existing.LastCompactionID),
+		LastCompactionID:  ids.NilAsNull(existing.LastCompactionID),
 		UpdatedAt:         now,
 	}); err != nil {
 		return compaction.CompactionUnit{}, err
@@ -205,7 +197,7 @@ func (s *Store) ResetUnit(ctx context.Context, channelID, threadRootID, compacti
 		ID:                uuid.UUID(existing.ID),
 		ApproxTokensSince: int32(remainingTokens),
 		MessagesSince:     int32(remainingMsgs),
-		LastCompactionID:  uuidPtr(compactionID),
+		LastCompactionID:  ids.NilAsNull(compactionID),
 		UpdatedAt:         now,
 	})
 }
@@ -252,15 +244,15 @@ func (s *Store) InsertCompaction(ctx context.Context, c compaction.Compaction) e
 		ID:                   uuid.UUID(c.ID),
 		WorkspaceID:          uuid.UUID(c.WorkspaceID),
 		ChannelID:            uuid.UUID(c.ChannelID),
-		ThreadRootID:         uuidPtr(c.ThreadRootID),
-		UpToMessageID:        uuidPtr(c.UpToMessageID),
-		PreviousCompactionID: uuidPtr(c.PreviousCompactionID),
+		ThreadRootID:         ids.NilAsNull(c.ThreadRootID),
+		UpToMessageID:        ids.NilAsNull(c.UpToMessageID),
+		PreviousCompactionID: ids.NilAsNull(c.PreviousCompactionID),
 		Trigger:              string(c.Trigger),
-		RequestedBy:          uuidPtr(c.RequestedBy),
-		CompactorAgentID:     uuidPtr(c.CompactorAgentID),
+		RequestedBy:          ids.NilAsNull(c.RequestedBy),
+		CompactorAgentID:     ids.NilAsNull(c.CompactorAgentID),
 		State:                string(c.State),
-		SummaryFileID:        uuidPtr(c.SummaryFileID),
-		SystemMessageID:      uuidPtr(c.SystemMessageID),
+		SummaryFileID:        ids.NilAsNull(c.SummaryFileID),
+		SystemMessageID:      ids.NilAsNull(c.SystemMessageID),
 		MessagesCount:        int32(c.MessagesCount),
 		ApproxTokensIn:       int32(c.ApproxTokensIn),
 		SummaryTokens:        int32(c.SummaryTokens),
@@ -284,7 +276,7 @@ func (s *Store) CompactionByID(ctx context.Context, id ids.ID) (compaction.Compa
 func (s *Store) LatestDoneCompaction(ctx context.Context, channelID, threadRootID ids.ID) (compaction.Compaction, error) {
 	row, err := s.q(ctx).LatestDoneCompaction(ctx, sqlcgen.LatestDoneCompactionParams{
 		ChannelID:    uuid.UUID(channelID),
-		ThreadRootID: uuidPtr(threadRootID),
+		ThreadRootID: ids.NilAsNull(threadRootID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return compaction.Compaction{}, db.ErrNotFound
@@ -298,7 +290,7 @@ func (s *Store) LatestDoneCompaction(ctx context.Context, channelID, threadRootI
 func (s *Store) PendingCompaction(ctx context.Context, channelID, threadRootID ids.ID) (compaction.Compaction, error) {
 	row, err := s.q(ctx).PendingCompaction(ctx, sqlcgen.PendingCompactionParams{
 		ChannelID:    uuid.UUID(channelID),
-		ThreadRootID: uuidPtr(threadRootID),
+		ThreadRootID: ids.NilAsNull(threadRootID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return compaction.Compaction{}, db.ErrNotFound
@@ -328,8 +320,8 @@ func (s *Store) FailPendingCompaction(ctx context.Context, id ids.ID, errorCode 
 func (s *Store) CompleteCompaction(ctx context.Context, id ids.ID, fileID, sysMsgID ids.ID, messagesCount, approxTokensIn, summaryTokens int, completedAt time.Time) error {
 	return s.q(ctx).CompleteCompaction(ctx, sqlcgen.CompleteCompactionParams{
 		ID:              uuid.UUID(id),
-		SummaryFileID:   uuidPtr(fileID),
-		SystemMessageID: uuidPtr(sysMsgID),
+		SummaryFileID:   ids.NilAsNull(fileID),
+		SystemMessageID: ids.NilAsNull(sysMsgID),
 		MessagesCount:   int32(messagesCount),
 		ApproxTokensIn:  int32(approxTokensIn),
 		SummaryTokens:   int32(summaryTokens),

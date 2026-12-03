@@ -4,7 +4,6 @@
 package hosts
 
 import (
-	"colonyhall/internal/apispec"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"colonyhall/internal/apispec"
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/bus"
@@ -24,6 +24,7 @@ import (
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/palette"
 	"colonyhall/internal/platform/tenant"
+	"colonyhall/internal/platform/textutil"
 )
 
 // PreviewProvider supplies previews for a host config.
@@ -48,7 +49,7 @@ type Service struct {
 
 // admin checks that by may manage hosts: a human admin who is not halted.
 func admin(by identity.Actor) error {
-	if by.Kind != identity.KindHuman || !by.IsAdmin() || by.Halted {
+	if !by.IsActiveAdmin() {
 		return ErrForbidden
 	}
 	return nil
@@ -514,9 +515,9 @@ func (s *Service) ValidateNewAgent(ctx context.Context, by identity.Actor, in As
 		out = append(out, g)
 	}
 	a := Assignment{
-		HostID: h.ID, WorkspaceID: by.WorkspaceID, Client: in.Client, Model: clip(in.Model, 100),
-		WorkModel: clip(in.WorkModel, 100), AllowWork: in.AllowWork, PermissionMode: clip(in.PermissionMode, 40),
-		Mode: in.Mode, RootDir: clip(in.RootDir, 1024), WorktreeRepo: clip(in.WorktreeRepo, 1024), Sandbox: sandbox, Approvals: approvals, AllowPreview: in.AllowPreview,
+		HostID: h.ID, WorkspaceID: by.WorkspaceID, Client: in.Client, Model: textutil.Truncate(in.Model, 100),
+		WorkModel: textutil.Truncate(in.WorkModel, 100), AllowWork: in.AllowWork, PermissionMode: textutil.Truncate(in.PermissionMode, 40),
+		Mode: in.Mode, RootDir: textutil.Truncate(in.RootDir, 1024), WorktreeRepo: textutil.Truncate(in.WorktreeRepo, 1024), Sandbox: sandbox, Approvals: approvals, AllowPreview: in.AllowPreview,
 		AllowWebRead:     in.AllowWebRead,
 		MaxSessionTokens: maxSessionTokens, DailyTokenLimit: dailyTokenLimit,
 		WriteScope: writeScope, PartnerID: in.PartnerID,
@@ -745,21 +746,21 @@ func (s *Service) agent(ctx context.Context, by identity.Actor, agentID ids.ID) 
 
 // SaveReport stores what the guard says about its machine.
 func (s *Service) SaveReport(ctx context.Context, h Host, r Report) error {
-	r.GuardVersion = clip(r.GuardVersion, 40)
-	r.OS = clip(r.OS, 40)
-	r.Sandbox = clip(r.Sandbox, 80)
+	r.GuardVersion = textutil.Truncate(r.GuardVersion, 40)
+	r.OS = textutil.Truncate(r.OS, 40)
+	r.Sandbox = textutil.Truncate(r.Sandbox, 80)
 	if len(r.Doctor) > 40 {
 		r.Doctor = r.Doctor[:40]
 	}
 	for i := range r.Doctor {
-		r.Doctor[i].Id = clip(r.Doctor[i].Id, 40)
+		r.Doctor[i].Id = textutil.Truncate(r.Doctor[i].Id, 40)
 		if d := r.Doctor[i].Detail; d != nil {
-			c := clip(*d, 200)
+			c := textutil.Truncate(*d, 200)
 			r.Doctor[i].Detail = &c
 		}
 	}
 	if cg := r.Codegraph; cg != nil {
-		cg.Version = clip(cg.Version, 40)
+		cg.Version = textutil.Truncate(cg.Version, 40)
 		if len(cg.Repos) > 50 {
 			cg.Repos = cg.Repos[:50]
 		}
@@ -768,14 +769,14 @@ func (s *Service) SaveReport(ctx context.Context, h Host, r Report) error {
 		}
 		for i := range cg.Repos {
 			rp := &cg.Repos[i]
-			rp.Path = clip(rp.Path, 1024)
+			rp.Path = textutil.Truncate(rp.Path, 1024)
 			switch rp.Status {
 			case apispec.CodegraphRepoStatusIndexed, apispec.CodegraphRepoStatusFailed, apispec.CodegraphRepoStatusSkipped:
 			default:
 				rp.Status = apispec.CodegraphRepoStatusFailed
 			}
 			if d := rp.Detail; d != nil {
-				c := clip(*d, 200)
+				c := textutil.Truncate(*d, 200)
 				rp.Detail = &c
 			}
 		}
@@ -784,16 +785,16 @@ func (s *Service) SaveReport(ctx context.Context, h Host, r Report) error {
 		r.AgyLimits = r.AgyLimits[:20]
 	}
 	for i := range r.AgyLimits {
-		r.AgyLimits[i].Model = clip(r.AgyLimits[i].Model, 80)
+		r.AgyLimits[i].Model = textutil.Truncate(r.AgyLimits[i].Model, 80)
 	}
 	if len(r.AgyUsage) > 10 {
 		r.AgyUsage = r.AgyUsage[:10]
 	}
 	for i := range r.AgyUsage {
 		g := &r.AgyUsage[i]
-		g.Name = clip(g.Name, 80)
+		g.Name = textutil.Truncate(g.Name, 80)
 		if g.Models != nil {
-			m := clip(*g.Models, 200)
+			m := textutil.Truncate(*g.Models, 200)
 			g.Models = &m
 		}
 		for _, w := range []*apispec.AgyUsageWindow{g.FiveHour, g.Weekly} {
@@ -934,13 +935,6 @@ func (s *Service) Assignment(ctx context.Context, agentID ids.ID) (Assignment, e
 	return s.Store.AssignmentByAgent(ctx, agentID)
 }
 
-func clip(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
-}
-
 func clipList(list []string, maxItems, maxLen int) []string {
 	if list == nil {
 		return []string{}
@@ -950,7 +944,7 @@ func clipList(list []string, maxItems, maxLen int) []string {
 	}
 	out := make([]string, len(list))
 	for i, s := range list {
-		out[i] = clip(s, maxLen)
+		out[i] = textutil.Truncate(s, maxLen)
 	}
 	return out
 }
