@@ -31,7 +31,7 @@ import { SearchPage } from "@/features/search";
 import { WikiIndexPage, WikiTopicPage } from "@/features/wiki";
 import { CalendarPage, TasksPage } from "@/features/planner";
 import { WorkshopPage } from "@/features/workshop";
-import { Shell, SplitPage } from "@/layout";
+import { PreferencesPage, Shell, SplitPage } from "@/layout";
 import { Home } from "./Home";
 import { RequireSession } from "./session";
 
@@ -73,6 +73,7 @@ export function AppRoutes() {
         <Route path="hosts" element={<HostsPage />} />
         <Route path="workshop" element={<WorkshopPage />} />
         <Route path="hosts/:hostId" element={<HostsPage />} />
+        <Route path="settings" element={<PreferencesPage />} />
         <Route path="admin/runs" element={<RunsPage />} />
         <Route path="admin/settings" element={<SettingsPage />} />
         <Route path="admin/users" element={<UsersPage />} />

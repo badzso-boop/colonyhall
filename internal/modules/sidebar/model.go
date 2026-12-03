@@ -32,9 +32,23 @@ type Item struct {
 	Position  int    `json:"position"`
 }
 
+// Preferences is how a person set up their sidebar, the same on every device.
+type Preferences struct {
+	// HiddenPages are the client's page identifiers the person switched off.
+	HiddenPages []string
+	UpdatedAt   time.Time
+}
+
+// Limits of the preferences.
+const (
+	MaxHiddenPages = 64
+	MaxPageIDLen   = 40
+)
+
 // Errors.
 var (
 	ErrForbidden       = errors.New("forbidden: sidebar sections are for human users only")
 	ErrSectionNotFound = errors.New("sidebar section not found")
 	ErrInvalidName     = errors.New("section name must be 1-40 characters")
+	ErrInvalidPages    = errors.New("hidden pages: at most 64 identifiers of 1-40 letters, digits, '-' or '_'")
 )

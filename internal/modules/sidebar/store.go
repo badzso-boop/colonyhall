@@ -21,4 +21,7 @@ type Store interface {
 	SetItem(ctx context.Context, ownerID, sectionID, channelID ids.ID, position int) error
 	RemoveItem(ctx context.Context, sectionID, channelID ids.ID) error
 	ReorderItems(ctx context.Context, sectionID ids.ID, channelIDs []ids.ID) error
+	// GetPreferences returns the zero value (no hidden pages) when never set.
+	GetPreferences(ctx context.Context, workspaceID, ownerID ids.ID) (Preferences, error)
+	SetPreferences(ctx context.Context, workspaceID, ownerID ids.ID, p Preferences) error
 }

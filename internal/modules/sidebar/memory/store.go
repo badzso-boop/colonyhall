@@ -18,6 +18,7 @@ type Store struct {
 	mu       sync.RWMutex
 	sections map[ids.ID]sidebar.Section
 	items    map[ids.ID][]sidebar.Item // sectionID -> items
+	prefs    map[[2]ids.ID]sidebar.Preferences
 }
 
 // New creates an empty memory sidebar store.
@@ -25,6 +26,7 @@ func New() *Store {
 	return &Store{
 		sections: make(map[ids.ID]sidebar.Section),
 		items:    make(map[ids.ID][]sidebar.Item),
+		prefs:    make(map[[2]ids.ID]sidebar.Preferences),
 	}
 }
 
@@ -211,5 +213,23 @@ func (s *Store) ReorderItems(ctx context.Context, sectionID ids.ID, channelIDs [
 		}
 	}
 	s.items[sectionID] = items
+	return nil
+}
+
+// GetPreferences returns the owner's preferences, or none.
+func (s *Store) GetPreferences(_ context.Context, workspaceID, ownerID ids.ID) (sidebar.Preferences, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	p := s.prefs[[2]ids.ID{workspaceID, ownerID}]
+	p.HiddenPages = slices.Clone(p.HiddenPages)
+	return p, nil
+}
+
+// SetPreferences replaces the owner's preferences.
+func (s *Store) SetPreferences(_ context.Context, workspaceID, ownerID ids.ID, p sidebar.Preferences) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p.HiddenPages = slices.Clone(p.HiddenPages)
+	s.prefs[[2]ids.ID{workspaceID, ownerID}] = p
 	return nil
 }

@@ -38,7 +38,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [saved](#saved) (4)
 - [schedule](#schedule) (4)
 - [search](#search) (1)
-- [sidebar](#sidebar) (8)
+- [sidebar](#sidebar) (10)
 - [wiki](#wiki) (8)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
@@ -3357,6 +3357,28 @@ with keywords only, and says so in `degraded` and `notice`. Every search is logg
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 
 ## sidebar
+
+### `GET /sidebar/preferences`
+
+`getSidebarPreferences` · Auth: signed in
+
+Humans only. The calling user's sidebar preferences (the same on every device they sign in from); empty when never set.
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SidebarPreferences](#sidebarpreferences) (`application/json`) |
+
+### `PUT /sidebar/preferences`
+
+`setSidebarPreferences` · Auth: signed in
+
+Humans only. Replace the calling user's sidebar preferences. Page identifiers are the client's; the server only checks their form and drops duplicates.
+
+Request body (`application/json`, required): [SidebarPreferences](#sidebarpreferences)
+
+| Response | Body |
+| --- | --- |
+| 200 | Saved: [SidebarPreferences](#sidebarpreferences) (`application/json`) |
 
 ### `GET /sidebar/sections`
 
@@ -7036,6 +7058,12 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 | --- | --- | --- | --- |
 | `channel_id` | string (uuid) | yes |  |
 | `position` | integer | yes |  |
+
+### SidebarPreferences
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `hidden_pages` | string[] | yes | The sidebar pages the user switched off (client page identifiers). |
 
 ### SidebarSection
 

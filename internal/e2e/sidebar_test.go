@@ -6,6 +6,7 @@ package e2e
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -176,5 +177,53 @@ func TestSidebarSectionsE2E(t *testing.T) {
 	status = e.do("DELETE", fmt.Sprintf("/api/v1/sidebar/sections/%s", createdSec2.Id), bobActor.Token, nil, nil)
 	if status != http.StatusNotFound {
 		t.Fatalf("expected 404 Not Found when bob deletes admin section, got %d", status)
+	}
+}
+
+func TestSidebarPreferencesE2E(t *testing.T) {
+	e := newEnv(t)
+	path := "/api/v1/sidebar/preferences"
+
+	// Agents have no sidebar.
+	if st := e.do("GET", path, server.DevAgentToken, nil, nil); st != http.StatusForbidden {
+		t.Fatalf("agent GET: %d", st)
+	}
+	if st := e.do("PUT", path, server.DevAgentToken, apispec.SidebarPreferences{HiddenPages: []string{"tasks"}}, nil); st != http.StatusForbidden {
+		t.Fatalf("agent PUT: %d", st)
+	}
+
+	// Never set: empty, not null.
+	var got apispec.SidebarPreferences
+	if st := e.do("GET", path, server.DevAdminToken, nil, &got); st != http.StatusOK || got.HiddenPages == nil || len(got.HiddenPages) != 0 {
+		t.Fatalf("first GET: %d %+v", st, got)
+	}
+
+	// Saved once per person, duplicates dropped, and the next GET (any device) sees it.
+	if st := e.do("PUT", path, server.DevAdminToken, apispec.SidebarPreferences{HiddenPages: []string{"tasks", "adminAudit", "tasks"}}, &got); st != http.StatusOK {
+		t.Fatalf("PUT: %d", st)
+	}
+	want := fmt.Sprint([]string{"tasks", "adminAudit"})
+	if fmt.Sprint(got.HiddenPages) != want {
+		t.Fatalf("PUT answer: %v", got.HiddenPages)
+	}
+	got = apispec.SidebarPreferences{}
+	if st := e.do("GET", path, server.DevAdminToken, nil, &got); st != http.StatusOK || fmt.Sprint(got.HiddenPages) != want {
+		t.Fatalf("GET after PUT: %d %v", st, got.HiddenPages)
+	}
+
+	// Malformed identifiers are refused and change nothing.
+	for _, bad := range [][]string{{""}, {"has space"}, {"<script>"}, {strings.Repeat("x", 41)}} {
+		if st := e.do("PUT", path, server.DevAdminToken, apispec.SidebarPreferences{HiddenPages: bad}, nil); st != http.StatusBadRequest {
+			t.Fatalf("PUT %q: %d, want 400", bad, st)
+		}
+	}
+	got = apispec.SidebarPreferences{}
+	if e.do("GET", path, server.DevAdminToken, nil, &got); fmt.Sprint(got.HiddenPages) != want {
+		t.Fatalf("a refused PUT changed the preferences: %v", got.HiddenPages)
+	}
+
+	// Showing everything again.
+	if st := e.do("PUT", path, server.DevAdminToken, apispec.SidebarPreferences{HiddenPages: []string{}}, &got); st != http.StatusOK || len(got.HiddenPages) != 0 {
+		t.Fatalf("clear: %d %v", st, got.HiddenPages)
 	}
 }

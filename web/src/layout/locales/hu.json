@@ -144,5 +144,19 @@
   "updateCurrent": "A legfrissebb verziót használod.",
   "updateDownloading": "Új verzió töltődik le, hamarosan frissíthetsz.",
   "updateFailed": "Nem sikerült frissítést keresni. Próbáld újra később.",
-  "updateUnsupported": "Ebben a böngészőben nincs alkalmazás-frissítés; töltsd újra az oldalt."
+  "updateUnsupported": "Ebben a böngészőben nincs alkalmazás-frissítés; töltsd újra az oldalt.",
+  "settings": {
+    "open": "Beállítások",
+    "title": "Beállítások",
+    "sidebar": {
+      "title": "Oldalsáv",
+      "body": "Kapcsold ki, amit nem akarsz látni az oldalsávban. A kikapcsolt oldal a címén és a parancspalettán (Ctrl+K) továbbra is elérhető. A választás a fiókodhoz tartozik: minden eszközön, ahol belépsz, ugyanígy látod.",
+      "showAll": "Mindet mutat",
+      "failed": "Nem sikerült menteni az oldalsáv beállítását."
+    },
+    "workspace": {
+      "title": "Munkaterület",
+      "body": "Tömörítés, fájllekérés, feladatátadás, Gitea, árak, fájlok, üzemeltetői hozzáférés"
+    }
+  }
 }
