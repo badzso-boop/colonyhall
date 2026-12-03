@@ -139,3 +139,21 @@ func (m *Memory) InTx(ctx context.Context, fn func(ctx context.Context) error) e
 	defer m.mu.Unlock()
 	return fn(context.WithValue(context.WithValue(ctx, txScopeKey{}, ScopeOf(ctx)), memTxKey{}, true))
 }
+
+// NotFound turns pgx's "no rows" into ErrNotFound, the error every store
+// returns for a missing row; any other error comes back unchanged.
+func NotFound(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}
+
+// Affected turns an update or delete that touched no row into ErrNotFound.
+// Use it on the (rows affected, error) pair of a :execrows query.
+func Affected(n int64, err error) error {
+	if err == nil && n == 0 {
+		return ErrNotFound
+	}
+	return err
+}

@@ -488,7 +488,7 @@ func (s *Service) EmergencyStop(ctx context.Context, by Actor) error {
 // A paused admin cannot lift it. (Turning the stop on stays allowed for
 // every human admin: it only ever reduces what agents can do.)
 func (s *Service) ClearEmergency(ctx context.Context, by Actor, password string) error {
-	if by.Kind != KindHuman || !by.IsAdmin() || by.Halted {
+	if !by.IsActiveAdmin() {
 		return ErrForbidden
 	}
 	// Limited apart from the login: a lockout there must not block the release.

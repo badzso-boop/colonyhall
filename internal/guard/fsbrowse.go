@@ -13,9 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"colonyhall/internal/apispec"
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"colonyhall/internal/apispec"
 )
 
 var heavyDirs = map[string]bool{

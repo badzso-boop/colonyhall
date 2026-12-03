@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/identity"
@@ -57,7 +59,7 @@ type channelIn struct {
 
 func jsonText(v any) *mcp.CallToolResult {
 	b, _ := json.Marshal(v)
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}
+	return mcpx.Text(string(b))
 }
 
 func failed(err error) *mcp.CallToolResult {

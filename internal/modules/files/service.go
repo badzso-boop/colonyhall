@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 
+	"colonyhall/internal/platform/filelinks"
+
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/httpx"
 	"colonyhall/internal/modules/conversation"
@@ -488,11 +490,11 @@ func (s *Service) RequestFileFetch(ctx context.Context, by identity.Actor, messa
 		return FileFetchRequest{}, false, ErrNotFound
 	}
 
-	normPath := NormalizePath(rawPath)
+	normPath := filelinks.NormalizePath(rawPath)
 	if normPath == "" {
 		return FileFetchRequest{}, false, ErrPathNotInMessage
 	}
-	links := FileLinks(msg.Body)
+	links := filelinks.FileLinks(msg.Body)
 	if !slices.Contains(links, normPath) {
 		return FileFetchRequest{}, false, ErrPathNotInMessage
 	}
@@ -581,7 +583,7 @@ func (s *Service) RequestAgentFileFetch(ctx context.Context, by identity.Actor, 
 		return FileFetchRequest{}, false, ErrAgentNotAssigned
 	}
 
-	normPath := NormalizePath(rawPath)
+	normPath := filelinks.NormalizePath(rawPath)
 	if normPath == "" {
 		return FileFetchRequest{}, false, &httpx.BadRequest{Detail: "path is required"}
 	}

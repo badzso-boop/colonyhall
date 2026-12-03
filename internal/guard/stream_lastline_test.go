@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"colonyhall/internal/platform/textutil"
 )
 
 // The last line (the client's result event) must never be lost when the
@@ -27,7 +29,7 @@ func TestExecStreamRunnerKeepsLastLine(t *testing.T) {
 			t.Fatalf("run %d: %v", i, err)
 		}
 		if last != `{"type":"result"}` {
-			t.Fatalf("run %d: last line lost, got %q", i, clip(last, 40))
+			t.Fatalf("run %d: last line lost, got %q", i, textutil.Fit(last, 40))
 		}
 	}
 }

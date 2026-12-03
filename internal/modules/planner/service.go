@@ -12,6 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"colonyhall/internal/platform/sliceutil"
+
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/bus"
@@ -384,7 +386,7 @@ func (s *Service) SetAccess(ctx context.Context, by identity.Actor, taskAll bool
 				out = append(out, a.ID)
 			}
 		}
-		if len(out) != len(dedupe(list)) {
+		if len(out) != len(sliceutil.Unique(list)) {
 			return nil, ErrNotAllowed
 		}
 		return out, nil
@@ -402,16 +404,6 @@ func (s *Service) SetAccess(ctx context.Context, by identity.Actor, taskAll bool
 		return Access{}, err
 	}
 	return a, nil
-}
-
-func dedupe(list []ids.ID) []ids.ID {
-	var out []ids.ID
-	for _, id := range list {
-		if !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 var colourRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)

@@ -86,7 +86,7 @@ func ValidateAgentActor(in AgentActorInput) error {
 // the agents module calls it inside its transaction). It returns the
 // token secret for an API-key agent, else "".
 func (s *Service) CreateAgentActor(ctx context.Context, by Actor, in AgentActorInput) (Actor, string, error) {
-	if by.Kind != KindHuman || !by.IsAdmin() || by.Halted {
+	if !by.IsActiveAdmin() {
 		return Actor{}, "", ErrForbidden
 	}
 	if err := ValidateAgentActor(in); err != nil {

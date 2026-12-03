@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/identity"
@@ -57,7 +59,7 @@ func Register(s *mcp.Server, svc *wiki.Service, current CurrentActor) {
 			return nil, nil, err
 		}
 		if len(pages) == 0 {
-			return text("no wiki pages found"), nil, nil
+			return mcpx.Text("no wiki pages found"), nil, nil
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "%d wiki page(s):", len(pages))
@@ -68,7 +70,7 @@ func Register(s *mcp.Server, svc *wiki.Service, current CurrentActor) {
 			}
 			fmt.Fprintf(&b, "\n- %s (%s)%s: %s", p.Slug, p.Title, tagsStr, p.Excerpt)
 		}
-		return text(b.String()), nil, nil
+		return mcpx.Text(b.String()), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -98,7 +100,7 @@ func Register(s *mcp.Server, svc *wiki.Service, current CurrentActor) {
 			fmt.Fprintf(&b, " | Tags: %s", tagsStr)
 		}
 		fmt.Fprintf(&b, "\n\n%s", body)
-		return text(b.String()), nil, nil
+		return mcpx.Text(b.String()), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -127,7 +129,7 @@ func Register(s *mcp.Server, svc *wiki.Service, current CurrentActor) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return text(fmt.Sprintf("created wiki page %q (slug: %s, rev: %d)", page.Title, page.Slug, page.Rev)), nil, nil
+		return mcpx.Text(fmt.Sprintf("created wiki page %q (slug: %s, rev: %d)", page.Title, page.Slug, page.Rev)), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -143,10 +145,6 @@ func Register(s *mcp.Server, svc *wiki.Service, current CurrentActor) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return text(fmt.Sprintf("appended to wiki page %q (slug: %s, rev: %d)", page.Title, page.Slug, page.Rev)), nil, nil
+		return mcpx.Text(fmt.Sprintf("appended to wiki page %q (slug: %s, rev: %d)", page.Title, page.Slug, page.Rev)), nil, nil
 	})
-}
-
-func text(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }

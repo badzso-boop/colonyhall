@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"colonyhall/internal/platform/textutil"
 )
 
 // ClaudeCode runs `claude -p`. The decision run replaces the system prompt,
@@ -453,7 +455,7 @@ func (c *ClaudeCode) execStream(ctx context.Context, dir string, wrap Wrapper, a
 		return res, out, fmt.Errorf("claude: unreadable output: missing result line")
 	}
 	if out.IsError {
-		return res, out, fmt.Errorf("claude: run failed (%s): %s", out.Subtype, clip(out.Result, 300))
+		return res, out, fmt.Errorf("claude: run failed (%s): %s", out.Subtype, textutil.Fit(out.Result, 300))
 	}
 	if lastContextTokens > 0 {
 		res.ContextTokens = lastContextTokens
@@ -568,7 +570,7 @@ func (c *ClaudeCode) execAs(ctx context.Context, dir string, wrap Wrapper, args 
 		return res, out, err
 	}
 	if out.IsError {
-		return res, out, fmt.Errorf("claude: run failed (%s): %s", out.Subtype, clip(out.Result, 300))
+		return res, out, fmt.Errorf("claude: run failed (%s): %s", out.Subtype, textutil.Fit(out.Result, 300))
 	}
 	return res, out, nil
 }

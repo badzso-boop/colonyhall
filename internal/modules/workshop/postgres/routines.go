@@ -9,6 +9,7 @@ import (
 
 	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/modules/workshop/postgres/sqlcgen"
+	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 )
 
@@ -45,7 +46,7 @@ func (s *Store) ListRoutineStates(ctx context.Context, workspaceID, extensionID 
 func (s *Store) GetRoutineState(ctx context.Context, workspaceID, id ids.ID) (workshop.RoutineState, error) {
 	r, err := s.q(ctx).GetRoutineState(ctx, sqlcgen.GetRoutineStateParams{WorkspaceID: workspaceID, ID: id})
 	if err != nil {
-		return workshop.RoutineState{}, notFound(err)
+		return workshop.RoutineState{}, db.NotFound(err)
 	}
 	return routineState(r), nil
 }

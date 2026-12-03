@@ -31,14 +31,6 @@ const efSearch = 100
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
 
-func optID(id ids.ID) *uuid.UUID {
-	if id == ids.Nil {
-		return nil
-	}
-	u := uuid.UUID(id)
-	return &u
-}
-
 func fromOpt(u *uuid.UUID) ids.ID {
 	if u == nil {
 		return ids.Nil
@@ -53,7 +45,7 @@ func (s *Store) ReplaceSource(ctx context.Context, kind search.SourceKind, sourc
 			err := q.UpsertChunk(ctx, sqlcgen.UpsertChunkParams{
 				ID: uuid.UUID(c.ID), WorkspaceID: uuid.UUID(c.WorkspaceID), SourceKind: string(kind),
 				SourceID: uuid.UUID(sourceID), SourceRef: c.SourceRef, Part: int32(c.Part), Visibility: string(c.Visibility),
-				ChannelID: optID(c.ChannelID), ThreadRootID: optID(c.ThreadRootID), AuthorID: optID(c.AuthorID),
+				ChannelID: ids.NilAsNull(c.ChannelID), ThreadRootID: ids.NilAsNull(c.ThreadRootID), AuthorID: ids.NilAsNull(c.AuthorID),
 				SourceAt: c.SourceAt, Header: c.Header, Body: c.Body, ContentHash: c.ContentHash, IndexedAt: c.IndexedAt,
 			})
 			if err != nil {
@@ -73,7 +65,7 @@ func (s *Store) DeleteSource(ctx context.Context, kind search.SourceKind, source
 }
 
 func (s *Store) DeleteSummaries(ctx context.Context, channelID, threadRootID ids.ID) error {
-	return s.q(ctx).DeleteSummaries(ctx, sqlcgen.DeleteSummariesParams{ChannelID: optID(channelID), ThreadRootID: optID(threadRootID)})
+	return s.q(ctx).DeleteSummaries(ctx, sqlcgen.DeleteSummariesParams{ChannelID: ids.NilAsNull(channelID), ThreadRootID: ids.NilAsNull(threadRootID)})
 }
 
 func (s *Store) PendingEmbeddings(ctx context.Context, now time.Time, limit int) ([]search.PendingChunk, error) {
@@ -153,7 +145,7 @@ func chunk(id, ws uuid.UUID, kind string, src uuid.UUID, ref string, part int32,
 func (s *Store) Keyword(ctx context.Context, acc search.Access, query string, f search.Filters, limit int) ([]search.Candidate, error) {
 	rows, err := s.q(ctx).KeywordSearch(ctx, sqlcgen.KeywordSearchParams{
 		WorkspaceID: uuid.UUID(acc.WorkspaceID), ChannelIds: uuids(acc.ChannelIDs), Kinds: kinds(f.Kinds),
-		ChannelID: optID(f.ChannelID), AuthorID: optID(f.AuthorID), Since: f.Since, Until: f.Until,
+		ChannelID: ids.NilAsNull(f.ChannelID), AuthorID: ids.NilAsNull(f.AuthorID), Since: f.Since, Until: f.Until,
 		Lim: int32(limit), Query: query,
 	})
 	if err != nil {
@@ -184,7 +176,7 @@ func (s *Store) Semantic(ctx context.Context, acc search.Access, vec []float32, 
 		}
 		rows, err := s.q(ctx).SemanticSearch(ctx, sqlcgen.SemanticSearchParams{
 			Embedding: vectorText(vec), WorkspaceID: uuid.UUID(acc.WorkspaceID), ChannelIds: uuids(acc.ChannelIDs),
-			EmbedModel: &model, Kinds: kinds(f.Kinds), ChannelID: optID(f.ChannelID), AuthorID: optID(f.AuthorID),
+			EmbedModel: &model, Kinds: kinds(f.Kinds), ChannelID: ids.NilAsNull(f.ChannelID), AuthorID: ids.NilAsNull(f.AuthorID),
 			Since: f.Since, Until: f.Until, Lim: int32(limit),
 		})
 		if err != nil {

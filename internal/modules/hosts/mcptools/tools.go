@@ -10,6 +10,10 @@ import (
 	"slices"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
+	"colonyhall/internal/platform/textutil"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/hosts"
@@ -50,7 +54,7 @@ func Register(s *mcp.Server, svc *hosts.Service, actors Actors, current CurrentA
 		if err != nil {
 			return nil, nil, err
 		}
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+		return mcpx.Text(text), nil, nil
 	})
 }
 
@@ -160,10 +164,4 @@ func Directory(ctx context.Context, svc *hosts.Service, actors Actors, by identi
 }
 
 // oneLine flattens text to one line of at most n characters.
-func oneLine(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-1]) + "…"
-	}
-	return s
-}
+func oneLine(s string, n int) string { return textutil.Fit(textutil.OneLine(s), n) }

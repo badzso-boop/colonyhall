@@ -7,6 +7,8 @@ package mcptools
 import (
 	"context"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/identity"
@@ -26,14 +28,6 @@ type LeaseAcquireInput struct {
 // LeaseReleaseInput is the input for lease_release.
 type LeaseReleaseInput struct {
 	Resource string `json:"resource" jsonschema:"the shared resource to release"`
-}
-
-func textResult(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{
-		Content: []mcp.Content{
-			&mcp.TextContent{Text: s},
-		},
-	}
 }
 
 // Register registers lease_acquire and lease_release on the MCP server.
@@ -59,7 +53,7 @@ func Register(s *mcp.Server, svc *lease.Service, current CurrentActor) {
 			return nil, nil, err
 		}
 
-		return textResult(res.Message), nil, nil
+		return mcpx.Text(res.Message), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -77,6 +71,6 @@ func Register(s *mcp.Server, svc *lease.Service, current CurrentActor) {
 			return nil, nil, err
 		}
 
-		return textResult(msg), nil, nil
+		return mcpx.Text(msg), nil, nil
 	})
 }

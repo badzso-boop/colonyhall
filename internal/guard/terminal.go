@@ -21,6 +21,8 @@ import (
 	"time"
 	"unicode"
 
+	"colonyhall/internal/platform/textutil"
+
 	"colonyhall/internal/platform/ids"
 )
 
@@ -917,5 +919,5 @@ func HandleTerminalStart(ctx context.Context, client *Client, meta *TerminalMeta
 	if client == nil || meta == nil {
 		return nil
 	}
-	return client.CreateTerminalStart(ctx, meta.Name, Redact(clip(meta.Command, 120)), meta.ChannelID, meta.ThreadRootID)
+	return client.CreateTerminalStart(ctx, meta.Name, Redact(textutil.Fit(meta.Command, 120)), meta.ChannelID, meta.ThreadRootID)
 }

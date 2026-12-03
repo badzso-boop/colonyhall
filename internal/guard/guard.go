@@ -24,6 +24,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"colonyhall/internal/platform/filelinks"
+
+	"colonyhall/internal/platform/textutil"
+
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 )
@@ -1136,8 +1140,8 @@ func (a *Agent) replyWithID(ctx context.Context, it Item, text, clientID string)
 		}
 	}
 	text = strings.TrimSpace(text)
-	fullLinks := FileLinks(text)
-	clipped := clip(text, MaxReplyLen)
+	fullLinks := filelinks.FileLinks(text)
+	clipped := textutil.Fit(text, MaxReplyLen)
 	msgID, err := a.Client.SendAnswer(ctx, it.ChannelID, thread, clipped, clientID, false, it.AnswersMessageID)
 	if err := halted(err); err != nil {
 		return "", err
@@ -1169,8 +1173,8 @@ func (a *Agent) replyLongWithID(ctx context.Context, it Item, text, clientID str
 			thread = it.ID
 		}
 	}
-	fullLinks := FileLinks(text)
-	clipped := clip(text, MaxLongReply)
+	fullLinks := filelinks.FileLinks(text)
+	clipped := textutil.Fit(text, MaxLongReply)
 	msgID, err := a.Client.SendAnswer(ctx, it.ChannelID, thread, clipped, clientID, true, it.AnswersMessageID)
 	if err := halted(err); err != nil {
 		return "", err
@@ -1183,7 +1187,7 @@ func (a *Agent) sendLostLinks(ctx context.Context, it Item, thread string, fullL
 	if len(fullLinks) == 0 {
 		return
 	}
-	clippedLinks := FileLinks(clipped)
+	clippedLinks := filelinks.FileLinks(clipped)
 	clippedSet := make(map[string]bool, len(clippedLinks))
 	for _, l := range clippedLinks {
 		clippedSet[l] = true

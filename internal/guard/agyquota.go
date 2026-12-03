@@ -20,6 +20,8 @@ import (
 	"sync"
 	"time"
 
+	"colonyhall/internal/platform/textutil"
+
 	"colonyhall/internal/apispec"
 )
 
@@ -40,7 +42,7 @@ func (e *AgyRunError) Error() string {
 	if text == "" {
 		text = e.Response
 	}
-	return fmt.Sprintf("agy: run status %q: %s", e.Status, clip(strings.TrimSpace(text), 300))
+	return fmt.Sprintf("agy: run status %q: %s", e.Status, textutil.Fit(strings.TrimSpace(text), 300))
 }
 
 // agyQuota is a recognised quota failure.
@@ -62,7 +64,7 @@ func asAgyQuota(err error, now time.Time) (agyQuota, bool) {
 	if !errors.As(err, &re) || !agyQuotaRe.MatchString(re.Reason) {
 		return agyQuota{}, false
 	}
-	q := agyQuota{Message: clip(re.Reason, 300)}
+	q := agyQuota{Message: textutil.Fit(re.Reason, 300)}
 	if d, ok := parseAgyReset(re.Reason); ok {
 		q.ResetAt, q.ResetKnown = now.Add(d), true
 	}
@@ -196,9 +198,9 @@ func logReason(root *os.Root, name string) string {
 		}
 	}
 	if session != "" {
-		return clip(strings.TrimSpace(session), 300)
+		return textutil.Fit(strings.TrimSpace(session), 300)
 	}
-	return clip(strings.TrimSpace(exhausted), 300)
+	return textutil.Fit(strings.TrimSpace(exhausted), 300)
 }
 
 // agyRetryAfter is the next try when agy names no reset time.

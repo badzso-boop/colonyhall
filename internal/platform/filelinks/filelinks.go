@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-package guard
+// Package filelinks finds local file paths and file:// links in chat text.
+// The guard (which uploads what an agent points at) and the files module
+// (which serves them) share it, so both see the same links.
+package filelinks
 
 import (
 	"net/url"
@@ -110,6 +113,16 @@ func FileLinks(text string) []string {
 	return result
 }
 
+// NormalizePath normalizes a path or file:// URL, decoding escapes and stripping trailing punctuation.
+func NormalizePath(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if strings.HasPrefix(raw, "file://") {
+		return decodeFileURL(raw)
+	}
+	raw = strings.TrimRight(raw, ".,;:!?")
+	return raw
+}
+
 func isAlphaNum(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
 }
@@ -178,6 +191,7 @@ func decodeFileURL(raw string) string {
 	if err == nil {
 		rawPath = decoded
 	}
+	rawPath = strings.TrimRight(rawPath, ".,;:!?")
 	rawPath = strings.TrimSpace(rawPath)
 	if rawPath == "" || rawPath == "/" {
 		return ""
