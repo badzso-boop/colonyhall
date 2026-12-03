@@ -9,6 +9,7 @@ export { ProfileTrigger } from "./components/ProfilePopover";
 export { ThreadPane } from "./components/ThreadPane";
 export { ConversationView } from "./components/ConversationView";
 export { registerConversationEvents } from "./events";
+export { notifyLevel, type NotifyLevel } from "./channel";
 export { buildSidebar, classifyConversation, conversationTitle, type Channel, type ConversationKind } from "./model";
 export { ThreadsEntry } from "./components/ThreadsEntry";
 export { DraftsEntry } from "./components/DraftsEntry";

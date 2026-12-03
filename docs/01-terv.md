@@ -1016,6 +1016,8 @@ Az ember böngésző-értesítést és PWA push értesítést kap. A vészleáll
 
 **Némítás (2026-10-30):** a némított beszélgetésből csak a néző megemlítése értesít (Slack-mintára); a későbbi push-értesítés ugyanezt a jelzőt (`Channel.muted`) követi.
 
+**Appon belüli értesítés (2026-12-02):** amíg az ember az appot használja, a beszélgetés értesítési szintje (minden / csak említés / semmi) szerint egy kártya jelzi az új üzenetet; rákattintva az üzenetre ugrik, a fejléc bal felső „Vissza” gombja az előző beszélgetésre visz vissza. Részletek: `02-muszaki-specifikacio.md`, „Appon belüli értesítés”. A push-értesítés továbbra is külön, később.
+
 Csendes órák állíthatók; alatta csak a „mindig” jelölésű értesítések jönnek. Egy értesítésre kattintva a PWA közvetlenül a kérdéskártyára vagy a jóváhagyásra nyit.
 
 **Megvalósítás:** szabványos Web Push (VAPID kulcspárral) és service worker; külső szolgáltatás nem kell. A böngésző push-szolgáltatója (Google, Mozilla, Apple) csak titkosított csomagot lát. iPhone-on a push csak a főképernyőre telepített PWA-ban működik (iOS 16.4 óta). Az értesítés szövege rövid, érzékeny tartalmat nem tartalmaz.

@@ -3,8 +3,8 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useMatch, useNavigate } from "react-router";
-import { CircleHelp, Menu as MenuIcon, Search, Settings, ShieldAlert, Zap } from "lucide-react";
+import { Link, useLocation, useMatch, useNavigate } from "react-router";
+import { ArrowLeft, CircleHelp, Menu as MenuIcon, Search, Settings, ShieldAlert, Zap } from "lucide-react";
 import { cn } from "@/shared/lib";
 import { BrandMark, HoldButton, IconButton, Kbd, Tooltip } from "@/shared/ui";
 import { EmergencyReleaseDialog, useEmergency, useEmergencyStop } from "@/features/admin";
@@ -69,7 +69,10 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const stop = useEmergencyStop();
   const stopped = emergency.data?.active === true;
   const [release, setRelease] = useState(false);
+  // Back to where the viewer came from inside the app (e.g. the conversation
+  // before a notification was opened); the first page of a visit has no back.
   const navigate = useNavigate();
+  const canGoBack = useLocation().key !== "default";
 
   return (
     <>
@@ -79,6 +82,9 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
           stopped ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface",
         )}
       >
+        {canGoBack ? (
+          <IconButton label={t("panes.back")} icon={<ArrowLeft className="size-5" />} onClick={() => void navigate(-1)} className={stopped ? "text-accent-fg" : ""} />
+        ) : null}
         <IconButton label={t("toggleSidebar")} icon={<MenuIcon className="size-5" />} onClick={onToggleSidebar} className={stopped ? "text-accent-fg" : ""} />
         <Link to="/" className="flex items-center gap-2 text-title font-semibold whitespace-nowrap">
           <BrandMark className="size-6" />

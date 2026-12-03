@@ -1,0 +1,8 @@
+{
+  "title": "Notifications",
+  "dm": "direct message",
+  "inThread": "{{place}} · in a thread",
+  "attachment": "Sent an attachment",
+  "someone": "Someone",
+  "close": "Close notification"
+}
