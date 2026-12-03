@@ -19,9 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"colonyhall/internal/platform/textutil"
-
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // CodeGraph (round 39) builds a local graph of a repository's symbols and

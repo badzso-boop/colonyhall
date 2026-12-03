@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"colonyhall/internal/mcpx"
-
 	"colonyhall/internal/platform/textutil"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"

@@ -21,9 +21,8 @@ import (
 	"time"
 	"unicode"
 
-	"colonyhall/internal/platform/textutil"
-
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/textutil"
 )
 
 const (

@@ -12,14 +12,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"colonyhall/internal/platform/sliceutil"
-
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/bus"
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/sliceutil"
 )
 
 // Calendar window cached per fetch (see CacheWindow), the default refresh

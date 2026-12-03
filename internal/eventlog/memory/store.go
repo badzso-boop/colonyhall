@@ -8,9 +8,8 @@ import (
 	"context"
 	"sync"
 
-	"colonyhall/internal/platform/db"
-
 	"colonyhall/internal/eventlog"
+	"colonyhall/internal/platform/db"
 )
 
 // Store keeps events in a slice. Safe for concurrent use.

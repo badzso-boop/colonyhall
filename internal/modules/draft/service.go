@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"colonyhall/internal/platform/sliceutil"
-
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/conversation"
 	"colonyhall/internal/modules/files"
@@ -18,6 +16,7 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/sliceutil"
 )
 
 // ConsumerName is the event consumer that clears a draft once its place

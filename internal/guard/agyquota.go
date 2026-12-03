@@ -20,9 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"colonyhall/internal/platform/textutil"
-
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // AgyRunError is a failed agy run: its status and the reason agy gave, from

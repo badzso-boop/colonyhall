@@ -15,9 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"colonyhall/internal/platform/textutil"
-
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // Client is the guard's REST client for one agent. The guard is an ordinary

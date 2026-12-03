@@ -16,8 +16,6 @@ import (
 	"unicode/utf8"
 
 	"colonyhall/internal/apispec"
-	"colonyhall/internal/platform/textutil"
-
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/bus"
@@ -26,6 +24,7 @@ import (
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/palette"
 	"colonyhall/internal/platform/tenant"
+	"colonyhall/internal/platform/textutil"
 )
 
 // PreviewProvider supplies previews for a host config.

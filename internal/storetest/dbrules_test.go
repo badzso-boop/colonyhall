@@ -157,7 +157,7 @@ func TestPostgresEventSeqCommitOrder(t *testing.T) {
 	letGo := func() { once.Do(func() { close(release) }) }
 	// A failing check must still end the open transaction, or closing the
 	// pool would wait for it forever.
-	defer func() { letGo(); <-firstDone; <-secondDone }()
+	defer func() { letGo(); _, _ = <-firstDone, <-secondDone }()
 	go func() {
 		firstDone <- pg.InTx(in, func(ctx context.Context) error {
 			if err := events.Append(ctx, first); err != nil {

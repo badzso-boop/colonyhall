@@ -32,14 +32,14 @@ fail() {
   fails=$((fails + 1))
 }
 
-num() { basename "$1" | sed -n 's/^\([0-9][0-9]*\)_.*/\1/p'; }
+# The number of a migration file without its leading zeros ("" if it has none).
+num() { basename "$1" | sed -n 's/^\([0-9][0-9]*\)_.*/\1/p' | sed 's/^0*\([0-9]\)/\1/'; }
 
 # The highest number BASE has.
 top=0
 for f in $(git ls-tree --name-only "$base" migrations/ | grep '\.sql$' || true); do
   n=$(num "$f")
   [ -n "$n" ] || continue
-  n=$(expr "$n" + 0)
   [ "$n" -gt "$top" ] && top=$n
 done
 
@@ -64,7 +64,6 @@ for f in migrations/*.sql; do
     fail "$f has no NNNNN_ number prefix"
     continue
   fi
-  n=$(expr "$n" + 0)
   case "$seen" in *" $n "*) fail "two migrations have the number $n" ;; esac
   seen="$seen$n "
   if ! git cat-file -e "$base:$f" 2>/dev/null && [ "$n" -le "$top" ]; then

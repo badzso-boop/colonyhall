@@ -13,9 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"colonyhall/internal/platform/textutil"
-
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // The clients' own /usage commands answer in print mode without a model call
