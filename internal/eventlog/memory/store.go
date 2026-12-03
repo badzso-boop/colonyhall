@@ -8,6 +8,8 @@ import (
 	"context"
 	"sync"
 
+	"colonyhall/internal/platform/db"
+
 	"colonyhall/internal/eventlog"
 )
 
@@ -21,8 +23,13 @@ type Store struct {
 // New returns an empty store.
 func New() *Store { return &Store{offsets: map[string]int64{}} }
 
-// Append assigns the next sequence number and stores the event.
-func (s *Store) Append(_ context.Context, e *eventlog.Event) error {
+// Append assigns the next sequence number and stores the event. Like the
+// Postgres store it refuses to run outside a transaction, so the tests on
+// the in-memory stores catch an event written apart from its data.
+func (s *Store) Append(ctx context.Context, e *eventlog.Event) error {
+	if !db.InTransaction(ctx) {
+		return eventlog.ErrNoTransaction
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e.Seq = int64(len(s.events) + 1)

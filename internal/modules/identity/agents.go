@@ -92,10 +92,18 @@ func (s *Service) CreateAgentActor(ctx context.Context, by Actor, in AgentActorI
 	if err := ValidateAgentActor(in); err != nil {
 		return Actor{}, "", err
 	}
-	a, secret, _, err := s.createActor(ctx, by.ID, NewActorInput{
-		WorkspaceID: by.WorkspaceID, Kind: KindAgent, Handle: in.Handle, DisplayName: in.DisplayName, Role: RoleMember,
-		NoToken: !in.WithToken, Secret: in.Secret, Description: in.Description, AvatarEmoji: in.AvatarEmoji, Color: in.Color,
-		OwnerID: in.OwnerID,
+	// The actor, its token and the event commit together; inside a caller's
+	// transaction (the agents module's) this joins it.
+	var a Actor
+	var secret string
+	err := s.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		a, secret, _, err = s.createActor(ctx, by.ID, NewActorInput{
+			WorkspaceID: by.WorkspaceID, Kind: KindAgent, Handle: in.Handle, DisplayName: in.DisplayName, Role: RoleMember,
+			NoToken: !in.WithToken, Secret: in.Secret, Description: in.Description, AvatarEmoji: in.AvatarEmoji, Color: in.Color,
+			OwnerID: in.OwnerID,
+		})
+		return err
 	})
 	if err != nil {
 		return Actor{}, "", err

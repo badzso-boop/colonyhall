@@ -103,6 +103,16 @@ func (p *Postgres) InTx(ctx context.Context, fn func(ctx context.Context) error)
 	return nil
 }
 
+// InTransaction reports whether ctx carries a transaction opened by a
+// TxRunner (Postgres or Memory). The event log uses it to refuse an append
+// that would not commit together with the data it describes.
+func InTransaction(ctx context.Context) bool {
+	if _, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+		return true
+	}
+	return ctx.Value(memTxKey{}) != nil
+}
+
 // Q returns the transaction in ctx, or the pool when there is none.
 func (p *Postgres) Q(ctx context.Context) Querier {
 	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
