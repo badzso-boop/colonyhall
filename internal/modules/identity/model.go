@@ -121,6 +121,10 @@ func (a Actor) SeesAgent(target Actor) bool {
 // IsAdmin reports whether the actor may see and control everything.
 func (a Actor) IsAdmin() bool { return a.Role == RoleOwner || a.Role == RoleAdmin }
 
+// IsActiveAdmin reports whether a is a human owner or admin who is not
+// halted: the check in front of every admin-only use case.
+func (a Actor) IsActiveAdmin() bool { return a.Kind == KindHuman && a.IsAdmin() && !a.Halted }
+
 // Rank orders roles: owner > admin > member > observer.
 func (r Role) Rank() int {
 	switch r {
@@ -140,7 +144,7 @@ func (r Role) Rank() int {
 // of strictly lower rank, so an admin can never take over an owner or
 // another admin.
 func (a Actor) CanManage(target Actor) bool {
-	return a.Kind == KindHuman && a.IsAdmin() && !a.Halted && a.WorkspaceID == target.WorkspaceID &&
+	return a.IsActiveAdmin() && a.WorkspaceID == target.WorkspaceID &&
 		a.Role.Rank() > target.Role.Rank()
 }
 

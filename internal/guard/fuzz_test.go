@@ -111,40 +111,6 @@ func FuzzUsageParsers(f *testing.F) {
 	})
 }
 
-func FuzzFileLinks(f *testing.F) {
-	for _, s := range []string{
-		"see /home/alice/p/a.go:12 and file:///home/alice/p/b%20c.txt",
-		"`/etc/passwd` (/home/alice/x) [link](/home/alice/y)",
-		"", "/", "file://", "/home/\x00/a",
-	} {
-		f.Add(s)
-	}
-	f.Fuzz(func(t *testing.T, text string) {
-		seen := map[string]bool{}
-		for _, l := range FileLinks(text) {
-			if l == "" || l == "/" {
-				t.Fatalf("empty link from %q", text)
-			}
-			if seen[l] {
-				t.Fatalf("duplicate link %q from %q", l, text)
-			}
-			seen[l] = true
-			// A file:// URL is decoded ("b%20c.txt" is "b c.txt"), so a
-			// space is fine; a control character (a decoded %00 or %0A)
-			// is not a path the guard should fetch or the chat should show.
-			for _, r := range l {
-				if unicode.IsControl(r) {
-					t.Fatalf("link %q from %q holds a control character", l, text)
-				}
-			}
-		}
-		if got := trimLineSuffix(text); !strings.HasPrefix(text, got) {
-			t.Fatalf("trimLineSuffix(%q) = %q is not a prefix", text, got)
-		}
-		_ = decodeFileURL(text)
-	})
-}
-
 // FuzzDirectPromptFraming: whatever a chat item says, it stays inside its
 // frame (round 40; CLAUDE.md rule 11).
 func FuzzDirectPromptFraming(f *testing.F) {

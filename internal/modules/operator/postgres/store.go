@@ -34,13 +34,6 @@ func notFound[T any](v T, err error) (T, error) {
 	return v, err
 }
 
-func rows(n int64, err error) error {
-	if err == nil && n == 0 {
-		return db.ErrNotFound
-	}
-	return err
-}
-
 func toOperator(r sqlcgen.Operator) operator.Operator {
 	return operator.Operator{ID: r.ID, Handle: r.Handle, DisplayName: r.DisplayName, PasswordHash: r.PasswordHash,
 		TOTP: secretbox.Sealed{KeyID: r.TotpKeyID, Nonce: r.TotpNonce, Ciphertext: r.TotpCiphertext}, TOTPLastStep: r.TotpLastStep,
@@ -82,12 +75,12 @@ func (s *Store) ListOperators(ctx context.Context) ([]operator.Operator, error) 
 
 // SetTOTP replaces the secret and the state and resets the last step.
 func (s *Store) SetTOTP(ctx context.Context, id ids.ID, t secretbox.Sealed, state string) error {
-	return rows(s.q(ctx).SetTOTP(ctx, sqlcgen.SetTOTPParams{ID: id, KeyID: t.KeyID, Nonce: t.Nonce, Ciphertext: t.Ciphertext, State: state}))
+	return db.Affected(s.q(ctx).SetTOTP(ctx, sqlcgen.SetTOTPParams{ID: id, KeyID: t.KeyID, Nonce: t.Nonce, Ciphertext: t.Ciphertext, State: state}))
 }
 
 // ResealTOTP replaces the ciphertext.
 func (s *Store) ResealTOTP(ctx context.Context, id ids.ID, t secretbox.Sealed) error {
-	return rows(s.q(ctx).ResealTOTP(ctx, sqlcgen.ResealTOTPParams{ID: id, KeyID: t.KeyID, Nonce: t.Nonce, Ciphertext: t.Ciphertext}))
+	return db.Affected(s.q(ctx).ResealTOTP(ctx, sqlcgen.ResealTOTPParams{ID: id, KeyID: t.KeyID, Nonce: t.Nonce, Ciphertext: t.Ciphertext}))
 }
 
 // AdvanceTOTPStep records an accepted step after the last one.
@@ -98,7 +91,7 @@ func (s *Store) AdvanceTOTPStep(ctx context.Context, id ids.ID, step int64) (boo
 
 // SetState sets the state and the activation time.
 func (s *Store) SetState(ctx context.Context, id ids.ID, state string, activatedAt *time.Time) error {
-	return rows(s.q(ctx).SetOperatorState(ctx, sqlcgen.SetOperatorStateParams{ID: id, State: state, ActivatedAt: activatedAt}))
+	return db.Affected(s.q(ctx).SetOperatorState(ctx, sqlcgen.SetOperatorStateParams{ID: id, State: state, ActivatedAt: activatedAt}))
 }
 
 // SetLastLogin records a login.
@@ -164,21 +157,14 @@ func (s *Store) DeleteEndedSessions(ctx context.Context, before time.Time) (int6
 	return s.q(ctx).DeleteEndedSessions(ctx, sqlcgen.DeleteEndedSessionsParams{Before: before, IdleBefore: before.Add(-operator.SessionIdle)})
 }
 
-func optID(id ids.ID) *ids.ID {
-	if id == ids.Nil {
-		return nil
-	}
-	return &id
-}
-
 // AppendAudit appends an entry.
 func (s *Store) AppendAudit(ctx context.Context, e operator.AuditEntry) error {
 	payload, err := json.Marshal(e.Payload)
 	if err != nil {
 		return err
 	}
-	return s.q(ctx).AppendAudit(ctx, sqlcgen.AppendAuditParams{ID: e.ID, OperatorID: optID(e.OperatorID), Action: e.Action,
-		WorkspaceID: optID(e.WorkspaceID), Payload: payload, RemoteAddr: e.RemoteAddr, CreatedAt: e.CreatedAt})
+	return s.q(ctx).AppendAudit(ctx, sqlcgen.AppendAuditParams{ID: e.ID, OperatorID: ids.NilAsNull(e.OperatorID), Action: e.Action,
+		WorkspaceID: ids.NilAsNull(e.WorkspaceID), Payload: payload, RemoteAddr: e.RemoteAddr, CreatedAt: e.CreatedAt})
 }
 
 // ListAudit returns entries newest first, before the given time.

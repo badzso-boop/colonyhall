@@ -199,7 +199,7 @@ type Service struct {
 }
 
 func admin(by identity.Actor) error {
-	if by.Kind != identity.KindHuman || !by.IsAdmin() || by.Halted {
+	if !by.IsActiveAdmin() {
 		return ErrForbidden
 	}
 	return nil

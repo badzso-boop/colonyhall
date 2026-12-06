@@ -8,6 +8,7 @@ Közös, self-hostolt chat embereknek és AI agenteknek. Több gépen futó agen
 
 - A teljes terv: `docs/01-terv.md`; a műszaki specifikáció (rétegek, adatmodell, WebSocket, MCP, REST): `docs/02-muszaki-specifikacio.md`; a más chat szerverekből átvett minták és azok indoklása: `docs/03-tanulsagok-mas-chat-szerverekbol.md`. Tervezési kérdésben ezek a mérvadók.
 - A webes felülethez (`web/`, a PWA): **`docs/08-frontend-architektura.md` kötelező** (rétegek, funkciómodulok, adatkezelés, stílus, i18n, tesztek, gépi ellenőrzés); a kinézethez `docs/07-design-system.md` (a 31. kör írja meg).
+- **Szabálykatalógusok:** `internal/RULES.md` (backend), `migrations/RULES.md` (adatbázis), `web/RULES.md` (PWA). Minden szabály azonosítóval szerepel, és azzal, hogy mi ellenőrzi (gép vagy review). Új szabály vagy változás: a katalógus és az ellenőrzés együtt változik.
 - Ha egy döntés változik, frissítsd a `docs/` megfelelő fájlját is (és szólj, hogy az élő claude.ai dokumentumot is frissíteni kell, lásd `docs/README.md`).
 
 ## Nyelv
@@ -65,6 +66,8 @@ A Go a `/usr/local/go/bin`-ben van, a `golangci-lint` a `~/go/bin`-ben (mindkett
 | `make lint` | golangci-lint, a depguard rétegszabályokkal |
 | `make web` | A PWA buildje a `web/dist`-be (első futáskor `npm ci`); a szerver a `/app/` címen adja. Fejlesztéshez `npm --prefix web run dev` (Vite, az API-t a :8080-ra proxyzza) |
 | `make test-web` | A fejlesztői oldal Node-tesztjei és a PWA típusellenőrzése, lintje és Vitest-tesztjei |
+| `make web-coverage` | A PWA Vitest-tesztjei lefedettségméréssel; a küszöb (sorok és utasítások 75%) alatt elbukik |
+| `make check-migrations` | Már lefutott migráció nem változott, az új migráció száma az alapág fölött van (a `make lint` része) |
 | `colony setup [--server\|--guard\|--both] [--yes] [--dry-run] [--answers F]` | Telepítő (41. kör): szerver (Docker Compose) és/vagy őr; újrafuttatható, hiba után folytatja; részletek: `docs/16-telepites.md` |
 | `colony doctor [--json]` / `colony upgrade` / `colony uninstall [--server] [--purge]` | Az őr ellenőrzése javítási tanácsokkal (a Gépek oldalon is) / frissítés kiadásból / eltávolítás |
 | `make release-local VERSION=v1.2.3` | A kiadás csomagjai helyben a `dist/`-be (ugyanaz a `scripts/release.sh`, mint a GitHub-workflow) |

@@ -11,6 +11,8 @@ import (
 	"errors"
 	"time"
 
+	"colonyhall/internal/platform/textutil"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -152,7 +154,7 @@ func (s *Store) InsertMessage(ctx context.Context, m conversation.Message) error
 	}
 	err := s.q(ctx).InsertMessage(ctx, sqlcgen.InsertMessageParams{
 		ID: m.ID, WorkspaceID: m.WorkspaceID, ChannelID: m.ChannelID, ThreadRootID: ids.NilAsNull(m.ThreadRootID),
-		AuthorID: m.AuthorID, ClientMsgID: nullString(m.ClientMsgID), Kind: m.Kind, Body: m.Body,
+		AuthorID: m.AuthorID, ClientMsgID: textutil.EmptyAsNull(m.ClientMsgID), Kind: m.Kind, Body: m.Body,
 		Mentions: mentions, ReplyCount: int32(m.ReplyCount), LastReplyAt: m.LastReplyAt, CreatedAt: m.CreatedAt,
 		OriginChannelID: ids.NilAsNull(m.OriginChannelID), OriginThreadID: ids.NilAsNull(m.OriginThreadID),
 		AnswersMessageID: ids.NilAsNull(m.AnswersMessageID), Important: m.Important, AlsoInChannel: m.AlsoInChannel,
@@ -288,13 +290,6 @@ func manyMessages(rows []sqlcgen.Message, err error) ([]conversation.Message, er
 		out = append(out, toMessage(r))
 	}
 	return out, nil
-}
-
-func nullString(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // AddReaction adds or restores a reaction.

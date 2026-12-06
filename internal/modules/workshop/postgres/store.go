@@ -24,29 +24,11 @@ type Store struct{ DB *db.Postgres }
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
 
-func optID(id ids.ID) *uuid.UUID {
-	if id == ids.Nil {
-		return nil
-	}
-	u := uuid.UUID(id)
-	return &u
-}
-
 func fromOpt(u *uuid.UUID) ids.ID {
 	if u == nil {
 		return ids.Nil
 	}
 	return *u
-}
-
-func rows(n int64, err error) error {
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return db.ErrNotFound
-	}
-	return nil
 }
 
 func connector(r sqlcgen.Connector) (workshop.Connector, error) {
@@ -86,7 +68,7 @@ func tools(t []workshop.ToolInfo) []byte {
 func (s *Store) InsertConnector(ctx context.Context, c workshop.Connector) error {
 	err := s.q(ctx).InsertConnector(ctx, sqlcgen.InsertConnectorParams{ID: c.ID, WorkspaceID: c.WorkspaceID,
 		Slug: c.Slug, Title: c.Title, Kind: c.Kind, BaseUrl: c.BaseURL, Auth: c.Auth, HeaderName: c.HeaderName,
-		SecretID: optID(c.SecretID), ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
+		SecretID: ids.NilAsNull(c.SecretID), ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
 		ToolsCache: tools(c.Tools), State: c.State, LastError: c.LastError, CreatedBy: c.CreatedBy,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt})
 	if db.IsUniqueViolation(err) {
@@ -97,14 +79,14 @@ func (s *Store) InsertConnector(ctx context.Context, c workshop.Connector) error
 
 // UpdateConnector implements workshop.Store.
 func (s *Store) UpdateConnector(ctx context.Context, c workshop.Connector) error {
-	return rows(s.q(ctx).UpdateConnector(ctx, sqlcgen.UpdateConnectorParams{WorkspaceID: c.WorkspaceID, ID: c.ID,
-		Title: c.Title, BaseUrl: c.BaseURL, Auth: c.Auth, HeaderName: c.HeaderName, SecretID: optID(c.SecretID),
+	return db.Affected(s.q(ctx).UpdateConnector(ctx, sqlcgen.UpdateConnectorParams{WorkspaceID: c.WorkspaceID, ID: c.ID,
+		Title: c.Title, BaseUrl: c.BaseURL, Auth: c.Auth, HeaderName: c.HeaderName, SecretID: ids.NilAsNull(c.SecretID),
 		ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides), UpdatedAt: c.UpdatedAt}))
 }
 
 // SetConnectorTools implements workshop.Store.
 func (s *Store) SetConnectorTools(ctx context.Context, workspaceID, id ids.ID, t []workshop.ToolInfo, at time.Time, state, lastError string) error {
-	return rows(s.q(ctx).SetConnectorTools(ctx, sqlcgen.SetConnectorToolsParams{WorkspaceID: workspaceID, ID: id,
+	return db.Affected(s.q(ctx).SetConnectorTools(ctx, sqlcgen.SetConnectorToolsParams{WorkspaceID: workspaceID, ID: id,
 		ToolsCache: tools(t), ToolsCachedAt: &at, State: state, LastError: lastError}))
 }
 
@@ -139,13 +121,13 @@ func (s *Store) ListConnectors(ctx context.Context, workspaceID ids.ID) ([]works
 
 // DeleteConnector implements workshop.Store.
 func (s *Store) DeleteConnector(ctx context.Context, workspaceID, id ids.ID, at time.Time) error {
-	return rows(s.q(ctx).DeleteConnector(ctx, sqlcgen.DeleteConnectorParams{WorkspaceID: workspaceID, ID: id, DeletedAt: &at}))
+	return db.Affected(s.q(ctx).DeleteConnector(ctx, sqlcgen.DeleteConnectorParams{WorkspaceID: workspaceID, ID: id, DeletedAt: &at}))
 }
 
 // InsertGrant implements workshop.Store.
 func (s *Store) InsertGrant(ctx context.Context, g workshop.Grant) error {
 	err := s.q(ctx).InsertGrant(ctx, sqlcgen.InsertGrantParams{ID: g.ID, WorkspaceID: g.WorkspaceID, AgentID: g.AgentID,
-		TargetKind: g.TargetKind, TargetID: optID(g.TargetID), GrantedBy: g.GrantedBy, CreatedAt: g.CreatedAt})
+		TargetKind: g.TargetKind, TargetID: ids.NilAsNull(g.TargetID), GrantedBy: g.GrantedBy, CreatedAt: g.CreatedAt})
 	if db.IsUniqueViolation(err) {
 		return db.ErrConflict
 	}
@@ -154,13 +136,13 @@ func (s *Store) InsertGrant(ctx context.Context, g workshop.Grant) error {
 
 // RevokeGrant implements workshop.Store.
 func (s *Store) RevokeGrant(ctx context.Context, workspaceID, id ids.ID, at time.Time) error {
-	return rows(s.q(ctx).RevokeGrant(ctx, sqlcgen.RevokeGrantParams{WorkspaceID: workspaceID, ID: id, RevokedAt: &at}))
+	return db.Affected(s.q(ctx).RevokeGrant(ctx, sqlcgen.RevokeGrantParams{WorkspaceID: workspaceID, ID: id, RevokedAt: &at}))
 }
 
 // RevokeGrantsForTarget implements workshop.Store.
 func (s *Store) RevokeGrantsForTarget(ctx context.Context, workspaceID ids.ID, kind string, targetID ids.ID, at time.Time) error {
 	return s.q(ctx).RevokeGrantsForTarget(ctx, sqlcgen.RevokeGrantsForTargetParams{WorkspaceID: workspaceID,
-		TargetKind: kind, TargetID: optID(targetID), RevokedAt: &at})
+		TargetKind: kind, TargetID: ids.NilAsNull(targetID), RevokedAt: &at})
 }
 
 func grant(r sqlcgen.AgentToolGrant) workshop.Grant {
@@ -198,7 +180,7 @@ func (s *Store) GrantsForAgent(ctx context.Context, workspaceID, agentID ids.ID)
 func (s *Store) InsertToolCall(ctx context.Context, c workshop.ToolCall) error {
 	return s.q(ctx).InsertToolCall(ctx, sqlcgen.InsertToolCallParams{ID: c.ID, WorkspaceID: c.WorkspaceID,
 		ActorID: c.ActorID, TargetKind: c.TargetKind, TargetID: c.TargetID, Tool: c.Tool, Risk: c.Risk,
-		ApprovalID: optID(c.ApprovalID), StartedAt: c.StartedAt, DurationMs: int32(c.DurationMS),
+		ApprovalID: ids.NilAsNull(c.ApprovalID), StartedAt: c.StartedAt, DurationMs: int32(c.DurationMS),
 		InBytes: int32(c.InBytes), OutBytes: int32(c.OutBytes), Outcome: c.Outcome, Error: c.Error})
 }
 

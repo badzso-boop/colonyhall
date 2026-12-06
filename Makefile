@@ -8,7 +8,7 @@ DOCKER_UID := $(shell docker info -f '{{range .SecurityOptions}}{{.}} {{end}}' 2
 SQLC     = docker run --rm -u $(DOCKER_UID) -v "$(CURDIR)":/src -w /src sqlc/sqlc:1.31.1
 
 .PHONY: help deps-watch dev down logs run-mem fake-agent test test-web test-pg lint vet fmt build gen gen-check web release-local shellcheck test-install \
-        test-unit test-e2e test-race test-devpage web-typecheck web-lint web-vitest vuln actionlint docker-image ci ci-quick ci-selftest privacy
+        check-migrations test-unit test-e2e test-race test-devpage web-typecheck web-lint web-vitest web-coverage vuln actionlint docker-image ci ci-quick ci-selftest privacy
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -66,6 +66,9 @@ VITEST_ARGS ?=
 web-vitest: $(WEB_DEPS) ## PWA Vitest (VITEST_ARGS="--shard=1/3" and the like)
 	npm --prefix web test -- $(VITEST_ARGS)
 
+web-coverage: $(WEB_DEPS) ## PWA Vitest with coverage; fails below the thresholds in web/vite.config.ts (web/RULES.md UI-T1)
+	npm --prefix web test -- --coverage $(VITEST_ARGS)
+
 test-pg:         ## Store contract, Postgres e2e, row-level security and cross-tenant tests (needs `make dev`); one package at a time, they share the database
 	COLONY_TEST_DATABASE_URL='$(TEST_DB)' $(GO) test -p 1 ./internal/storetest/ ./internal/e2e/ -run '^TestPostgres' -v
 
@@ -80,8 +83,11 @@ gen-check:       ## Fail if generated code is out of date
 	$(MAKE) gen
 	git diff --exit-code -- internal/apispec web/src/shared/api/schema.d.ts THIRD_PARTY_NOTICES.md docs/en/api.md $$(find internal -type d -name sqlcgen)
 
-lint:            ## golangci-lint with the depguard layer rules
+lint: check-migrations ## golangci-lint with the depguard layer rules, and the migration check
 	golangci-lint run ./...
+
+check-migrations: ## No migration of origin/main edited, renamed or deleted; new ones numbered above it (BASE=<commit> to compare with another)
+	scripts/check-migrations.sh $(BASE)
 
 vet:             ## go vet
 	$(GO) vet ./...

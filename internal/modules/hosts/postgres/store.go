@@ -24,13 +24,6 @@ type Store struct{ DB *db.Postgres }
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
 
-func notFound(err error) error {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return db.ErrNotFound
-	}
-	return err
-}
-
 // CreatePairingCode stores a code.
 func (s *Store) CreatePairingCode(ctx context.Context, c hosts.PairingCode) error {
 	return s.q(ctx).CreatePairingCode(ctx, sqlcgen.CreatePairingCodeParams{ID: c.ID, WorkspaceID: c.WorkspaceID,
@@ -41,7 +34,7 @@ func (s *Store) CreatePairingCode(ctx context.Context, c hosts.PairingCode) erro
 func (s *Store) UsePairingCode(ctx context.Context, hash []byte, now time.Time) (hosts.PairingCode, error) {
 	r, err := s.q(ctx).UsePairingCode(ctx, sqlcgen.UsePairingCodeParams{Now: &now, CodeHash: hash})
 	if err != nil {
-		return hosts.PairingCode{}, notFound(err)
+		return hosts.PairingCode{}, db.NotFound(err)
 	}
 	return hosts.PairingCode{ID: r.ID, WorkspaceID: r.WorkspaceID, CodeHash: r.CodeHash, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, UsedAt: r.UsedAt}, nil
@@ -93,7 +86,7 @@ func toHost(r sqlcgen.Host) (hosts.Host, error) {
 func (s *Store) HostByID(ctx context.Context, id ids.ID) (hosts.Host, error) {
 	r, err := s.q(ctx).HostByID(ctx, id)
 	if err != nil {
-		return hosts.Host{}, notFound(err)
+		return hosts.Host{}, db.NotFound(err)
 	}
 	return toHost(r)
 }
@@ -102,7 +95,7 @@ func (s *Store) HostByID(ctx context.Context, id ids.ID) (hosts.Host, error) {
 func (s *Store) HostByTokenHash(ctx context.Context, hash []byte) (hosts.Host, error) {
 	r, err := s.q(ctx).HostByTokenHash(ctx, hash)
 	if err != nil {
-		return hosts.Host{}, notFound(err)
+		return hosts.Host{}, db.NotFound(err)
 	}
 	return toHost(r)
 }
@@ -203,7 +196,7 @@ func nilID(id ids.ID) *ids.ID {
 func (s *Store) AssignmentByAgent(ctx context.Context, agentID ids.ID) (hosts.Assignment, error) {
 	r, err := s.q(ctx).AssignmentByAgent(ctx, agentID)
 	if err != nil {
-		return hosts.Assignment{}, notFound(err)
+		return hosts.Assignment{}, db.NotFound(err)
 	}
 	return toAssignment(r), nil
 }
@@ -236,7 +229,7 @@ func toGrant(r sqlcgen.FolderGrant) hosts.Grant {
 func (s *Store) GrantByID(ctx context.Context, id ids.ID) (hosts.Grant, error) {
 	r, err := s.q(ctx).GrantByID(ctx, id)
 	if err != nil {
-		return hosts.Grant{}, notFound(err)
+		return hosts.Grant{}, db.NotFound(err)
 	}
 	return toGrant(r), nil
 }

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/decision"
@@ -33,14 +35,6 @@ type DecisionAddInput struct {
 type DecisionListInput struct {
 	Limit *int   `json:"limit,omitempty" jsonschema:"maximum number of decisions to return (default 5, max 50)"`
 	Query string `json:"query,omitempty" jsonschema:"optional keyword to search decision text and rationale"`
-}
-
-func textResult(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{
-		Content: []mcp.Content{
-			&mcp.TextContent{Text: s},
-		},
-	}
 }
 
 func parseSupersedes(v any) (*int, error) {
@@ -137,7 +131,7 @@ func Register(s *mcp.Server, svc *decision.Service, current CurrentActor, r *htt
 			return nil, nil, err
 		}
 
-		return textResult(fmt.Sprintf("D-%d", d.Number)), nil, nil
+		return mcpx.Text(fmt.Sprintf("D-%d", d.Number)), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -161,7 +155,7 @@ func Register(s *mcp.Server, svc *decision.Service, current CurrentActor, r *htt
 		}
 
 		if len(decisions) == 0 {
-			return textResult("no decisions found"), nil, nil
+			return mcpx.Text("no decisions found"), nil, nil
 		}
 
 		var b strings.Builder
@@ -171,6 +165,6 @@ func Register(s *mcp.Server, svc *decision.Service, current CurrentActor, r *htt
 			}
 			fmt.Fprintf(&b, "D-%d — %s. Why: %s", d.Number, d.Text, d.Rationale)
 		}
-		return textResult(b.String()), nil, nil
+		return mcpx.Text(b.String()), nil, nil
 	})
 }

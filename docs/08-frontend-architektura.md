@@ -254,6 +254,7 @@ Kis funkciónál a fájlok elhagyhatók (például nincs `store.ts`), de a megl�
 - Minden üzleti szabálynak tiszta függvény a helye, teszttel. Ha egy szabály csak komponensben él, azt át kell tenni.
 - Hibajavításhoz tartozzon egy teszt, ami a javítás nélkül elbukott volna (CLAUDE.md).
 - A tesztek a választ a generált típusokkal építik fel, nem kézzel írt alakkal.
+- Lefedettség: a teljes futás a sorok és az utasítások legalább 75%-át fedi le (`make web-coverage`, a küszöb a `vite.config.ts`-ben; `web/RULES.md` UI-T1). Az oldaltesztek a `shared/testing` segédjeit használják (hamis API a `fetch` mögött, providerek).
 - Minden képernyőt böngészőben is meg kell nézni, három szélességben (1440, 1024, 390), mindkét témában, konzolhiba nélkül (a körök prompjai szerint).
 
 ---
@@ -302,6 +303,7 @@ A `make test-web` blokkol, ahogy a backendnél a `make lint`. Részei:
 | nyers színek tilalma | `src/shared/styles/no-raw-colors.test.ts` |
 | tokenek kontrasztja (WCAG AA) | `src/shared/styles/contrast.test.ts` |
 | generált API-típusok frissessége | `make gen-check` (`web/src/shared/api/schema.d.ts`) |
+| lefedettség (sorok és utasítások ≥ 75%) | `vite.config.ts` `coverage.thresholds`; `make web-coverage`, CI `web-test` |
 
 Szabályt megkerülni (`eslint-disable`, `@ts-ignore`, `as any`) csak indoklással szabad, egy soros kommentben. Minden ilyet a jelentésben is fel kell sorolni.
 

@@ -34,7 +34,7 @@ type Service struct {
 func (s *Service) Available() bool { return s != nil && s.Keys != nil }
 
 func (s *Service) admin(by identity.Actor) error {
-	if by.Kind != identity.KindHuman || !by.IsAdmin() || by.Halted {
+	if !by.IsActiveAdmin() {
 		return ErrForbidden
 	}
 	return nil

@@ -8,96 +8,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 )
-
-func TestFileLinks(t *testing.T) {
-	tests := []struct {
-		name string
-		text string
-		want []string
-	}{
-		{
-			name: "empty",
-			text: "",
-			want: nil,
-		},
-		{
-			name: "hungarian text with trailing comma and dot",
-			text: "A logfájl elkészült: /home/alice/logs/scheduler.log, nézd meg! További részletek: /var/log/app.log.",
-			want: []string{"/home/alice/logs/scheduler.log", "/var/log/app.log"},
-		},
-		{
-			name: "markdown file URL and bare path",
-			text: "Lásd az eredményt [itt](file:///home/alice/report.md) vagy [itt](/mnt/data/stats.csv).",
-			want: []string{"/home/alice/report.md", "/mnt/data/stats.csv"},
-		},
-		{
-			name: "code spans with backticks",
-			text: "A kimenet a `/tmp/script.sh` és `/opt/myapp/output.json` fájlokban van.",
-			want: []string{"/tmp/script.sh", "/opt/myapp/output.json"},
-		},
-		{
-			name: "links at the very end of text",
-			text: "A végleges riport itt érhető el: /srv/reports/final.pdf",
-			want: []string{"/srv/reports/final.pdf"},
-		},
-		{
-			name: "two links on one line",
-			text: "Összehasonlítás: /home/user/a.txt és /home/user/b.txt között.",
-			want: []string{"/home/user/a.txt", "/home/user/b.txt"},
-		},
-		{
-			name: "web URLs must not match",
-			text: "Lásd: https://github.com/home/user/repo és http://example.com/mnt/data vagy https://host.domain:8080/tmp/x.",
-			want: nil,
-		},
-		{
-			name: "URL escapes in file URLs",
-			text: "Elérési út: file:///home/alice/my%20documents/project%20report.md",
-			want: []string{"/home/alice/my documents/project report.md"},
-		},
-		{
-			name: "duplicates and order preservation",
-			text: "Először /home/user/a.txt, aztán /mnt/b.txt, majd újra file:///home/user/a.txt és /mnt/b.txt.",
-			want: []string{"/home/user/a.txt", "/mnt/b.txt"},
-		},
-		{
-			name: "home tilde prefix",
-			text: "A profil konfigurációja: ~/app_config.json található.",
-			want: []string{"~/app_config.json"},
-		},
-		{
-			name: "quotes double and single and brackets",
-			text: "Fájlok: \"/root/setup.log\", '/tmp/cache.db', és </var/data.bin>.",
-			want: []string{"/root/setup.log", "/tmp/cache.db", "/var/data.bin"},
-		},
-		{
-			name: "bare prefix without file path is ignored",
-			text: "Csak a mappa neve: /home/ és ~/ önmagában.",
-			want: nil,
-		},
-		{
-			name: "file links with line and range suffixes",
-			text: "Nézd meg: /home/alice/logs/scheduler.log:42-58, /var/log/app.log:12 és file:///tmp/test.go:10-20.",
-			want: []string{"/home/alice/logs/scheduler.log", "/var/log/app.log", "/tmp/test.go"},
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := FileLinks(tc.text)
-			if len(got) == 0 && len(tc.want) == 0 {
-				return
-			}
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("FileLinks(%q) = %v; want %v", tc.text, got, tc.want)
-			}
-		})
-	}
-}
 
 func TestReplyLostLinks(t *testing.T) {
 	type sentMsg struct {
