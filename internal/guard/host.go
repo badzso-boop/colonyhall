@@ -96,7 +96,9 @@ type Supervisor struct {
 	agyLimiter    *AgyLimiter
 	// storage pauses every agent while the workspace storage is full
 	// (round 54); syncCh asks RunHost to fetch the config now.
-	storage   *StorageGate
+	storage *StorageGate
+	// lang is the workspace's language for the guard's chat texts.
+	lang      *Language
 	syncCh    chan struct{}
 	syncMu    sync.Mutex
 	roots     []string
@@ -225,6 +227,9 @@ func (s *Supervisor) start(ctx context.Context) error {
 			s.report(context.Background())
 			s.WakeAll()
 		})
+	}
+	if s.lang == nil {
+		s.lang = &Language{}
 	}
 	if s.storage == nil {
 		s.storage = NewStorageGate(s.Log, func(full bool) {
@@ -358,6 +363,7 @@ func (s *Supervisor) sync(ctx context.Context) {
 // reconcile starts, updates and stops agent loops to match the config.
 func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 	s.storage.Set(cfg.Storage)
+	s.lang.Set(cfg.Language)
 	var rejected []Rejected
 	want := map[string]bool{}
 	for _, ha := range cfg.Agents {
@@ -676,6 +682,7 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 		ClaudeLimiter:  s.claudeLimiter,
 		AgyLimiter:     s.agyLimiter,
 		Storage:        s.storage,
+		Lang:           s.lang,
 		OnStorageEvent: s.SyncNow,
 		Now:            s.Now,
 		GrantsFunc: func() []Grant {
@@ -962,7 +969,7 @@ func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if err := HandleTerminalFinish(ctx, client, s.terminals, meta); err != nil {
+	if err := HandleTerminalFinish(ctx, s.lang.Get(), client, s.terminals, meta); err != nil {
 		s.Log.Warn("guard: handle terminal finish failed", "agent_id", meta.AgentID, "name", meta.Name, "err", err)
 	}
 }

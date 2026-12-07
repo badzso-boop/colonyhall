@@ -14,7 +14,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 ## Contents
 
 - [activity](#activity) (2)
-- [admin](#admin) (7)
+- [admin](#admin) (9)
 - [agentrules](#agentrules) (4)
 - [agents](#agents) (13)
 - [approval](#approval) (2)
@@ -175,6 +175,28 @@ Halts every agent in the workspace (no writes) until cleared. Human admins only.
 | Response | Body |
 | --- | --- |
 | 200 | OK: [AdminStatus](#adminstatus) (`application/json`) |
+
+### `GET /settings/language`
+
+`getLanguage` · Auth: signed in
+
+The workspace's language for the texts the server and the guards write into the chat (system notes, approval questions, status notes). Every member may read it. The PWA's own interface language is the browser's choice.
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [LanguageSettings](#languagesettings) (`application/json`) |
+
+### `PUT /settings/language`
+
+`setLanguage` · Auth: signed in
+
+Active human admins only, audited (workspace.language_changed). Applies to texts written from now on; messages already sent keep their text.
+
+Request body (`application/json`, required): [SetLanguageRequest](#setlanguagerequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [LanguageSettings](#languagesettings) (`application/json`) |
 
 ## agentrules
 
@@ -5790,6 +5812,7 @@ max_items), connectors, egress hosts and store collections.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `agents` | [HostAgent](#hostagent)[] | yes |  |
+| `language` | [WorkspaceLanguage](#workspacelanguage) |  | One of: `hu`, `en`. |
 | `previews` | [HostPreview](#hostpreview)[] |  |  |
 | `storage` | [HostStorage](#hoststorage) |  | Round 54: while state is full the guard starts no runs; absent from older servers |
 | `version` | string | yes |  |
@@ -5973,6 +5996,12 @@ Type: string
 | --- | --- | --- | --- |
 | `secret` | string | yes | Shown once |
 | `token` | [Token](#token) | yes |  |
+
+### LanguageSettings
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `language` | [WorkspaceLanguage](#workspacelanguage) | yes | One of: `hu`, `en`. |
 
 ### Lease
 
@@ -7021,6 +7050,12 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 | --- | --- | --- | --- |
 | `state` | string | yes | One of: `approved`, `revoked`. |
 
+### SetLanguageRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `language` | [WorkspaceLanguage](#workspacelanguage) | yes | One of: `hu`, `en`. |
+
 ### SetOwnerRequest
 
 | Field | Type | Required | Description |
@@ -7504,6 +7539,12 @@ Type: string
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `revisions` | [WikiRevision](#wikirevision)[] | yes |  |
+
+### WorkspaceLanguage
+
+One of: `hu`, `en`
+
+Type: string
 
 ### WorkspacePlan
 

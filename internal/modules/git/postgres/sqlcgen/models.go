@@ -1009,6 +1009,7 @@ type Workspace struct {
 	State           string
 	SuspendedAt     *time.Time
 	SuspendedReason string
+	Language        string
 }
 
 type WorkspaceCompactionSetting struct {

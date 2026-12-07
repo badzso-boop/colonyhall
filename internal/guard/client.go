@@ -457,6 +457,8 @@ type HostConfig struct {
 	Previews []HostPreview `json:"previews"`
 	// Storage: round 54; nil from older servers.
 	Storage *HostStorage `json:"storage,omitempty"`
+	// Language of the guard's chat texts; "" from older servers.
+	Language string `json:"language,omitempty"`
 }
 
 // HostReport is what the guard tells the server about this machine.

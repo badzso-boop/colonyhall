@@ -26,13 +26,15 @@ import {
   useSetCurrency,
   useSetDelegationSettings,
   useSetFileFetchSettings,
+  useSetWorkspaceLanguage,
   useSystemStatus,
+  useWorkspaceLanguage,
 } from "../api";
 import { AdminPage } from "../components/AdminPage";
 import { priceFields, priceHistory, validRepo, type PriceField } from "../model";
 import { StorageCard } from "../components/StorageCard";
 
-const sections = ["tomorites", "fajllekeres", "feladatatadas", "gitea", "arak", "fajlok", "uzemelteto"] as const;
+const sections = ["tomorites", "nyelv", "fajllekeres", "feladatatadas", "gitea", "arak", "fajlok", "uzemelteto"] as const;
 type Section = (typeof sections)[number];
 
 /** Beállítások (/admin/settings): a left section list, tabs on a phone; each section saves on its own. */
@@ -72,6 +74,7 @@ export default function SettingsPage() {
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
           <div className="mx-auto flex max-w-3xl flex-col gap-4">
             {active === "tomorites" ? <CompactionSection /> : null}
+            {active === "nyelv" ? <LanguageSection /> : null}
             {active === "fajllekeres" ? <FileFetchSection /> : null}
             {active === "feladatatadas" ? <DelegationSection /> : null}
             {active === "gitea" ? <GiteaSection /> : null}
@@ -178,6 +181,51 @@ function CompactionSection() {
               onError: (e) => toast(e.message, { tone: "danger" }),
             },
           )
+        }
+      >
+        {t("settings.save")}
+      </Save>
+    </section>
+  );
+}
+
+const chatLanguages = ["hu", "en"] as const;
+type ChatLanguage = (typeof chatLanguages)[number];
+
+/** The language of the chat texts the server and the guards write (not the interface's: that is per browser). */
+function LanguageSection() {
+  const { t } = useTranslation("admin");
+  const settings = useWorkspaceLanguage();
+  const save = useSetWorkspaceLanguage();
+  const [lang, setLang] = useState<ChatLanguage | null>(null);
+  if (settings.isPending) return <Skeleton className="h-24 w-full" />;
+  if (settings.isError) return <p className="text-danger">{settings.error.message}</p>;
+  const current = settings.data.language;
+  const value = lang ?? current;
+  const changes = value !== current ? [t("settings.nyelv.change", { from: t(`settings.nyelv.${current}`), to: t(`settings.nyelv.${value}`) })] : [];
+  return (
+    <section className="flex flex-col gap-3">
+      <p className="text-ui text-fg-muted">{t("settings.nyelv.body")}</p>
+      <Field label={t("settings.nyelv.label")} hint={t("settings.nyelv.hint")}>
+        <Select value={value} onChange={(e) => setLang(e.target.value as ChatLanguage)} className="w-48 max-w-full">
+          {chatLanguages.map((l) => (
+            <option key={l} value={l}>
+              {t(`settings.nyelv.${l}`)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Save
+        changes={changes}
+        loading={save.isPending}
+        onSave={() =>
+          save.mutate(value, {
+            onSuccess: () => {
+              setLang(null);
+              toast(t("settings.saved"));
+            },
+            onError: (e) => toast(e.message, { tone: "danger" }),
+          })
         }
       >
         {t("settings.save")}

@@ -51,6 +51,10 @@ type Workspace struct {
 	// halted (no writes, no wake-ups) until an admin clears it.
 	EmergencyStopAt *time.Time
 	EmergencyStopBy ids.ID
+	// Language is the language of the texts the server and the guards write
+	// into the chat (systext.HU or systext.EN; empty in old memory data:
+	// treat as the default).
+	Language string
 	// SuspendedAt and SuspendedReason are set while the operator keeps the
 	// workspace suspended (round 51). The reason is for the operator only.
 	SuspendedAt     *time.Time

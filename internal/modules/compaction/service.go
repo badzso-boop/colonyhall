@@ -20,6 +20,7 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 var (
@@ -580,9 +581,10 @@ func (s *Service) SubmitScribeResult(ctx context.Context, by identity.Actor, com
 	}
 	summaryTokens := (len(in.Markdown) + 3) / 4
 
+	lang := identity.WorkspaceLanguage(ctx, s.Directory, comp.WorkspaceID)
 	var body string
 	if comp.Trigger == TriggerAuto {
-		body = fmt.Sprintf("🗜 Automatikus tömörítés — %d üzenet, ~%d token → ~%d tokenes kivonat", messagesCount, approxTokensIn, summaryTokens)
+		body = systext.T(lang, systext.CompactionAuto, messagesCount, approxTokensIn, summaryTokens)
 	} else {
 		reqHandle := "admin"
 		if comp.RequestedBy != ids.Nil && s.Directory != nil {
@@ -590,7 +592,7 @@ func (s *Service) SubmitScribeResult(ctx context.Context, by identity.Actor, com
 				reqHandle = reqActor.Handle
 			}
 		}
-		body = fmt.Sprintf("🗜 Tömörítés (kérte: @%s) — %d üzenet, ~%d token → ~%d tokenes kivonat", reqHandle, messagesCount, approxTokensIn, summaryTokens)
+		body = systext.T(lang, systext.CompactionManual, reqHandle, messagesCount, approxTokensIn, summaryTokens)
 	}
 
 	sysMsg, err := s.Conversation.PostSystemMessage(ctx, comp.WorkspaceID, comp.ChannelID, comp.ThreadRootID, by.ID, body, []ids.ID{file.ID})

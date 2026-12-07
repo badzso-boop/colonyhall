@@ -24,6 +24,8 @@ const (
 var (
 	ErrInvalidEmoji   = errors.New("emoji must be a short emoji sequence")
 	ErrEmojiForbidden = errors.New("emoji usage is for people only")
+	// ErrInvalidLanguage: the workspace language is not hu or en.
+	ErrInvalidLanguage = errors.New("language must be hu or en")
 )
 
 // ValidEmoji is the reaction rule (conversation's validEmoji, which this

@@ -21,6 +21,7 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 var (
@@ -310,7 +311,8 @@ func (s *Service) createDelegationAndQuestion(ctx context.Context, e eventlog.Ev
 		bodyPreview = string(runes[:497]) + "..."
 	}
 	cleanBody := strings.ReplaceAll(bodyPreview, "@", "")
-	qText := fmt.Sprintf("@%s feladatot adna @%s-nak: »%s« Jóváhagyod?", fromAgent.Handle, toAgent.Handle, cleanBody)
+	lang := s.language(ctx, fromAgent.WorkspaceID)
+	qText := systext.T(lang, systext.DelegationAsk, fromAgent.Handle, toAgent.Handle, cleanBody)
 
 	questionThreadRoot := conv.ThreadRootID
 	if questionThreadRoot == ids.Nil {
@@ -323,7 +325,7 @@ func (s *Service) createDelegationAndQuestion(ctx context.Context, e eventlog.Ev
 		ThreadRootID:      questionThreadRoot,
 		To:                "human",
 		Text:              qText,
-		Options:           []string{"Jóváhagyom", "Elutasítom"},
+		Options:           []string{systext.T(lang, systext.ApproveOption), systext.T(lang, systext.DenyOption)},
 		DeadlineMinutes:   &deadlineMin,
 		AllowMultipleOpen: true,
 		AllowExpire:       true,
@@ -402,15 +404,14 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 		_, _ = s.Conversation.SendMessage(ctx, answerer, conversation.SendInput{
 			ChannelID:      del.ChannelID,
 			ThreadRootID:   sendThreadRoot,
-			Body:           "csak admin hagyhatja jóvá",
+			Body:           systext.T(s.language(ctx, del.WorkspaceID), systext.DelegationAdmin),
 			NoThreadFollow: true,
 			Silent:         true,
 		})
 		return nil
 	}
 
-	ans := strings.TrimSpace(strings.ToLower(p.Answer))
-	isApprove := strings.HasPrefix(ans, "jóváhagyom") || strings.HasPrefix(ans, "jovahagyom") || strings.HasPrefix(ans, "approve")
+	isApprove := IsApproveAnswer(p.Answer)
 
 	now := s.Clock.Now()
 	if isApprove {
@@ -537,7 +538,7 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 					return err
 				}
 				if otherDel.QuestionID != ids.Nil && s.Question != nil {
-					if err := s.Question.CloseByGrant(ctx, otherDel.QuestionID, answerer.ID, "az engedély alapján"); err != nil {
+					if err := s.Question.CloseByGrant(ctx, otherDel.QuestionID, answerer.ID, systext.T(s.language(ctx, otherDel.WorkspaceID), systext.ByGrant)); err != nil {
 						return err
 					}
 				}
@@ -573,7 +574,7 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 		sendThreadRoot = del.MessageID
 	}
 
-	denyText := fmt.Sprintf("@%s elutasította", answerer.Handle)
+	denyText := systext.T(s.language(ctx, del.WorkspaceID), systext.DelegationDenied, answerer.Handle)
 	sendRes, err := s.Conversation.SendMessage(ctx, answerer, conversation.SendInput{
 		ChannelID:      del.ChannelID,
 		ThreadRootID:   sendThreadRoot,
@@ -663,7 +664,7 @@ func (s *Service) onQuestionExpired(ctx context.Context, e eventlog.Event, p que
 	sendRes, err := s.Conversation.SendMessage(ctx, fromAgent, conversation.SendInput{
 		ChannelID:      del.ChannelID,
 		ThreadRootID:   sendThreadRoot,
-		Body:           "lejárt",
+		Body:           systext.T(s.language(ctx, del.WorkspaceID), systext.DelegationExpired),
 		NoThreadFollow: true,
 		Silent:         true,
 	})
@@ -1041,4 +1042,23 @@ func (s *Service) recordEvent(ctx context.Context, workspaceID, actorID ids.ID, 
 		s.Bus.Notify(seq)
 	}
 	return err
+}
+
+// language is the workspace's language for the texts this module writes.
+func (s *Service) language(ctx context.Context, workspaceID ids.ID) string {
+	return identity.WorkspaceLanguage(ctx, s.Directory, workspaceID)
+}
+
+// IsApproveAnswer reports whether an answer to a delegation's question
+// approves it: the approve option in any language (the workspace language
+// may have changed since the question was asked) or its unaccented form.
+// Anything else denies.
+func IsApproveAnswer(answer string) bool {
+	ans := strings.TrimSpace(strings.ToLower(answer))
+	for _, p := range []string{"jóváhagyom", "jovahagyom", "approve"} {
+		if strings.HasPrefix(ans, p) {
+			return true
+		}
+	}
+	return false
 }

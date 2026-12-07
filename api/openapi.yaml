@@ -3343,6 +3343,25 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CurrencySettings" } } } }
 
+  /settings/language:
+    get:
+      operationId: getLanguage
+      tags: [admin]
+      description: The workspace's language for the texts the server and the guards write into the chat (system notes, approval questions, status notes). Every member may read it. The PWA's own interface language is the browser's choice.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LanguageSettings" } } } }
+    put:
+      operationId: setLanguage
+      tags: [admin]
+      description: Active human admins only, audited (workspace.language_changed). Applies to texts written from now on; messages already sent keep their text.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SetLanguageRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LanguageSettings" } } } }
+
   /settings/compaction:
     get:
       operationId: getCompactionSettings
@@ -5213,11 +5232,25 @@ components:
       required: [version, agents]
       properties:
         version: { type: string }
+        language: { $ref: "#/components/schemas/WorkspaceLanguage", description: "The workspace's language for the texts the guard writes into the chat; absent from older servers (Hungarian)" }
         agents: { type: array, items: { $ref: "#/components/schemas/HostAgent" } }
         previews: { type: array, items: { $ref: "#/components/schemas/HostPreview" } }
         storage:
           allOf: [{ $ref: "#/components/schemas/HostStorage" }]
           description: "Round 54: while state is full the guard starts no runs; absent from older servers"
+    WorkspaceLanguage:
+      type: string
+      enum: [hu, en]
+    LanguageSettings:
+      type: object
+      required: [language]
+      properties:
+        language: { $ref: "#/components/schemas/WorkspaceLanguage" }
+    SetLanguageRequest:
+      type: object
+      required: [language]
+      properties:
+        language: { $ref: "#/components/schemas/WorkspaceLanguage" }
     AgentToken:
       type: object
       required: [token, expires_at]

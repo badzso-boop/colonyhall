@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"colonyhall/internal/platform/systext"
 )
 
 // ThreadRoot returns the identifier for grouping items by thread:
@@ -690,10 +692,11 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 	runKey := uuid.New().String()
 	pr := newProgressReporter(a.Client, targetChannelID, targetThreadID, runKey, a.Log)
 	origOnStep := pr.OnStep
+	lang := a.Lang.Get()
 	req.OnStep = func(s Step) {
 		rtc.Touch()
 		if origOnStep != nil {
-			origOnStep(s)
+			origOnStep(localizeStep(lang, s))
 		}
 	}
 	req.OnActivity = rtc.Touch
@@ -760,7 +763,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 		return errHalted
 	}
 	if timedOut != timeoutNone {
-		timeoutMsg := timeoutMessage(timedOut, a.Cfg.IdleTimeout, a.Cfg.MaxRun)
+		timeoutMsg := timeoutMessage(a.Lang.Get(), timedOut, a.Cfg.IdleTimeout, a.Cfg.MaxRun)
 		a.Log.Warn("guard: direct run killed due to timeout", "agent", a.logName(), "reason", timedOut.String(), "session", sessionID)
 		replyTarget := last
 		if last.Route() != nil {
@@ -987,9 +990,9 @@ func (a *Agent) humanOnly(ctx context.Context, items []Item) []Item {
 						if !strings.HasPrefix(approver, "@") {
 							approver = "@" + approver
 						}
-						note = fmt.Sprintf("Ezt a feladatot jóváhagyásra küldtem (%s).", approver)
+						note = systext.T(a.Lang.Get(), systext.SentForApproval, approver)
 					} else {
-						note = "Ezt a feladatot jóváhagyásra küldtem (@norbi)."
+						note = systext.T(a.Lang.Get(), systext.SentForApproval, "@norbi")
 					}
 				}
 				if err := a.reply(ctx, it, note, "gh-"+it.ID); err != nil {

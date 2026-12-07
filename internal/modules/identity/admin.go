@@ -15,6 +15,7 @@ import (
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/palette"
+	"colonyhall/internal/platform/systext"
 )
 
 // Event types for account control. The workspace.* events are shown to
@@ -28,6 +29,7 @@ const (
 	EventPasswordReset      = "actor.password_reset"
 	EventEmergencyActivated = "workspace.emergency_activated"
 	EventEmergencyCleared   = "workspace.emergency_cleared"
+	EventLanguageChanged    = "workspace.language_changed"
 	EventLogin              = "auth.login"
 	EventLoginFailed        = "auth.login_failed"
 )
@@ -67,6 +69,12 @@ type StateChanged struct {
 // EmergencyEvent is the payload of the workspace emergency events.
 type EmergencyEvent struct {
 	By string `json:"by"`
+}
+
+// LanguageChanged is the payload of EventLanguageChanged.
+type LanguageChanged struct {
+	By       string `json:"by"`
+	Language string `json:"language"`
 }
 
 // LoginEvent is the payload of the auth events.
@@ -470,6 +478,24 @@ func (s *Service) UpdateProfile(ctx context.Context, by Actor, actorID ids.ID, i
 
 // Workspace returns the caller's workspace (emergency-stop status).
 func (s *Service) Workspace(ctx context.Context, by Actor) (Workspace, error) {
+	return s.Store.WorkspaceByID(ctx, by.WorkspaceID)
+}
+
+// SetLanguage sets the language of the texts the server and the guards
+// write into the chat from now on (messages already written keep theirs).
+// Active human admins only.
+func (s *Service) SetLanguage(ctx context.Context, by Actor, language string) (Workspace, error) {
+	if by.Kind != KindHuman || !by.IsActiveAdmin() {
+		return Workspace{}, ErrForbidden
+	}
+	if !systext.Valid(language) {
+		return Workspace{}, ErrInvalidLanguage
+	}
+	err := s.record(ctx, by, EventLanguageChanged, "workspace", by.WorkspaceID, LanguageChanged{By: by.ID.String(), Language: language},
+		func(ctx context.Context) error { return s.Store.SetWorkspaceLanguage(ctx, by.WorkspaceID, language) })
+	if err != nil {
+		return Workspace{}, err
+	}
 	return s.Store.WorkspaceByID(ctx, by.WorkspaceID)
 }
 

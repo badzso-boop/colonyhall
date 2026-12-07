@@ -18,6 +18,8 @@ function fakeApi() {
     if (path === "/actors") return json({ actors: [me, actor("scribe", "member", "agent")] });
     if (path === "/channels") return json({ channels: [{ id: "ch1", name: "general", kind: "public", created_at: "" }, { id: "dm1", name: "dm", kind: "dm", created_at: "" }] });
     if (method === "GET" && path === "/settings/compaction") return json({ compact_threshold_tokens: 350_000, compactor_agent_id: null });
+    if (method === "GET" && path === "/settings/language") return json({ language: "hu" });
+    if (method === "PUT" && path === "/settings/language") return json({ language: "en" });
     if (method === "GET" && path === "/settings/file-fetch") return json({ max_image_mb: 10, max_file_mb: 25 });
     if (method === "GET" && path === "/delegation-settings") return json({ grant_idle_minutes: 60, grant_max_hours: 12 });
     if (method === "GET" && path === "/delegation-grants")
@@ -62,6 +64,17 @@ test("compaction: a threshold outside the range cannot be saved", async () => {
   renderWithProviders(<SettingsPage />, { path: "/admin/settings" });
   fireEvent.change(await screen.findByRole("spinbutton", { name: /^Küszöb/ }), { target: { value: "1000" } });
   expect((screen.getByRole("button", { name: "Mentés" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("language: the system messages' language, listed before saving", async () => {
+  const calls = fakeApi();
+  renderWithProviders(<SettingsPage />, { path: "/admin/settings?section=nyelv" });
+  const select = await screen.findByRole("combobox", { name: /rendszerüzenetek nyelve/ });
+  expect((screen.getByRole("button", { name: "Mentés" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(select, { target: { value: "en" } });
+  expect(screen.getByRole("status").textContent).toContain("Magyar → Angol");
+  fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
+  await waitFor(() => expect(sent(calls, "PUT", "/settings/language")).toEqual({ language: "en" }));
 });
 
 test("file fetch limits: 1 to 2048 MB each", async () => {
