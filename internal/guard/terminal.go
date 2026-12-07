@@ -22,6 +22,7 @@ import (
 	"unicode"
 
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 	"colonyhall/internal/platform/textutil"
 )
 
@@ -869,7 +870,7 @@ func readLastLines(path string, maxLines int) (string, error) {
 }
 
 // HandleTerminalFinish posts the completion message into the chat thread and wakes the agent.
-func HandleTerminalFinish(ctx context.Context, client *Client, tm *TerminalManager, meta *TerminalMeta) error {
+func HandleTerminalFinish(ctx context.Context, lang string, client *Client, tm *TerminalManager, meta *TerminalMeta) error {
 	if client == nil || meta == nil {
 		return nil
 	}
@@ -890,13 +891,13 @@ func HandleTerminalFinish(ctx context.Context, client *Client, tm *TerminalManag
 
 	var body string
 	if meta.KilledBy != "" {
-		body = fmt.Sprintf("⛔ %s leállítva", meta.Name)
+		body = systext.T(lang, systext.TerminalKilled, meta.Name)
 	} else if meta.ExitCode != nil && *meta.ExitCode == 0 {
-		body = fmt.Sprintf("⚙️ %s kész · exit 0 · %s", meta.Name, durStr)
+		body = systext.T(lang, systext.TerminalDone, meta.Name, durStr)
 	} else if meta.ExitCode != nil {
-		body = fmt.Sprintf("⚠️ %s hibával állt le · exit %d · %s", meta.Name, *meta.ExitCode, durStr)
+		body = systext.T(lang, systext.TerminalFailedExit, meta.Name, *meta.ExitCode, durStr)
 	} else {
-		body = fmt.Sprintf("⚠️ %s hibával állt le · %s", meta.Name, durStr)
+		body = systext.T(lang, systext.TerminalFailed, meta.Name, durStr)
 	}
 
 	clientMsgID := ids.V7{}.New().String()

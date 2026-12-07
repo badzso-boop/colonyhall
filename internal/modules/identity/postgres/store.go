@@ -269,7 +269,7 @@ func (s *Store) MarkFocusStarted(ctx context.Context, at time.Time) error {
 
 func toWorkspace(w sqlcgen.Workspace) identity.Workspace {
 	out := identity.Workspace{ID: w.ID, Name: w.Name, CreatedAt: w.CreatedAt, Slug: w.Slug, State: w.State, EmergencyStopAt: w.EmergencyStopAt,
-		SuspendedAt: w.SuspendedAt, SuspendedReason: w.SuspendedReason, FocusStartedAt: w.FocusStartedAt}
+		SuspendedAt: w.SuspendedAt, SuspendedReason: w.SuspendedReason, FocusStartedAt: w.FocusStartedAt, Language: w.Language}
 	if w.EmergencyStopBy != nil {
 		out.EmergencyStopBy = *w.EmergencyStopBy
 	}
@@ -349,6 +349,11 @@ func (s *Store) SetEmergencyStop(ctx context.Context, workspaceID ids.ID, at *ti
 		byPtr = &by
 	}
 	return s.q(ctx).SetEmergencyStop(ctx, sqlcgen.SetEmergencyStopParams{At: at, By: byPtr, ID: workspaceID})
+}
+
+// SetWorkspaceLanguage sets the language of the chat texts the server writes.
+func (s *Store) SetWorkspaceLanguage(ctx context.Context, workspaceID ids.ID, language string) error {
+	return s.q(ctx).SetWorkspaceLanguage(ctx, sqlcgen.SetWorkspaceLanguageParams{Language: language, ID: workspaceID})
 }
 
 // SessionStats counts each person's sessions alive at now, and their last login.

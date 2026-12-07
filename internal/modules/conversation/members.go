@@ -12,6 +12,7 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 	"colonyhall/internal/policy"
 )
 
@@ -131,7 +132,7 @@ func (s *Service) removeMember(ctx context.Context, by identity.Actor, channelID
 		if err != nil || !editor {
 			return err
 		}
-		seq, err = s.postChangeNote(ctx, by, c, fmt.Sprintf("👋 @%s eltávolította: @%s", by.Handle, target.Handle))
+		seq, err = s.postChangeNote(ctx, by, c, s.text(ctx, by, systext.MemberRemoved, by.Handle, target.Handle))
 		return err
 	})
 	if err != nil {
@@ -205,7 +206,7 @@ func (s *Service) addMembers(ctx context.Context, by identity.Actor, channelID i
 		if len(added) == 0 || !editor {
 			return nil
 		}
-		seq, err = s.postChangeNote(ctx, by, c, fmt.Sprintf("➕ @%s hozzáadta: %s", by.Handle, strings.Join(added, ", ")))
+		seq, err = s.postChangeNote(ctx, by, c, s.text(ctx, by, systext.MembersAdded, by.Handle, strings.Join(added, ", ")))
 		return err
 	})
 	if err != nil {
@@ -261,9 +262,9 @@ func (s *Service) UpdateMember(ctx context.Context, by identity.Actor, channelID
 			MemberAdded{ChannelID: c.ID.String(), ActorID: actorID.String(), CanWrite: canWrite}); err != nil {
 			return err
 		}
-		note := fmt.Sprintf("🔒 @%s mostantól csak olvashatja a csatornát", target.Handle)
+		note := s.text(ctx, by, systext.MemberReadOnly, target.Handle)
 		if canWrite {
-			note = fmt.Sprintf("✏️ @%s mostantól írhatja a csatornát", target.Handle)
+			note = s.text(ctx, by, systext.MemberCanWrite, target.Handle)
 		}
 		seq, err = s.postChangeNote(ctx, by, c, note)
 		return err

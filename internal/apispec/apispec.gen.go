@@ -3498,6 +3498,24 @@ func (e WikiRevisionKind) Valid() bool {
 	}
 }
 
+// Defines values for WorkspaceLanguage.
+const (
+	En WorkspaceLanguage = "en"
+	Hu WorkspaceLanguage = "hu"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceLanguage enum.
+func (e WorkspaceLanguage) Valid() bool {
+	switch e {
+	case En:
+		return true
+	case Hu:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListDelegationsParamsState.
 const (
 	ListDelegationsParamsStateApproved ListDelegationsParamsState = "approved"
@@ -6720,8 +6738,9 @@ type HostClaudeLoginResultErrorCode string
 
 // HostConfig defines model for HostConfig.
 type HostConfig struct {
-	Agents   []HostAgent    `json:"agents"`
-	Previews *[]HostPreview `json:"previews,omitempty"`
+	Agents   []HostAgent        `json:"agents"`
+	Language *WorkspaceLanguage `json:"language,omitempty"`
+	Previews *[]HostPreview     `json:"previews,omitempty"`
 
 	// Storage Round 54: while state is full the guard starts no runs; absent from older servers
 	Storage *HostStorage `json:"storage,omitempty"`
@@ -7023,6 +7042,11 @@ type IssueTokenResponse struct {
 	// Secret Shown once
 	Secret string `json:"secret"`
 	Token  Token  `json:"token"`
+}
+
+// LanguageSettings defines model for LanguageSettings.
+type LanguageSettings struct {
+	Language WorkspaceLanguage `json:"language"`
 }
 
 // Lease defines model for Lease.
@@ -8667,6 +8691,11 @@ type SetHostStateRequest struct {
 // SetHostStateRequestState defines model for SetHostStateRequest.State.
 type SetHostStateRequestState string
 
+// SetLanguageRequest defines model for SetLanguageRequest.
+type SetLanguageRequest struct {
+	Language WorkspaceLanguage `json:"language"`
+}
+
 // SetOwnerRequest defines model for SetOwnerRequest.
 type SetOwnerRequest struct {
 	// OwnerId A person of the workspace; absent: nobody's
@@ -9360,6 +9389,9 @@ type WikiRevisionKind string
 type WikiRevisionList struct {
 	Revisions []WikiRevision `json:"revisions"`
 }
+
+// WorkspaceLanguage defines model for WorkspaceLanguage.
+type WorkspaceLanguage string
 
 // WorkspacePlan defines model for WorkspacePlan.
 type WorkspacePlan struct {
@@ -10191,6 +10223,9 @@ type SetCurrencyJSONRequestBody = SetCurrencyRequest
 
 // UpdateFileFetchSettingsJSONRequestBody defines body for UpdateFileFetchSettings for application/json ContentType.
 type UpdateFileFetchSettingsJSONRequestBody = UpdateFileFetchSettingsRequest
+
+// SetLanguageJSONRequestBody defines body for SetLanguage for application/json ContentType.
+type SetLanguageJSONRequestBody = SetLanguageRequest
 
 // AddPriceJSONRequestBody defines body for AddPrice for application/json ContentType.
 type AddPriceJSONRequestBody = AddPriceRequest

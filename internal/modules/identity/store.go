@@ -40,6 +40,8 @@ type Store interface {
 	WorkspaceByID(ctx context.Context, id ids.ID) (Workspace, error)
 	// SetEmergencyStop turns the stop on (at != nil) or off (at == nil).
 	SetEmergencyStop(ctx context.Context, workspaceID ids.ID, at *time.Time, by ids.ID) error
+	// SetWorkspaceLanguage sets the language of the chat texts the server writes.
+	SetWorkspaceLanguage(ctx context.Context, workspaceID ids.ID, language string) error
 	// ActorByTokenHash finds the actor of a token that is neither revoked
 	// nor expired at now.
 	ActorByTokenHash(ctx context.Context, hash []byte, now time.Time) (Actor, error)
