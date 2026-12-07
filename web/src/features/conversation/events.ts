@@ -5,6 +5,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { onEvent, onResync, type AppEvent } from "@/shared/api";
 import { conversationKeys, draftsKey, pinsKey, type Message, type MessagePages } from "./api";
 import { applyReply } from "./model";
+import { registerTypingEvents } from "./typing";
 
 function fromEvent(e: AppEvent<"message.created">): Message {
   const d = e.data;
@@ -39,6 +40,7 @@ export function registerConversationEvents(qc: QueryClient): () => void {
   };
 
   const offs = [
+    registerTypingEvents(),
     // Another tab or device saved, sent or removed a draft (the owner alone gets this).
     onEvent("draft.changed", () => void qc.invalidateQueries({ queryKey: draftsKey })),
     onEvent("message.created", (e) => {

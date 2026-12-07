@@ -15,6 +15,7 @@ import { answerSuggestions, useAnswerQuestion, useOpenQuestions } from "@/featur
 import { useCreateSchedule, useMembers, useRetract, useSendMessage } from "../api";
 import type { AttachmentTray } from "../attachments";
 import { useDraft } from "../useDraft";
+import { useTypingNotifier } from "../typing";
 import { useSlash } from "../useSlash";
 
 type Props = {
@@ -114,6 +115,7 @@ export function Composer({ channelId, threadRootId, placeholder, tray, readOnly,
   useShortcut("arrowup", "composer", "lastMessage", undefined, !threadRootId);
 
   const slashRun = useSlash({ channelId, threadRootId });
+  const notifyTyping = useTypingNotifier(channelId, threadRootId, session.data?.actor.kind === "human" && !readOnly);
   const draft = useDraft({ channelId, threadRootId, enabled: session.data?.actor.kind === "human" && !readOnly, text, setText, tray });
 
   // @ suggestions offer the channel's members only (DMs and thread replies alike).
@@ -368,6 +370,7 @@ export function Composer({ channelId, threadRootId, placeholder, tray, readOnly,
         value={text}
         onChange={(e) => {
           setText(e.target.value);
+          if (e.target.value.trim()) notifyTyping();
           setCaret(e.target.selectionStart);
           setPick(0);
         }}

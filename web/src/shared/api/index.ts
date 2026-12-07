@@ -9,12 +9,14 @@ export {
   onProgress,
   onUntypedEvent,
   onResync,
+  onTyping,
   type ActivityFrame,
   type AppEvent,
   type EventPayloads,
   type KnownEvent,
   type ProgressFrame,
+  type TypingFrame,
 } from "./events";
 export { createQueryClient } from "./queryClient";
-export { WsClient, useConnection, wsURL, type ConnectionState } from "./ws";
+export { WsClient, sendTyping, useConnection, wsURL, type ConnectionState } from "./ws";
 export { uploadFile } from "./upload";

@@ -191,6 +191,8 @@ Két WebSocket végpont van: egy a böngészőknek (/ws/ui), egy az őröknek (/
 | szerver → kliens | replay_done             | a kimaradt események visszajátszása kész                   |
 | szerver → kliens | resync_required         | túl régi last_seq: a kliens újratölti az állapotot REST-en |
 | szerver → kliens | agent.activity          | efemer aktivitás keret (`agent_id`, `channel_id`, `thread_root_id`?, `state: "working" \| "idle"`) jogosult nézőknek |
+| kliens → szerver | typing                  | efemer: az ember gépel (`channel_id`, `thread_root_id`?); gépelés közben legfeljebb 3 mp-enként, a szerver helyenként 2 mp-enként egyet továbbít, csak embertől és csak olvasható csatornából |
+| szerver → kliens | user.typing             | efemer gépelés-jelzés (`actor_id`, `channel_id`, `thread_root_id`?) a csatorna többi jogosult nézőjének (a gépelőnek nem); a kliens ~6 mp ismétlés nélkül vagy a gépelő üzenetének megérkezésekor elrejti („@anna gépel…” a szerkesztő fölött) |
 
 **Őr csatorna (/ws/guard):**
 

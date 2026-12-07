@@ -19,6 +19,17 @@ type Socket = Pick<WebSocket, "send" | "close" | "readyState"> & {
   onclose: ((ev: CloseEvent) => void) | null;
 };
 
+/** The started clients (the app runs one); typing signals go through them. */
+const started = new Set<WsClient>();
+
+/**
+ * Tells the others that the user is typing in a channel or thread
+ * (ephemeral, best effort: dropped while offline). Callers throttle.
+ */
+export function sendTyping(channelId: string, threadRootId?: string): void {
+  started.forEach((c) => c.send({ type: "typing", channel_id: channelId, ...(threadRootId ? { thread_root_id: threadRootId } : {}) }));
+}
+
 /**
  * The one WebSocket client (docs/08, 5.): hello with the last seq (the
  * session cookie authenticates the browser), replay, resync, and reconnect
@@ -38,15 +49,23 @@ export class WsClient {
 
   start(): void {
     this.stopped = false;
+    started.add(this);
     this.connect();
   }
 
   stop(): void {
     this.stopped = true;
+    started.delete(this);
     if (this.retry) clearTimeout(this.retry);
     this.socket?.close();
     this.socket = null;
     setState("offline");
+  }
+
+  /** Sends a client frame when the socket is open and greeted; otherwise drops it. */
+  send(frame: Record<string, unknown>): void {
+    const s = this.socket;
+    if (s && s.readyState === 1 && useConnection.getState().state === "online") s.send(JSON.stringify(frame));
   }
 
   private connect(): void {

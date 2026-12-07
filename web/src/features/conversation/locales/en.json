@@ -103,6 +103,7 @@
     "next": "Next",
     "download": "Download",
     "reactions": "{{emoji}} {{count}}",
+    "typing": "is typing…",
     "working": "working…",
     "thread": "Thread",
     "openInChannel": "Open in the channel",

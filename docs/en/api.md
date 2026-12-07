@@ -7635,6 +7635,27 @@ Ephemeral (not in the event log). The live steps of an agent's running work.
 | `head` | integer (int64) | yes |  |
 | `type` | string | yes | One of: `resync_required`. |
 
+### WsTyping
+
+Client → server, ephemeral: the person is typing in a channel or thread. Send at most every 3 s while typing; the server forwards one per 2 s per place, only from people, only where they can read.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid) | yes |  |
+| `thread_root_id` | string (uuid) |  |  |
+| `type` | string | yes | One of: `typing`. |
+
+### WsUserTyping
+
+Ephemeral (not in the event log). A person is typing in a channel or thread; sent to the other viewers of the channel (never to the typist). Clients hide it after about 6 s without a repeat, or when the person's message arrives.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actor_id` | string (uuid) | yes |  |
+| `channel_id` | string (uuid) | yes |  |
+| `thread_root_id` | string (uuid) |  |  |
+| `type` | string | yes | One of: `user.typing`. |
+
 ### WsWelcome
 
 | Field | Type | Required | Description |
