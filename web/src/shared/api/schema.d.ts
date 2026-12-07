@@ -4903,6 +4903,26 @@ export interface components {
             /** @description working or idle */
             state: string;
         };
+        /** @description Client → server, ephemeral: the person is typing in a channel or thread. Send at most every 3 s while typing; the server forwards one per 2 s per place, only from people, only where they can read. */
+        WsTyping: {
+            /** @enum {string} */
+            type: "typing";
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            thread_root_id?: string;
+        };
+        /** @description Ephemeral (not in the event log). A person is typing in a channel or thread; sent to the other viewers of the channel (never to the typist). Clients hide it after about 6 s without a repeat, or when the person's message arrives. */
+        WsUserTyping: {
+            /** @enum {string} */
+            type: "user.typing";
+            /** Format: uuid */
+            actor_id: string;
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            thread_root_id?: string;
+        };
         /** @description Ephemeral (not in the event log). The live steps of an agent's running work. */
         WsProgress: {
             /** @enum {string} */

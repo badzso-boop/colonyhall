@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Ujj Norbert
 
 import { onEvent, onResync } from "./events";
-import { WsClient, useConnection } from "./ws";
+import { WsClient, sendTyping, useConnection } from "./ws";
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -62,4 +62,19 @@ test("resync_required reaches the subscribers", () => {
   expect(resync).toHaveBeenCalledOnce();
   c.stop();
   off();
+});
+
+test("typing goes out only when greeted, and not after stop", () => {
+  const c = new WsClient("ws://x/ws/ui", () => new FakeSocket() as unknown as WebSocket);
+  c.start();
+  const s = FakeSocket.all[0]!;
+  s.onopen?.(new Event("open"));
+  sendTyping("c1");
+  expect(s.sent).toEqual([{ type: "hello" }]);
+  s.frame({ type: "welcome", protocol: 1, head: 1 });
+  sendTyping("c1", "t1");
+  expect(s.sent[1]).toEqual({ type: "typing", channel_id: "c1", thread_root_id: "t1" });
+  c.stop();
+  sendTyping("c1");
+  expect(s.sent).toHaveLength(2);
 });

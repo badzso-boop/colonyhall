@@ -44,12 +44,14 @@ export type AppEvent<T extends KnownEvent> = Omit<S["WsEvent"], "data" | "event_
 
 export type ActivityFrame = S["WsActivity"];
 export type ProgressFrame = S["WsProgress"];
+export type TypingFrame = S["WsUserTyping"];
 
 type Handler = (e: never) => void;
 
 const eventHandlers = new Map<string, Set<Handler>>();
 const activityHandlers = new Set<(f: ActivityFrame) => void>();
 const progressHandlers = new Set<(f: ProgressFrame) => void>();
+const typingHandlers = new Set<(f: TypingFrame) => void>();
 const resyncHandlers = new Set<() => void>();
 
 function add<T>(set: Set<T>, h: T): () => void {
@@ -90,6 +92,11 @@ export function onProgress(handler: (f: ProgressFrame) => void): () => void {
   return add(progressHandlers, handler);
 }
 
+/** A person is typing somewhere (ephemeral; repeated while they type). */
+export function onTyping(handler: (f: TypingFrame) => void): () => void {
+  return add(typingHandlers, handler);
+}
+
 /** The server could not replay the gap: every feature refetches its data. */
 export function onResync(handler: () => void): () => void {
   return add(resyncHandlers, handler);
@@ -108,6 +115,9 @@ export function dispatch(frame: { type: string } & Record<string, unknown>): voi
       return;
     case "agent.progress":
       progressHandlers.forEach((h) => h(frame as unknown as ProgressFrame));
+      return;
+    case "user.typing":
+      typingHandlers.forEach((h) => h(frame as unknown as TypingFrame));
       return;
     case "resync_required":
       resyncHandlers.forEach((h) => h());

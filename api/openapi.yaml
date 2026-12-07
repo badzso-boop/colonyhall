@@ -4658,6 +4658,23 @@ components:
         channel_id: { type: string, format: uuid }
         thread_root_id: { type: string, format: uuid }
         state: { type: string, description: "working or idle" }
+    WsTyping:
+      type: object
+      description: "Client → server, ephemeral: the person is typing in a channel or thread. Send at most every 3 s while typing; the server forwards one per 2 s per place, only from people, only where they can read."
+      required: [type, channel_id]
+      properties:
+        type: { type: string, enum: [typing] }
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
+    WsUserTyping:
+      type: object
+      description: Ephemeral (not in the event log). A person is typing in a channel or thread; sent to the other viewers of the channel (never to the typist). Clients hide it after about 6 s without a repeat, or when the person's message arrives.
+      required: [type, actor_id, channel_id]
+      properties:
+        type: { type: string, enum: [user.typing] }
+        actor_id: { type: string, format: uuid }
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
     WsProgress:
       type: object
       description: Ephemeral (not in the event log). The live steps of an agent's running work.

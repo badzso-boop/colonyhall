@@ -600,8 +600,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Reading is only needed to notice the client closing.
-	ctx = c.CloseRead(ctx)
+	// The client sends only ephemeral signals (typing); the read loop also
+	// notices the client closing, which ends the connection.
+	ctx, stopRead := context.WithCancel(ctx)
+	defer stopRead()
+	go func() {
+		defer stopRead()
+		conn.readLoop(ctx)
+	}()
 	// Logouts and expiries leave no event, and agents' short-lived tokens are
 	// rotated by the guard, so only people's connections are re-checked.
 	var recheck <-chan time.Time
@@ -656,6 +662,8 @@ type connection struct {
 	writeMu sync.Mutex
 	mu      sync.Mutex
 	canRead map[ids.ID]bool
+	// lastTyping throttles the typing signals per place (read loop only).
+	lastTyping map[typingPlace]time.Time
 }
 
 func (c *connection) writeJSON(ctx context.Context, v any) error {
