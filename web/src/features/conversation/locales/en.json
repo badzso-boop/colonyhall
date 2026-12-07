@@ -243,6 +243,7 @@
     "more_other": "{{count}} earlier replies",
     "reply": "Reply",
     "open": "Open",
+    "markRead": "Mark as read",
     "markAll": "Mark all as read",
     "filter": "Filter",
     "all": "All",
