@@ -13,7 +13,7 @@ const me = { id: "me", kind: "human", handle: "norbi", display_name: "Norbi", ro
 const bot = { ...me, id: "a1", kind: "agent", handle: "trader", display_name: "trader" } as Actor;
 const msg = (id: string, author: string, body: string, extra = {}) => ({ id, channel_id: "c1", author_id: author, kind: "text", body, mentions: [], reply_count: 0, created_at: "2026-11-01T10:00:00Z", ...extra });
 
-test("Szálaim lists the threads with their unread replies; the filter and mark-all call the API", async () => {
+test("Szálaim lists the threads with their unread replies; marking one, the filter and mark-all call the API", async () => {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -22,6 +22,7 @@ test("Szálaim lists the threads with their unread replies; the filter and mark-
       const u = new URL(req.url);
       calls.push(`${req.method} ${u.pathname}${u.search}`);
       if (u.pathname.endsWith("/me/threads/read")) return Response.json({ marked: 1 });
+      if (u.pathname.endsWith("/thread/read")) return new Response(null, { status: 204 });
       return Response.json({
         unread_threads: 1,
         threads: [
@@ -50,6 +51,10 @@ test("Szálaim lists the threads with their unread replies; the filter and mark-
   expect(screen.getByText("# ops")).toBeTruthy();
   expect(screen.getByText("Kész a build.")).toBeTruthy();
   expect(screen.getByText("1 korábbi válasz")).toBeTruthy();
+
+  // One thread alone, without opening it.
+  fireEvent.click(screen.getByRole("button", { name: "Olvasottnak jelölés" }));
+  await waitFor(() => expect(calls).toContain("POST /api/v1/messages/r1/thread/read"));
 
   fireEvent.click(screen.getByRole("radio", { name: "Olvasatlan" }));
   await waitFor(() => expect(calls.some((c) => c.includes("/me/threads?") && c.includes("unread=true"))).toBe(true));

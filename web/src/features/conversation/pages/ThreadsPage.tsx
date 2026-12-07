@@ -4,13 +4,13 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { CheckCheck, MessagesSquare } from "lucide-react";
+import { Check, CheckCheck, MessagesSquare } from "lucide-react";
 import { useActors, useSession } from "@/features/identity";
 import { localeOf } from "@/shared/i18n";
 import { cn, hueVar } from "@/shared/lib";
 import { usePanes } from "@/shared/panes";
 import { Avatar, Badge, Button, EmptyState, PageHeader, Skeleton, toast } from "@/shared/ui";
-import { useMarkAllThreadsRead, useMyThreads, type MyThread } from "../api";
+import { useMarkAllThreadsRead, useMarkThreadRead, useMyThreads, type MyThread } from "../api";
 import { useAttachments } from "../attachments";
 import { Composer } from "../components/Composer";
 import { MessageItem, type Viewer } from "../components/MessageItem";
@@ -27,6 +27,7 @@ function ThreadCard({ thread, actors, viewer, onOpen }: { thread: MyThread; acto
   const { t, i18n } = useTranslation("conversation");
   const locale = localeOf(i18n.language);
   const [replying, setReplying] = useState(false);
+  const markRead = useMarkThreadRead();
   const handles = useMemo(() => new Set([...actors.values()].map((a) => a.handle)), [actors]);
   const participants = (thread.root.reply_participant_ids ?? []).map((id) => actors.get(id)).filter((a): a is Actor => a !== undefined);
   return (
@@ -65,6 +66,17 @@ function ThreadCard({ thread, actors, viewer, onOpen }: { thread: MyThread; acto
         <Button size="sm" variant="ghost" onClick={onOpen}>
           {t("threads.open")}
         </Button>
+        {thread.unread_replies > 0 ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={markRead.isPending}
+            onClick={() => markRead.mutate(thread.root.id, { onError: (e) => toast(e.message, { tone: "danger" }) })}
+          >
+            <Check aria-hidden className="size-4" />
+            {t("threads.markRead")}
+          </Button>
+        ) : null}
       </footer>
     </article>
   );
