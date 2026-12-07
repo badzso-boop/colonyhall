@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"colonyhall/internal/platform/sliceutil"
 )
 
 // EvalSet is a search evaluation set (docs/11-rag-terv.md, "Mérés"):
@@ -147,7 +149,7 @@ func (r *EvalRun) Metrics() EvalMetrics {
 		for _, x := range r.relevant[i] {
 			rel[x] = true
 		}
-		ranked = dedupe(ranked)
+		ranked = sliceutil.Unique(ranked)
 		found5, found10 := 0, 0
 		var dcg float64
 		for pos, ref := range ranked {
@@ -186,18 +188,6 @@ func (r *EvalRun) Metrics() EvalMetrics {
 	m.P50 = lat[(len(lat)-1)*50/100]
 	m.P95 = lat[(len(lat)-1)*95/100]
 	return m
-}
-
-func dedupe(xs []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, x := range xs {
-		if !seen[x] {
-			seen[x] = true
-			out = append(out, x)
-		}
-	}
-	return out
 }
 
 // FormatMetrics prints the configurations side by side.

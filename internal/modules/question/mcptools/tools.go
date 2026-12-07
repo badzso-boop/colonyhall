@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/conversation"
@@ -122,7 +124,7 @@ func Register(s *mcp.Server, svc *question.Service, conv *conversation.Service, 
 		if err != nil {
 			return nil, nil, err
 		}
-		return text(q.FormattedNumber()), nil, nil
+		return mcpx.Text(q.FormattedNumber()), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -142,7 +144,7 @@ func Register(s *mcp.Server, svc *question.Service, conv *conversation.Service, 
 		if q.Answer != nil {
 			ans = *q.Answer
 		}
-		return text(fmt.Sprintf("%s answered: %s", q.FormattedNumber(), ans)), nil, nil
+		return mcpx.Text(fmt.Sprintf("%s answered: %s", q.FormattedNumber(), ans)), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -157,10 +159,6 @@ func Register(s *mcp.Server, svc *question.Service, conv *conversation.Service, 
 		if err != nil {
 			return nil, nil, err
 		}
-		return text(fmt.Sprintf("%s withdrawn", q.FormattedNumber())), nil, nil
+		return mcpx.Text(fmt.Sprintf("%s withdrawn", q.FormattedNumber())), nil, nil
 	})
-}
-
-func text(s string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }

@@ -85,7 +85,8 @@ func (fx *feedFixture) append(ws ids.ID) int64 {
 	if err != nil {
 		fx.t.Fatal(err)
 	}
-	if err := fx.store.Append(context.Background(), &e); err != nil {
+	tx := &db.Memory{}
+	if err := tx.InTx(context.Background(), func(ctx context.Context) error { return fx.store.Append(ctx, &e) }); err != nil {
 		fx.t.Fatal(err)
 	}
 	return e.Seq

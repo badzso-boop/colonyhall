@@ -6,10 +6,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/modules/workshop/postgres/sqlcgen"
@@ -32,13 +29,6 @@ func fromOptInt(p *int32) int {
 	return int(*p)
 }
 
-func notFound(err error) error {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return db.ErrNotFound
-	}
-	return err
-}
-
 // CountCallsSince implements workshop.Store.
 func (s *Store) CountCallsSince(ctx context.Context, workspaceID ids.ID, since time.Time) (int, error) {
 	n, err := s.q(ctx).CountCallsSince(ctx, sqlcgen.CountCallsSinceParams{WorkspaceID: workspaceID, StartedAt: since})
@@ -59,7 +49,7 @@ func (s *Store) InsertExtension(ctx context.Context, e workshop.Extension) error
 
 // UpdateExtension implements workshop.Store.
 func (s *Store) UpdateExtension(ctx context.Context, e workshop.Extension) error {
-	return rows(s.q(ctx).UpdateExtension(ctx, sqlcgen.UpdateExtensionParams{WorkspaceID: e.WorkspaceID, ID: e.ID, Title: e.Title,
+	return db.Affected(s.q(ctx).UpdateExtension(ctx, sqlcgen.UpdateExtensionParams{WorkspaceID: e.WorkspaceID, ID: e.ID, Title: e.Title,
 		Description: e.Description, State: e.State, LiveVersion: optInt(e.LiveVersion), ApprovalOff: e.ApprovalOff,
 		DisabledReason: e.DisabledReason, MaintainerID: e.MaintainerID, UpdatedAt: e.UpdatedAt}))
 }
@@ -70,7 +60,7 @@ func (s *Store) SetExtensionErrors(ctx context.Context, workspaceID, id ids.ID, 
 		recent = []time.Time{}
 	}
 	b, _ := json.Marshal(recent)
-	return rows(s.q(ctx).SetExtensionErrors(ctx, sqlcgen.SetExtensionErrorsParams{WorkspaceID: workspaceID, ID: id,
+	return db.Affected(s.q(ctx).SetExtensionErrors(ctx, sqlcgen.SetExtensionErrorsParams{WorkspaceID: workspaceID, ID: id,
 		ConsecutiveErrors: int32(consecutive), RecentErrors: b}))
 }
 
@@ -87,7 +77,7 @@ func extension(r sqlcgen.Extension) workshop.Extension {
 func (s *Store) GetExtension(ctx context.Context, workspaceID, id ids.ID) (workshop.Extension, error) {
 	r, err := s.q(ctx).GetExtension(ctx, sqlcgen.GetExtensionParams{WorkspaceID: workspaceID, ID: id})
 	if err != nil {
-		return workshop.Extension{}, notFound(err)
+		return workshop.Extension{}, db.NotFound(err)
 	}
 	return extension(r), nil
 }
@@ -107,7 +97,7 @@ func (s *Store) ListExtensions(ctx context.Context, workspaceID ids.ID) ([]works
 
 // DeleteExtension implements workshop.Store.
 func (s *Store) DeleteExtension(ctx context.Context, workspaceID, id ids.ID, at time.Time) error {
-	return rows(s.q(ctx).DeleteExtension(ctx, sqlcgen.DeleteExtensionParams{WorkspaceID: workspaceID, ID: id, DeletedAt: &at}))
+	return db.Affected(s.q(ctx).DeleteExtension(ctx, sqlcgen.DeleteExtensionParams{WorkspaceID: workspaceID, ID: id, DeletedAt: &at}))
 }
 
 // InsertVersion implements workshop.Store.
@@ -129,7 +119,7 @@ func (s *Store) InsertVersion(ctx context.Context, v workshop.Version) error {
 func (s *Store) GetVersion(ctx context.Context, workspaceID, extensionID ids.ID, version int) (workshop.Version, error) {
 	r, err := s.q(ctx).GetVersion(ctx, sqlcgen.GetVersionParams{WorkspaceID: workspaceID, ExtensionID: extensionID, Version: int32(version)})
 	if err != nil {
-		return workshop.Version{}, notFound(err)
+		return workshop.Version{}, db.NotFound(err)
 	}
 	v := workshop.Version{ID: r.ID, WorkspaceID: r.WorkspaceID, ExtensionID: r.ExtensionID, Version: int(r.Version),
 		Source: r.Source, Bundle: r.Bundle, BundleSHA256: r.BundleSha256, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt}
@@ -189,7 +179,7 @@ func doc(r sqlcgen.ExtStoreDoc) workshop.StoreDoc {
 func (s *Store) GetDoc(ctx context.Context, workspaceID, extensionID ids.ID, collection, docID string) (workshop.StoreDoc, error) {
 	r, err := s.q(ctx).GetDoc(ctx, sqlcgen.GetDocParams{WorkspaceID: workspaceID, ExtensionID: extensionID, Collection: collection, DocID: docID})
 	if err != nil {
-		return workshop.StoreDoc{}, notFound(err)
+		return workshop.StoreDoc{}, db.NotFound(err)
 	}
 	return doc(r), nil
 }

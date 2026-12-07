@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // Client is the guard's REST client for one agent. The guard is an ordinary
@@ -333,7 +334,7 @@ func (c *Client) PostAgyQuotaNote(ctx context.Context, channelID, threadRootID, 
 		"window":      window,
 		"utilization": 0,
 		"resets_at":   until.UTC().Format(time.RFC3339),
-		"model":       clip(model, 80),
+		"model":       textutil.Fit(model, 80),
 	}
 	if threadRootID != "" {
 		in["thread_root_id"] = threadRootID

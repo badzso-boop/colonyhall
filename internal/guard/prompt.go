@@ -9,7 +9,8 @@ import (
 	"html"
 	"strconv"
 	"strings"
-	"unicode/utf8"
+
+	"colonyhall/internal/platform/textutil"
 )
 
 // Token budget: everything the model reads is kept short. Items are
@@ -125,13 +126,7 @@ func BuildPrompt(handle string, items []PromptItem, withRules bool) (string, map
 func attr(s string) string { return html.EscapeString(s) }
 
 // text truncates and escapes so a body cannot close the <m> tag.
-func text(s string, max int) string {
-	if utf8.RuneCountInString(s) > max {
-		r := []rune(s)
-		s = string(r[:max]) + "…"
-	}
-	return html.EscapeString(s)
-}
+func text(s string, max int) string { return html.EscapeString(textutil.Clip(s, max)) }
 
 // ParseDecision reads the model's JSON. Clients wrap it differently, so it
 // accepts the object itself or the first {...} found in free text.
@@ -143,20 +138,12 @@ func ParseDecision(raw string) (Decision, error) {
 	}
 	start, end := strings.Index(raw, "{"), strings.LastIndex(raw, "}")
 	if start < 0 || end <= start {
-		return d, fmt.Errorf("guard: no JSON decision in %q", clip(raw, 200))
+		return d, fmt.Errorf("guard: no JSON decision in %q", textutil.Fit(raw, 200))
 	}
 	if err := json.Unmarshal([]byte(raw[start:end+1]), &d); err != nil {
 		return d, fmt.Errorf("guard: bad decision JSON: %w", err)
 	}
 	return d, nil
-}
-
-// Clip shortens s to max runes, adding an ellipsis.
-func clip(s string, max int) string {
-	if utf8.RuneCountInString(s) <= max {
-		return s
-	}
-	return string([]rune(s)[:max-1]) + "…"
 }
 
 // WorkPrompt is the prompt of a work run: a real agent session with tools.

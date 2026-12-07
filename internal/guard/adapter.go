@@ -15,6 +15,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"colonyhall/internal/platform/textutil"
 )
 
 // Adapter runs one AI client. Adding a client = a new Adapter registered in
@@ -199,7 +201,7 @@ func ExecStreamRunner(ctx context.Context, dir, name string, args []string, env 
 		return ctx.Err()
 	}
 	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		return fmt.Errorf("%s: %w: %s", name, err, clip(strings.TrimSpace(errb.String()), 300))
+		return fmt.Errorf("%s: %w: %s", name, err, textutil.Fit(strings.TrimSpace(errb.String()), 300))
 	}
 	return nil
 }
@@ -220,7 +222,7 @@ func ExecRunner(ctx context.Context, dir, name string, args []string, env []stri
 		return out.Bytes(), errb.Bytes(), ctx.Err()
 	}
 	if err != nil {
-		return out.Bytes(), errb.Bytes(), fmt.Errorf("%s: %w: %s", name, err, clip(strings.TrimSpace(errb.String()), 300))
+		return out.Bytes(), errb.Bytes(), fmt.Errorf("%s: %w: %s", name, err, textutil.Fit(strings.TrimSpace(errb.String()), 300))
 	}
 	return out.Bytes(), errb.Bytes(), nil
 }

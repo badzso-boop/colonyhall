@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // CodeGraph (round 39) builds a local graph of a repository's symbols and
@@ -146,7 +147,7 @@ func DetectCodeGraph(ctx context.Context, cfg CodeGraphConfig, home string, run 
 	cg := &CodeGraph{
 		Bin:      real,
 		Bundle:   filepath.Dir(filepath.Dir(real)),
-		Version:  clip(strings.TrimSpace(string(out)), 40),
+		Version:  textutil.Fit(strings.TrimSpace(string(out)), 40),
 		MaxFiles: cfg.MaxFiles,
 		Run:      run,
 		Log:      log,
@@ -333,7 +334,7 @@ func (cg *CodeGraph) index(ctx context.Context, job codeGraphJob) {
 		cg.repos[repo] = r
 	}
 	now := cg.now()
-	r.triedAt, r.status, r.detail = now, status, clip(detail, 200)
+	r.triedAt, r.status, r.detail = now, status, textutil.Fit(detail, 200)
 	if files > 0 {
 		r.files = files
 	}
@@ -577,7 +578,7 @@ func (cg *CodeGraph) Report() *apispec.CodegraphReport {
 	}
 	out := &apispec.CodegraphReport{Version: cg.Version, Repos: make([]apispec.CodegraphRepo, 0, len(list))}
 	for _, r := range list {
-		rr := apispec.CodegraphRepo{Path: clip(r.path, 1024), Status: r.status}
+		rr := apispec.CodegraphRepo{Path: textutil.Fit(r.path, 1024), Status: r.status}
 		if r.files > 0 {
 			n := r.files
 			rr.Files = &n

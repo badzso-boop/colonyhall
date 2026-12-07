@@ -171,6 +171,13 @@ func testEventlog(t *testing.T, b Backend) {
 	ctx := context.Background()
 	f := setup(t, b)
 	ctx = db.WithWorkspace(ctx, f.ws.ID) // round 45: every store call is scoped
+	// The outbox rule (CLAUDE.md rule 5): an event is written only inside
+	// the transaction of its data, never on its own.
+	lone, err := eventlog.NewEvent(gen.New(), f.ws.ID, "test.event", f.human.ID, f.channel.ID, "test", gen.New(), nil, t0)
+	must(t, err)
+	if err := b.Events.Append(ctx, &lone); !errors.Is(err, eventlog.ErrNoTransaction) {
+		t.Fatalf("Append outside a transaction: got %v, want ErrNoTransaction", err)
+	}
 	var seqs []int64
 	for i := 0; i < 3; i++ {
 		e, err := eventlog.NewEvent(gen.New(), f.ws.ID, "test.event", f.human.ID, f.channel.ID, "test", gen.New(), map[string]int{"n": i}, t0)

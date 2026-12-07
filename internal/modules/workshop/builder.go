@@ -44,7 +44,7 @@ func (s *Service) BuilderOwner(ctx context.Context, agent identity.Actor) (ident
 		return identity.Actor{}, ErrNotBuilder
 	}
 	owner, err := s.Directory.ActorByID(ctx, agent.OwnerID)
-	if err != nil || owner.Kind != identity.KindHuman || !owner.IsAdmin() || owner.Halted || owner.ArchivedAt != nil ||
+	if err != nil || !owner.IsActiveAdmin() || owner.ArchivedAt != nil ||
 		owner.WorkspaceID != agent.WorkspaceID {
 		return identity.Actor{}, ErrNotBuilder
 	}

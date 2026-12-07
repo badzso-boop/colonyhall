@@ -27,6 +27,9 @@ func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.D
 // assigns the next sequence number. Because the lock is held until commit,
 // sequence order equals commit order.
 func (s *Store) Append(ctx context.Context, e *eventlog.Event) error {
+	if !db.InTransaction(ctx) {
+		return eventlog.ErrNoTransaction
+	}
 	return s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := q.LockAppend(ctx); err != nil {

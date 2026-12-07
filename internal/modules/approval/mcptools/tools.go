@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"colonyhall/internal/mcpx"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/approval"
@@ -94,7 +96,7 @@ func Register(s *mcp.Server, svc *approval.Service, current CurrentActor, fallba
 			// Denied without asking: approving a clipped input would run
 			// what the person did not see (round 40).
 			respData, _ := json.Marshal(DenyResponse{Behavior: "deny", Message: err.Error()})
-			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(respData)}}}, nil, nil
+			return mcpx.Text(string(respData)), nil, nil
 		}
 		if err != nil {
 			return nil, nil, err

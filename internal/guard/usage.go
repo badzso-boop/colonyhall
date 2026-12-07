@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 )
 
 // The clients' own /usage commands answer in print mode without a model call
@@ -133,9 +134,9 @@ func parseAgyUsage(stdout []byte) ([]apispec.AgyUsageGroup, bool) {
 		if len(groups) == 10 || strings.TrimSpace(g.Name) == "" {
 			continue
 		}
-		row := apispec.AgyUsageGroup{Name: clip(g.Name, 80)}
+		row := apispec.AgyUsageGroup{Name: textutil.Fit(g.Name, 80)}
 		if models := strings.TrimSpace(strings.TrimPrefix(g.Description, "Models within this group:")); models != "" {
-			m := clip(models, 200)
+			m := textutil.Fit(models, 200)
 			row.Models = &m
 		}
 		for _, b := range g.Buckets {

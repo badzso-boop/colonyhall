@@ -10,6 +10,8 @@ import (
 	"errors"
 	"time"
 
+	"colonyhall/internal/platform/textutil"
+
 	"github.com/jackc/pgx/v5"
 
 	"colonyhall/internal/modules/identity"
@@ -52,7 +54,7 @@ func (s *Store) CreateActor(ctx context.Context, a identity.Actor) error {
 		AvatarEmoji: a.AvatarEmoji,
 		Timezone:    tz,
 		StatusText:  a.StatusText,
-		Color:       nullString(a.Color),
+		Color:       textutil.EmptyAsNull(a.Color),
 		OwnerID:     ids.NilAsNull(a.OwnerID),
 	})
 	if db.IsUniqueViolation(err) {
@@ -326,15 +328,8 @@ func (s *Store) UpdateActorProfile(ctx context.Context, actorID ids.ID, displayN
 		Timezone:    tz,
 		StatusText:  statusText,
 		DisplayName: displayName,
-		Color:       nullString(color),
+		Color:       textutil.EmptyAsNull(color),
 	})
-}
-
-func nullString(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // WorkspaceByID loads a workspace.

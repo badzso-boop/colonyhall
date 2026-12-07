@@ -16,6 +16,7 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/sliceutil"
 )
 
 // ConsumerName is the event consumer that clears a draft once its place
@@ -87,7 +88,7 @@ func (s *Service) Save(ctx context.Context, by identity.Actor, in SaveInput) (*D
 	if len(in.FileIDs) > MaxFiles {
 		return nil, ErrTooManyFiles
 	}
-	fileIDs := dedupe(in.FileIDs)
+	fileIDs := sliceutil.Unique(in.FileIDs, ids.Nil)
 	if strings.TrimSpace(in.Body) == "" && len(fileIDs) == 0 {
 		return nil, s.Delete(ctx, by, in.ChannelID, in.ThreadRootID)
 	}
@@ -248,16 +249,4 @@ func (s *Service) appendChanged(ctx context.Context, workspaceID, actorID, chann
 		return 0, err
 	}
 	return ev.Seq, nil
-}
-
-func dedupe(in []ids.ID) []ids.ID {
-	seen := map[ids.ID]bool{}
-	out := make([]ids.ID, 0, len(in))
-	for _, id := range in {
-		if id != ids.Nil && !seen[id] {
-			seen[id] = true
-			out = append(out, id)
-		}
-	}
-	return out
 }

@@ -22,14 +22,6 @@ type Store struct{ DB *db.Postgres }
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
 
-func uuidPtr(id ids.ID) *uuid.UUID {
-	if id == ids.Nil {
-		return nil
-	}
-	u := uuid.UUID(id)
-	return &u
-}
-
 func fromUUIDPtr(u *uuid.UUID) *ids.ID {
 	if u == nil {
 		return nil
@@ -86,7 +78,7 @@ func (s *Store) Insert(ctx context.Context, d delegation.Delegation) error {
 		WorkspaceID:  uuid.UUID(d.WorkspaceID),
 		MessageID:    uuid.UUID(d.MessageID),
 		ChannelID:    uuid.UUID(d.ChannelID),
-		ThreadRootID: uuidPtr(d.ThreadRootID),
+		ThreadRootID: ids.NilAsNull(d.ThreadRootID),
 		FromAgentID:  uuid.UUID(d.FromAgentID),
 		ToAgentID:    uuid.UUID(d.ToAgentID),
 		QuestionID:   uuid.UUID(d.QuestionID),
@@ -189,7 +181,7 @@ func (s *Store) ListPendingByPairAndConversation(ctx context.Context, workspaceI
 		FromAgentID:  uuid.UUID(agentA),
 		ToAgentID:    uuid.UUID(agentB),
 		ChannelID:    uuid.UUID(channelID),
-		ThreadRootID: uuidPtr(threadRootID),
+		ThreadRootID: ids.NilAsNull(threadRootID),
 	})
 	if err != nil {
 		return nil, err
@@ -218,7 +210,7 @@ func (s *Store) InsertGrant(ctx context.Context, g delegation.Grant) error {
 		ID:           uuid.UUID(g.ID),
 		WorkspaceID:  uuid.UUID(g.WorkspaceID),
 		ChannelID:    uuid.UUID(g.ChannelID),
-		ThreadRootID: uuidPtr(g.ThreadRootID),
+		ThreadRootID: ids.NilAsNull(g.ThreadRootID),
 		AgentAID:     uuid.UUID(g.AgentAID),
 		AgentBID:     uuid.UUID(g.AgentBID),
 		DelegationID: uuid.UUID(g.DelegationID),
@@ -247,7 +239,7 @@ func (s *Store) GetActiveGrant(ctx context.Context, workspaceID, agentA, agentB,
 		AgentAID:     uuid.UUID(canonicalA),
 		AgentBID:     uuid.UUID(canonicalB),
 		ChannelID:    uuid.UUID(channelID),
-		ThreadRootID: uuidPtr(threadRootID),
+		ThreadRootID: ids.NilAsNull(threadRootID),
 		Now:          now,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -270,7 +262,7 @@ func (s *Store) UpdateGrantLastUsed(ctx context.Context, id ids.ID, lastUsedAt t
 func (s *Store) RevokeGrantConditional(ctx context.Context, id ids.ID, revokedBy ids.ID, revokedAt time.Time) (int64, error) {
 	return s.q(ctx).RevokeGrantConditional(ctx, sqlcgen.RevokeGrantConditionalParams{
 		ID:        uuid.UUID(id),
-		RevokedBy: uuidPtr(revokedBy),
+		RevokedBy: ids.NilAsNull(revokedBy),
 		RevokedAt: revokedAt,
 	})
 }
