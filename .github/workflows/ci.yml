@@ -15,7 +15,9 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # docs/agent-hierarchy: the Focus plan's umbrella PR (#41); its sub-PRs
+    # (feature/fokusz-NN-*) target it, see docs/27, 16.1.
+    branches: [main, docs/agent-hierarchy]
   workflow_dispatch:
   schedule:
     # Nightly: the race detector and the vulnerability scan only.
@@ -536,6 +538,12 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The Focus sub-PRs merge only into the umbrella branch, never into main.
+      - name: Refuse a Focus sub-PR into main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'feature/fokusz-')
+        run: |
+          echo "::error::feature/fokusz-* branches merge into docs/agent-hierarchy (PR #41), never into main."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

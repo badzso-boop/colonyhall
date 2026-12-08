@@ -1,6 +1,6 @@
 # Fókusz: agent-hierarchia a kognitív terhelés csökkentésére: terv
 
-> Állapot: **javaslat, átnézésre vár** (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer és integrátor, tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR csak a tervet vezeti be.
+> Állapot: **javaslat, átnézésre vár** (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer és integrátor, tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR (#41) vezeti be a tervet, és gyűjtő-PR-ként fogadja a 16.1 szerinti 16 rész-PR-t.
 
 ## Tartalom
 
@@ -633,6 +633,33 @@ Mindegyik külön PR, `make ci`, megállás átnézésre; mindegyik végén műk
 | **F7** Finomítás | Szabálygazda (javaslat-diff, import), mérőszámok és A/B, ideiglenes kódolók sablonból, mobil/GUI tesztkészletek | A 15. pont számai elérhetők |
 
 Javasolt első valódi próba: F1 után egy valódi terv (pl. a LégyMérnök H5P következő része), F2–F4 után ugyanaz végig 2 kódolóval, F5 után Bruno-gyűjteménnyel és átvétellel.
+
+### 16.1 Bontás PR-ekre
+
+Norbi döntése (2026-12-08): a fázisok 16 külön PR-ben készülnek. Mindegyik a `docs/agent-hierarchy` ágból (a #41-es gyűjtő-PR-ből) ágazik le, és **csak oda** merge-elhető; a main-re a #41 egészében megy, ember merge-eli. A CI ezt kikényszeríti: a `feature/fokusz-*` ágról a main-re nyitott PR-en a kötelező `ci-ok` elbukik, a gyűjtőágra nyitottakon a teljes CI fut. A PR leírása a pontos feladat; a mérvadó szöveg mindig ez a dokumentum (ha eltérnek, ez az érvényes).
+
+| # | Ág | Fázis | Tartalom (fő fejezetek) | Függ |
+| --- | --- | --- | --- | --- |
+| 1 | `feature/fokusz-01-projects` | F0 | `projects` modul: projekt, repók, helyek, parancsok, típusok, szabályverziók; kézi szabályszerkesztő; `project_list`, `project_rules` (6.1–6.3, 13.2) | — |
+| 2 | `feature/fokusz-02-sessions` | F0 | `sessions` modul: név, strukturált állapot, döntésnapló, átadás, MCP, őr-blokk és `.colony/session.md`, munkamenet-tábla, a `note_set` átvezetése (19) | — |
+| 3 | `feature/fokusz-03-plans-backend` | F1 | `plans` modul: blokkok, revíziók, csak-hozzáadás, törlési kérés, export, állapotgép a „Kész”-ig (5, 4.1) | — |
+| 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.4) + tervező szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
+| 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás | 1, 3, 4 |
+| 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Feladatok fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról (8) | 5 |
+| 7 | `feature/fokusz-07-question-routing` | F3 | Kérdés-útválasztás kódoló → karmester → ember, `refs`, összevonás, időkorlát, automatikus terv-bejegyzés, Kérdések fül (7.4) | 3, 5 |
+| 8 | `feature/fokusz-08-reviewer` | F4 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail`, kifogások, körkorlát (9.1, 4.2) | 5 |
+| 9 | `feature/fokusz-09-integrator-handover` | F4 | Integrátor szerep, átadás kódoló → integrátor (bundle), PR a gyűjtőágra, merge, záró PR (9.2–9.4, 13.5) | 5, 8 |
+| 10 | `feature/fokusz-10-testruns-backend` | F5 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |
+| 11 | `feature/fokusz-11-live-test-view` | F5 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
+| 12 | `feature/fokusz-12-tester-acceptance` | F5 | Tesztelő szerep, tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya (10.1, 10.2, 10.4) | 5, 10 |
+| 13 | `feature/fokusz-13-deploy` | F6 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
+| 14 | `feature/fokusz-14-supervisor` | F6 | Ellenőr szerep: jelzések, megállítás, összevont értesítés, keret 80/100% (11, 14) | 5 |
+| 15 | `feature/fokusz-15-rules-steward` | F7 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
+| 16 | `feature/fokusz-16-metrics-ab` | F7 | Mérőszámok és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
+
+Később, külön döntéssel (nem része a 16 PR-nek): ideiglenes kódolók sablonból (7.3, 17. pont 7.), mobil- és asztali GUI-tesztkészletek (10.2).
+
+**Sorrend:** az 1., 2., 3. és 10. azonnal indulhat, párhuzamosan. Ha egy PR egy másikra épít, ami még nincs a gyűjtőágon, előbb az kerüljön be (a függő PR az ágát a gyűjtőág frissítése után rebase-eli). Minden PR: `make ci` zöld, új tábla RLS-sel, új végpont és MCP-eszköz a `crosstenant_test.go`-ban, a szöveg i18n kulccsal, a `docs/` frissítve, ha a megvalósítás eltér a tervtől.
 
 ## 17. Nyitott kérdések (mindegyiknél a javasolt alapértelmezés)
 
