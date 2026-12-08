@@ -16,7 +16,12 @@ test("the source link shows the version and points where the server says", async
     "fetch",
     vi.fn(async (req: Request) =>
       new URL(req.url).pathname.endsWith("/version")
-        ? json({ version: "v1.2.3", license: "AGPL-3.0-only", source_url: "https://git.example.com/acme/colonyhall-fork" })
+        ? json({
+            version: "v1.2.3",
+            license: "AGPL-3.0-only",
+            source_url: "https://git.example.com/acme/colonyhall-fork",
+            features: { focus: false },
+          })
         : json({}),
     ),
   );

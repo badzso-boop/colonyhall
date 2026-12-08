@@ -61,7 +61,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. */
+        /** @description Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. Also the optional features switched on (features), so the web app shows only the screens the server serves. */
         get: operations["getVersion"];
         put?: never;
         post?: never;
@@ -4205,6 +4205,12 @@ export interface components {
              * @description Where the source code of this server can be downloaded
              */
             source_url: string;
+            features: components["schemas"]["Features"];
+        };
+        /** @description Optional features of this server, switched on by its configuration */
+        Features: {
+            /** @description COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default */
+            focus: boolean;
         };
         SessionInfo: {
             actor: components["schemas"]["Actor"];

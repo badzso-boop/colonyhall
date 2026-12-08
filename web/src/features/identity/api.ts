@@ -36,6 +36,14 @@ export function useVersion() {
   });
 }
 
+/**
+ * Whether an optional feature is switched on on the server (COLONY_FEATURE_*):
+ * false until the version has loaded, so a switched-off screen never flashes.
+ */
+export function useFeature(name: keyof Schemas["Features"]): boolean {
+  return useVersion().data?.features[name] ?? false;
+}
+
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
