@@ -1347,6 +1347,270 @@ func (e PreviewState) Valid() bool {
 	}
 }
 
+// Defines values for ProjectEnvironmentApproval.
+const (
+	ProjectEnvironmentApprovalAlways    ProjectEnvironmentApproval = "always"
+	ProjectEnvironmentApprovalFirst     ProjectEnvironmentApproval = "first"
+	ProjectEnvironmentApprovalHumanOnly ProjectEnvironmentApproval = "human_only"
+	ProjectEnvironmentApprovalNone      ProjectEnvironmentApproval = "none"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentApproval enum.
+func (e ProjectEnvironmentApproval) Valid() bool {
+	switch e {
+	case ProjectEnvironmentApprovalAlways:
+		return true
+	case ProjectEnvironmentApprovalFirst:
+		return true
+	case ProjectEnvironmentApprovalHumanOnly:
+		return true
+	case ProjectEnvironmentApprovalNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectEnvironmentKind.
+const (
+	ProjectEnvironmentKindComposeRemote ProjectEnvironmentKind = "compose-remote"
+	ProjectEnvironmentKindPreview       ProjectEnvironmentKind = "preview"
+	ProjectEnvironmentKindScript        ProjectEnvironmentKind = "script"
+	ProjectEnvironmentKindStatic        ProjectEnvironmentKind = "static"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentKind enum.
+func (e ProjectEnvironmentKind) Valid() bool {
+	switch e {
+	case ProjectEnvironmentKindComposeRemote:
+		return true
+	case ProjectEnvironmentKindPreview:
+		return true
+	case ProjectEnvironmentKindScript:
+		return true
+	case ProjectEnvironmentKindStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectEnvironmentInputApproval.
+const (
+	ProjectEnvironmentInputApprovalAlways    ProjectEnvironmentInputApproval = "always"
+	ProjectEnvironmentInputApprovalFirst     ProjectEnvironmentInputApproval = "first"
+	ProjectEnvironmentInputApprovalHumanOnly ProjectEnvironmentInputApproval = "human_only"
+	ProjectEnvironmentInputApprovalNone      ProjectEnvironmentInputApproval = "none"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentInputApproval enum.
+func (e ProjectEnvironmentInputApproval) Valid() bool {
+	switch e {
+	case ProjectEnvironmentInputApprovalAlways:
+		return true
+	case ProjectEnvironmentInputApprovalFirst:
+		return true
+	case ProjectEnvironmentInputApprovalHumanOnly:
+		return true
+	case ProjectEnvironmentInputApprovalNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectEnvironmentInputKind.
+const (
+	ProjectEnvironmentInputKindComposeRemote ProjectEnvironmentInputKind = "compose-remote"
+	ProjectEnvironmentInputKindPreview       ProjectEnvironmentInputKind = "preview"
+	ProjectEnvironmentInputKindScript        ProjectEnvironmentInputKind = "script"
+	ProjectEnvironmentInputKindStatic        ProjectEnvironmentInputKind = "static"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentInputKind enum.
+func (e ProjectEnvironmentInputKind) Valid() bool {
+	switch e {
+	case ProjectEnvironmentInputKindComposeRemote:
+		return true
+	case ProjectEnvironmentInputKindPreview:
+		return true
+	case ProjectEnvironmentInputKindScript:
+		return true
+	case ProjectEnvironmentInputKindStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRepoProvider.
+const (
+	ProjectRepoProviderGitea  ProjectRepoProvider = "gitea"
+	ProjectRepoProviderGithub ProjectRepoProvider = "github"
+	ProjectRepoProviderOther  ProjectRepoProvider = "other"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRepoProvider enum.
+func (e ProjectRepoProvider) Valid() bool {
+	switch e {
+	case ProjectRepoProviderGitea:
+		return true
+	case ProjectRepoProviderGithub:
+		return true
+	case ProjectRepoProviderOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestCommandFormat.
+const (
+	ProjectTestCommandFormatGoJson     ProjectTestCommandFormat = "go-json"
+	ProjectTestCommandFormatJunit      ProjectTestCommandFormat = "junit"
+	ProjectTestCommandFormatTap        ProjectTestCommandFormat = "tap"
+	ProjectTestCommandFormatText       ProjectTestCommandFormat = "text"
+	ProjectTestCommandFormatVitestJson ProjectTestCommandFormat = "vitest-json"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestCommandFormat enum.
+func (e ProjectTestCommandFormat) Valid() bool {
+	switch e {
+	case ProjectTestCommandFormatGoJson:
+		return true
+	case ProjectTestCommandFormatJunit:
+		return true
+	case ProjectTestCommandFormatTap:
+		return true
+	case ProjectTestCommandFormatText:
+		return true
+	case ProjectTestCommandFormatVitestJson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestCommandLevel.
+const (
+	ProjectTestCommandLevelApi  ProjectTestCommandLevel = "api"
+	ProjectTestCommandLevelCli  ProjectTestCommandLevel = "cli"
+	ProjectTestCommandLevelE2e  ProjectTestCommandLevel = "e2e"
+	ProjectTestCommandLevelUnit ProjectTestCommandLevel = "unit"
+	ProjectTestCommandLevelWeb  ProjectTestCommandLevel = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestCommandLevel enum.
+func (e ProjectTestCommandLevel) Valid() bool {
+	switch e {
+	case ProjectTestCommandLevelApi:
+		return true
+	case ProjectTestCommandLevelCli:
+		return true
+	case ProjectTestCommandLevelE2e:
+		return true
+	case ProjectTestCommandLevelUnit:
+		return true
+	case ProjectTestCommandLevelWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestSuiteKind.
+const (
+	ProjectTestSuiteKindApi   ProjectTestSuiteKind = "api"
+	ProjectTestSuiteKindCli   ProjectTestSuiteKind = "cli"
+	ProjectTestSuiteKindE2e   ProjectTestSuiteKind = "e2e"
+	ProjectTestSuiteKindOther ProjectTestSuiteKind = "other"
+	ProjectTestSuiteKindUnit  ProjectTestSuiteKind = "unit"
+	ProjectTestSuiteKindWeb   ProjectTestSuiteKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestSuiteKind enum.
+func (e ProjectTestSuiteKind) Valid() bool {
+	switch e {
+	case ProjectTestSuiteKindApi:
+		return true
+	case ProjectTestSuiteKindCli:
+		return true
+	case ProjectTestSuiteKindE2e:
+		return true
+	case ProjectTestSuiteKindOther:
+		return true
+	case ProjectTestSuiteKindUnit:
+		return true
+	case ProjectTestSuiteKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestSuiteInputKind.
+const (
+	ProjectTestSuiteInputKindApi   ProjectTestSuiteInputKind = "api"
+	ProjectTestSuiteInputKindCli   ProjectTestSuiteInputKind = "cli"
+	ProjectTestSuiteInputKindE2e   ProjectTestSuiteInputKind = "e2e"
+	ProjectTestSuiteInputKindOther ProjectTestSuiteInputKind = "other"
+	ProjectTestSuiteInputKindUnit  ProjectTestSuiteInputKind = "unit"
+	ProjectTestSuiteInputKindWeb   ProjectTestSuiteInputKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestSuiteInputKind enum.
+func (e ProjectTestSuiteInputKind) Valid() bool {
+	switch e {
+	case ProjectTestSuiteInputKindApi:
+		return true
+	case ProjectTestSuiteInputKindCli:
+		return true
+	case ProjectTestSuiteInputKindE2e:
+		return true
+	case ProjectTestSuiteInputKindOther:
+		return true
+	case ProjectTestSuiteInputKindUnit:
+		return true
+	case ProjectTestSuiteInputKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectType.
+const (
+	ProjectTypeApi     ProjectType = "api"
+	ProjectTypeCli     ProjectType = "cli"
+	ProjectTypeDesktop ProjectType = "desktop"
+	ProjectTypeLibrary ProjectType = "library"
+	ProjectTypeMobile  ProjectType = "mobile"
+	ProjectTypeOther   ProjectType = "other"
+	ProjectTypeWeb     ProjectType = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProjectType enum.
+func (e ProjectType) Valid() bool {
+	switch e {
+	case ProjectTypeApi:
+		return true
+	case ProjectTypeCli:
+		return true
+	case ProjectTypeDesktop:
+		return true
+	case ProjectTypeLibrary:
+		return true
+	case ProjectTypeMobile:
+		return true
+	case ProjectTypeOther:
+		return true
+	case ProjectTypeWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuestionState.
 const (
 	QuestionStateAnswered  QuestionState = "answered"
@@ -1544,16 +1808,16 @@ func (e RoutineRunInfoTrigger) Valid() bool {
 
 // Defines values for RunBilling.
 const (
-	Api          RunBilling = "api"
-	Subscription RunBilling = "subscription"
+	RunBillingApi          RunBilling = "api"
+	RunBillingSubscription RunBilling = "subscription"
 )
 
 // Valid indicates whether the value is a known member of the RunBilling enum.
 func (e RunBilling) Valid() bool {
 	switch e {
-	case Api:
+	case RunBillingApi:
 		return true
-	case Subscription:
+	case RunBillingSubscription:
 		return true
 	default:
 		return false
@@ -3102,6 +3366,19 @@ type CreatePlannerTaskRequest struct {
 	Title       string  `json:"title"`
 }
 
+// CreateProjectRequest defines model for CreateProjectRequest.
+type CreateProjectRequest struct {
+	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
+
+	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+	Commands     *ProjectCommands      `json:"commands,omitempty"`
+	Description  *string               `json:"description,omitempty"`
+	Name         string                `json:"name"`
+	Repos        *[]ProjectRepo        `json:"repos,omitempty"`
+	TestCommands *[]ProjectTestCommand `json:"test_commands,omitempty"`
+	Types        *[]ProjectType        `json:"types,omitempty"`
+}
+
 // CreateScheduleRequest defines model for CreateScheduleRequest.
 type CreateScheduleRequest struct {
 	// At One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM
@@ -4640,6 +4917,191 @@ type Problem struct {
 	UsedBytes *int64 `json:"used_bytes,omitempty"`
 }
 
+// Project defines model for Project.
+type Project struct {
+	ArchivedAt *time.Time          `json:"archived_at,omitempty"`
+	ChannelId  *openapi_types.UUID `json:"channel_id,omitempty"`
+
+	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+	Commands     ProjectCommands      `json:"commands"`
+	CreatedAt    time.Time            `json:"created_at"`
+	CreatedBy    openapi_types.UUID   `json:"created_by"`
+	Description  string               `json:"description"`
+	Id           openapi_types.UUID   `json:"id"`
+	Name         string               `json:"name"`
+	Repos        []ProjectRepo        `json:"repos"`
+	TestCommands []ProjectTestCommand `json:"test_commands"`
+	Types        []ProjectType        `json:"types"`
+	UpdatedAt    time.Time            `json:"updated_at"`
+}
+
+// ProjectCommands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+type ProjectCommands map[string]string
+
+// ProjectEnvironment defines model for ProjectEnvironment.
+type ProjectEnvironment struct {
+	Approval    ProjectEnvironmentApproval `json:"approval"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	HostId      *openapi_types.UUID        `json:"host_id,omitempty"`
+	Id          openapi_types.UUID         `json:"id"`
+	Kind        ProjectEnvironmentKind     `json:"kind"`
+	Lease       string                     `json:"lease"`
+	Name        string                     `json:"name"`
+	Production  bool                       `json:"production"`
+	ProjectId   openapi_types.UUID         `json:"project_id"`
+	Ref         string                     `json:"ref"`
+	SecretNames []string                   `json:"secret_names"`
+	TtlMinutes  int                        `json:"ttl_minutes"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
+	Url         string                     `json:"url"`
+}
+
+// ProjectEnvironmentApproval defines model for ProjectEnvironment.Approval.
+type ProjectEnvironmentApproval string
+
+// ProjectEnvironmentKind defines model for ProjectEnvironment.Kind.
+type ProjectEnvironmentKind string
+
+// ProjectEnvironmentInput defines model for ProjectEnvironmentInput.
+type ProjectEnvironmentInput struct {
+	// Approval Default always
+	Approval *ProjectEnvironmentInputApproval `json:"approval,omitempty"`
+
+	// HostId The machine whose guard deploys
+	HostId *openapi_types.UUID         `json:"host_id,omitempty"`
+	Kind   ProjectEnvironmentInputKind `json:"kind"`
+
+	// Lease The lease a deploy takes
+	Lease *string `json:"lease,omitempty"`
+	Name  string  `json:"name"`
+
+	// Production Deployed by a person only (approval becomes human_only)
+	Production *bool `json:"production,omitempty"`
+
+	// Ref The compose file or script in the repository
+	Ref *string `json:"ref,omitempty"`
+
+	// SecretNames Names only; the values stay on the machine (docs/27 13.6)
+	SecretNames *[]string `json:"secret_names,omitempty"`
+
+	// TtlMinutes 0: no time limit
+	TtlMinutes *int    `json:"ttl_minutes,omitempty"`
+	Url        *string `json:"url,omitempty"`
+}
+
+// ProjectEnvironmentInputApproval Default always
+type ProjectEnvironmentInputApproval string
+
+// ProjectEnvironmentInputKind defines model for ProjectEnvironmentInput.Kind.
+type ProjectEnvironmentInputKind string
+
+// ProjectEnvironmentList defines model for ProjectEnvironmentList.
+type ProjectEnvironmentList struct {
+	Environments []ProjectEnvironment `json:"environments"`
+}
+
+// ProjectList defines model for ProjectList.
+type ProjectList struct {
+	Projects []Project `json:"projects"`
+}
+
+// ProjectLocation defines model for ProjectLocation.
+type ProjectLocation struct {
+	HostId     openapi_types.UUID `json:"host_id"`
+	Id         openapi_types.UUID `json:"id"`
+	Path       string             `json:"path"`
+	ReportedAt time.Time          `json:"reported_at"`
+}
+
+// ProjectLocationList defines model for ProjectLocationList.
+type ProjectLocationList struct {
+	Locations []ProjectLocation `json:"locations"`
+}
+
+// ProjectRepo defines model for ProjectRepo.
+type ProjectRepo struct {
+	// DefaultBranch Default main
+	DefaultBranch *string             `json:"default_branch,omitempty"`
+	Provider      ProjectRepoProvider `json:"provider"`
+	Url           string              `json:"url"`
+}
+
+// ProjectRepoProvider defines model for ProjectRepo.Provider.
+type ProjectRepoProvider string
+
+// ProjectRulesSection defines model for ProjectRulesSection.
+type ProjectRulesSection struct {
+	// Body Markdown
+	Body string `json:"body"`
+
+	// Key e.g. migrations, testing, definition_of_done (docs/27 6.2)
+	Key   string `json:"key"`
+	Title string `json:"title"`
+}
+
+// ProjectRulesVersion defines model for ProjectRulesVersion.
+type ProjectRulesVersion struct {
+	AuthorId  openapi_types.UUID    `json:"author_id"`
+	CreatedAt time.Time             `json:"created_at"`
+	Note      string                `json:"note"`
+	ProjectId openapi_types.UUID    `json:"project_id"`
+	Sections  []ProjectRulesSection `json:"sections"`
+	Version   int                   `json:"version"`
+}
+
+// ProjectRulesVersionList defines model for ProjectRulesVersionList.
+type ProjectRulesVersionList struct {
+	Versions []ProjectRulesVersion `json:"versions"`
+}
+
+// ProjectTestCommand defines model for ProjectTestCommand.
+type ProjectTestCommand struct {
+	Command string `json:"command"`
+
+	// Format The output format the guard parses (part 10)
+	Format ProjectTestCommandFormat `json:"format"`
+	Level  ProjectTestCommandLevel  `json:"level"`
+}
+
+// ProjectTestCommandFormat The output format the guard parses (part 10)
+type ProjectTestCommandFormat string
+
+// ProjectTestCommandLevel defines model for ProjectTestCommand.Level.
+type ProjectTestCommandLevel string
+
+// ProjectTestSuite defines model for ProjectTestSuite.
+type ProjectTestSuite struct {
+	Command   string               `json:"command"`
+	CreatedAt time.Time            `json:"created_at"`
+	Id        openapi_types.UUID   `json:"id"`
+	Kind      ProjectTestSuiteKind `json:"kind"`
+	Path      string               `json:"path"`
+	ProjectId openapi_types.UUID   `json:"project_id"`
+}
+
+// ProjectTestSuiteKind defines model for ProjectTestSuite.Kind.
+type ProjectTestSuiteKind string
+
+// ProjectTestSuiteInput defines model for ProjectTestSuiteInput.
+type ProjectTestSuiteInput struct {
+	Command *string                   `json:"command,omitempty"`
+	Kind    ProjectTestSuiteInputKind `json:"kind"`
+
+	// Path In the repository, e.g. bruno/ or tests/cli/
+	Path string `json:"path"`
+}
+
+// ProjectTestSuiteInputKind defines model for ProjectTestSuiteInput.Kind.
+type ProjectTestSuiteInputKind string
+
+// ProjectTestSuiteList defines model for ProjectTestSuiteList.
+type ProjectTestSuiteList struct {
+	TestSuites []ProjectTestSuite `json:"test_suites"`
+}
+
+// ProjectType defines model for ProjectType.
+type ProjectType string
+
 // Question defines model for Question.
 type Question struct {
 	Answer           *string             `json:"answer,omitempty"`
@@ -4932,6 +5394,16 @@ type SaveItemRequest struct {
 	MessageId *openapi_types.UUID `json:"message_id,omitempty"`
 	Note      *string             `json:"note,omitempty"`
 	RemindAt  *time.Time          `json:"remind_at,omitempty"`
+}
+
+// SaveProjectRulesRequest defines model for SaveProjectRulesRequest.
+type SaveProjectRulesRequest struct {
+	// BaseVersion The version the editor started from (0: none yet); refused with 409 when a newer one exists
+	BaseVersion *int `json:"base_version,omitempty"`
+
+	// Note What changed, shown in the version history
+	Note     *string               `json:"note,omitempty"`
+	Sections []ProjectRulesSection `json:"sections"`
 }
 
 // SavedItem defines model for SavedItem.
@@ -5577,6 +6049,18 @@ type UpdatePlannerTaskRequest struct {
 	Title  *string            `json:"title,omitempty"`
 }
 
+// UpdateProjectRequest Fields left out stay; channel_id null removes the channel.
+type UpdateProjectRequest struct {
+	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
+
+	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+	Commands     *ProjectCommands      `json:"commands,omitempty"`
+	Description  *string               `json:"description,omitempty"`
+	Repos        *[]ProjectRepo        `json:"repos,omitempty"`
+	TestCommands *[]ProjectTestCommand `json:"test_commands,omitempty"`
+	Types        *[]ProjectType        `json:"types,omitempty"`
+}
+
 // UpdateSavedRequest defines model for UpdateSavedRequest.
 type UpdateSavedRequest struct {
 	ClearReminder *bool      `json:"clear_reminder,omitempty"`
@@ -5962,6 +6446,19 @@ type ListPreviewsParams struct {
 	AgentId *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
 }
 
+// ListProjectsParams defines parameters for ListProjects.
+type ListProjectsParams struct {
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+}
+
+// GetProjectRulesParams defines parameters for GetProjectRules.
+type GetProjectRulesParams struct {
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
+
+	// Sections Comma-separated section keys or titles
+	Sections *string `form:"sections,omitempty" json:"sections,omitempty"`
+}
+
 // ListQuestionsParams defines parameters for ListQuestions.
 type ListQuestionsParams struct {
 	// State Filter by state: open, answered, escalated, withdrawn, expired
@@ -6277,6 +6774,24 @@ type CreatePlannerTaskJSONRequestBody = CreatePlannerTaskRequest
 
 // UpdatePlannerTaskJSONRequestBody defines body for UpdatePlannerTask for application/json ContentType.
 type UpdatePlannerTaskJSONRequestBody = UpdatePlannerTaskRequest
+
+// CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
+type CreateProjectJSONRequestBody = CreateProjectRequest
+
+// UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
+type UpdateProjectJSONRequestBody = UpdateProjectRequest
+
+// CreateProjectEnvironmentJSONRequestBody defines body for CreateProjectEnvironment for application/json ContentType.
+type CreateProjectEnvironmentJSONRequestBody = ProjectEnvironmentInput
+
+// UpdateProjectEnvironmentJSONRequestBody defines body for UpdateProjectEnvironment for application/json ContentType.
+type UpdateProjectEnvironmentJSONRequestBody = ProjectEnvironmentInput
+
+// SaveProjectRulesJSONRequestBody defines body for SaveProjectRules for application/json ContentType.
+type SaveProjectRulesJSONRequestBody = SaveProjectRulesRequest
+
+// CreateProjectTestSuiteJSONRequestBody defines body for CreateProjectTestSuite for application/json ContentType.
+type CreateProjectTestSuiteJSONRequestBody = ProjectTestSuiteInput
 
 // AnswerQuestionJSONRequestBody defines body for AnswerQuestion for application/json ContentType.
 type AnswerQuestionJSONRequestBody = AnswerQuestionRequest
