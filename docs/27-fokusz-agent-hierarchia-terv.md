@@ -1,6 +1,6 @@
 # Fókusz: agent-hierarchia a kognitív terhelés csökkentésére: terv
 
-> Állapot: **javaslat, átnézésre vár** (1. változat 2026-12-07, részletezve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer és integrátor, tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR csak a tervet vezeti be.
+> Állapot: **javaslat, átnézésre vár** (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer és integrátor, tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR csak a tervet vezeti be.
 
 ## Tartalom
 
@@ -398,6 +398,59 @@ Ha a gyűjtőág integrációs tesztje sikeres, az ember egy **átvételi kárty
 
 Telefonon az átvétel egy pontonkénti, lapozható nézet: egy `E` pont, alatta a beágyazott előnézet vagy API-válasz, „OK” / „Hiba + megjegyzés”.
 
+### 10.5 Élő tesztnézet: unit, integrációs és E2E tesztek a felületen
+
+Norbi kérése (2026-12-08): egy webes nézet, ahol élőben látszik, ahogy a unit-, integrációs és E2E tesztek futnak, telefonról is.
+
+**Mit fed le.** Minden tesztfutást, ami a tervhez tartozik, bárhol fut:
+
+| Honnan | Mikor | Hogyan jut el a szerverig |
+| --- | --- | --- |
+| Kódoló gépe | `work_submit` előtt a `ci_quick` / `test` parancs | Az őr futtatja, és a kimenetet élőben küldi |
+| Tesztelő gépe | Feladat- és integrációs teszt (Bruno, Playwright, CLI-forgatókönyv) | Ugyanígy, az őrön át |
+| CI (GitHub Actions, Gitea Actions) | Push és PR után | A meglévő webhookok (állapot, lépések); a részletes eredmény a CI artefaktumából (JUnit XML), ha a projekt feltölti |
+| Ember | „Futtasd újra” gomb a felületen | Kérés az őrnek, a projekt parancsával, az utolsó ismert commitra |
+
+**Strukturált eredmény, nem csak szöveg.** A projekt tesztparancsai mellé a projektben meg van adva, milyen formában adnak gépi kimenetet; az őr ezt dolgozza fel, és tesztenként küld eseményt (indult, sikeres, bukott, kihagyott, idő, hibaüzenet, fájl:sor):
+
+| Eszköz | Gépi kimenet |
+| --- | --- |
+| Go | `go test -json` |
+| Vitest / Jest | JSON- vagy JUnit-riporter |
+| Playwright | JSON-riporter (+ képernyőkép, videó, trace a bukott tesztekhez) |
+| Bruno | `bru run --reporter-json` |
+| pytest, PHPUnit, .NET, egyéb | JUnit XML (szinte minden keretrendszer tudja) |
+| CLI-forgatókönyv | a saját futtatónk eseményei |
+
+Ha egy eszköz nem ad gépi kimenetet, a nézet a nyers kimenetet mutatja (mint egy terminál), és csak a végeredményt (kilépési kód) ismeri.
+
+**A nézet (asztali gép).** A Fókusz „Tesztek” fülén és önálló oldalként is (`/app/focus/plans/P-12/tests`, ill. projektenként `/app/projects/<név>/tests`):
+
+```
+┌ P-12 · gyűjtőág @ 3f2a1c ─────────────── ● fut (1:42) ─ [Újrafuttatás ▾] ┐
+│ Unit         ███████████████████░  412/430  ✓ 409  ✗ 3   ⟳ fut           │
+│ Integrációs  ████████░░░░░░░░░░░░   38/96   ✓ 38          ⟳ fut           │
+│ E2E          ░░░░░░░░░░░░░░░░░░░░    0/24                 ◷ vár           │
+├──────────────────────────────────────────────────────────────────────────┤
+│ ✗ quiz/result.service.spec.ts › rejects score above 100      0.2 s  [▸]   │
+│   Expected 400, received 201   quiz/result.service.ts:48                  │
+│ ✓ quiz/result.controller.spec.ts (12)                          1.1 s       │
+│ ⟳ api/quiz.e2e  › POST /quiz/{id}/result …                                │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- Szintenként (unit, integrációs, E2E; a projekt adja meg, melyik parancs melyik szint) egy haladásjelző, alatta a tesztfa (fájl → teszt), a bukottak felül.
+- Egy bukott teszt kinyitva: hibaüzenet, a releváns kimenet, `fájl:sor` link (a meglévő fájllinkek), E2E-nél a képernyőkép, videó, Playwright-trace megnyitható.
+- Élőben frissül (WebSocket, a meglévő eseményfolyamon); a futás közbeni kimenet a terminálpanellel nézhető.
+- Futásválasztó: melyik futás (feladat, kódoló, commit, CI vagy helyi), és összevetés az előzővel („új bukás”, „javult”, „lassult 2×”).
+- **Instabil tesztek:** ha egy teszt ugyanarra a commitra egyszer bukik, egyszer nem, „instabil” jelzést kap; az ellenőr ezt jelzi, a kódreviewer nem fogadja el bukásként, ha az újrafuttatás zöld (de a jegyzőkönyvbe kerül).
+
+**Telefonon.** Kompakt nézet: a három szint egy-egy sávval és számokkal, alatta csak a bukott tesztek listája; egy bukottra koppintva a hibaüzenet és (E2E-nél) a képernyőkép. Push-értesítés alapból nem jár; ha az ember egy futásra „Figyelem” gombot nyom, a végén kap egyet.
+
+**Hol kapcsolódik a folyamathoz.** A kódoló `work_submit`-je, a kódreviewer döntése, a tesztelő jegyzőkönyve és az integrátor merge-e mind egy-egy tesztfutásra hivatkozik; a feladatlapon és az átvételi fülön ugyanez a nézet látszik, a feladathoz tartozó futásra szűrve. Az átvételnél az ember látja, hogy az `E` pontok mögött milyen automatikus tesztek futottak.
+
+**Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a nagy csatolmányok (videó, trace) a fájltárban, lejárattal (alapból 14 nap), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
+
 ## 11. Az ellenőr
 
 Az ellenőr a folyamatot figyeli, nem a kódot (a kódot a kódreviewer nézi).
@@ -452,7 +505,7 @@ A csatornák megmaradnak; a Fókusz egy **új, választható nézet** (oldalsáv
 | **Terv** | mindig | A terv; a „Kész” után az 1–8. fejezet zárolva jelölve |
 | **Feladatok** | Bontás | Tábla: szám, cím, kódoló, állapot (színes címke), review, teszt, PR, idő; hullámonként csoportosítva; sorra kattintva a feladat lapja (leírás, hivatkozások, futások, kifogások, jegyzőkönyv) |
 | **Kérdések** | Folyamatban | A terv kérdései: ki kérdezte, ki válaszolta (karmester a tervből / ember), hivatkozás |
-| **Tesztek** | Folyamatban | A tesztelő jegyzőkönyvei; a Bruno-panel, a terminál, az előnézet a legutóbbi állapotban |
+| **Tesztek** | Folyamatban | Az élő tesztnézet (10.5: unit, integrációs, E2E futások), a tesztelő jegyzőkönyvei; a Bruno-panel, a terminál, az előnézet a legutóbbi állapotban |
 | **Átvétel** | Átvételre vár | 10.4 |
 | **Napló** | mindig | A terv eseményei időrendben (revíziók, állapotváltások, ellenőri jelzések) |
 
@@ -478,6 +531,7 @@ Push-értesítést csak az 1–2. kap alapból (állítható). Minden más az em
 | `plans` | új | Terv, blokkok, revíziók, a csak-hozzáadás ellenőrzése, törlési kérés, export, állapotgép, „Mehet” |
 | `work` | új | Feladatok és állapotgépük, függőségek, kiosztás, review- és teszteredmények, körszámláló |
 | `deploy` | új | Telepítési kérések környezetekbe, a futásuk, foglalás és jóváhagyás |
+| `testruns` | új | Tesztfutások és tesztenkénti eredmények (őrtől és CI-ból), élő események, instabil tesztek, megőrzés (10.5) |
 | `agents` | bővítés | `role` mező létrehozáskor; szerepenkénti eszközkészlet, szerepszabály, futási mód |
 | `delegation` | bővítés | Tervhez kötött engedély (`plan_id` hatókör, a terv állapotáig él) |
 | `question` | bővítés | Útválasztás szerep szerint, összevonás, `refs` (terv-hivatkozás), automatikus terv-bejegyzés |
@@ -492,6 +546,7 @@ Eseményekkel reagálnak (példák): `plans.Ready` → a karmester ébresztése;
 - `plan` (szám, cím, állapot, tervező, karmester, létrehozó ember, célprojektek, gyűjtőág, keret, párhuzamosság, bontás-jóváhagyás kell-e, beállítások), `plan_block` (id, plan_id, fejezet, sorrend-kulcs, típus, szöveg, `superseded_by`, `deleted_at`, létrehozó, revízió), `plan_revision` (append-only: szerző, műveletek JSON, kiváltó üzenet), `plan_delete_request`, `plan_worker` (agent, szerep a terven)
 - `work_item` (szám, plan_id, projekt, cím, leírás, felelős, állapot, méret, lépések, ág, PR, körszámláló, szabály-verzió), `work_item_dep`, `work_item_ref` (blokk vagy `K`/`E` azonosító), `work_item_area` (útvonalminták), `work_item_event` (append-only állapotnapló), `work_review` (eredmény, kifogások JSON), `work_test_report` (eredmény, lépések JSON, csatolmányok)
 - `deploy_request` (környezet, ref, kérő, állapot, jóváhagyó, futás-azonosító), `deploy_run_log` (append-only)
+- `test_run` (projekt, terv, feladat, forrás: őr/CI/ember, commit, szint, parancs, állapot, idők), `test_case_result` (append-only: fájl, név, állapot, idő, hibaüzenet, csatolmány-hivatkozás); a projekt tesztparancsai szintenként és a kimenetformátummal a `project` beállításai között
 
 Az állapotváltozások tranzakciós outboxszal (`event` tábla); szerződés-első (`api/openapi.yaml` → `make gen`); a store-okra a `storetest` készlet a `memory` és a `postgres` megvalósításon; minden új végpont és MCP-eszköz bekerül a `crosstenant_test.go`-ba.
 
@@ -564,7 +619,7 @@ Mindegyik külön PR, `make ci`, megállás átnézésre; mindegyik végén műk
 | **F2** Karmester + feladatok | `work` modul, karmester és kódoló szerep, „Mehet” + tervhez kötött engedély, bontás jóváhagyással, kiosztás, foglalás, gyűjtőág, Feladatok fül | Egy terv 3–5 feladata 2 kódolóval elkészül (még kézi review-val és merge-dzsel) |
 | **F3** Kérdések | Útválasztás kódoló → karmester → ember, `refs`, összevonás, automatikus terv-bejegyzés, „Figyelmed kell” | A kódolók kérdéseinek többségére a karmester a tervből válaszol |
 | **F4** Review + integrátor | Kódreviewer és integrátor szerep, átadás (13.5), PR a gyűjtőágra, záró PR | A feladatok emberi git-munka nélkül jutnak a gyűjtőágra |
-| **F5** Tesztelés + átvétel | Tesztelő szerep, tesztkészletek (web: előnézet + Playwright; API: Bruno CLI + API-panel; CLI: terminál-forgatókönyv), `local-preview` környezet, átvételi fül és kártya | Az ember a Fókuszban, kattintással kipróbálja az `E` pontokat, és átveszi a tervet |
+| **F5** Tesztelés + átvétel | Élő tesztnézet (10.5: `testruns` modul, az őr gépi kimenet-feldolgozása Go/Vitest/Playwright/Bruno/JUnit formátumra, telefonos nézet), tesztelő szerep, tesztkészletek (web: előnézet + Playwright; API: Bruno CLI + API-panel; CLI: terminál-forgatókönyv), `local-preview` környezet, átvételi fül és kártya | Az ember a Fókuszban, kattintással kipróbálja az `E` pontokat, és átveszi a tervet |
 | **F6** Telepítés + ellenőr | `deploy` modul (`compose-remote`, `script`, `static`), jóváhagyások, foglalás; ellenőr szerep | Staging-telepítés az őrön át, az ellenőr megállít egy elakadt tervet |
 | **F7** Finomítás | Szabálygazda (javaslat-diff, import), mérőszámok és A/B, ideiglenes kódolók sablonból, mobil/GUI tesztkészletek | A 15. pont számai elérhetők |
 
@@ -584,6 +639,7 @@ Javasolt első valódi próba: F1 után egy valódi terv (pl. a LégyMérnök H5
 10. **Távoli telepítés jóváhagyása:** alapból „első alkalommal” vagy „minden alkalommal”? — *Javaslat: `staging`: első alkalommal tervenként; minden más: minden alkalommal; `prod`: csak ember.*
 11. **Karmester-válasz időkorlátja:** 15 perc után közvetlenül emberhez? — *Javaslat: igen, a kártyán jelezve.*
 12. **Fókusz alapból:** új felhasználónál a Fókusz vagy a csatornák legyenek az alapnézet? — *Javaslat: a csatornák, amíg a 15. pont mérései nem döntenek.*
+13. **Élő tesztnézet a CI-ból:** a GitHub/Gitea Actions futásai tesztenként is látszódjanak (a projekt JUnit-artefaktumot tölt fel), vagy csak állapottal és linkkel? — *Javaslat: első körben állapot + lépések + link; tesztenként csak az őrön futó tesztek; a CI-artefaktum feldolgozása később.*
 
 ## 18. Egy teljes példa
 
