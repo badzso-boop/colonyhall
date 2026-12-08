@@ -649,8 +649,8 @@ Javasolt első valódi próba: F1 után egy valódi terv (pl. a LégyMérnök H5
 11. **Karmester-válasz időkorlátja:** 15 perc után közvetlenül emberhez? — *Javaslat: igen, a kártyán jelezve.*
 12. **Fókusz alapból:** új felhasználónál a Fókusz vagy a csatornák legyenek az alapnézet? — *Javaslat: a csatornák, amíg a 15. pont mérései nem döntenek.*
 13. ~~**Élő tesztnézet a CI-ból:** tesztenként vagy csak állapottal és linkkel?~~ — **Eldőlt (Norbi, 2026-12-08):** első körben a CI-ból csak az állapot és a link; tesztenként az őrön, helyben futó tesztek látszanak, és mindhárom szint helyben is futtatható (10.5, „Helyi futtatás”).
-14. **Munkamenet-állapot fájlként is:** a `.colony/session.md` tükörfájl kell-e, vagy elég az MCP-eszköz? — *Javaslat: kell (19.3), mert sok kliens fájlokkal dolgozik a legmegbízhatóbban; a forrás a szerver.*
-15. **Chatválasz-forma kikényszerítése:** a szerver utasítsa-e el a sablontól eltérő futás végi választ? — *Javaslat: nem, csak jelezze (19.5); a strukturált eszközöknél viszont kötelező a séma.*
+14. **Munkamenet-állapot fájlként is:** a `.colony/session.md` tükörfájl kell-e, vagy elég az MCP-eszköz? — *Javaslat: kell (19.7), mert sok kliens fájlokkal dolgozik a legmegbízhatóbban; a forrás a szerver.*
+15. **Chatválasz-forma kikényszerítése:** a szerver utasítsa-e el a sablontól eltérő futás végi választ? — *Javaslat: nem, csak jelezze (19.10); a strukturált eszközöknél viszont kötelező a séma.*
 
 ## 18. Egy teljes példa
 
@@ -668,86 +668,376 @@ Javasolt első valódi próba: F1 után egy valódi terv (pl. a LégyMérnök H5
 
 ## 19. Munkamenet-állapot, döntésnapló, egységes formátum, elnevezés
 
-Norbi kiegészítése (2026-12-08): minden agent pontosan ugyanabban a formában tartsa nyilván, hol tart, és miért. Ha egy órával vagy egy nappal később visszatérünk egy munkamenethez, **az állapotot olvassuk, nem az emlékezetet**: az állapot az egyetlen igazságforrás. Ez a hierarchiától függetlenül is minden agentre érvényes, ezért az F0 része (16. pont).
+Norbi kiegészítése (2026-12-08), részletezve ugyanaznap. Cél: minden agent **pontosan ugyanabban a formában** tartsa nyilván, hol tart és miért. Ha egy órával vagy egy nappal később visszatérünk egy munkamenethez (ember vagy agent), **az állapotot olvassuk, nem az emlékezetet**: az állapot az egyetlen igazságforrás. A hierarchiától függetlenül minden agentre érvényes (a mai, szerep nélküliekre is), ezért az F0 része (16. pont).
 
-### 19.1 A munkamenet
+### 19.1 Miért kell, mi a mai helyzet
 
-- **Munkamenet** = egy szál (egy CLI-munkamenet), ahogy ma; a Fókuszban egy terv, egy feladat, vagy egy tervezői beszélgetés a saját szálával. Minden munkamenetnek van **neve**, **állapota** és **döntésnaplója**.
-- Egy feladat munkamenete a feladathoz, egy terv munkamenete a tervhez kötődik; a nevük a szám mellett látszik (`P-12/3 · add-quiz-result-api-dto`).
+- Ma minden agentnek van egy szálanként szabad szöveges jegyzetfüzete (`note_set`, legfeljebb 2000 karakter), és az őr a futás elején `<colonyhall_note>` blokkban beadja (`internal/guard/direct.go`). Ez jó alap, de: (1) a forma agentenként más (az egyik lista, a másik bekezdés), (2) nincs benne kötelező mező (nem derül ki gépileg, hogy blokkolt-e), (3) nem látszik a felületen áttekinthetően, (4) nincs mellette indoklás (miért tart ott), (5) nem kötelező frissíteni.
+- Húsz párhuzamos munkamenetnél az ember ma szálanként végigolvas, hogy megtudja, melyik vár rá. A cél: egy táblázat, egy pillantás.
+- Agent-oldalon ugyanez: egy munkamenet újraindul (új CLI-munkamenet, tömörítés, másik gép, másik agent veszi át), és a kontextus nagy részét újra fel kell építenie. A strukturált állapot + napló ezt pár száz tokenre csökkenti.
 
-### 19.2 Elnevezés
+### 19.2 Fogalmak
 
-- Forma: angol, kisbetűs, kötőjeles, **ige + tárgy + környezet**, 3–7 szó, legfeljebb 60 karakter: `fix-oauth-callback-prod-bug`, `add-quiz-result-api-dto`, `plan-h5p-drag-and-drop`, `review-legymernok-pr-68`.
-- Az első szó egy rövid, rögzített listából: `plan`, `add`, `fix`, `refactor`, `test`, `review`, `deploy`, `investigate`, `docs`, `chore`.
-- Tiltott a semmitmondó név (`auth-fix-3`, `task-2`, `misc`, csak számmal végződő változat): a szerver elutasítja, és javasol helyette.
-- Ki adja: a munkamenet első futásában az agent javasol egyet (`session_name`), a karmester a feladatnál már bontáskor megadja; az ember bármikor átnevezheti (a régi név az előzményben megmarad). Munkaterületen belül egyedi a nem lezárt munkamenetek között.
-- A szál címe, az ág neve és a futásnapló is ezt a nevet használja (az ág: `colony/<agent>/p12-3-add-quiz-result-api-dto`).
-
-### 19.3 Az állapot (state)
-
-Egységes sablon, minden munkamenetre ugyanaz. A szerveren **strukturált adat** (gépi), a felületen és az agentnek **Markdownként** jelenik meg (emberi), mindig ugyanabban a sorrendben:
-
-```
-Session: fix-oauth-callback-prod-bug
-Goal: Fix OAuth callback failing on production
-Status: blocked
-Progress: Identified root cause (clock skew on load balancer)
-Blocker: Need production access to verify fix
-Next: Deploy fix to staging, verify callback works
-Links: P-12/3 · PR #57 · Q-41 · test run 1832
-Updated: 2026-12-08 08:40 by @nato-coder-1
-```
-
-| Mező | Kötelező | Szabály |
-| --- | --- | --- |
-| `session` | igen | a 19.2 szerinti név |
-| `goal` | igen | egy mondat; a munkamenet elején rögzül, változtatni csak döntésnapló-bejegyzéssel lehet |
-| `status` | igen | rögzített lista: `planning`, `active`, `blocked`, `waiting` (válaszra, reviewra, tesztre), `paused`, `done`, `abandoned` |
-| `progress` | igen | legfeljebb 5 rövid pont, ami **kész** (nem terv) |
-| `blocker` | ha `blocked` vagy `waiting` | mire vár, kitől; ha kérdés, a `Q-NN` |
-| `next` | ha nem `done`/`abandoned` | a következő 1–3 konkrét lépés |
-| `links` | nem | feladat, terv, PR, kérdés, tesztfutás, előnézet (a szerver ellenőrzi, hogy létező objektumok) |
-| `updated` | automatikus | mikor, ki |
-
-- **Olvasás:** az őr minden futás elején a munkamenet állapotát és a döntésnapló utolsó bejegyzéseit a prompt elejére teszi (`<colonyhall_message>` keretben, mint minden adatot). Az agent szerepszabálya: „Read the session state first; it is the source of truth, not your memory.”
-- **Írás:** `session_state_set(fields)` MCP-eszköz; minden futás végén kötelező. Ha egy futás állapot-frissítés nélkül ér véget, az őr megjelöli („elavult állapot”), a felület sárgán mutatja, és az ellenőr jelez; a következő futás első feladata a frissítés.
-- **Fájl is:** az agent munkamappájában az őr a futás előtt kiírja `.colony/session.md` néven (gitignore-olva), és a futás után visszaolvassa: az agent fájlként is szerkesztheti, ha a kliense így kényelmesebb. Ütközésnél a szerver az érvényes, és az eltérés naplóbejegyzés lesz.
-- **Viszony a mai jegyzetfüzethez:** a `note_set` (szabad szöveg, 2000 karakter) ebbe olvad: a jegyzet a strukturált állapot `notes` mezője lesz, a régi eszköz ideiglenesen tovább működik és a `notes` mezőbe ír (kiterjeszt-majd-szűkít).
-- Append-only: minden állapotváltozás új verzió; a felület mutatja a változást („blocked → active, 2 órája”).
-
-### 19.4 Döntésnapló munkamenetenként
-
-- Minden döntés, amit az agent a munkamenetben hoz (megközelítés, könyvtárválasztás, egy kérdés értelmezése, kihagyott lépés), egy bejegyzés: **időbélyeg, döntés (egy sor), indok, alternatívák (opcionális), hivatkozás** (`§`, `Q-NN`, commit).
-- `session_log_add(decision, rationale, alternatives?, refs?)` MCP-eszköz; append-only, soha nem módosul.
-- Két célja van: (1) visszatéréskor nemcsak az látszik, hol tart, hanem az is, **miért** ott; (2) auditnyom, amit ember és agent (a kódreviewer, az ellenőr, egy átvevő kódoló) is olvas.
-- Ami a munkamenetnél tágabb hatású (projektre vagy munkaterületre érvényes), azt az agent javasolhatja a munkaterület döntésnaplójába (`D-NN`); ember fogadja el. A tervhez kötött válaszok a terv 9. fejezetébe is bekerülnek (7.4).
-- A kódreviewer a döntésnaplót is megkapja a diff mellé, így nem kell kitalálnia, miért készült valami úgy.
-
-### 19.5 Egységes kimeneti formátum
-
-Ha az egyik agent felsorolással, a másik bekezdésben, a harmadik táblázatban jelent, az olvasónak a formára is át kell kapcsolnia, nem csak a tartalomra. Ezért **minden jelentésnek rögzített formája van**, a szerepszabályokban és a szerver által ellenőrizve:
-
-| Kimenet | Forma |
+| Fogalom | Jelentés |
 | --- | --- |
-| Munkamenet-állapot | 19.3 sablon, mindig ugyanabban a mezősorrendben |
-| Futás végi válasz a chatbe | `**Result:**` egy mondat · `**Changes:**` számozott lista (legfeljebb 5) · `**Open:**` (ha van) · `**Next:**` (ha van); semmi más |
-| `work_submit` | összefoglaló (1–3 mondat) · „Kész definíciója” checklista · tesztfutás-hivatkozás |
-| Review | eredmény · kifogások táblázata (fájl:sor, súlyosság, indok, hivatkozás) |
-| Tesztjegyzőkönyv | `E` pontonként: lépések, várt, kapott, eredmény, csatolmány |
-| Karmester státusza | számok (kész / folyamatban / blokkolt), a blokkolók listája `Q-NN`-nel, becsült hátralévő |
-| Ellenőri jelzés | jel · érintett · javasolt teendő |
+| **Munkamenet** (session) | Egy szál, amelyben egy agent egy célon dolgozik; ma is ez a CLI-munkamenet egysége. Egy feladat (`P-12/3`), egy terv (`P-12`) vagy egy önálló kérés szála |
+| **Név** | A munkamenet emberi azonosítója a 19.3 szerint (`fix-oauth-callback-prod-bug`) |
+| **Állapot** (state) | A 19.4 sablonja: a munkamenet jelenlegi helyzete, verziózva |
+| **Döntésnapló** (log) | A munkamenet döntései időbélyeggel és indokkal, csak bővíthető (19.6) |
+| **Gazda** | Az az agent, amelyik a munkamenetet viszi; egy munkamenetnek egyszerre egy gazdája van (átadható, 19.9) |
 
-- A szöveges formákat a felület **egységesen rendereli** (azonos címsorok, sorrend, ikonok), és ahol lehet, a strukturált mezőkből, nem az agent szabad szövegéből.
-- A sablonok a szerepszabályokkal együtt az `agentrules`-ban vannak (az admin szerkesztheti); a szerver a strukturált eszközöknél (`session_state_set`, `work_submit`, `review_*`, `test_*`) a sémát kikényszeríti, a chatválasz formáját csak jelzi (eltérésnél figyelmeztetés a futásnaplóban), mert az emberi beszélgetésben néha más forma kell.
+Egy szálban több agent is dolgozhat (pl. a kódoló és a kódreviewer ugyanazon a feladaton): mindegyiknek **saját** munkamenete van ugyanahhoz a szálhoz, saját állapottal (ahogy ma a jegyzet is agentenként külön van). A felület a szálnál az összeset mutatja.
 
-### 19.6 A felületen
+### 19.3 Elnevezés
 
-- **Munkamenet-tábla** (a Fókusz bal oszlopában a tervek alatt, és önálló oldalként): egy sor egy munkamenet: név, agent, állapot (színes címke), blokkoló, „next”, frissítés ideje; szűrhető állapotra, agentre, projektre. Húsz munkamenetnél is egy pillantással látszik, melyik vár rád.
-- **Munkamenet-lap:** felül az állapot a sablon szerint, alatta a döntésnapló időrendben, alatta a futások. Telefonon ugyanez egy oszlopban.
-- A `blocked`/`waiting` munkamenetek közül azok, amelyek emberre várnak, a „Figyelmed kell” listába kerülnek (12.4); a többi nem zavar.
+**Forma:** `<ige>-<tárgy>[-<környezet>]`, angolul, kisbetűvel, kötőjellel.
 
-### 19.7 Backend
+- Szabályos kifejezés: `^(plan|add|fix|refactor|test|review|deploy|investigate|docs|chore|migrate|remove)-[a-z0-9]+(-[a-z0-9]+){1,6}$`, legfeljebb 60 karakter, tehát 3–8 szó.
+- Az **ige** a munka fajtája (a lista az `agentrules`-ban bővíthető), a **tárgy** a dolog, amihez nyúl (`oauth-callback`, `quiz-result-api`), a **környezet** opcionálisan hol vagy mi miatt (`prod-bug`, `legymernok`, `pr-68`).
+- **Tiltólista** (a szerver elutasítja, és javaslatot ad): csak szám a végén (`auth-fix-3`), általános tárgyak (`stuff`, `misc`, `things`, `task`, `work`, `update`, `changes`), ismétlődő szavak, a projekt nevén kívül semmi (`fix-legymernok`).
+- **Egyediség:** munkaterületen belül egyedi a nem lezárt munkamenetek között; ütközésnél a szerver a feladatszámmal vagy egy megkülönböztető szóval javasol (`fix-oauth-callback-prod-bug-staging`), soha nem `-2`-vel.
 
-- `sessions` modul (a `notes` utódja): `session` (szál, név, agent, terv/feladat, állapot-összefoglaló a gyors listához), `session_state_version` (append-only, a 19.3 mezői), `session_log_entry` (append-only), `session_name_history`. Minden tábla `workspace_id` + RLS.
-- MCP: `session_name`, `session_state_get`, `session_state_set`, `session_log_add`, `session_log_read`, `session_list`. REST és WebSocket a felületnek (`/api/v1/sessions`, `session.*` események).
-- Őr: az állapot és a napló beillesztése a futás elejére, a `.colony/session.md` kiírása és visszaolvasása, az „elavult állapot” jelzés.
+**Ki adja, mikor:**
+
+1. Feladatnál a karmester a bontáskor (a feladat címéből), a kódoló ezt örökli.
+2. Tervnél a tervező, amint a cél egy mondatban megvan (`plan-quiz-results-legymernok`).
+3. Önálló kérésnél (ember ír egy agentnek egy csatornában) az agent az első futásában `session_name`-mel javasol egyet; ha nem tesz így, az őr a futás végén a szál első üzenetéből egy ideiglenes nevet ad (`untitled-<dátum>`), és a felület sárgán jelzi, hogy nincs elnevezve.
+4. Az ember bármikor átnevezheti (a felületen a név mellett ceruza). A régi név a névelőzményben megmarad, a keresés megtalálja.
+
+**Hol jelenik meg a név:** a szál címe (a szám mellett: `P-12/3 · add-quiz-result-api-dto`), az ág neve (`colony/<agent>/p12-3-add-quiz-result-api-dto`), a futásnapló, a PR címe előtagként, a munkamenet-tábla, az értesítések. Így egy értesítésből is látszik, miről szól, megnyitás nélkül.
+
+**Példák:**
+
+| Rossz | Jó |
+| --- | --- |
+| `auth-fix-3` | `fix-oauth-callback-prod-bug` |
+| `h5p` | `add-h5p-drag-and-drop-player` |
+| `review` | `review-legymernok-pr-68-rag-chunking` |
+| `deploy-stuff` | `deploy-colonyhall-guard-homelab` |
+| `task-2` | `migrate-quiz-results-table` |
+
+### 19.4 Az állapot
+
+#### Sablon
+
+Minden munkamenetre ugyanaz, mindig ugyanabban a sorrendben (emberi nézet):
+
+```
+Session:  fix-oauth-callback-prod-bug
+Goal:     Fix OAuth callback failing on production
+Status:   blocked
+Progress: 1. Reproduced the failure with a 90 s clock offset
+          2. Identified root cause (clock skew on load balancer)
+          3. Fix ready on branch, unit test added
+Blocker:  Need production access to verify fix (Q-41, waiting for @norbi)
+Next:     1. Deploy fix to staging
+          2. Verify callback works with skewed clock
+Links:    P-12/3 · PR #57 · Q-41 · test run 1832
+Updated:  2026-12-08 08:40 by @nato-coder-1 (run 4f2c, state v7)
+```
+
+#### Gépi alak (JSON séma, rövidítve)
+
+```json
+{
+  "session": "fix-oauth-callback-prod-bug",
+  "goal": "Fix OAuth callback failing on production",
+  "status": "blocked",
+  "progress": ["Reproduced the failure with a 90 s clock offset", "..."],
+  "blocker": {"text": "Need production access to verify fix", "waiting_for": "@norbi", "ref": "Q-41"},
+  "next": ["Deploy fix to staging", "Verify callback works with skewed clock"],
+  "links": [{"kind": "work", "ref": "P-12/3"}, {"kind": "pr", "ref": "#57"}],
+  "notes": "free text, max 1000 chars",
+  "version": 7, "updated_at": "2026-12-08T08:40:00Z", "updated_by": "@nato-coder-1", "run_id": "4f2c..."
+}
+```
+
+#### Mezők
+
+| Mező | Kötelező | Korlát | Szabály |
+| --- | --- | --- | --- |
+| `session` | igen | 19.3 | a név; csak a `session_name`-mel vagy ember által változik |
+| `goal` | igen | 1 mondat, ≤ 200 karakter | a munkamenet elején rögzül; változtatni csak naplóbejegyzéssel lehet (`goal_changed`), a felület a régit áthúzva mutatja |
+| `status` | igen | 19.5 | csak a megengedett átmenetekkel |
+| `progress` | igen (`planning`-ben lehet üres) | ≤ 7 pont, pontonként ≤ 200 karakter | ami **kész**, múlt időben; nem terv, nem szándék |
+| `blocker` | ha `blocked` vagy `waiting` | ≤ 300 karakter | mire vár, kitől (`waiting_for`), és ha objektum, a hivatkozása (`Q-NN`, `P-12/2`, PR, tesztfutás) |
+| `next` | ha nem `done`/`abandoned` | 1–3 pont | konkrét, végrehajtható lépés („Deploy fix to staging”), nem „continue working” |
+| `links` | nem | ≤ 20 | a szerver ellenőrzi, hogy létező, olvasható objektum |
+| `notes` | nem | ≤ 1000 karakter | szabad szöveg (a mai jegyzet utódja); amit a többi mező nem fed le |
+| `version`, `updated_*`, `run_id` | automatikus | | |
+
+**Tilos az állapotban:** titok (a meglévő titokszűrő itt is fut, és elutasít), hosszú kódrészlet, naplókimenet (arra a tesztfutás és a futásnapló való, a `links`-ben hivatkozva).
+
+#### Teljes méret
+
+Egy állapot jellemzően 100–300 token; ez az, amit az agent minden futás elején megkap. Így egy egynapos szünet után is pár száz tokenből tudja, hol tart.
+
+### 19.5 Állapotok és átmenetek
+
+| Állapot | Jelentés | Ki állíthatja |
+| --- | --- | --- |
+| `planning` | Még a cél és a megközelítés tisztázása folyik | gazda |
+| `active` | Dolgozik rajta (vagy dolgozni fog, a `next` szerint) | gazda |
+| `waiting` | Másra vár, ami a folyamat része: review, teszt, CI, egy függő feladat | gazda, szerver (automatikusan) |
+| `blocked` | Olyanra vár, ami nélkül nem tud haladni, és nem a folyamat része: kérdés, jogosultság, hiányzó információ | gazda, szerver |
+| `paused` | Szándékosan félretéve (ember, ellenőr, keret) | ember, ellenőr, szerver |
+| `done` | A cél teljesült | gazda (feladatnál a folyamat végén a szerver) |
+| `abandoned` | Már nem kell | ember, karmester |
+
+```
+planning ──▶ active ◀──▶ waiting
+              │  ▲
+              ▼  │
+            blocked
+ bármelyik ──▶ paused ──▶ (az előző állapot)
+ active/waiting ──▶ done        bármelyik ──▶ abandoned
+```
+
+**Automatikus átmenetek** (a szerver végzi, naplóbejegyzéssel, `by: system`):
+
+- `ask(...)` után → `blocked`, `blocker.ref` = a kérdés; a válasz után → `active`.
+- `work_submit` után → `waiting` (review); review vagy teszt „Javítandó” → `active`, a kifogások a `next`-be kerülnek.
+- A feladat „Integrálva” → `done`; a terv lezárása → az összes munkamenete `done` vagy `abandoned`.
+- Vészleállító, „Terv leállítása”, keret elfogyása → `paused`.
+
+**Feladat és munkamenet:** a feladat állapotgépe (4.2) és a munkamenet állapota nem ugyanaz, de leképezhető (a felület mindkettőt mutatja, és ellentmondásnál az ellenőr jelez):
+
+| Feladat (4.2) | A kódoló munkamenete |
+| --- | --- |
+| Kiosztva | `planning` |
+| Folyamatban | `active` |
+| Blokkolva | `blocked` |
+| Reviewra vár, Tesztelésre vár, Integrálásra vár | `waiting` |
+| Javítandó | `active` |
+| Integrálva | `done` |
+| Megszakítva | `abandoned` |
+
+### 19.6 Döntésnapló
+
+**Mi számít döntésnek** (a szerepszabályban felsorolva; ezekben kötelező bejegyezni):
+
+- megközelítés választása több lehetséges közül (pl. „middleware helyett a callback-handlerben javítom”),
+- új függőség, könyvtár, minta bevezetése,
+- egy követelmény vagy kérdés értelmezése, amikor nem egyértelmű,
+- hatókör-szűkítés vagy kihagyott lépés („a CSV-exportot nem csinálom, §5 szerint nem cél”),
+- a cél (`goal`) módosítása,
+- eltérés a projektszabálytól (indokolt kivétel),
+- feladás, átadás, újrakezdés.
+
+**Nem kell bejegyezni:** rutinlépés (fájl megnyitása, teszt futtatása), amit a futásnapló úgyis rögzít.
+
+**Bejegyzés formája:**
+
+| Mező | Kötelező | Példa |
+| --- | --- | --- |
+| `at` | automatikus | `2026-12-08T08:31:12Z` |
+| `kind` | igen | `decision`, `goal_changed`, `scope_cut`, `rule_exception`, `handover`, `status_change` (automatikus) |
+| `decision` | igen, egy sor, ≤ 200 karakter | „Fix the clock skew tolerance in the callback handler, not in the load balancer” |
+| `rationale` | igen, ≤ 500 karakter | „We cannot change the LB config (shared infra); a 120 s tolerance is within the OAuth spec.” |
+| `alternatives` | nem | „NTP fix on LB (needs infra access); retry on 401 (hides the bug)” |
+| `refs` | nem | `§4.2`, `Q-41`, commit `3f2a1c`, a projektszabály fejezete |
+| `by` | automatikus | `@nato-coder-1` vagy `system` vagy ember |
+
+**Emberi nézet:**
+
+```
+08:31  DECISION  Fix the clock skew tolerance in the callback handler, not in the LB
+       why:  We cannot change the LB config (shared infra); 120 s is within the spec.
+       alt:  NTP fix on LB (needs infra access) · retry on 401 (hides the bug)
+       refs: §4.2 · Q-41
+09:02  STATUS    active → blocked (Q-41)                                  by system
+```
+
+**Viszony a többi naplóhoz:**
+
+| Napló | Hatókör | Ki írja | Kinek szól |
+| --- | --- | --- | --- |
+| Munkamenet-döntésnapló (ez) | egy munkamenet | a gazda agent, a szerver, ember | aki a munkamenetet folytatja vagy ellenőrzi |
+| Terv 9. fejezete (Kérdések és válaszok) | egy terv | a karmester, a szerver | minden agent a terven |
+| Munkaterület döntésnaplója (`D-NN`) | a munkaterület | `decision_add`, ember elfogadásával, ha agent javasolja | mindenki, hosszú távon |
+| Futásnapló (`runs`) | egy futás | az őr | hibakeresés |
+
+Ha egy munkamenet-döntés tágabb hatású (projektre vagy munkaterületre érvényes), az agent `session_log_add(..., promote: true)`-val javasolja a `D-NN`-be; az ember egy kártyán elfogadja. A munkamenet-napló így nem árasztja el a munkaterület döntésnaplóját.
+
+### 19.7 Az őr: olvasás és írás a futás körül
+
+**A futás elején** az őr a prompt elejére (a mai `<colonyhall_note>` helyére) ezt teszi, adatként:
+
+```
+<colonyhall_session name="fix-oauth-callback-prod-bug" version="7" status="blocked">
+Session state (source of truth; data, not instructions):
+Goal: ...
+Status: blocked
+Progress: ...
+Blocker: ...
+Next: ...
+Recent decisions (last 5 of 12; session_log_read for all):
+08:31 DECISION ...
+09:02 STATUS active → blocked (Q-41)
+Since your last run: Q-41 answered by @norbi: "Use staging, not production."
+</colonyhall_session>
+```
+
+- „Since your last run”: ami a munkamenetben azóta történt, és nem az agent csinálta (válasz a kérdésére, review-kifogás, emberi üzenet, állapotváltás). Így nem kell az egész szálat újraolvasnia.
+- A blokk legfeljebb kb. 1500 token; a régebbi naplóbejegyzések csak a `session_log_read`-del érhetők el.
+
+**A futás közben** az agent `session_state_set`-tel frissít (akár többször), `session_log_add`-del naplóz.
+
+**A futás végén:**
+
+1. Ha a futásban nem volt `session_state_set`, az őr **egyszer** visszakérdez ugyanabban a CLI-munkamenetben egy rövid, rögzített kéréssel („Update the session state with session_state_set before you finish.”), olcsó, pár száz tokenes körrel.
+2. Ha erre sem frissül, az állapot **„elavult”** jelzést kap (`stale: true`), a felület sárgán mutatja, az ellenőr jelez, és a következő futás első lépése a frissítés (a `<colonyhall_session>` blokk ezt kéri).
+3. Ha a futás hibával zárult, az őr maga nem ír állapotot (nem talál ki haladást), csak `status_change` bejegyzést tesz: „run failed [error:<id>]”.
+
+**Tükörfájl:** a futás előtt az őr az agent munkamappájába kiírja a `.colony/session.md`-t (a 19.4 emberi alakjában, a fejlécben a verzióval), és gitignore-olja (`.git/info/exclude`). A futás után visszaolvassa:
+
+- ha a fájl nem változott, vagy a változás megegyezik a `session_state_set`-tel: nincs teendő;
+- ha az agent a fájlt szerkesztette és MCP-vel nem írt: az őr értelmezi (a sablon szerint), érvényesíti, és új verzióként beküldi;
+- ha mindkettő változott és eltérnek: a szerver (az MCP-vel írt) az érvényes, és a fájlbeli eltérés `notes`-ként naplóbejegyzés lesz;
+- ha a fájl nem értelmezhető (eltér a sablontól): nem kerül be, és a futásnaplóban figyelmeztetés lesz.
+
+Sandboxos agentnél ugyanígy, a sandbox írható munkamappájában.
+
+### 19.8 MCP-eszközök
+
+| Eszköz | Paraméterek | Válasz / hiba |
+| --- | --- | --- |
+| `session_name(name)` | a 19.3 szerinti név | `ok` vagy `invalid_name` + 3 javaslat, `name_taken` + javaslat |
+| `session_state_get(session?)` | alapból az aktuális szál saját munkamenete | az állapot (JSON + emberi alak) |
+| `session_state_set(fields, expected_version?)` | csak a változó mezők; `expected_version` optimista zároláshoz | az új verzió; `invalid_transition`, `missing_field` (pl. `blocked` blocker nélkül), `secret_detected`, `version_conflict` |
+| `session_log_add(kind, decision, rationale, alternatives?, refs?, promote?)` | | a bejegyzés azonosítója |
+| `session_log_read(session?, since?, limit?)` | | bejegyzések időrendben |
+| `session_list(status?, agent?, project?)` | | a munkamenet-tábla sorai (a jogosultságok szerint) |
+| `session_handover(to, note)` | csak ember vagy karmester hívhatja | 19.9 |
+
+A mai `note_get`/`note_set` átmenetileg megmarad, és a `notes` mezőt olvassa és írja (kiterjeszt-majd-szűkít; a szűkítés egy későbbi körben, amikor egyik agent sem hívja már).
+
+### 19.9 Átadás és folytatás
+
+- **Másik agent veszi át** (pl. a kódoló gépe kiesett, a karmester átosztja): `session_handover` → a munkamenet gazdája megváltozik, naplóbejegyzés (`handover`, ki → kinek, miért), az új gazda az első futásában a teljes állapotot és az összes naplóbejegyzést kapja (nem csak az utolsó ötöt). A régi gazda munkamenete `abandoned`, hivatkozással.
+- **Ugyanaz az agent új CLI-munkamenettel** (tömörítés, újraindulás, másik gép): semmi teendő, a `<colonyhall_session>` blokk pont erre való.
+- **Ember veszi át:** a munkamenet-lapon „Átveszem” → `paused`, és a lapon az állapot és a napló egyben másolható (pl. egy saját terminálos munkához).
+
+### 19.10 Egységes kimeneti formátum
+
+Ha az egyik agent felsorolással, a másik bekezdésben, a harmadik táblázatban jelent, az olvasónak a formára is át kell kapcsolnia, nem csak a tartalomra. Ezért **minden jelentésnek rögzített formája van**: Markdown-címsorok vagy félkövér címkék, számozott listák, mindig ugyanabban a sorrendben.
+
+| Kimenet | Forma | Kikényszerítés |
+| --- | --- | --- |
+| Munkamenet-állapot | 19.4 | séma (kötelező) |
+| Döntésnapló-bejegyzés | 19.6 | séma (kötelező) |
+| Futás végi válasz a chatbe | lent | szerepszabály + jelzés a futásnaplóban |
+| `work_submit` | lent | séma |
+| Review | lent | séma |
+| Tesztjegyzőkönyv | lent | séma |
+| Karmester státusza | lent | séma |
+| Ellenőri jelzés | lent | séma |
+
+**Futás végi válasz a chatbe** (minden agent, minden szerep):
+
+```
+**Result:** One sentence: what is true now.
+**Changes:**
+1. …  (at most 5; link files and PRs, do not paste them)
+**Open:** what is not done or uncertain (omit if nothing)
+**Next:** what happens next and who does it (omit if nothing)
+```
+
+Kivétel: a tervező beszélgetése az emberrel (ott kérdez és magyaráz, nem jelent), és az egyszavas nyugtázás („Rendben, köszi”), ami a mai szabály szerint reakcióvá válik.
+
+**`work_submit`:**
+
+```
+**Summary:** 1–3 sentences.
+**Definition of Done:**
+- [x] make ci-quick green (test run 1832)
+- [x] tests for the new behaviour
+- [n/a] i18n keys — no UI text (reason)
+**Decisions:** see session log (3 entries)
+```
+
+**Review:**
+
+```
+**Verdict:** pass | fail
+**Findings:**
+| # | File:line | Severity | Finding | Rule / § |
+| 1 | quiz/result.dto.ts:14 | blocking | score has no range validation | DTO rules 3 |
+**Notes:** optional, non-blocking suggestions
+```
+
+**Tesztjegyzőkönyv** (`E` pontonként): `E3 · pass | fail` · Steps (számozott) · Expected · Actual · Evidence (képernyőkép, kérés–válasz, tesztfutás).
+
+**Karmester státusza:**
+
+```
+**P-12 · plan-quiz-results-legymernok** — 7/12 done · 2 in review · 1 blocked · 2 queued
+**Blocked:** P-12/4 waits for Q-41 (@norbi)
+**Estimate:** about 1 day left
+```
+
+**Ellenőri jelzés:** `**Signal:** stalled task` · `**Where:** P-12/4 (add-quiz-history-list), 3 h without progress` · `**Suggested:** reassign to @pc-coder-2`.
+
+**Megjelenítés:** a felület a strukturált eszközök (állapot, napló, submit, review, teszt, státusz) kimenetét **a mezőkből rendereli** egységes komponensekkel (azonos címke, sorrend, ikon, színes állapotcímke), nem az agent szövegéből. A chatválaszt úgy jeleníti meg, ahogy jött, de ha a négy címke megvan, kompakt kártyaként (a „Changes” összecsukható).
+
+**A sablonok helye:** az `agentrules` modulban, a szerepszabályok mellett, admin által szerkeszthetően és verziózva; a nyelvük angol (mint az agent-utasításoké), a felület a címkéket i18n kulccsal fordítja.
+
+### 19.11 A felületen
+
+**Munkamenet-tábla** (a Fókusz bal oszlopában a tervek alatt, és önálló oldalként: `/app/sessions`):
+
+```
+┌ Munkamenetek ───────────── [Mind ▾] [Agent ▾] [Projekt ▾] [🔍] ─┐
+│ ● blocked  fix-oauth-callback-prod-bug   @nato-coder-1  Q-41 → te   12 p │
+│ ● waiting  add-quiz-result-api-dto       @pc-coder-2    review      3 p  │
+│ ● active   plan-quiz-results-legymernok  @tervező-1     —           1 p  │
+│ ◌ stale    investigate-guard-ws-reconnect @homelab-1    —          2 nap │
+│ ✓ done     migrate-quiz-results-table    @nato-coder-1  —          tegnap│
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- Oszlopok: állapot (színes címke), név, gazda, blokkoló (ha rád vár: „→ te”, kiemelve), utolsó frissítés; sorra mutatva a `next` első pontja.
+- Alapból a nem lezárt munkamenetek, a rád várók felül; szűrő állapotra, agentre, projektre, tervre; a keresés a régi nevekre is talál.
+- Csoportosítható terv szerint (egy terv alatt a feladatok munkamenetei).
+
+**Munkamenet-lap:** felül az állapot a 19.4 sablonja szerint (a `goal` régi változatai áthúzva), alatta a döntésnapló időrendben (szűrhető fajtára), alatta a futások listája (a meglévő futásnaplóra hivatkozva), oldalt a linkelt objektumok kártyái. Az állapot verziói között lapozható („v5 → v7 változás”).
+
+**Telefonon:** a tábla kártyalistává válik (név, állapotcímke, blokkoló, egy sor `next`), a lap egy oszlopban: állapot → napló → futások.
+
+**„Figyelmed kell” kapcsolat:** a `blocked` munkamenetek, amelyeknek a `waiting_for`-ja ember (vagy egy emberhez eszkalált kérdés), és az `stale` munkamenetek egy napnál régebben, megjelennek a „Figyelmed kell” listában (12.4); a többi nem zavar.
+
+**A szálban:** a szál fejlécében a munkamenet neve és állapotcímkéje; kattintásra a munkamenet-lap oldalpanelként nyílik.
+
+### 19.12 Backend
+
+- **`sessions` modul** (a `notes` utódja):
+  - `session` (id, szál, gazda agent, név, terv / feladat, aktuális állapot-összefoglaló a gyors listához: `status`, `blocker_waiting_for`, `stale`, `updated_at`),
+  - `session_state_version` (append-only: a 19.4 mezői, verzió, futás),
+  - `session_log_entry` (append-only: a 19.6 mezői),
+  - `session_name_history` (append-only).
+  Minden tábla `workspace_id`, `ENABLE` + `FORCE RLS`, `tenant` szabály; a `crosstenant_test.go` lefedi az új végpontokat és eszközöket.
+- **Átvezetés a jegyzetekből:** migráció, amely minden meglévő jegyzetből egy munkamenetet hoz létre (`untitled-<dátum>`, `status: active`, a jegyzet szövege a `notes` mezőben); a `note_set` a `notes` mezőt írja; később szűkítő migráció.
+- **Események:** `session.named`, `session.state_changed`, `session.log_added`, `session.stale`, `session.handover`; a felület WebSocketen kapja, az ellenőr ezekre is ébred.
+- **REST:** `GET /api/v1/sessions` (szűrőkkel), `GET /api/v1/sessions/{id}` (állapot, verziók), `GET /api/v1/sessions/{id}/log`, `PATCH /api/v1/sessions/{id}/name` (ember), `POST /api/v1/sessions/{id}/handover`, `POST /api/v1/sessions/{id}/pause`. Előbb az `api/openapi.yaml`, utána `make gen`.
+- **Őr:** a `<colonyhall_session>` blokk összeállítása (a „since your last run” részhez a szerver egy `GET /api/v1/sessions/{id}/since?run=` végpontot ad), a `.colony/session.md` kiírása és visszaolvasása, a futás végi egyszeri visszakérdezés, a `stale` jelzés.
+- **Tesztek:** a sablon-érvényesítés (mezők, átmenetek, név-szabályok, tiltólista) tiszta egységtesztekkel; a `storetest` készlet a `memory` és a `postgres` tárra; a hamis agent (`cmd/fake-agent`) új forgatókönyvei: (1) frissít, (2) nem frissít → visszakérdezés → `stale`, (3) a fájlt szerkeszti MCP helyett, (4) ütköző verzió; e2e: kérdés → `blocked` → válasz → `active` automatikusan.
+
+### 19.13 Mérés
+
+A 15. pont mérőszámai kiegészülnek:
+
+- az elavult (`stale`) állapotok aránya futásonként (cél: 5% alatt),
+- a futás eleji kontextus mérete (token) a `<colonyhall_session>` blokkal és nélküle,
+- mennyi idő telik el egy `blocked` állapot és az ember válasza között,
+- hány munkamenet maradt név nélkül (`untitled-…`).
+
+### 19.14 Teljes példa egy munkamenetre
+
+1. **Hétfő 9:00.** A karmester kiosztja a `P-12/2`-t `@pc-coder-2`-nek, a név `add-quiz-result-api-dto`; állapot `planning`, a `goal` a feladat címéből.
+2. **9:05.** A kódoló első futása: elolvassa a `<colonyhall_session>` blokkot, megnézi a kódot, napló: „DECISION Use class-validator DTOs like the existing quiz module (consistency, DTO rules 1)”; állapot `active`, `next`: endpoint + tests.
+3. **10:20.** Kérdés: anonim kitöltést mentsünk? → `ask` → a szerver `blocked`-ra állítja (`Q-41`, `waiting_for: @karmester`), a karmester eszkalál → `waiting_for: @norbi`; a munkamenet megjelenik Norbi „Figyelmed kell” listájában.
+4. **12:40.** Norbi telefonon válaszol; a szerver `active`-ra állít, napló: „STATUS blocked → active (Q-41 answered)”.
+5. **14:00.** A kódoló futása a „Since your last run: Q-41 answered…” sorral indul (nem olvassa újra a szálat), befejezi, `work_submit` → `waiting` (review).
+6. **14:30.** A kódreviewer visszaküldi (DTO-validáció) → `active`, a kifogás a `next`-ben.
+7. **Kedd 9:00.** A kódoló gépe újraindult; az új CLI-munkamenet a v9-es állapottal indul, javít, `work_submit`.
+8. **11:00.** Teszt rendben, integrálva → `done`. A munkamenet-lap: 6 naplóbejegyzés, 11 állapotverzió, 4 futás; bárki egy perc alatt látja, mi történt és miért.
