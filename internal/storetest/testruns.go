@@ -40,7 +40,7 @@ func testTestRuns(t *testing.T, b Backend) {
 	}
 	got, err := st.GetRun(ctx, f.ws.ID, run1.ID)
 	must(t, err)
-	if !reflect.DeepEqual(got, run1) {
+	if !reflect.DeepEqual(utcRun(got), utcRun(run1)) {
 		t.Fatalf("run round trip:\n got %+v\nwant %+v", got, run1)
 	}
 	if _, err := st.GetRun(ctx, f.ws.ID, gen.New()); !errors.Is(err, db.ErrNotFound) {
@@ -62,7 +62,7 @@ func testTestRuns(t *testing.T, b Backend) {
 	}
 	listed, err := st.ListCases(ctx, f.ws.ID, run1.ID)
 	must(t, err)
-	if !reflect.DeepEqual(listed, cases) {
+	if !reflect.DeepEqual(utcCases(listed), utcCases(cases)) {
 		t.Fatalf("cases round trip:\n got %+v\nwant %+v", listed, cases)
 	}
 	counts, err := st.CountCases(ctx, f.ws.ID, run1.ID)
@@ -82,7 +82,7 @@ func testTestRuns(t *testing.T, b Backend) {
 	got, err = st.GetRun(ctx, f.ws.ID, run1.ID)
 	must(t, err)
 	upd.Command = run1.Command
-	if !reflect.DeepEqual(got, upd) {
+	if !reflect.DeepEqual(utcRun(got), utcRun(upd)) {
 		t.Fatalf("updated run:\n got %+v\nwant %+v", got, upd)
 	}
 	missing := upd
@@ -151,4 +151,26 @@ func testTestRuns(t *testing.T, b Backend) {
 	if _, err := st.GetRun(db.WithWorkspace(context.Background(), other), other, run1.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("cross-workspace get: %v", err)
 	}
+}
+
+// utcRun puts a run's times in UTC: Postgres returns them in the session's
+// location, which DeepEqual tells apart from time.UTC.
+func utcRun(r testruns.Run) testruns.Run {
+	r.CreatedAt = r.CreatedAt.UTC()
+	for _, p := range []**time.Time{&r.StartedAt, &r.FinishedAt} {
+		if *p != nil {
+			v := (**p).UTC()
+			*p = &v
+		}
+	}
+	return r
+}
+
+func utcCases(cs []testruns.CaseResult) []testruns.CaseResult {
+	out := make([]testruns.CaseResult, len(cs))
+	for i, c := range cs {
+		c.CreatedAt = c.CreatedAt.UTC()
+		out[i] = c
+	}
+	return out
 }
