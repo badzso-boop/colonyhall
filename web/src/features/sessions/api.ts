@@ -22,9 +22,7 @@ export type SessionListParams = {
 
 /** Returns true when COLONY_FEATURE_FOCUS is enabled on the server (/api/v1/version features.focus). */
 export function useFocusEnabled(): boolean {
-  const version = useVersion();
-  const data = version.data as { features?: { focus?: boolean } } | undefined;
-  return data?.features?.focus === true;
+  return useVersion().data?.features?.focus === true;
 }
 
 export function useSessionsList(params: SessionListParams, enabled = true) {

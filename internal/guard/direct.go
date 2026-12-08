@@ -887,9 +887,10 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 				reaskReq := req
 				reaskReq.Prompt = ReaskSessionPrompt
 				reaskReq.Rules = ""
-				if a.Cfg.Client == "claude-code" {
+				switch a.Cfg.Client {
+				case "claude-code":
 					reaskReq.Resume = true
-				} else if a.Cfg.Client == "antigravity" {
+				case "antigravity":
 					reaskReq.ConversationID = state.Conversations[threadRoot]
 				}
 				reaskRes, reaskErr := a.Adapter.Direct(reaskCtx, reaskReq)

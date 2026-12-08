@@ -474,17 +474,17 @@ func (s *Service) Handover(ctx context.Context, actor identity.Actor, sessionID 
 		}
 		logSeq++
 		handoverEntry := LogEntry{
-			ID:           s.IDs.New(),
-			WorkspaceID:  actor.WorkspaceID,
-			SessionID:    newID,
-			Seq:          logSeq,
-			Kind:         LogHandover,
-			Decision:     decisionLine,
-			Rationale:    textutil.Clip(trimmedNote, MaxLogRationaleLen),
-			Refs:         []string{},
-			ByActorID:    &actor.ID,
-			ByLabel:      "@" + actor.Handle,
-			CreatedAt:    now,
+			ID:          s.IDs.New(),
+			WorkspaceID: actor.WorkspaceID,
+			SessionID:   newID,
+			Seq:         logSeq,
+			Kind:        LogHandover,
+			Decision:    decisionLine,
+			Rationale:   textutil.Clip(trimmedNote, MaxLogRationaleLen),
+			Refs:        []string{},
+			ByActorID:   &actor.ID,
+			ByLabel:     "@" + actor.Handle,
+			CreatedAt:   now,
 		}
 		if err := s.Store.InsertLogEntry(txCtx, handoverEntry); err != nil {
 			return err

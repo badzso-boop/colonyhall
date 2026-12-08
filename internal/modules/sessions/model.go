@@ -230,28 +230,28 @@ type GuardContext struct {
 
 // TakeoverBundle provides the paused session plus copyable text for a human taking over (§19.9).
 type TakeoverBundle struct {
-	Session Session
+	Session  Session
 	Markdown string
 }
 
 // Domain errors (mapped to HTTP problem types and MCP errors).
 var (
-	ErrNotFound          = errors.New("session not found")
-	ErrForbidden         = errors.New("forbidden")
-	ErrThreadNotFound    = errors.New("thread message not found")
-	ErrInvalidName       = errors.New("invalid session name")
-	ErrNameTaken         = errors.New("session name is already used by an open session")
-	ErrInvalidTransition = errors.New("invalid session state transition")
-	ErrMissingField      = errors.New("missing required session state field")
-	ErrInvalidField      = errors.New("invalid session state field")
-	ErrSecretDetected    = errors.New("secret detected in session data")
-	ErrVersionConflict   = errors.New("session state version conflict")
-	ErrStatusOwnedByWork = errors.New("session status is owned by the linked work item")
+	ErrNotFound           = errors.New("session not found")
+	ErrForbidden          = errors.New("forbidden")
+	ErrThreadNotFound     = errors.New("thread message not found")
+	ErrInvalidName        = errors.New("invalid session name")
+	ErrNameTaken          = errors.New("session name is already used by an open session")
+	ErrInvalidTransition  = errors.New("invalid session state transition")
+	ErrMissingField       = errors.New("missing required session state field")
+	ErrInvalidField       = errors.New("invalid session state field")
+	ErrSecretDetected     = errors.New("secret detected in session data")
+	ErrVersionConflict    = errors.New("session state version conflict")
+	ErrStatusOwnedByWork  = errors.New("session status is owned by the linked work item")
 	ErrGoalChangeNeedsLog = errors.New("changing goal requires a goal_changed log entry")
-	ErrInvalidLog        = errors.New("invalid session log entry")
-	ErrPromotionHandled  = errors.New("session log promotion already resolved")
-	ErrSessionClosed     = errors.New("session is closed")
-	ErrAgentNotFound     = errors.New("target agent not found")
+	ErrInvalidLog         = errors.New("invalid session log entry")
+	ErrPromotionHandled   = errors.New("session log promotion already resolved")
+	ErrSessionClosed      = errors.New("session is closed")
+	ErrAgentNotFound      = errors.New("target agent not found")
 )
 
 // ValidationError carries a machine-readable error code and suggestions (e.g. invalid_name, name_taken).

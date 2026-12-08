@@ -276,8 +276,6 @@ type Options struct {
 	ExtEngine       extrunner.Engine
 	ExtLimits       workshop.Limits
 	WorkshopFetcher workshop.Fetcher
-	// FeatureFocus enables Focus modules (sessions, etc.) when true (COLONY_FEATURE_FOCUS).
-	FeatureFocus bool
 }
 
 // App is a wired-up Colonyhall server.

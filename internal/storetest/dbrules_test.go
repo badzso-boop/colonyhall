@@ -27,14 +27,14 @@ import (
 // changed (migrations/RULES.md DB-04), with the columns that may change.
 // A new append-only table goes into its migration's trigger and here.
 var appendOnly = map[string][]string{
-	"message":            {"reply_count", "last_reply_at", "deleted_at", "deleted_by"},
-	"event":              nil,
-	"agent_run":          nil,
-	"run_error":          nil,
-	"audit_log":          nil,
-	"operator_audit":     nil,
-	"model_price":        nil,
-	"wiki_revision":      nil,
+	"message":                     {"reply_count", "last_reply_at", "deleted_at", "deleted_by"},
+	"event":                       nil,
+	"agent_run":                   nil,
+	"run_error":                   nil,
+	"audit_log":                   nil,
+	"operator_audit":              nil,
+	"model_price":                 nil,
+	"wiki_revision":               nil,
 	"tool_call":                   nil,
 	"extension_approval":          nil,
 	"message_action":              nil,

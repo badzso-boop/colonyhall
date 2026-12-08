@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-package sessions_test
+package memory
 
 import (
 	"context"
@@ -17,7 +17,6 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/question"
 	"colonyhall/internal/modules/sessions"
-	"colonyhall/internal/modules/sessions/memory"
 	"colonyhall/internal/platform/bus"
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
@@ -25,9 +24,9 @@ import (
 )
 
 type fakeConv struct {
-	msgs     map[ids.ID]conversation.Message
-	threads  map[ids.ID][]conversation.Message
-	canRead  map[ids.ID]bool
+	msgs    map[ids.ID]conversation.Message
+	threads map[ids.ID][]conversation.Message
+	canRead map[ids.ID]bool
 }
 
 func (f *fakeConv) CanRead(_ context.Context, _ identity.Actor, chID ids.ID) (bool, error) {
@@ -91,7 +90,7 @@ func (f *fakePromoter) Promote(_ context.Context, _ identity.Actor, text, _ stri
 	return f.retID, nil
 }
 
-func newTestHarness(t *testing.T) (*sessions.Service, *memory.Store, *fakeConv, *fakeActors, *clock.Manual, ids.ID, identity.Actor, identity.Actor, identity.Actor, ids.ID) {
+func newTestHarness(t *testing.T) (*sessions.Service, *Store, *fakeConv, *fakeActors, *clock.Manual, ids.ID, identity.Actor, identity.Actor, identity.Actor, ids.ID) {
 	t.Helper()
 	gen := ids.V7{}
 	wsID := gen.New()
@@ -115,7 +114,7 @@ func newTestHarness(t *testing.T) (*sessions.Service, *memory.Store, *fakeConv, 
 			agent2.ID: agent2,
 		},
 	}
-	st := memory.New()
+	st := New()
 	ev := evmem.New()
 	tx := &db.Memory{}
 	b := bus.NewInProc()
