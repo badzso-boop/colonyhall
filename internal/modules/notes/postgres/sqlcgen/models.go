@@ -954,6 +954,51 @@ type TerminalEvent struct {
 	CreatedAt    time.Time
 }
 
+type TestCaseResult struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	RunID       uuid.UUID
+	Seq         int32
+	File        string
+	Name        string
+	Status      string
+	DurationMs  int64
+	Message     string
+	Location    string
+	Retried     bool
+	Attachments []byte
+	CreatedAt   time.Time
+}
+
+type TestRun struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   *uuid.UUID
+	PlanID      *uuid.UUID
+	WorkItemID  *uuid.UUID
+	Source      string
+	HostID      *uuid.UUID
+	RequestedBy uuid.UUID
+	RunnerID    *uuid.UUID
+	Ref         string
+	CommitSha   string
+	Level       string
+	Command     string
+	Format      string
+	Status      string
+	ExitCode    *int32
+	Url         string
+	Total       int32
+	Passed      int32
+	Failed      int32
+	Skipped     int32
+	Flaky       int32
+	DurationMs  int64
+	CreatedAt   time.Time
+	StartedAt   *time.Time
+	FinishedAt  *time.Time
+}
+
 type ThreadRead struct {
 	ActorID      uuid.UUID
 	ThreadRootID uuid.UUID

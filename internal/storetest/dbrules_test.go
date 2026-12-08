@@ -38,6 +38,9 @@ var appendOnly = map[string][]string{
 	"tool_call":          nil,
 	"extension_approval": nil,
 	"message_action":     nil,
+	"test_run": {"status", "exit_code", "runner_id", "total", "passed", "failed", "skipped", "flaky",
+		"duration_ms", "started_at", "finished_at"},
+	"test_case_result": nil,
 }
 
 // openRulesDB gives a fresh, migrated database as the application role,
