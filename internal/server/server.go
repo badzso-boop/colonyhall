@@ -247,6 +247,9 @@ type Options struct {
 	// SourceURL is where this server's source can be downloaded (AGPL
 	// section 13, COLONY_SOURCE_URL); empty: the upstream repository.
 	SourceURL string
+	// FeatureFocus is COLONY_FEATURE_FOCUS: the Focus modules register their
+	// routes, MCP tools and screens only when it is on (docs/27, 16.1).
+	FeatureFocus bool
 	// Multitenant picks the workspace from the subdomain <slug>.BaseDomain
 	// (round 45, docs/23-elkulonites.md); off: one team, as before.
 	Multitenant bool
@@ -838,7 +841,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	registerOverview(mux, idSvc, cvSvc, hoSvc, ruSvc, ntSvc, lsSvc, qSvc, dlSvc, gw, opt.Clock)
 	registerAgents(mux, idSvc, agSvc)
 	dsSvc := &dbstats.Service{Store: dsStore, Clock: opt.Clock}
-	registerVersion(mux, cmp.Or(opt.SourceURL, config.DefaultSourceURL))
+	registerVersion(mux, cmp.Or(opt.SourceURL, config.DefaultSourceURL), apispec.Features{Focus: opt.FeatureFocus})
 	registerStatus(mux, statusDeps{Identity: idSvc, Hosts: hoSvc, Schedules: scStore, Compactions: cmStore, DBStats: dsSvc, Events: events,
 		Consumers: consumers, Gateway: gw, HostGateway: hostGw, Ready: ready, Clock: opt.Clock, StartedAt: opt.Clock.Now(), GiteaOn: gitProv != nil,
 		WebhookOn: opt.GiteaWebhookSecret != "", MaxUploadMB: cmp.Or(opt.MaxUploadMB, files.DefaultMaxUploadMB), Search: seSvc,

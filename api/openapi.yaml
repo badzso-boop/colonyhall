@@ -54,7 +54,7 @@ paths:
       operationId: getVersion
       tags: [identity]
       security: []
-      description: "Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu."
+      description: "Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. Also the optional features switched on (features), so the web app shows only the screens the server serves."
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/VersionInfo" } } } }
@@ -4163,11 +4163,18 @@ components:
         workspace: { type: string, description: Only needed when the handle exists in several workspaces }
     VersionInfo:
       type: object
-      required: [version, license, source_url]
+      required: [version, license, source_url, features]
       properties:
         version: { type: string, description: "The build's version, \"dev\" for a development build" }
         license: { type: string, description: SPDX identifier, example: AGPL-3.0-only }
         source_url: { type: string, format: uri, description: Where the source code of this server can be downloaded }
+        features: { $ref: "#/components/schemas/Features" }
+    Features:
+      type: object
+      description: Optional features of this server, switched on by its configuration
+      required: [focus]
+      properties:
+        focus: { type: boolean, description: "COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default" }
     SessionInfo:
       type: object
       required: [actor, csrf_token]

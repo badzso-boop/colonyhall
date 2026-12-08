@@ -3689,6 +3689,12 @@ type FailFileFetchRequest struct {
 // FailFileFetchRequestErrorCode defines model for FailFileFetchRequest.ErrorCode.
 type FailFileFetchRequestErrorCode string
 
+// Features Optional features of this server, switched on by its configuration
+type Features struct {
+	// Focus COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default
+	Focus bool `json:"focus"`
+}
+
 // File defines model for File.
 type File struct {
 	ChannelId   openapi_types.UUID `json:"channel_id"`
@@ -5953,6 +5959,9 @@ type UserRow struct {
 
 // VersionInfo defines model for VersionInfo.
 type VersionInfo struct {
+	// Features Optional features of this server, switched on by its configuration
+	Features Features `json:"features"`
+
 	// License SPDX identifier
 	//
 	// Example: AGPL-3.0-only
