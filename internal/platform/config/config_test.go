@@ -194,3 +194,14 @@ func TestExtRunnerSettings(t *testing.T) {
 		t.Fatalf("runner role: %+v %v", c.Role, err)
 	}
 }
+
+// The Focus switch (docs/27, 16.1) is off unless COLONY_FEATURE_FOCUS=1.
+func TestFeatureFocus(t *testing.T) {
+	t.Setenv("COLONY_STORE", "memory")
+	for v, want := range map[string]bool{"": false, "0": false, "true": false, "1": true} {
+		t.Setenv("COLONY_FEATURE_FOCUS", v)
+		if c, err := FromEnv(); err != nil || c.FeatureFocus != want {
+			t.Errorf("COLONY_FEATURE_FOCUS=%q: %v %v, want %v", v, c.FeatureFocus, err, want)
+		}
+	}
+}
