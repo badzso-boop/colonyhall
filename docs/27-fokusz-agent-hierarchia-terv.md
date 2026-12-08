@@ -290,7 +290,7 @@ A „Mehet” után az 1–8. fejezet befagy: új blokk csak a 9. (Kérdések é
 | --- | --- |
 | név, rövid leírás | `legymernok` — „Mérnöki oktatóplatform, Next.js + NestJS” |
 | repók | `github.com/badzso-boop/legymernok` (alapág `main`), vagy Gitea |
-| helyek gépenként | `homelab: ~/legymernok`, `pc-wsl: /mnt/g/Projects/legymernok` (az őr jelenti, a `guard.yaml` gyökerein belül) |
+| helyek gépenként | `server: ~/quiz-app`, `laptop: /home/alice/projects/quiz-app` (az őr jelenti, a `guard.yaml` gyökerein belül) |
 | parancsok | `ci_quick: make ci-quick`, `ci: make ci`, `test: npm test`, `lint: …` |
 | típusok | `web`, `api`, `cli`, `library` (több is lehet; ebből jön a tesztkészlet, 10.2) |
 | környezetek | 10.3 |
@@ -371,7 +371,7 @@ A bontás eredménye a felületen hullámokban jelenik meg (1. hullám: ami azon
 
 ### 7.3 Kódolók megadása
 
-- **Névsor:** a „Mehet” párbeszédben az ember meglévő kódoló szerepű agenteket jelöl ki (pl. `@nato-coder-1`, `@pc-coder-2`, `@homelab-coder`), és megad egy párhuzamossági számot.
+- **Névsor:** a „Mehet” párbeszédben az ember meglévő kódoló szerepű agenteket jelöl ki (pl. `@lab-coder-1`, `@pc-coder-2`, `@homelab-coder`), és megad egy párhuzamossági számot.
 - **Szám (későbbi fázis):** csak egy számot ad meg és egy sablon-agentet; a rendszer a sablon másolataiként ideiglenes kódolókat hoz létre a terv idejére, és a végén archiválja őket. Ez a gépenkénti terhelés és a keretek miatt külön döntés (17. pont).
 
 ### 7.4 Kérdés-útválasztás
@@ -536,7 +536,7 @@ Projektenként felsorolt célhelyek; a tesztelő csak ide telepíthet:
 | típus | `preview` (a meglévő előnézet), `compose-remote` (egy gépen egy compose-projekt), `script` (egy, a projektben lévő telepítő szkript), `static` (statikus fájlok egy célmappába) |
 | gép (őr) | `homelab` |
 | parancs vagy compose | `deploy/compose.staging.yaml` vagy `scripts/deploy-staging.sh` (a repóban, nem a szerveren tárolt szöveg) |
-| URL | `http://100.85.111.88:9xxx` (a Fókusz ezt ágyazza be, ha beágyazható) |
+| URL | `http://100.64.0.10:9xxx` (a Fókusz ezt ágyazza be, ha beágyazható) |
 | jóváhagyás | `nincs` / `első alkalommal` / `minden alkalommal` / `csak ember` |
 | foglalás | `lease` neve (pl. `legymernok-staging`): egyszerre egy terv telepíthet ide |
 | élettartam | pl. 24 óra után leáll (előnézetnél a meglévő TTL) |
@@ -873,9 +873,9 @@ Később, külön döntéssel (nem része a 18 PR-nek): ideiglenes kódolók sab
 **Kvíz-eredmények mentése a LégyMérnökben (P-12).**
 
 1. **Tervezés (kb. 40 perc ember).** Norbi a Fókuszban: „A légymérnökben a kvíz végén mentsük el az eredményt, és a diák lássa a korábbiakat.” A `@tervező-1` megnézi a repót (NestJS backend, Prisma, a kvíz-modul), és három kérdést tesz fel egyenként (csak az utolsó próbálkozás vagy mind? anonim kvíznél is? kell-e tanári nézet?). A terv: K1–K5, `§4.1` adatmodell, `§4.2` `POST /quiz/{id}/result` és `GET /me/quiz-results` DTO-kkal, `§4.3` a felület, `§5` „tanári nézet most nem”, E1–E6. Norbi kéri: „a §4.4 (export CSV) nem kell, töröld”; törlési kártya, elfogadja. A terv fájlja (`docs/plans/p12-quiz-results.md`) a `docs/plan-p12-quiz-results` ágon, a terv-PR nyitva.
-2. **Mehet.** Norbi: karmester `@karmester`, kódolók `@nato-coder-1`, `@pc-coder-2`, párhuzamosság 2, keret 40 futás, célkörnyezet `local-preview`, bontás-jóváhagyás igen.
+2. **Mehet.** Norbi: karmester `@karmester`, kódolók `@lab-coder-1`, `@pc-coder-2`, párhuzamosság 2, keret 40 futás, célkörnyezet `local-preview`, bontás-jóváhagyás igen.
 3. **Bontás.** A karmester 5 feladatot javasol 3 hullámban: `P-12/1` migráció + modell (S), `P-12/2` API + DTO + tesztek (M), `P-12/3` felület: eredmény-képernyő (M), `P-12/4` felület: korábbi eredmények lista (S), `P-12/5` Bruno-kérések és E2E (S). Norbi jóváhagyja.
-4. **Munka.** `@nato-coder-1` megcsinálja a `P-12/1`-et; review rendben; tesztelés kihagyva (migráció, a CI teszteli); a szerver PR-t nyit a gyűjtőágra, a CI zöld, merge. Közben `@pc-coder-2` a `P-12/3`-on kérdez: „hány tizedesjegy a százalék?” A karmester: „§4.3: egész számra kerekítve” → válasz 1 perc alatt, ember nélkül. `P-12/2`-nél a kódoló kérdez: „ha a diák kijelentkezve tölti ki, mentsük-e?” A terv nem tér ki rá → eszkaláció: „Q-41: Anonim kitöltést mentsünk? (a) nem (javaslat), (b) igen, sütiben” — Norbi telefonon az (a)-t választja; bekerül `§9.1`-be.
+4. **Munka.** `@lab-coder-1` megcsinálja a `P-12/1`-et; review rendben; tesztelés kihagyva (migráció, a CI teszteli); a szerver PR-t nyit a gyűjtőágra, a CI zöld, merge. Közben `@pc-coder-2` a `P-12/3`-on kérdez: „hány tizedesjegy a százalék?” A karmester: „§4.3: egész számra kerekítve” → válasz 1 perc alatt, ember nélkül. `P-12/2`-nél a kódoló kérdez: „ha a diák kijelentkezve tölti ki, mentsük-e?” A terv nem tér ki rá → eszkaláció: „Q-41: Anonim kitöltést mentsünk? (a) nem (javaslat), (b) igen, sütiben” — Norbi telefonon az (a)-t választja; bekerül `§9.1`-be.
 5. **Review és teszt.** A `P-12/2`-t a kódreviewer visszaküldi („a DTO-ban nincs validáció a `score` tartományára, Projektszabály: DTO-k 3. pont”). Javítás után rendben; a tesztelő előnézetet indít, a Bruno-gyűjteménybe felveszi a két új kérést `assert`-ekkel, `bru run` zöld; integrálva.
 6. **Integrációs teszt és átvétel.** Minden feladat kész; a tesztelő a gyűjtőágat indítja előnézetben, Playwright-tal végigmegy az E1–E6-on, képernyőképekkel. Norbi kap egy átvételi kártyát: E1–E6, mindegyik mellett „Kipróbálom”. Az E4-nél (mobilon a lista) megjegyzést ír; „Visszaküld” → a karmester `P-12/6`-ot bont; másnap újra átvétel, „Elfogad”.
 7. **Lezárás.** A szerver megnyitja a záró PR-t (`plan/p12-quiz-results` → `main`); Norbi merge-eli, és ha kell, élesít.
@@ -949,7 +949,7 @@ Blocker:  Need production access to verify fix (Q-41, waiting for @norbi)
 Next:     1. Deploy fix to staging
           2. Verify callback works with skewed clock
 Links:    P-12/3 · PR #57 · Q-41 · test run 1832
-Updated:  2026-12-08 08:40 by @nato-coder-1 (run 4f2c, state v7)
+Updated:  2026-12-08 08:40 by @lab-coder-1 (run 4f2c, state v7)
 ```
 
 #### Gépi alak (JSON séma, rövidítve)
@@ -964,7 +964,7 @@ Updated:  2026-12-08 08:40 by @nato-coder-1 (run 4f2c, state v7)
   "next": ["Deploy fix to staging", "Verify callback works with skewed clock"],
   "links": [{"kind": "work", "ref": "P-12/3"}, {"kind": "pr", "ref": "#57"}],
   "notes": "free text, max 1000 chars",
-  "version": 7, "updated_at": "2026-12-08T08:40:00Z", "updated_by": "@nato-coder-1", "run_id": "4f2c..."
+  "version": 7, "updated_at": "2026-12-08T08:40:00Z", "updated_by": "@lab-coder-1", "run_id": "4f2c..."
 }
 ```
 
@@ -1052,7 +1052,7 @@ planning ──▶ active ◀──▶ waiting
 | `rationale` | igen, ≤ 500 karakter | „We cannot change the LB config (shared infra); a 120 s tolerance is within the OAuth spec.” |
 | `alternatives` | nem | „NTP fix on LB (needs infra access); retry on 401 (hides the bug)” |
 | `refs` | nem | `§4.2`, `Q-41`, commit `3f2a1c`, a projektszabály fejezete |
-| `by` | automatikus | `@nato-coder-1` vagy `system` vagy ember |
+| `by` | automatikus | `@lab-coder-1` vagy `system` vagy ember |
 
 **Emberi nézet:**
 
@@ -1197,11 +1197,11 @@ Kivétel: a tervező beszélgetése az emberrel (ott kérdez és magyaráz, nem 
 
 ```
 ┌ Munkamenetek ───────────── [Mind ▾] [Agent ▾] [Projekt ▾] [🔍] ─┐
-│ ● blocked  fix-oauth-callback-prod-bug   @nato-coder-1  Q-41 → te   12 p │
+│ ● blocked  fix-oauth-callback-prod-bug   @lab-coder-1  Q-41 → te   12 p │
 │ ● waiting  add-quiz-result-api-dto       @pc-coder-2    review      3 p  │
 │ ● active   plan-quiz-results-legymernok  @tervező-1     —           1 p  │
 │ ◌ stale    investigate-guard-ws-reconnect @homelab-1    —          2 nap │
-│ ✓ done     migrate-quiz-results-table    @nato-coder-1  —          tegnap│
+│ ✓ done     migrate-quiz-results-table    @lab-coder-1  —          tegnap│
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
