@@ -8,6 +8,7 @@ import { ChevronRight, Settings } from "lucide-react";
 import { Button, PageHeader, Switch, toast } from "@/shared/ui";
 import { useHiddenPages, useSetPageVisible } from "@/features/conversation";
 import { useSession } from "@/features/identity";
+import { useFocusEnabled } from "@/features/sessions";
 import { pagesFor, type PageEntry } from "../sidebar/pages";
 
 type SetVisible = (id: string | null, visible: boolean) => void;
@@ -46,7 +47,8 @@ export default function SettingsPage() {
   const { t } = useTranslation("layout");
   const session = useSession();
   const role = session.data?.actor.role;
-  const groups = pagesFor(role);
+  const focusEnabled = useFocusEnabled();
+  const groups = pagesFor(role, focusEnabled);
   const human = session.data?.actor.kind === "human";
   const hidden = useHiddenPages(human);
   const change = useSetPageVisible();

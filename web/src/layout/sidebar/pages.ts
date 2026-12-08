@@ -12,6 +12,7 @@ import {
   Hammer,
   KeyRound,
   KeySquare,
+  Layers,
   ListChecks,
   NotebookPen,
   Palette,
@@ -32,11 +33,13 @@ export type PageEntry = {
   window?: WindowKind;
   adminOnly?: boolean;
   ownerOnly?: boolean;
+  focusOnly?: boolean;
 };
 
 export const pages: PageEntry[] = [
   { id: "search", route: "/search", icon: Search },
   { id: "agents", route: "/agents", icon: Bot },
+  { id: "sessions", route: "/sessions", icon: Layers, focusOnly: true },
   { id: "tasks", route: "/tasks", icon: ListChecks, window: "tasks" },
   {
     id: "calendar",
@@ -84,11 +87,11 @@ export const adminPages: PageEntry[] = [
 ];
 
 /** The pages a role may open: the workspace group and the administration group (empty for members). */
-export function pagesFor(role: string | undefined): { workspace: PageEntry[]; admin: PageEntry[] } {
+export function pagesFor(role: string | undefined, focusEnabled = false): { workspace: PageEntry[]; admin: PageEntry[] } {
   const admin = role === "owner" || role === "admin";
   return {
-    workspace: pages.filter((p) => !p.adminOnly || admin),
-    admin: admin ? adminPages.filter((p) => !p.ownerOnly || role === "owner") : [],
+    workspace: pages.filter((p) => (!p.adminOnly || admin) && (!p.focusOnly || focusEnabled)),
+    admin: admin ? adminPages.filter((p) => (!p.ownerOnly || role === "owner") && (!p.focusOnly || focusEnabled)) : [],
   };
 }
 

@@ -248,6 +248,17 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-140** [őr] Egy sandboxos Antigravity-agent futása után az őr naplójában nincs `sandbox network refused … aicode.googleapis.com`.
 - [ ] **K-141** A fejléc fogaskerék gombja (a „Mind áll” és az ablakdokk mellett) a Beállítások oldalra (`/settings`) visz. Az „Oldalsáv” részben egy oldal (pl. Feladatok) kikapcsolása azonnal eltünteti az oldalsávból, újratöltés után és egy másik eszközön (ugyanazzal a fiókkal belépve) is; a „Mindet mutat” mindet visszahozza; a kikapcsolt oldal a címén és a Ctrl+K palettán elérhető marad. Tag nem lát Adminisztráció csoportot; adminnak ott a link a munkaterület-beállításokra.
 
+## 24. Munkamenetek (Fókusz, 2. rész)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=true` a szerveren. (Kikapcsolt kapcsoló mellett a „Munkamenetek” oldalsáv-elem, a szálfejléc-badge és a `/api/v1/sessions*` végpontok nem látszanak / 404-et adnak.)
+
+- [ ] **K-142** [őr] Egy agent egy új szálban válaszol: ha először `untitled-<dátum>` munkamenettel indul, vagy meghívja a `session_name`-et, a szál fejlécében megjelenik a `<név>` + státusz badge; rákattintva jobbról megnyílik a munkamenet-adatlap (Cél, Haladás, Következő lépések, Hivatkozások, Megjegyzések, Döntési napló, Előzmények).
+- [ ] **K-143** Állapot-verziók és célváltás: ha az agent frissíti a célt, az új cél alatt/felett a korábbi cél áthúzva marad, a verzióválasztóval (`v1`, `v2`, …) visszanézhető bármelyik korábbi állapot.
+- [ ] **K-144** Emberi műveletek a munkameneten: az átnevezés, a Szüneteltetés/Folytatás, az Átadás más agentnek (célagent + megjegyzés -> az új agent megkapja a handovert) és az „Átveszem emberként” (másolható Markdown összefoglaló dialógus) mind hiba nélkül lefut.
+- [ ] **K-145** Döntési napló előléptetés: `[promote]` jelölt bejegyzésnél a „Jóváhagyás” gomb rögzíti a globális döntést (`decision_add`), az „Elvetés” elveti.
+- [ ] **K-146** [őr] Ha egy futás úgy fejeződik be, hogy az MCP-s agent nem frissítette az állapotot, az őr egyszer rákérdez (`--resume`), és ha továbbra sem frissítette, a felületen megjelenik a borostyán „Frissítetlen állapot” jelvény.
+- [ ] **K-147** Strukturált válasz-kártya (§19.10): ha az agent `**Result:**` + `**Changes:**` formátumban válaszol, a chatben kompakt kártyaként jelenik meg lenyitható változtatáslistával.
+
 ---
 
 ## Futások

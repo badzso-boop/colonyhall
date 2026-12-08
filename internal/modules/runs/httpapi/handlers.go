@@ -198,6 +198,10 @@ func Register(mux *http.ServeMux, svc *runs.Service, auth identity.RequestAuthen
 			if item.ReplyMessageID != ids.Nil {
 				ar.ReplyMessageId = &item.ReplyMessageID
 			}
+			if item.NonConformingReply {
+				nc := item.NonConformingReply
+				ar.NonConformingReply = &nc
+			}
 			if breakGlass {
 				ar.ChannelId, ar.ThreadRootId, ar.ReplyMessageId, ar.SessionId = nil, nil, nil, ""
 			}

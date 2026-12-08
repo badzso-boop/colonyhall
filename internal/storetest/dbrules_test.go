@@ -35,9 +35,12 @@ var appendOnly = map[string][]string{
 	"operator_audit":     nil,
 	"model_price":        nil,
 	"wiki_revision":      nil,
-	"tool_call":          nil,
-	"extension_approval": nil,
-	"message_action":     nil,
+	"tool_call":                   nil,
+	"extension_approval":          nil,
+	"message_action":              nil,
+	"agent_session_state_version": nil,
+	"agent_session_log_entry":     nil,
+	"agent_session_name_history":  nil,
 }
 
 // openRulesDB gives a fresh, migrated database as the application role,

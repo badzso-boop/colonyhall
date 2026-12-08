@@ -6,6 +6,7 @@
   "pages": {
     "search": "Keresés",
     "tasks": "Feladatok",
+    "sessions": "Munkamenetek",
     "calendar": "Naptár",
     "notes": "Jegyzetek",
     "schedules": "Ütemezések",
@@ -32,6 +33,7 @@
   "claude": "Claude 5 óra: {{five}} % · újraindul {{reset}} · heti {{week}} %",
   "windows": {
     "tasks": "Feladatok",
+    "sessions": "Munkamenetek",
     "calendar": "Naptár",
     "notes": "Jegyzetek",
     "opacity": {

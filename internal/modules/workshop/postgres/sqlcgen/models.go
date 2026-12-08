@@ -121,6 +121,84 @@ type AgentRun struct {
 	ReplyMessageID      *uuid.UUID
 	ContextTokens       int64
 	InstructionsVersion *int32
+	NonConformingReply  bool
+}
+
+type AgentSession struct {
+	ID                uuid.UUID
+	WorkspaceID       uuid.UUID
+	ThreadRootID      uuid.UUID
+	OwnerAgentID      uuid.UUID
+	Name              string
+	Unnamed           bool
+	PlanID            *uuid.UUID
+	WorkItemID        *uuid.UUID
+	ProjectID         *uuid.UUID
+	Status            string
+	PreviousStatus    string
+	BlockerWaitingFor string
+	BlockerRef        string
+	Goal              string
+	CurrentVersion    int32
+	Stale             bool
+	HandoverFromID    *uuid.UUID
+	HandoverToID      *uuid.UUID
+	HandoverPending   bool
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type AgentSessionLogEntry struct {
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	SessionID    uuid.UUID
+	Seq          int32
+	Kind         string
+	Decision     string
+	Rationale    string
+	Alternatives string
+	Refs         []byte
+	ByActorID    *uuid.UUID
+	ByLabel      string
+	Promote      bool
+	CreatedAt    time.Time
+}
+
+type AgentSessionLogPromotion struct {
+	EntryID            uuid.UUID
+	WorkspaceID        uuid.UUID
+	State              string
+	PromotedDecisionID *uuid.UUID
+	DecidedByID        *uuid.UUID
+	DecidedAt          *time.Time
+}
+
+type AgentSessionNameHistory struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	SessionID   uuid.UUID
+	OldName     string
+	NewName     string
+	ChangedByID uuid.UUID
+	CreatedAt   time.Time
+}
+
+type AgentSessionStateVersion struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	SessionID       uuid.UUID
+	Version         int32
+	Goal            string
+	Status          string
+	Progress        []byte
+	Blocker         []byte
+	Next            []byte
+	Links           []byte
+	Notes           string
+	RunID           string
+	UpdatedByID     uuid.UUID
+	UpdatedByHandle string
+	CreatedAt       time.Time
 }
 
 type AgentToolGrant struct {
