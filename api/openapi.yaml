@@ -7536,9 +7536,9 @@ components:
       type: object
       required: [level, command, format]
       properties:
-        level: { type: string, enum: [unit, api, web, cli, e2e] }
+        level: { type: string, enum: [unit, integration, e2e] }
         command: { type: string, maxLength: 500 }
-        format: { type: string, enum: [go-json, junit, tap, vitest-json, text], description: The output format the guard parses (part 10) }
+        format: { type: string, enum: [go-json, junit, jest-json, playwright-json, bruno-json, raw], description: The output format the guard parses (part 10) }
     ProjectRepo:
       type: object
       required: [url, provider]

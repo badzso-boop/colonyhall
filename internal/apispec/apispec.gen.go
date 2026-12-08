@@ -1466,25 +1466,28 @@ func (e ProjectRepoProvider) Valid() bool {
 
 // Defines values for ProjectTestCommandFormat.
 const (
-	ProjectTestCommandFormatGoJson     ProjectTestCommandFormat = "go-json"
-	ProjectTestCommandFormatJunit      ProjectTestCommandFormat = "junit"
-	ProjectTestCommandFormatTap        ProjectTestCommandFormat = "tap"
-	ProjectTestCommandFormatText       ProjectTestCommandFormat = "text"
-	ProjectTestCommandFormatVitestJson ProjectTestCommandFormat = "vitest-json"
+	BrunoJson      ProjectTestCommandFormat = "bruno-json"
+	GoJson         ProjectTestCommandFormat = "go-json"
+	JestJson       ProjectTestCommandFormat = "jest-json"
+	Junit          ProjectTestCommandFormat = "junit"
+	PlaywrightJson ProjectTestCommandFormat = "playwright-json"
+	Raw            ProjectTestCommandFormat = "raw"
 )
 
 // Valid indicates whether the value is a known member of the ProjectTestCommandFormat enum.
 func (e ProjectTestCommandFormat) Valid() bool {
 	switch e {
-	case ProjectTestCommandFormatGoJson:
+	case BrunoJson:
 		return true
-	case ProjectTestCommandFormatJunit:
+	case GoJson:
 		return true
-	case ProjectTestCommandFormatTap:
+	case JestJson:
 		return true
-	case ProjectTestCommandFormatText:
+	case Junit:
 		return true
-	case ProjectTestCommandFormatVitestJson:
+	case PlaywrightJson:
+		return true
+	case Raw:
 		return true
 	default:
 		return false
@@ -1493,25 +1496,19 @@ func (e ProjectTestCommandFormat) Valid() bool {
 
 // Defines values for ProjectTestCommandLevel.
 const (
-	ProjectTestCommandLevelApi  ProjectTestCommandLevel = "api"
-	ProjectTestCommandLevelCli  ProjectTestCommandLevel = "cli"
-	ProjectTestCommandLevelE2e  ProjectTestCommandLevel = "e2e"
-	ProjectTestCommandLevelUnit ProjectTestCommandLevel = "unit"
-	ProjectTestCommandLevelWeb  ProjectTestCommandLevel = "web"
+	ProjectTestCommandLevelE2e         ProjectTestCommandLevel = "e2e"
+	ProjectTestCommandLevelIntegration ProjectTestCommandLevel = "integration"
+	ProjectTestCommandLevelUnit        ProjectTestCommandLevel = "unit"
 )
 
 // Valid indicates whether the value is a known member of the ProjectTestCommandLevel enum.
 func (e ProjectTestCommandLevel) Valid() bool {
 	switch e {
-	case ProjectTestCommandLevelApi:
-		return true
-	case ProjectTestCommandLevelCli:
-		return true
 	case ProjectTestCommandLevelE2e:
 		return true
-	case ProjectTestCommandLevelUnit:
+	case ProjectTestCommandLevelIntegration:
 		return true
-	case ProjectTestCommandLevelWeb:
+	case ProjectTestCommandLevelUnit:
 		return true
 	default:
 		return false

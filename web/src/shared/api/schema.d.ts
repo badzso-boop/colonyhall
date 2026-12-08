@@ -7803,13 +7803,13 @@ export interface components {
         };
         ProjectTestCommand: {
             /** @enum {string} */
-            level: "unit" | "api" | "web" | "cli" | "e2e";
+            level: "unit" | "integration" | "e2e";
             command: string;
             /**
              * @description The output format the guard parses (part 10)
              * @enum {string}
              */
-            format: "go-json" | "junit" | "tap" | "vitest-json" | "text";
+            format: "go-json" | "junit" | "jest-json" | "playwright-json" | "bruno-json" | "raw";
         };
         ProjectRepo: {
             url: string;
