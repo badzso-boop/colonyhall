@@ -265,7 +265,7 @@ export function ProjectForm({
               set({
                 test_commands: [
                   ...d.test_commands,
-                  { level: "unit", command: "", format: "text" },
+                  { level: "unit", command: "", format: "raw" },
                 ],
               })
             }

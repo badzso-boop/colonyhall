@@ -299,3 +299,29 @@ func isStatus(err error, status int) bool {
 	var ae *guard.APIError
 	return errors.As(err, &ae) && ae.Status == status
 }
+
+// A project's test commands use the levels and output formats that the test
+// runs of part 10 store and parse (docs/27 10.5, internal/testreport); a
+// value the guard could not parse is rejected when the project is saved.
+func TestProjectTestCommandsMatchTestRuns(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	cmds := []map[string]any{}
+	for i, f := range []string{"go-json", "junit", "jest-json", "playwright-json", "bruno-json", "raw"} {
+		level := []string{"unit", "integration", "e2e"}[i%3]
+		cmds = append(cmds, map[string]any{"level": level, "command": "run " + f, "format": f})
+	}
+	var p apispec.Project
+	if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "runs-app", "test_commands": cmds}, &p); st != http.StatusCreated || len(p.TestCommands) != len(cmds) {
+		t.Fatalf("every part-10 level and format: %d %+v", st, p.TestCommands)
+	}
+	for _, bad := range []map[string]any{
+		{"level": "api", "command": "bru run", "format": "bruno-json"},
+		{"level": "unit", "command": "go test ./...", "format": "text"},
+		{"level": "unit", "command": "npx vitest", "format": "vitest-json"},
+	} {
+		if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "bad-app", "test_commands": []map[string]any{bad}}, nil); st != http.StatusBadRequest {
+			t.Fatalf("%v: %d, want 400", bad, st)
+		}
+	}
+}

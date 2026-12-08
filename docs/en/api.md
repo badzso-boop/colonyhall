@@ -6962,8 +6962,8 @@ The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `command` | string | yes |  |
-| `format` | string | yes | The output format the guard parses (part 10) One of: `go-json`, `junit`, `tap`, `vitest-json`, `text`. |
-| `level` | string | yes | One of: `unit`, `api`, `web`, `cli`, `e2e`. |
+| `format` | string | yes | The output format the guard parses (part 10) One of: `go-json`, `junit`, `jest-json`, `playwright-json`, `bruno-json`, `raw`. |
+| `level` | string | yes | One of: `unit`, `integration`, `e2e`. |
 
 ### ProjectTestSuite
 

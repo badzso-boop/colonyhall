@@ -71,8 +71,8 @@ var CommandNames = []string{"ci_quick", "ci", "test", "lint", "build", "dev"}
 // TestLevels and TestFormats describe a test command: the level it runs at
 // and the output format the guard parses (part 10, docs/27 10.5).
 var (
-	TestLevels  = []string{"unit", "api", "web", "cli", "e2e"}
-	TestFormats = []string{"go-json", "junit", "tap", "vitest-json", "text"}
+	TestLevels  = []string{"unit", "integration", "e2e"}
+	TestFormats = []string{"go-json", "junit", "jest-json", "playwright-json", "bruno-json", "raw"}
 )
 
 // Providers of a repository.

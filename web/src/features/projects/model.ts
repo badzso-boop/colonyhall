@@ -37,13 +37,14 @@ export const commandNames = [
   "build",
   "dev",
 ] as const;
-export const testLevels = ["unit", "api", "web", "cli", "e2e"] as const;
+export const testLevels = ["unit", "integration", "e2e"] as const;
 export const testFormats = [
   "go-json",
   "junit",
-  "tap",
-  "vitest-json",
-  "text",
+  "jest-json",
+  "playwright-json",
+  "bruno-json",
+  "raw",
 ] as const;
 export const environmentKinds = [
   "preview",
