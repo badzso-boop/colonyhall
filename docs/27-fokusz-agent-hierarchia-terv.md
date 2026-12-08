@@ -447,6 +447,14 @@ Ha egy eszköz nem ad gépi kimenetet, a nézet a nyers kimenetet mutatja (mint 
 
 **Telefonon.** Kompakt nézet: a három szint egy-egy sávval és számokkal, alatta csak a bukott tesztek listája; egy bukottra koppintva a hibaüzenet és (E2E-nél) a képernyőkép. Push-értesítés alapból nem jár; ha az ember egy futásra „Figyelem” gombot nyom, a végén kap egyet.
 
+**Helyi futtatás (Norbi döntése, 2026-12-08).** Mindhárom szint (unit, integrációs, E2E) helyben is futtatható, nem csak a CI-ban:
+
+- **A felületről:** a „Futtatás” gombbal szint (unit / integrációs / E2E / mind), gép (azok az őrök, ahol a projektnek van helye) és ág vagy commit választható (alapból a gyűjtőág vagy a feladat ága). Az őr a gépen futtatja, és az eredmény ugyanebben a nézetben, élőben látszik.
+- **Parancssorból:** `colony test [--project P] [--level unit|integration|e2e|all] [--ref ág]` a gépen, a projekt mappájában; a projekt parancsait használja, a kimenetet a terminálba írja, és ugyanúgy feltölti a szerverre, így a futás telefonról is követhető. `--offline`: csak helyben, feltöltés nélkül.
+- **Függőségek:** az integrációs és E2E szintnek szüksége lehet adatbázisra, böngészőre, a futó alkalmazásra. Ezeket a projekt egy teszt-compose-ban adja meg (`compose.test.yaml`), amit az őr az előnézeti szabályok szerint indít (szigorú ellenőrzés, saját portok, korlátok), eldobható adattal, és a futás végén leállít. A böngésző (Playwright) a gépen fut.
+- **Ütközés:** egy gépen egy projekt egy szintje egyszerre egyszer fut (foglalás); közös erőforrást (pl. a homelab közös Postgres-ét) a teszt soha nem használ, csak saját, eldobható példányt.
+- Az agentek (kódoló, tesztelő) ugyanezt használják: a `work_submit` előtti teszt egy ilyen helyi futás.
+
 **Hol kapcsolódik a folyamathoz.** A kódoló `work_submit`-je, a kódreviewer döntése, a tesztelő jegyzőkönyve és az integrátor merge-e mind egy-egy tesztfutásra hivatkozik; a feladatlapon és az átvételi fülön ugyanez a nézet látszik, a feladathoz tartozó futásra szűrve. Az átvételnél az ember látja, hogy az `E` pontok mögött milyen automatikus tesztek futottak.
 
 **Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a nagy csatolmányok (videó, trace) a fájltárban, lejárattal (alapból 14 nap), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
@@ -639,7 +647,7 @@ Javasolt első valódi próba: F1 után egy valódi terv (pl. a LégyMérnök H5
 10. **Távoli telepítés jóváhagyása:** alapból „első alkalommal” vagy „minden alkalommal”? — *Javaslat: `staging`: első alkalommal tervenként; minden más: minden alkalommal; `prod`: csak ember.*
 11. **Karmester-válasz időkorlátja:** 15 perc után közvetlenül emberhez? — *Javaslat: igen, a kártyán jelezve.*
 12. **Fókusz alapból:** új felhasználónál a Fókusz vagy a csatornák legyenek az alapnézet? — *Javaslat: a csatornák, amíg a 15. pont mérései nem döntenek.*
-13. **Élő tesztnézet a CI-ból:** a GitHub/Gitea Actions futásai tesztenként is látszódjanak (a projekt JUnit-artefaktumot tölt fel), vagy csak állapottal és linkkel? — *Javaslat: első körben állapot + lépések + link; tesztenként csak az őrön futó tesztek; a CI-artefaktum feldolgozása később.*
+13. ~~**Élő tesztnézet a CI-ból:** tesztenként vagy csak állapottal és linkkel?~~ — **Eldőlt (Norbi, 2026-12-08):** első körben a CI-ból csak az állapot és a link; tesztenként az őrön, helyben futó tesztek látszanak, és mindhárom szint helyben is futtatható (10.5, „Helyi futtatás”).
 
 ## 18. Egy teljes példa
 
