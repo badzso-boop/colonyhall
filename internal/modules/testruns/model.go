@@ -30,6 +30,7 @@ var (
 	ErrDuplicateCase = errors.New("test case already reported for this run")
 	ErrFieldTooLong  = errors.New("field too long")
 	ErrHostRequired  = errors.New("a requested run needs a machine")
+	ErrUnknownHost   = errors.New("unknown machine")
 )
 
 // Source is where a run comes from.

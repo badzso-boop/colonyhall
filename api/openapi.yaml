@@ -2536,6 +2536,102 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Canceled }
 
+  /test-runs:
+    get:
+      operationId: listTestRuns
+      tags: [testruns]
+      description: Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+        - { name: plan_id, in: query, schema: { type: string, format: uuid } }
+        - { name: work_item_id, in: query, schema: { type: string, format: uuid } }
+        - { name: host_id, in: query, schema: { type: string, format: uuid } }
+        - { name: commit, in: query, schema: { type: string, maxLength: 255 } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/TestRunStatus" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Newest first, content: { application/json: { schema: { $ref: "#/components/schemas/TestRunList" } } } }
+    post:
+      operationId: startTestRun
+      tags: [testruns]
+      description: Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TestRunInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Running, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/request:
+    post:
+      operationId: requestTestRun
+      tags: [testruns]
+      description: Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TestRunInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/{testRunId}:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getTestRun
+      tags: [testruns]
+      description: Any member.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: The run, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/{testRunId}/cases:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listTestCases
+      tags: [testruns]
+      description: Any member. The run's case results in the order they were reported, and the cases that are flaky on its commit.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: In reporting order, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
+    post:
+      operationId: reportTestCases
+      tags: [testruns]
+      description: The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ReportTestCasesRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
+
+  /test-runs/{testRunId}/claim:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: claimTestRun
+      tags: [testruns]
+      description: The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Running, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/{testRunId}/finish:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: finishTestRun
+      tags: [testruns]
+      description: The run's runner or an admin. Counts the cases, marks flaky ones and sets the final status (a "passed" run with a failed case or a non-zero exit code becomes "failed"). Emits `testrun.finished`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FinishTestRunRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Finished, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
   /wiki:
     get:
       operationId: listWikiPages
@@ -5538,6 +5634,117 @@ components:
       required: [schedules]
       properties:
         schedules: { type: array, items: { $ref: "#/components/schemas/Schedule" } }
+    TestRunStatus:
+      type: string
+      enum: [queued, running, passed, failed, error, cancelled]
+    TestRunInput:
+      type: object
+      required: [level]
+      properties:
+        project_id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        work_item_id: { type: string, format: uuid }
+        host_id: { type: string, format: uuid, description: The machine that runs the tests; required for a requested run }
+        ref: { type: string, maxLength: 255, description: Branch or tag }
+        commit: { type: string, maxLength: 255 }
+        level: { type: string, enum: [unit, integration, e2e] }
+        command: { type: string, maxLength: 1000 }
+        format: { type: string, enum: [go-json, junit, jest-json, playwright-json, bruno-json, raw], description: "The command's output format; empty: unknown" }
+    TestRun:
+      type: object
+      required: [id, source, requested_by, level, command, format, status, ref, commit, url, total, passed, failed, skipped, flaky, duration_ms, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        work_item_id: { type: string, format: uuid }
+        host_id: { type: string, format: uuid }
+        source: { type: string, enum: [guard, ci, human] }
+        requested_by: { type: string, format: uuid }
+        runner_id: { type: string, format: uuid, description: Absent while a requested run is queued }
+        ref: { type: string }
+        commit: { type: string }
+        level: { type: string, enum: [unit, integration, e2e] }
+        command: { type: string }
+        format: { type: string }
+        status: { $ref: "#/components/schemas/TestRunStatus" }
+        exit_code: { type: integer }
+        url: { type: string, description: The CI run's page (CI runs only) }
+        total: { type: integer }
+        passed: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer }
+        flaky: { type: integer }
+        duration_ms: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    TestRunList:
+      type: object
+      required: [test_runs]
+      properties:
+        test_runs: { type: array, items: { $ref: "#/components/schemas/TestRun" } }
+    TestCaseStatus:
+      type: string
+      enum: [passed, failed, skipped]
+    TestAttachment:
+      type: object
+      required: [name, content_type, file_id]
+      properties:
+        name: { type: string }
+        content_type: { type: string }
+        file_id: { type: string, format: uuid }
+    TestCaseInput:
+      type: object
+      required: [name, status]
+      properties:
+        file: { type: string }
+        name: { type: string, minLength: 1 }
+        status: { $ref: "#/components/schemas/TestCaseStatus" }
+        duration_ms: { type: integer, format: int64 }
+        message: { type: string, description: The failure message; clipped to 8000 characters }
+        location: { type: string, description: "file:line of the failure" }
+        retried: { type: boolean, description: The tool retried it and it passed later }
+        attachments: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/TestAttachment" } }
+    ReportTestCasesRequest:
+      type: object
+      required: [cases]
+      properties:
+        cases: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/TestCaseInput" } }
+    TestCase:
+      type: object
+      required: [id, run_id, seq, file, name, status, duration_ms, message, location, retried, attachments, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        run_id: { type: string, format: uuid }
+        seq: { type: integer }
+        file: { type: string }
+        name: { type: string }
+        status: { $ref: "#/components/schemas/TestCaseStatus" }
+        duration_ms: { type: integer, format: int64 }
+        message: { type: string }
+        location: { type: string }
+        retried: { type: boolean }
+        attachments: { type: array, items: { $ref: "#/components/schemas/TestAttachment" } }
+        created_at: { type: string, format: date-time }
+    TestCaseKey:
+      type: object
+      required: [file, name]
+      properties:
+        file: { type: string }
+        name: { type: string }
+    TestCaseList:
+      type: object
+      required: [cases]
+      properties:
+        cases: { type: array, items: { $ref: "#/components/schemas/TestCase" } }
+        flaky: { type: array, items: { $ref: "#/components/schemas/TestCaseKey" }, description: "GET only: the cases that both failed and passed on the run's commit" }
+    FinishTestRunRequest:
+      type: object
+      properties:
+        status: { type: string, enum: [passed, failed, error, cancelled], description: "The runner's verdict; absent: derived from the exit code and the cases" }
+        exit_code: { type: integer }
+        duration_ms: { type: integer, format: int64, description: "Wall-clock time; absent or 0: start to now" }
     ApprovalState:
       type: string
       enum: [pending, allowed, denied, expired]

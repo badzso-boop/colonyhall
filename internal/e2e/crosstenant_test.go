@@ -94,7 +94,13 @@ func TestPostgresCrossTenantSuite(t *testing.T) {
 }
 
 func runCrossTenant(t *testing.T, change func(*server.Options)) {
-	acme, beta := mtEnv(t, change)
+	// The Focus switch is on so its routes (test runs) are covered too.
+	acme, beta := mtEnv(t, func(o *server.Options) {
+		o.FeatureFocus = true
+		if change != nil {
+			change(o)
+		}
+	})
 	s := &ctSuite{t: t, acme: acme, beta: beta, obj: map[string]string{}, statuses: map[int]int{}}
 	s.seed()
 	restOps := s.rest()
@@ -182,6 +188,13 @@ func (s *ctSuite) seed() {
 			t.Fatalf("seed %s: %s", c.tool, out)
 		}
 	}
+	// Focus: a test run with a failed case (docs/27 §10.5).
+	must(a.do("POST", "/api/v1/test-runs", s.acmeAgent, map[string]any{"level": "unit", "host_id": s.obj["host"],
+		"command": acmeData + " go test", "ref": acmeRef}, &created), http.StatusCreated, "test run")
+	s.obj["testRun"] = created.ID
+	must(a.do("POST", "/api/v1/test-runs/"+created.ID+"/cases", s.acmeAgent, map[string]any{"cases": []map[string]any{
+		{"file": acmeData + "_test.go", "name": acmeData + " case", "status": "failed", "message": acmeData + " failure"}}}, nil),
+		http.StatusCreated, "test case")
 	if err := a.app.Drain(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -375,6 +388,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return s.obj["section"], true
 	case "scheduleId":
 		return s.obj["schedule"], true
+	case "testRunId":
+		return s.obj["testRun"], true
 	case "errorId":
 		return s.obj["error"], true
 	case "questionId":

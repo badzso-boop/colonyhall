@@ -819,6 +819,30 @@ func (e FileFetchRequestState) Valid() bool {
 	}
 }
 
+// Defines values for FinishTestRunRequestStatus.
+const (
+	FinishTestRunRequestStatusCancelled FinishTestRunRequestStatus = "cancelled"
+	FinishTestRunRequestStatusError     FinishTestRunRequestStatus = "error"
+	FinishTestRunRequestStatusFailed    FinishTestRunRequestStatus = "failed"
+	FinishTestRunRequestStatusPassed    FinishTestRunRequestStatus = "passed"
+)
+
+// Valid indicates whether the value is a known member of the FinishTestRunRequestStatus enum.
+func (e FinishTestRunRequestStatus) Valid() bool {
+	switch e {
+	case FinishTestRunRequestStatusCancelled:
+		return true
+	case FinishTestRunRequestStatusError:
+		return true
+	case FinishTestRunRequestStatusFailed:
+		return true
+	case FinishTestRunRequestStatusPassed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FolderGrantMode.
 const (
 	FolderGrantModeRead  FolderGrantMode = "read"
@@ -1812,6 +1836,150 @@ func (e TerminalSummaryStatus) Valid() bool {
 	case TerminalSummaryStatusKilled:
 		return true
 	case TerminalSummaryStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestCaseStatus.
+const (
+	TestCaseStatusFailed  TestCaseStatus = "failed"
+	TestCaseStatusPassed  TestCaseStatus = "passed"
+	TestCaseStatusSkipped TestCaseStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the TestCaseStatus enum.
+func (e TestCaseStatus) Valid() bool {
+	switch e {
+	case TestCaseStatusFailed:
+		return true
+	case TestCaseStatusPassed:
+		return true
+	case TestCaseStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunLevel.
+const (
+	TestRunLevelE2e         TestRunLevel = "e2e"
+	TestRunLevelIntegration TestRunLevel = "integration"
+	TestRunLevelUnit        TestRunLevel = "unit"
+)
+
+// Valid indicates whether the value is a known member of the TestRunLevel enum.
+func (e TestRunLevel) Valid() bool {
+	switch e {
+	case TestRunLevelE2e:
+		return true
+	case TestRunLevelIntegration:
+		return true
+	case TestRunLevelUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunSource.
+const (
+	TestRunSourceCi    TestRunSource = "ci"
+	TestRunSourceGuard TestRunSource = "guard"
+	TestRunSourceHuman TestRunSource = "human"
+)
+
+// Valid indicates whether the value is a known member of the TestRunSource enum.
+func (e TestRunSource) Valid() bool {
+	switch e {
+	case TestRunSourceCi:
+		return true
+	case TestRunSourceGuard:
+		return true
+	case TestRunSourceHuman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunInputFormat.
+const (
+	BrunoJson      TestRunInputFormat = "bruno-json"
+	GoJson         TestRunInputFormat = "go-json"
+	JestJson       TestRunInputFormat = "jest-json"
+	Junit          TestRunInputFormat = "junit"
+	PlaywrightJson TestRunInputFormat = "playwright-json"
+	Raw            TestRunInputFormat = "raw"
+)
+
+// Valid indicates whether the value is a known member of the TestRunInputFormat enum.
+func (e TestRunInputFormat) Valid() bool {
+	switch e {
+	case BrunoJson:
+		return true
+	case GoJson:
+		return true
+	case JestJson:
+		return true
+	case Junit:
+		return true
+	case PlaywrightJson:
+		return true
+	case Raw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunInputLevel.
+const (
+	TestRunInputLevelE2e         TestRunInputLevel = "e2e"
+	TestRunInputLevelIntegration TestRunInputLevel = "integration"
+	TestRunInputLevelUnit        TestRunInputLevel = "unit"
+)
+
+// Valid indicates whether the value is a known member of the TestRunInputLevel enum.
+func (e TestRunInputLevel) Valid() bool {
+	switch e {
+	case TestRunInputLevelE2e:
+		return true
+	case TestRunInputLevelIntegration:
+		return true
+	case TestRunInputLevelUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunStatus.
+const (
+	TestRunStatusCancelled TestRunStatus = "cancelled"
+	TestRunStatusError     TestRunStatus = "error"
+	TestRunStatusFailed    TestRunStatus = "failed"
+	TestRunStatusPassed    TestRunStatus = "passed"
+	TestRunStatusQueued    TestRunStatus = "queued"
+	TestRunStatusRunning   TestRunStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the TestRunStatus enum.
+func (e TestRunStatus) Valid() bool {
+	switch e {
+	case TestRunStatusCancelled:
+		return true
+	case TestRunStatusError:
+		return true
+	case TestRunStatusFailed:
+		return true
+	case TestRunStatusPassed:
+		return true
+	case TestRunStatusQueued:
+		return true
+	case TestRunStatusRunning:
 		return true
 	default:
 		return false
@@ -3616,6 +3784,19 @@ type FileFetchSettings struct {
 	MaxImageMb int `json:"max_image_mb"`
 }
 
+// FinishTestRunRequest defines model for FinishTestRunRequest.
+type FinishTestRunRequest struct {
+	// DurationMs Wall-clock time; absent or 0: start to now
+	DurationMs *int64 `json:"duration_ms,omitempty"`
+	ExitCode   *int   `json:"exit_code,omitempty"`
+
+	// Status The runner's verdict; absent: derived from the exit code and the cases
+	Status *FinishTestRunRequestStatus `json:"status,omitempty"`
+}
+
+// FinishTestRunRequestStatus The runner's verdict; absent: derived from the exit code and the cases
+type FinishTestRunRequestStatus string
+
 // FolderGrant defines model for FolderGrant.
 type FolderGrant struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -4775,6 +4956,11 @@ type ReportRunRequestPhase string
 // ReportRunRequestStatus defines model for ReportRunRequest.Status.
 type ReportRunRequestStatus string
 
+// ReportTestCasesRequest defines model for ReportTestCasesRequest.
+type ReportTestCasesRequest struct {
+	Cases []TestCaseInput `json:"cases"`
+}
+
 // RetractNoteRequest The note text is fixed by the server; agents cannot post free text silently.
 type RetractNoteRequest struct {
 	ChannelId    openapi_types.UUID  `json:"channel_id"`
@@ -5392,11 +5578,141 @@ type TerminalSummary struct {
 // TerminalSummaryStatus defines model for TerminalSummary.Status.
 type TerminalSummaryStatus string
 
+// TestAttachment defines model for TestAttachment.
+type TestAttachment struct {
+	ContentType string             `json:"content_type"`
+	FileId      openapi_types.UUID `json:"file_id"`
+	Name        string             `json:"name"`
+}
+
+// TestCase defines model for TestCase.
+type TestCase struct {
+	Attachments []TestAttachment   `json:"attachments"`
+	CreatedAt   time.Time          `json:"created_at"`
+	DurationMs  int64              `json:"duration_ms"`
+	File        string             `json:"file"`
+	Id          openapi_types.UUID `json:"id"`
+	Location    string             `json:"location"`
+	Message     string             `json:"message"`
+	Name        string             `json:"name"`
+	Retried     bool               `json:"retried"`
+	RunId       openapi_types.UUID `json:"run_id"`
+	Seq         int                `json:"seq"`
+	Status      TestCaseStatus     `json:"status"`
+}
+
+// TestCaseInput defines model for TestCaseInput.
+type TestCaseInput struct {
+	Attachments *[]TestAttachment `json:"attachments,omitempty"`
+	DurationMs  *int64            `json:"duration_ms,omitempty"`
+	File        *string           `json:"file,omitempty"`
+
+	// Location file:line of the failure
+	Location *string `json:"location,omitempty"`
+
+	// Message The failure message; clipped to 8000 characters
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+
+	// Retried The tool retried it and it passed later
+	Retried *bool          `json:"retried,omitempty"`
+	Status  TestCaseStatus `json:"status"`
+}
+
+// TestCaseKey defines model for TestCaseKey.
+type TestCaseKey struct {
+	File string `json:"file"`
+	Name string `json:"name"`
+}
+
+// TestCaseList defines model for TestCaseList.
+type TestCaseList struct {
+	Cases []TestCase `json:"cases"`
+
+	// Flaky GET only: the cases that both failed and passed on the run's commit
+	Flaky *[]TestCaseKey `json:"flaky,omitempty"`
+}
+
+// TestCaseStatus defines model for TestCaseStatus.
+type TestCaseStatus string
+
 // TestExtensionToolRequest defines model for TestExtensionToolRequest.
 type TestExtensionToolRequest struct {
 	Input *map[string]interface{} `json:"input,omitempty"`
 	Tool  string                  `json:"tool"`
 }
+
+// TestRun defines model for TestRun.
+type TestRun struct {
+	Command     string              `json:"command"`
+	Commit      string              `json:"commit"`
+	CreatedAt   time.Time           `json:"created_at"`
+	DurationMs  int64               `json:"duration_ms"`
+	ExitCode    *int                `json:"exit_code,omitempty"`
+	Failed      int                 `json:"failed"`
+	FinishedAt  *time.Time          `json:"finished_at,omitempty"`
+	Flaky       int                 `json:"flaky"`
+	Format      string              `json:"format"`
+	HostId      *openapi_types.UUID `json:"host_id,omitempty"`
+	Id          openapi_types.UUID  `json:"id"`
+	Level       TestRunLevel        `json:"level"`
+	Passed      int                 `json:"passed"`
+	PlanId      *openapi_types.UUID `json:"plan_id,omitempty"`
+	ProjectId   *openapi_types.UUID `json:"project_id,omitempty"`
+	Ref         string              `json:"ref"`
+	RequestedBy openapi_types.UUID  `json:"requested_by"`
+
+	// RunnerId Absent while a requested run is queued
+	RunnerId  *openapi_types.UUID `json:"runner_id,omitempty"`
+	Skipped   int                 `json:"skipped"`
+	Source    TestRunSource       `json:"source"`
+	StartedAt *time.Time          `json:"started_at,omitempty"`
+	Status    TestRunStatus       `json:"status"`
+	Total     int                 `json:"total"`
+
+	// Url The CI run's page (CI runs only)
+	Url        string              `json:"url"`
+	WorkItemId *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
+// TestRunLevel defines model for TestRun.Level.
+type TestRunLevel string
+
+// TestRunSource defines model for TestRun.Source.
+type TestRunSource string
+
+// TestRunInput defines model for TestRunInput.
+type TestRunInput struct {
+	Command *string `json:"command,omitempty"`
+	Commit  *string `json:"commit,omitempty"`
+
+	// Format The command's output format; empty: unknown
+	Format *TestRunInputFormat `json:"format,omitempty"`
+
+	// HostId The machine that runs the tests; required for a requested run
+	HostId    *openapi_types.UUID `json:"host_id,omitempty"`
+	Level     TestRunInputLevel   `json:"level"`
+	PlanId    *openapi_types.UUID `json:"plan_id,omitempty"`
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// Ref Branch or tag
+	Ref        *string             `json:"ref,omitempty"`
+	WorkItemId *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
+// TestRunInputFormat The command's output format; empty: unknown
+type TestRunInputFormat string
+
+// TestRunInputLevel defines model for TestRunInput.Level.
+type TestRunInputLevel string
+
+// TestRunList defines model for TestRunList.
+type TestRunList struct {
+	TestRuns []TestRun `json:"test_runs"`
+}
+
+// TestRunStatus defines model for TestRunStatus.
+type TestRunStatus string
 
 // Thread defines model for Thread.
 type Thread struct {
@@ -6001,6 +6317,17 @@ type SearchParams struct {
 // SearchParamsMode defines parameters for Search.
 type SearchParamsMode string
 
+// ListTestRunsParams defines parameters for ListTestRuns.
+type ListTestRunsParams struct {
+	ProjectId  *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
+	PlanId     *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+	WorkItemId *openapi_types.UUID `form:"work_item_id,omitempty" json:"work_item_id,omitempty"`
+	HostId     *openapi_types.UUID `form:"host_id,omitempty" json:"host_id,omitempty"`
+	Commit     *string             `form:"commit,omitempty" json:"commit,omitempty"`
+	Status     *TestRunStatus      `form:"status,omitempty" json:"status,omitempty"`
+	Limit      *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetUsageParams defines parameters for GetUsage.
 type GetUsageParams struct {
 	GroupBy *GetUsageParamsGroupBy `form:"group_by,omitempty" json:"group_by,omitempty"`
@@ -6316,6 +6643,18 @@ type SetSidebarItemJSONRequestBody = SetSidebarItemRequest
 
 // ReorderSidebarItemsJSONRequestBody defines body for ReorderSidebarItems for application/json ContentType.
 type ReorderSidebarItemsJSONRequestBody = ReorderSidebarItemsRequest
+
+// StartTestRunJSONRequestBody defines body for StartTestRun for application/json ContentType.
+type StartTestRunJSONRequestBody = TestRunInput
+
+// RequestTestRunJSONRequestBody defines body for RequestTestRun for application/json ContentType.
+type RequestTestRunJSONRequestBody = TestRunInput
+
+// ReportTestCasesJSONRequestBody defines body for ReportTestCases for application/json ContentType.
+type ReportTestCasesJSONRequestBody = ReportTestCasesRequest
+
+// FinishTestRunJSONRequestBody defines body for FinishTestRun for application/json ContentType.
+type FinishTestRunJSONRequestBody = FinishTestRunRequest
 
 // CreateWikiPageJSONRequestBody defines body for CreateWikiPage for application/json ContentType.
 type CreateWikiPageJSONRequestBody = CreateWikiPageRequest

@@ -26,6 +26,34 @@ type Service struct {
 	tx     db.TxRunner
 	clock  clock.Clock
 	ids    ids.Generator
+	// Hosts resolves a machine's workspace, so a run cannot name another
+	// workspace's machine; nil skips the check (unit tests).
+	Hosts HostLookup
+}
+
+// HostLookup returns the workspace of a machine, or db.ErrNotFound.
+type HostLookup interface {
+	HostWorkspace(ctx context.Context, hostID ids.ID) (ids.ID, error)
+}
+
+// HostLookupFunc adapts a function to HostLookup.
+type HostLookupFunc func(ctx context.Context, hostID ids.ID) (ids.ID, error)
+
+// HostWorkspace calls f.
+func (f HostLookupFunc) HostWorkspace(ctx context.Context, hostID ids.ID) (ids.ID, error) {
+	return f(ctx, hostID)
+}
+
+// checkHost refuses a machine of another workspace as if it did not exist.
+func (s *Service) checkHost(ctx context.Context, actor identity.Actor, hostID ids.ID) error {
+	if hostID == ids.Nil || s.Hosts == nil {
+		return nil
+	}
+	ws, err := s.Hosts.HostWorkspace(ctx, hostID)
+	if errors.Is(err, db.ErrNotFound) || (err == nil && ws != actor.WorkspaceID) {
+		return ErrUnknownHost
+	}
+	return err
 }
 
 // NewService creates a Service. events may be nil in tests that do not
@@ -87,6 +115,9 @@ func (s *Service) Start(ctx context.Context, actor identity.Actor, in RunInput) 
 	if err := in.validate(); err != nil {
 		return Run{}, err
 	}
+	if err := s.checkHost(ctx, actor, in.HostID); err != nil {
+		return Run{}, err
+	}
 	r := s.newRun(actor, in, SourceGuard)
 	now := r.CreatedAt
 	r.Status, r.RunnerID, r.StartedAt = StatusRunning, actor.ID, &now
@@ -107,6 +138,9 @@ func (s *Service) Request(ctx context.Context, actor identity.Actor, in RunInput
 		return Run{}, ErrHostRequired
 	}
 	if err := in.validate(); err != nil {
+		return Run{}, err
+	}
+	if err := s.checkHost(ctx, actor, in.HostID); err != nil {
 		return Run{}, err
 	}
 	r := s.newRun(actor, in, SourceHuman)

@@ -229,3 +229,31 @@ func equal(a, b []string) bool {
 	}
 	return true
 }
+
+// A run may not name another workspace's machine (the host foreign key
+// alone would accept it): it is refused as unknown.
+func TestRunRefusesForeignHost(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	foreign := ids.V7{}.New()
+	h.svc.Hosts = testruns.HostLookupFunc(func(_ context.Context, id ids.ID) (ids.ID, error) {
+		switch id {
+		case h.host:
+			return h.ws, nil
+		case foreign:
+			return ids.V7{}.New(), nil
+		}
+		return ids.Nil, db.ErrNotFound
+	})
+	for _, host := range []ids.ID{foreign, ids.V7{}.New()} {
+		if _, err := h.svc.Start(ctx, h.agent, testruns.RunInput{HostID: host, Level: testruns.LevelUnit}); !errors.Is(err, testruns.ErrUnknownHost) {
+			t.Fatalf("start on %v: %v, want ErrUnknownHost", host, err)
+		}
+		if _, err := h.svc.Request(ctx, h.human, testruns.RunInput{HostID: host, Level: testruns.LevelUnit}); !errors.Is(err, testruns.ErrUnknownHost) {
+			t.Fatalf("request on %v: %v, want ErrUnknownHost", host, err)
+		}
+	}
+	if _, err := h.svc.Request(ctx, h.human, testruns.RunInput{HostID: h.host, Level: testruns.LevelUnit}); err != nil {
+		t.Fatalf("request on own machine: %v", err)
+	}
+}
