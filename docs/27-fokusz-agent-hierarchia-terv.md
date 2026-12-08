@@ -1,6 +1,6 @@
 # Fókusz: agent-hierarchia a kognitív terhelés csökkentésére: terv
 
-> Állapot: **javaslat, átnézésre vár** (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer és integrátor, tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR (#41) vezeti be a tervet, és gyűjtő-PR-ként fogadja a 16.1 szerinti 16 rész-PR-t.
+> Állapot: **javaslat, átnézésre vár** (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer és integrátor, tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR (#41) vezeti be a tervet, és gyűjtő-PR-ként fogadja a 16.1 szerinti 18 rész-PR-t. Ugyanaznap: dokumentáló szerep (9.5) és keretütemezés a 5 órás és a heti keretre (7.7).
 
 ## Tartalom
 
@@ -57,6 +57,7 @@ Mérhető cél (15. pont): egy közepes funkciónál az ember a „Mehet” utá
 | **Tesztelő-telepítő** | 1–2 | teljes (előnézetet, terminált indíthat), a megengedett környezetekbe telepíthet | nincs | Futtatja és kipróbálja a változást (web, API, CLI…), telepít a megadott környezetbe, eredményt ír | Éles környezetbe nem telepít (csak ember, 10.3), kódot nem javít |
 | **Integrátor** (committer) | 1, lehet ugyanaz az agent, mint a kódreviewer (17. pont, 2.) | olvasás + git | **push** a feladatágakra és a gyűjtőágra, PR-nyitás; a main-re soha | Ha a review és a teszt rendben: commit-üzenet rendbetétele, push, PR, merge a gyűjtőágra, ütközésfeloldás egyszerű esetben | A main-re nem pushol és nem merge-el (D-27) |
 | **Ellenőr** (supervisor) | 1 | csak olvasás + MCP | nincs | A folyamatot figyeli: elakadás, körbejárás, keret, eltérés a tervtől, szabálysértés | Kódot nem ír, feladatot nem oszt, csak jelez és megállíthat |
+| **Dokumentáló** (documenter) | 0–1 | csak dokumentum (`docsOnlyArgs`-szerű), saját worktree | **helyi commit** a saját dokumentációs ágán, mint a kódoló | A terv és az integrált változások alapján frissíti a projekt dokumentációját (9.5) | Kódot nem módosít, a tervhez nem ír, nem pushol |
 | **Szabálygazda** (steward) | 0–1 | csak dokumentum (`docsOnlyArgs`-szerű) | nincs | Projektszabályok megírása, importálása, karbantartása javaslatként | Elfogadás nélkül nem változtat szabályt |
 
 ### 3.3 Miért ennyi szerep?
@@ -72,6 +73,7 @@ A közös szabályok (`agentrules`) után, angolul, ahogy a többi agent-utasít
 - **Planner:** "You write one plan with one human. You can only add to the plan: plan_add_block, plan_append_to_block, plan_annotate, plan_supersede. Never remove anything; if the human explicitly asks to delete, call plan_request_delete. Before writing a fact about the code, check it in the repository. Ask one question at a time. Keep sections 1–8 complete; section 8 is the breakdown hint for the orchestrator."
 - **Orchestrator:** "You turn a ready plan into tasks no larger than a day, assign them to the chosen workers, answer workers' questions from the plan with a § reference, and escalate to a human only what the plan does not answer, with your suggested default. Never invent a product decision."
 - **Worker:** "You do exactly one task. Your context is the task, the plan blocks it cites and the project rules sections it lists. Ask the orchestrator (ask to=@orchestrator), never a human. Commit locally on your task branch; do not push. Finish with work_submit and the Definition of Done checklist."
+- **Documenter:** "You keep the project's documentation in line with what was integrated. Read the plan, the integrated diffs and the project's documentation rules; change only documentation files; never change code or the plan. Record every place where the code deviates from the plan. Commit locally; finish with work_submit."
 - **Reviewer, Tester, Integrator, Supervisor, Steward:** a 9–11. pont szerint, ugyanilyen rövid, tiltásokkal kezdődő listával.
 
 ## 4. A teljes folyamat
@@ -228,6 +230,7 @@ Projektenként egy verziózott, fejezetekre bontott Markdown-dokumentum (szerver
 | **Kész definíciója** | „`make ci-quick` zöld; új szöveg i18n kulccsal; teszt az új viselkedésre; nincs `TODO` a diffben.” |
 | **Review-lista** | amit a kódreviewer kipipál |
 | **Tesztelési útmutató** | hogyan kell elindítani, milyen tesztadat van, belépési adatok helye (soha nem a szöveg maga) |
+| **Dokumentáció** | mely fájlok a dokumentáció (útvonalminták), mit tartalmaz melyik, mikor kell frissíteni; a dokumentáló csak ezekhez nyúlhat (9.5) |
 
 **Szerkesztés:** kézzel a felületen (Markdown-szerkesztő előnézettel; mentés = új verzió), vagy a **szabálygazdával** beszélgetve, aki módosítás-javaslatot (diffet) tesz; az ember egy kattintással elfogadja vagy elveti. Mellette mindig ott a beszélgetés („segíts megírni a migrációs fejezetet”).
 
@@ -291,7 +294,32 @@ A karmester a terv szálába nem ír minden lépésről. Ír: (1) a bontás utá
 
 ### 7.6 Eszközkészlet
 
-`plan_read`, `plan_add_qa`, `project_rules`, `work_create`, `work_update`, `work_assign`, `work_cancel`, `work_list`, `question_answer`, `question_escalate`, `question_merge`, `lease_acquire/release`, `plan_status_post`.
+`plan_read`, `plan_add_qa`, `project_rules`, `work_create`, `work_update`, `work_assign`, `work_cancel`, `work_list`, `question_answer`, `question_escalate`, `question_merge`, `lease_acquire/release`, `plan_status_post`, `budget_status`.
+
+### 7.7 Keretütemezés: 5 órás és heti keret, napi 20%
+
+Norbi kérése (2026-12-08): a karmester figyelje az előfizetések **5 órás** és **heti** keretét, és a heti keretből naponta legfeljebb **20%**-ot engedjen elhasználni, így az 5 munkanapra egyenlő keret jut. Ember felülírhatja, ha tudja, hogy a többi napon nem lesz nagy feladat.
+
+**Honnan jön az adat.** Az őr ma is méri előfizetésenként (bejelentkezett CLI-fiókonként) a kihasználtságot: Claude-nál a `five_hour` és `seven_day` ablak (`utilization`, `resets_at`, `internal/guard/ratelimit.go`, a `/usage` lekérdezés `usage_poll` szerint), Antigravitynél a modellenkénti 5 órás és heti kvóta (`AgyUsageWindow`). Ezt az őr fiókonként jelenti a szervernek; a fiókhoz tartozó agentek ugyanabból a keretből fogyasztanak (a keret fiókonkénti, nem agentenkénti).
+
+**Ki dönt.** A kiosztást a `work` modul determinisztikus ütemezője kapuzza (nem a karmester LLM-je „emlékszik” rá): mielőtt egy feladatot kiosztana vagy egy szerepet felébresztene a terv nevében, megnézi a célagent fiókjának keretét. A karmester a `budget_status` eszközzel látja ugyanezt, és a státuszában jelzi („ma 17/20%, holnap folytatom a 3. hullámot”).
+
+**Szabályok (alapértékek, munkaterületenként állíthatók):**
+
+| Keret | Szabály | Mi történik, ha elfogy |
+| --- | --- | --- |
+| **Napi rész a heti keretből** | A nap elején (Europe/Budapest, 00:00) rögzített `seven_day` értékhez képest ma legfeljebb **+20 százalékpont**. Munkanap: hétfő–péntek; hétvégén alapból 0 (új feladat nem indul), felülírható | Új feladat nem indul ma; a „Figyelmed kell” listába egy (nem push) kártya: „Napi keret elfogyott (20/20%): 4 feladat vár. [+10% ma] [Mehet a mai napra korlát nélkül] [Holnap]” |
+| **5 órás ablak** | Új feladat nem indul, ha a fiók `five_hour` értéke ≥ 80% (a meglévő `rate_limit_warn`) | A feladat vár az ablak `resets_at`-jáig, majd automatikusan indul; kártya nincs, csak a Feladatok fülön „keretre vár” címke |
+| **Kemény határ** | A meglévő `rate_limit_reserve` (90%) mindkét ablakra; az őr ma is szünetelteti a fiókot | Változatlan: az őr nem indít futást, csendes jelzés |
+
+- **Megkezdett munka befejeződik.** A napi korlát csak **új feladat** indítását tiltja; a már futó feladat review-ja, tesztje, javítása és integrálása még aznap lefuthat (különben félkész ágak maradnának), a kemény határig. Ezt a túllépést a napi kimutatás külön mutatja.
+- **Nem gyűlik át automatikusan.** A ki nem használt napi rész nem adódik a következő naphoz (így marad egyenlő az 5 nap); ezt az ember a felülírással teheti meg (17. pont, 16.).
+- **A keret közös a nem tervbeli munkával.** A fiók heti kerete az ember közvetlen munkáját is fedezi; a napi 20% a fiók teljes fogyását méri, tehát ha az ember aznap sokat dolgozik ugyanazzal a fiókkal, a terv kevesebbet kap. Ha a karmester több fiók között választhat, a legtöbb szabad napi kerettel rendelkező kódolót választja (7.2 sorrend után).
+- **Becslés.** Egy feladat indítása előtt az ütemező a feladat mérete (S/M) és a projekt korábbi futásai (`runs` mérései) alapján becsüli a fogyást; ha a becslés a napi maradékot jóval meghaladná, egy kisebb feladatot választ, ha van.
+
+**Felülírás (csak ember).** A Fókuszban a terv beállításainál és a kártyán: (1) **ma**: +N% vagy korlát nélkül a nap végéig, (2) **a hét elosztása**: napokra bontott százalékok (pl. H 40%, K–P 15%), (3) **hétvége engedélyezése**, (4) **felfüggesztés**: a keretütemezés kikapcsolása egy tervre adott ideig. Minden felülírás audit-esemény, és a terv naplójában látszik; a kemény határt (`rate_limit_reserve`) a felülírás sem lépi át.
+
+**Ellenőr és mérés.** Az ellenőr jelez, ha a heti keret a hét közepére 60% fölé ment, vagy ha egy fiók 3 napja a napi korlátba ütközik (a terv lassabb a vártnál). A 15.1 mérőszámai kiegészülnek: napi fogyás tervenként és fiókonként, hány feladat várt keretre, mennyi volt a felülírás.
 
 ## 8. Kódolók
 
@@ -335,6 +363,17 @@ A terv végén az integrátor nyitja a **záró PR-t** a gyűjtőágról a main-
 ### 9.4 A karmester és a merge
 
 A karmester nem merge-el maga; az integrátornak ad feladatot (a terv engedélye alatt). Így a git-írás egyetlen szerepnél marad.
+
+### 9.5 A dokumentáló
+
+Norbi kérése (2026-12-08): külön agent tartja naprakészen a dokumentációt, hogy a kódolóknak ne kelljen, és ne maradjon el.
+
+- **Mit dokumentál:** a projektszabályok új „Dokumentáció” fejezete szerint (melyik fájl mit tartalmaz: tervdokumentumok, API-leírás, felhasználói leírás, kézi tesztlista, `CHANGELOG`, README); a terv 2. és 4. fejezete alapján, amit az integrált diffek ténylegesen megvalósítottak.
+- **Mikor:** a karmester a bontáskor hullámonként egy dokumentációs feladatot vesz fel (`P-12/D1`, a hullám feladataitól függ), és egy záró dokumentációs feladatot a záró PR előtt. Apró projektnél a karmester összevonhatja egyetlen záró feladattá.
+- **Bemenet:** a terv, a hullám integrált feladatai és diffjeik, a kódolók `work_submit` összefoglalói (bennük egy kötelező „dokumentációs hatás” sor: mi változott, ami a felhasználót, az API-t vagy az üzemeltetést érinti), a projekt dokumentációs szabályai.
+- **Eltérésnapló:** ahol a megvalósítás eltér a tervtől, nem írja át a tervet (azt csak a tervező és az ember bővíti), hanem a dokumentációs feladat eredményében felsorolja; a karmester ezekből a terv 10. fejezetébe kiegészítést kér az embertől, ha kell.
+- **Ugyanaz az út, mint a kódé:** saját ágon helyben commitol, `work_submit`; a kódreviewer átnézi (a review nem hagyható ki), a tesztelés kihagyható (csak dokumentum), az integrátor pusholja és merge-eli a gyűjtőágra.
+- **Nem tehet:** kódot, tesztet, konfigurációt nem módosít (a szerver a diffet útvonalminta szerint ellenőrzi: csak a „Dokumentáció” fejezetben felsorolt útvonalak), a tervhez nem ír, nem pushol.
 
 ## 10. Tesztelés és telepítés, beágyazva
 
@@ -521,7 +560,7 @@ A csatornák megmaradnak; a Fókusz egy **új, választható nézet** (oldalsáv
 
 Ide **csak** emberi teendő kerül, egy kártya egy teendő, fontossági sorrendben:
 
-1. megállított terv (ellenőr, keret), 2. emberhez eszkalált kérdés, 3. törlési kérés, 4. bontás-jóváhagyás, 5. átvétel, 6. „Mehet”-re kész terv (a tervező jelzi, hogy szerinte kész), 7. záró PR merge-re vár.
+1. megállított terv (ellenőr, keret), 2. emberhez eszkalált kérdés, 3. törlési kérés, 4. bontás-jóváhagyás, 5. átvétel, 6. „Mehet”-re kész terv (a tervező jelzi, hogy szerinte kész), 7. záró PR merge-re vár, 8. napi keret elfogyott, feladatok várnak (7.7).
 
 Push-értesítést csak az 1–2. kap alapból (állítható). Minden más az ember ritmusában, amikor megnyitja.
 
@@ -569,13 +608,14 @@ Az állapotváltozások tranzakciós outboxszal (`event` tábla); szerződés-el
 | --- | --- |
 | mindenki | `plan_read`, `project_list`, `project_rules`, `work_get` |
 | tervező | `plan_create`, `plan_add_block`, `plan_append_to_block`, `plan_annotate`, `plan_supersede`, `plan_request_delete`, `plan_export`, `plan_propose_ready` |
-| karmester | 7.6 |
+| karmester | 7.6 (benne `budget_status`) |
 | kódoló | `work_start`, `work_submit`, `ask` (a karmesterhez irányítva) |
 | kódreviewer | `work_diff`, `review_pass`, `review_fail` |
 | tesztelő | `preview_start/stop`, `colony-terminal`, `api_run` (Bruno CLI az őrön), `test_pass`, `test_fail`, `deploy_request` |
 | integrátor | `work_fetch` (a kódoló ága), `git_push_task_branch`, `git_open_pr`, `git_merge_into_plan_branch`, `git_open_final_pr` |
 | ellenőr | `work_list`, `runs_list`, `plan_pause`, `supervisor_flag` |
 | szabálygazda | `project_rules_propose` |
+| dokumentáló | `work_start`, `work_submit`, `work_diff` (olvasás), `plan_read`, `project_rules` |
 
 ### 13.5 Átadás a kódoló és az integrátor között
 
@@ -589,7 +629,7 @@ A környezetek és tesztkészletek titkai (tesztfiók jelszava, staging adatbáz
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
-- **Keret:** tervenként összesített keret (futásszám és/vagy becsült költség a `runs` mérései alapján), a „Mehet” párbeszédben beállítva; 80%-nál jelzés, 100%-nál „Szünetel”.
+- **Keret:** az előfizetések 5 órás és heti keretére a 7.7 keretütemezés vigyáz (napi 20%); emellett tervenként összesített keret (futásszám és/vagy becsült költség a `runs` mérései alapján), a „Mehet” párbeszédben beállítva; 80%-nál jelzés, 100%-nál „Szünetel”.
 - **Vészleállító:** a meglévő mellett „Terv leállítása” (minden futás megszakad, az előnézetek és telepítések leállnak, a grant felfüggesztődik).
 - **Agentektől jövő tartalom adat:** a terv, a feladat, a kérdés, a review-kifogás, a tesztjegyzőkönyv is `<colonyhall_message>` keretben jut a következő agenthez; egyik sem hajtható végre utasításként a szerveren.
 - **Hibák:** a chatbe csak „I ran into an error” + `[error:<id>]`; a feladat „Blokkolva” lesz, az ellenőr jelez.
@@ -636,7 +676,7 @@ Javasolt első valódi próba: F1 után egy valódi terv (pl. a LégyMérnök H5
 
 ### 16.1 Bontás PR-ekre
 
-Norbi döntése (2026-12-08): a fázisok 16 külön PR-ben készülnek. Mindegyik a `docs/agent-hierarchy` ágból (a #41-es gyűjtő-PR-ből) ágazik le, és **csak oda** merge-elhető; a main-re a #41 egészében megy, ember merge-eli. A CI ezt kikényszeríti: a `feature/fokusz-*` ágról a main-re nyitott PR-en a kötelező `ci-ok` elbukik, a gyűjtőágra nyitottakon a teljes CI fut. A rész-PR-ek a GitHubon: #43–#58 (az n. rész-PR száma 42 + n). A PR leírása a pontos feladat; a mérvadó szöveg mindig ez a dokumentum (ha eltérnek, ez az érvényes).
+Norbi döntése (2026-12-08): a fázisok 16 külön PR-ben készülnek; ugyanaznap kiegészítve a 17. (dokumentáló) és 18. (keretütemezés) rész-PR-rel. Mindegyik a `docs/agent-hierarchy` ágból (a #41-es gyűjtő-PR-ből) ágazik le, és **csak oda** merge-elhető; a main-re a #41 egészében megy, ember merge-eli. A CI ezt kikényszeríti: a `feature/fokusz-*` ágról a main-re nyitott PR-en a kötelező `ci-ok` elbukik, a gyűjtőágra nyitottakon a teljes CI fut. A rész-PR-ek a GitHubon: #43–#58 (az n. rész-PR száma 42 + n), a 17. és 18. a #59 és #60. A PR leírása a pontos feladat; a mérvadó szöveg mindig ez a dokumentum (ha eltérnek, ez az érvényes).
 
 | # | Ág | Fázis | Tartalom (fő fejezetek) | Függ |
 | --- | --- | --- | --- | --- |
@@ -656,6 +696,8 @@ Norbi döntése (2026-12-08): a fázisok 16 külön PR-ben készülnek. Mindegyi
 | 14 | `feature/fokusz-14-supervisor` | F6 | Ellenőr szerep: jelzések, megállítás, összevont értesítés, keret 80/100% (11, 14) | 5 |
 | 15 | `feature/fokusz-15-rules-steward` | F7 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` | F7 | Mérőszámok és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
+| 17 | `feature/fokusz-17-documenter` | F4 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5) | 5, 8, 9 |
+| 18 | `feature/fokusz-18-budget-pacing` | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, napi 20%, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7) | 5 |
 
 Később, külön döntéssel (nem része a 16 PR-nek): ideiglenes kódolók sablonból (7.3, 17. pont 7.), mobil- és asztali GUI-tesztkészletek (10.2).
 
@@ -678,6 +720,8 @@ Később, külön döntéssel (nem része a 16 PR-nek): ideiglenes kódolók sab
 13. ~~**Élő tesztnézet a CI-ból:** tesztenként vagy csak állapottal és linkkel?~~ — **Eldőlt (Norbi, 2026-12-08):** első körben a CI-ból csak az állapot és a link; tesztenként az őrön, helyben futó tesztek látszanak, és mindhárom szint helyben is futtatható (10.5, „Helyi futtatás”).
 14. **Munkamenet-állapot fájlként is:** a `.colony/session.md` tükörfájl kell-e, vagy elég az MCP-eszköz? — *Javaslat: kell (19.7), mert sok kliens fájlokkal dolgozik a legmegbízhatóbban; a forrás a szerver.*
 15. **Chatválasz-forma kikényszerítése:** a szerver utasítsa-e el a sablontól eltérő futás végi választ? — *Javaslat: nem, csak jelezze (19.10); a strukturált eszközöknél viszont kötelező a séma.*
+16. **Napi keret átvitele:** a ki nem használt napi rész átkerüljön-e a következő napra? — *Javaslat: nem (egyenlő 5 nap), csak emberi felülírással (7.7).*
+17. **Napi keret alapja:** fix 20% a heti keretből, vagy a heti reset-ig hátralévő keret osztva a hátralévő munkanapokkal (önkiegyenlítő)? — *Javaslat: fix 20% (Norbi kérése); a másik később választható beállítás.*
 
 ## 18. Egy teljes példa
 
