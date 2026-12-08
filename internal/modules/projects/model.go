@@ -44,6 +44,7 @@ var (
 	ErrTestSuiteAbsent   = errors.New("test suite not found")
 	ErrHostNotFound      = errors.New("machine not found")
 	ErrChannelNotFound   = errors.New("channel not found")
+	ErrLocationBad       = errors.New("a checkout needs an absolute path of at most 1000 characters")
 )
 
 // Limits.

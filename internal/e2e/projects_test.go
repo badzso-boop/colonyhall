@@ -5,12 +5,14 @@ package e2e
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/fakeagent"
+	"colonyhall/internal/guard"
 	"colonyhall/internal/server"
 )
 
@@ -197,4 +199,103 @@ func TestProjectsNeedTheFocusSwitch(t *testing.T) {
 			t.Fatalf("%s is offered with the switch off", tool.Name)
 		}
 	}
+}
+
+// Focus part 1c: the guard asks for the projects to look for (host token)
+// and reports where their checkouts are; the next report replaces the
+// machine's list, unknown projects are skipped, and nothing of it exists
+// while the switch is off.
+func TestGuardReportsProjectLocations(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	var quiz, shop apispec.Project
+	e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "quiz-app",
+		"repos": []map[string]any{{"url": "https://git.example.com/acme/quiz-app.git", "provider": "gitea"}}}, &quiz)
+	e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "shop"}, &shop)
+	hostID, hostToken := e.enroll("box")
+
+	var list apispec.HostProjectList
+	if st := e.do("GET", "/api/v1/host/projects", hostToken, nil, &list); st != http.StatusOK || len(list.Projects) != 2 {
+		t.Fatalf("host projects: %d %+v", st, list)
+	}
+	if list.Projects[0].Name != "quiz-app" || len(list.Projects[0].Repos) != 1 || list.Projects[0].Repos[0] != "https://git.example.com/acme/quiz-app.git" {
+		t.Fatalf("host projects: %+v", list.Projects)
+	}
+	if st := e.do("GET", "/api/v1/host/projects", owner, nil, nil); st != http.StatusUnauthorized {
+		t.Fatalf("host projects with a person's token: %d, want 401", st)
+	}
+
+	report := func(locs ...map[string]any) int {
+		return e.do("PUT", "/api/v1/host/project-locations", hostToken, map[string]any{"locations": locs}, nil)
+	}
+	locations := func(p apispec.Project) []apispec.ProjectLocation {
+		var out apispec.ProjectLocationList
+		if st := e.do("GET", "/api/v1/projects/"+p.Id.String()+"/locations", owner, nil, &out); st != http.StatusOK {
+			t.Fatalf("locations: %d", st)
+		}
+		return out.Locations
+	}
+	unknown := "0190a000-0000-7000-8000-000000000001"
+	if st := report(map[string]any{"project_id": quiz.Id, "path": "/srv/quiz-app"}, map[string]any{"project_id": quiz.Id, "path": "/home/dev/quiz-app"},
+		map[string]any{"project_id": shop.Id, "path": "/srv/shop"}, map[string]any{"project_id": unknown, "path": "/srv/gone"}); st != http.StatusNoContent {
+		t.Fatalf("report: %d", st)
+	}
+	if l := locations(quiz); len(l) != 2 || l[0].HostId.String() != hostID || l[0].Path != "/home/dev/quiz-app" || l[1].Path != "/srv/quiz-app" {
+		t.Fatalf("quiz locations: %+v", l)
+	}
+	if l := locations(shop); len(l) != 1 {
+		t.Fatalf("shop locations: %+v", l)
+	}
+	// The next report is the machine's whole list.
+	if st := report(map[string]any{"project_id": quiz.Id, "path": "/srv/quiz-app"}); st != http.StatusNoContent {
+		t.Fatalf("second report: %d", st)
+	}
+	if l := locations(quiz); len(l) != 1 || l[0].Path != "/srv/quiz-app" {
+		t.Fatalf("quiz locations after the second report: %+v", l)
+	}
+	if l := locations(shop); len(l) != 0 {
+		t.Fatalf("shop locations after the second report: %+v", l)
+	}
+	if st := report(map[string]any{"project_id": quiz.Id, "path": "relative/quiz"}); st != http.StatusBadRequest {
+		t.Fatalf("a relative path: %d, want 400", st)
+	}
+	if l := locations(quiz); len(l) != 1 {
+		t.Fatalf("a refused report changed the list: %+v", l)
+	}
+
+	// The guard's client: the same routes, an empty report clears the list.
+	gc := &guard.Client{BaseURL: e.srv.URL, Token: hostToken}
+	ctx := context.Background()
+	if ps, err := gc.HostProjects(ctx); err != nil || len(ps) != 2 || ps[0].ID != quiz.Id.String() {
+		t.Fatalf("guard HostProjects: %v %+v", err, ps)
+	}
+	if err := gc.ReportProjectLocations(ctx, []guard.ProjectLocation{{ProjectID: shop.Id.String(), Path: "/srv/shop"}}); err != nil {
+		t.Fatal(err)
+	}
+	if l := locations(shop); len(l) != 1 || l[0].Path != "/srv/shop" {
+		t.Fatalf("shop locations from the guard client: %+v", l)
+	}
+	if err := gc.ReportProjectLocations(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if l := locations(quiz); len(l) != 0 {
+		t.Fatalf("quiz locations after an empty report: %+v", l)
+	}
+
+	off := newEnv(t)
+	_, offToken := off.enroll("box")
+	if _, err := (&guard.Client{BaseURL: off.srv.URL, Token: offToken}).HostProjects(ctx); !isStatus(err, http.StatusNotFound) {
+		t.Fatalf("guard HostProjects with the switch off: %v, want 404", err)
+	}
+	if st, _ := off.raw("GET", "/api/v1/host/projects", offToken, nil); st != http.StatusNotFound {
+		t.Fatalf("host projects with the switch off: %d, want 404", st)
+	}
+	if st, _ := off.raw("PUT", "/api/v1/host/project-locations", offToken, map[string]any{"locations": []any{}}); st != http.StatusNotFound && st != http.StatusMethodNotAllowed {
+		t.Fatalf("report with the switch off: %d, want 404", st)
+	}
+}
+
+func isStatus(err error, status int) bool {
+	var ae *guard.APIError
+	return errors.As(err, &ae) && ae.Status == status
 }

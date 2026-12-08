@@ -2495,6 +2495,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/host/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Focus. Guard (host token). The workspace's active projects with
+         *     their repository URLs, so the guard can find their checkouts inside
+         *     its roots. 404 while the Focus switch is off.
+         */
+        get: operations["hostProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/project-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Focus. Guard (host token). Replaces the machine's project checkouts
+         *     with the reported list: paths no longer reported are removed.
+         *     Unknown or archived projects are skipped. 404 while the Focus
+         *     switch is off.
+         */
+        put: operations["hostReportProjectLocations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/host/agents/{agentId}/token": {
         parameters: {
             query?: never;
@@ -7901,6 +7944,25 @@ export interface components {
         ProjectLocationList: {
             locations: components["schemas"]["ProjectLocation"][];
         };
+        HostProject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The repository URLs as entered on the project */
+            repos: string[];
+        };
+        HostProjectList: {
+            projects: components["schemas"]["HostProject"][];
+        };
+        HostProjectLocation: {
+            /** Format: uuid */
+            project_id: string;
+            /** @description Absolute path of the checkout on the machine */
+            path: string;
+        };
+        HostProjectLocations: {
+            locations: components["schemas"]["HostProjectLocation"][];
+        };
         ProjectEnvironmentInput: {
             name: string;
             /** @enum {string} */
@@ -11976,6 +12038,51 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             410: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostProjectList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostReportProjectLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostProjectLocations"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

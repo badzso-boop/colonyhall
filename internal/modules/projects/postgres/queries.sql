@@ -56,6 +56,13 @@ ON CONFLICT (project_id, host_id, path) DO UPDATE SET reported_at = EXCLUDED.rep
 SELECT * FROM project_location WHERE workspace_id = $1 AND project_id = $2
 ORDER BY host_id, path;
 
+-- name: ListHostLocations :many
+SELECT * FROM project_location WHERE workspace_id = $1 AND host_id = $2
+ORDER BY project_id, path;
+
+-- name: DeleteLocation :exec
+DELETE FROM project_location WHERE workspace_id = $1 AND id = $2;
+
 -- name: InsertEnvironment :exec
 INSERT INTO project_environment (id, workspace_id, project_id, name, kind, production, host_id, ref, url, approval, lease,
     ttl_minutes, secret_names, created_at, updated_at)
