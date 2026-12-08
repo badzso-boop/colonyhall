@@ -636,7 +636,7 @@ Javasolt első valódi próba: F1 után egy valódi terv (pl. a LégyMérnök H5
 
 ### 16.1 Bontás PR-ekre
 
-Norbi döntése (2026-12-08): a fázisok 16 külön PR-ben készülnek. Mindegyik a `docs/agent-hierarchy` ágból (a #41-es gyűjtő-PR-ből) ágazik le, és **csak oda** merge-elhető; a main-re a #41 egészében megy, ember merge-eli. A CI ezt kikényszeríti: a `feature/fokusz-*` ágról a main-re nyitott PR-en a kötelező `ci-ok` elbukik, a gyűjtőágra nyitottakon a teljes CI fut. A PR leírása a pontos feladat; a mérvadó szöveg mindig ez a dokumentum (ha eltérnek, ez az érvényes).
+Norbi döntése (2026-12-08): a fázisok 16 külön PR-ben készülnek. Mindegyik a `docs/agent-hierarchy` ágból (a #41-es gyűjtő-PR-ből) ágazik le, és **csak oda** merge-elhető; a main-re a #41 egészében megy, ember merge-eli. A CI ezt kikényszeríti: a `feature/fokusz-*` ágról a main-re nyitott PR-en a kötelező `ci-ok` elbukik, a gyűjtőágra nyitottakon a teljes CI fut. A rész-PR-ek a GitHubon: #43–#58 (az n. rész-PR száma 42 + n). A PR leírása a pontos feladat; a mérvadó szöveg mindig ez a dokumentum (ha eltérnek, ez az érvényes).
 
 | # | Ág | Fázis | Tartalom (fő fejezetek) | Függ |
 | --- | --- | --- | --- | --- |
