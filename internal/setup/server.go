@@ -138,6 +138,7 @@ services:
       COLONY_PREVIEW_NETS: ${COLONY_PREVIEW_NETS:-}
       # Where this server's source can be downloaded (AGPL section 13); empty: upstream.
       COLONY_SOURCE_URL: ${COLONY_SOURCE_URL:-}
+      COLONY_FEATURE_FOCUS: ${COLONY_FEATURE_FOCUS:-0}
       COLONY_GITEA_TOKEN: ${COLONY_GITEA_TOKEN:-}
       COLONY_GITEA_WEBHOOK_SECRET: ${COLONY_GITEA_WEBHOOK_SECRET:-}
       # Round 40: reverse proxies whose X-Forwarded-For is believed, and the
