@@ -1676,3 +1676,27 @@ Piszkozat, perjel-parancsok, emoji, kitűzés, mentés és emlékeztető, üzene
 
 - Az adat saját: a `web/scripts/gen-emoji.mjs` az `emojibase-data` (MIT, fejlesztői függőség; CLDR-nevek magyarul és angolul) csomagból írja a `web/src/features/emoji/data/emoji.json`-t. A rendszer emojibetűje rajzol, más originről semmi nem töltődik. A választó és az adat lusta darab.
 - A legutóbbi és a gyakori emojik a szerveren, személyenként: `GET/POST /me/emoji` (identity modul, `emoji_use` tábla, RLS; mindkét listából legfeljebb 24, személyenként a legújabb 100 különböző emoji marad; csak ember; az emoji a reakciók szabályát követi).
+
+## Projektek (Fókusz 1. rész, `internal/modules/projects`, `00077_projects.sql`)
+
+A Fókusz-terv (`docs/27-fokusz-agent-hierarchia-terv.md`) első része: a projekt mint saját objektum. Csak a `COLONY_FEATURE_FOCUS=1` kapcsolóval regisztrál útvonalat és MCP-eszközt; a migráció mindig lefut.
+
+- **Táblák** (mind `workspace_id`-val, `ENABLE` + `FORCE ROW LEVEL SECURITY`, `tenant` szabály, összetett idegen kulcs a `project (id, workspace_id)`-ra):
+  - `project`: a név munkaterületenként egyedi (`^[a-z0-9][a-z0-9-]{0,62}$`), és később nem változik. Mezői: leírás, típusok, parancsok (`ci_quick`, `ci`, `test`, `lint`, `build`, `dev`), tesztparancsok (szint, parancs, kimeneti formátum a 10. részhez), csatorna, repók, `archived_at`. Az archivált projekt csak olvasható.
+  - `project_rules_version` (append-only): a szabályok fejezetekre bontva (`key`, `title`, Markdown `body`), verziószámmal, megjegyzéssel és szerzővel. Mentéskor új verzió készül; a `base_version` régebbi, mint a legutóbbi → 409, így két admin nem írja felül egymást.
+  - `project_location`: hol van a repó egy gépen. Az őr jelentése egy későbbi lépés (1c); a tábla és az olvasó végpont már megvan.
+  - `project_environment`: név, fajta (`preview`, `compose-remote`, `script`, `static`), gép, `ref`, cím, jóváhagyás, foglalás neve, élettartam, a titkok **neve** (az értékük a gépen marad). Az éles környezet (`production`) jóváhagyása mindig `human_only`.
+  - `project_test_suite`: tesztkészletek fajtánként és útvonallal.
+- **Jogosultság:** mindenki olvas; módosítani csak aktív admin tud (403).
+- **REST:** `/api/v1/projects` (lista, `?archived=true`), `/{projectId}` (GET, PATCH: a kihagyott mező marad, a `channel_id: null` törli a csatornát), `/archive`, `/rules` (GET a legutóbbi, 404 ha még nincs; POST új verzió), `/rules/versions`, `/locations`, `/environments[/{environmentId}]`, `/test-suites[/{testSuiteId}]`.
+- **Események:** `project.created|updated|archived|rules_saved|environment_saved|environment_deleted|test_suite_saved|test_suite_deleted`, tranzakciós outboxszal.
+- **MCP:**
+  - `project_list`.
+  - `project_rules(project, sections?, version?)`: a projekt név vagy azonosító. A fejezetek kulcs vagy cím szerint választhatók, kis- és nagybetű nem számít. A válasz Markdown, fejléce `# Rules of <név>, version N`; a munkatételek erre a számra hivatkoznak.
+- **PWA (`features/projects`):** Projektek oldal (lista, admin létrehozó ablak) és projektoldal négy füllel:
+  - Áttekintés (repók, parancsok, csatorna, helyek a gépeken; szerkesztés, archiválás);
+  - Szabályok (fejezetes szerkesztő az ajánlott fejezetekkel, előnézet, előzmények különbségnézettel);
+  - Környezetek;
+  - Tesztkészletek.
+
+  Az oldalsáv-bejegyzés a `PageEntry.feature` mezővel csak bekapcsolt `focus` mellett látszik; ugyanígy a Ctrl+K palettán és a Beállítások oldalon.
