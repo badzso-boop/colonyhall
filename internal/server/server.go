@@ -167,6 +167,10 @@ import (
 	sidebarhttp "colonyhall/internal/modules/sidebar/httpapi"
 	sidebarmem "colonyhall/internal/modules/sidebar/memory"
 	sidebarpg "colonyhall/internal/modules/sidebar/postgres"
+	"colonyhall/internal/modules/testruns"
+	testrunhttp "colonyhall/internal/modules/testruns/httpapi"
+	testrunmem "colonyhall/internal/modules/testruns/memory"
+	testrunpg "colonyhall/internal/modules/testruns/postgres"
 	"colonyhall/internal/modules/wiki"
 	wikihttp "colonyhall/internal/modules/wiki/httpapi"
 	wikimcp "colonyhall/internal/modules/wiki/mcptools"
@@ -295,6 +299,7 @@ type App struct {
 	Audit          *audit.Service
 	Hosts          *hosts.Service
 	Schedule       *schedule.Service
+	TestRuns       *testruns.Service
 	Approval       *approval.Service
 	Wiki           *wiki.Service
 	Question       *question.Service
@@ -359,6 +364,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore        hosts.Store
 		ruStore        runs.Store
 		scStore        schedule.Store
+		trStore        testruns.Store
 		apStore        approval.Store
 		wiStore        wiki.Store
 		fiStore        files.Store
@@ -395,6 +401,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore = hostmem.New()
 		ruStore = runmem.New()
 		scStore = schedmem.New()
+		trStore = testrunmem.New()
 		apStore = appmem.New()
 		wiStore = wikimem.New()
 		qStore = qmem.New()
@@ -440,6 +447,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore = &hostpg.Store{DB: pg}
 		ruStore = &runpg.Store{DB: pg}
 		scStore = &schedpg.Store{DB: pg}
+		trStore = &testrunpg.Store{DB: pg}
 		apStore = &apppg.Store{DB: pg}
 		wiStore = &wikipg.Store{DB: pg}
 		qStore = &qpg.Store{DB: pg}
@@ -692,6 +700,15 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 	previewhttp.Register(mux, prSvc, idSvc, hoSvc, previewLinks)
 	schedhttp.Register(mux, scSvc, idSvc)
+	trSvc := testruns.NewService(trStore, events, b, tx, opt.Clock, opt.IDs)
+	trSvc.Hosts = testruns.HostLookupFunc(func(ctx context.Context, id ids.ID) (ids.ID, error) {
+		h, err := hoSvc.HostByID(ctx, id)
+		return h.WorkspaceID, err
+	})
+	if opt.FeatureFocus {
+		// Focus plan, docs/27 §10.5 and §16.1: off by default.
+		testrunhttp.Register(mux, trSvc, idSvc)
+	}
 	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock, FeatureFocus: opt.FeatureFocus}
 	runhttp.Register(mux, ruSvc, idSvc)
 	ssSvc := sessions.NewService(ssStore, cvSvc, idSvc, tx, events, b, opt.Clock, opt.IDs)
@@ -941,6 +958,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Audit:          auSvc,
 		Hosts:          hoSvc,
 		Schedule:       scSvc,
+		TestRuns:       trSvc,
 		Approval:       apSvc,
 		Wiki:           wiSvc,
 		Question:       qSvc,

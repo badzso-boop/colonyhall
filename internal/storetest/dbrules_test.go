@@ -42,6 +42,9 @@ var appendOnly = map[string][]string{
 	"agent_session_state_version": nil,
 	"agent_session_log_entry":     nil,
 	"agent_session_name_history":  nil,
+	"test_run": {"status", "exit_code", "runner_id", "total", "passed", "failed", "skipped", "flaky",
+		"duration_ms", "started_at", "finished_at"},
+	"test_case_result": nil,
 }
 
 // openRulesDB gives a fresh, migrated database as the application role,

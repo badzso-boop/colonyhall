@@ -1,0 +1,44 @@
+[
+  {
+    "iterationIndex": 0,
+    "summary": {"totalRequests": 3, "passedRequests": 1, "failedRequests": 2, "totalAssertions": 3, "passedAssertions": 2, "failedAssertions": 1, "totalTests": 1, "passedTests": 0, "failedTests": 1},
+    "results": [
+      {
+        "test": {"filename": "quiz/Get quiz.bru"},
+        "request": {"method": "GET", "url": "http://localhost:9001/quiz/1", "headers": {}},
+        "response": {"status": 200, "statusText": "OK", "headers": {}, "data": {"id": 1}, "responseTime": 42},
+        "error": null,
+        "assertionResults": [{"uid": "a1", "lhsExpr": "res.status", "rhsExpr": "eq 200", "rhsOperand": "200", "operator": "eq", "status": "pass"}],
+        "testResults": [],
+        "runtime": 0.051,
+        "suitename": "quiz/Get quiz",
+        "name": "Get quiz"
+      },
+      {
+        "test": {"filename": "quiz/Post result.bru"},
+        "request": {"method": "POST", "url": "http://localhost:9001/quiz/1/result", "headers": {}},
+        "response": {"status": 201, "statusText": "Created", "headers": {}, "data": {}, "responseTime": 37},
+        "error": null,
+        "assertionResults": [
+          {"uid": "a2", "lhsExpr": "res.status", "rhsExpr": "eq 400", "rhsOperand": "400", "operator": "eq", "status": "fail", "error": "expected 201 to equal 400"},
+          {"uid": "a3", "lhsExpr": "res.body", "rhsExpr": "isJson", "operator": "isJson", "status": "pass"}
+        ],
+        "testResults": [{"uid": "t1", "description": "score is rejected", "status": "fail", "error": "expected 201 to equal 400"}],
+        "runtime": 0.044,
+        "suitename": "quiz/Post result",
+        "name": "Post result"
+      },
+      {
+        "test": {"filename": "health.bru"},
+        "request": {"method": "GET", "url": "http://localhost:9001/health", "headers": {}},
+        "response": {"status": "error", "statusText": null, "headers": null, "data": null, "responseTime": 0},
+        "error": "connect ECONNREFUSED 127.0.0.1:9001",
+        "assertionResults": [],
+        "testResults": [],
+        "runtime": 0.003,
+        "suitename": "health",
+        "name": "health"
+      }
+    ]
+  }
+]

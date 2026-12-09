@@ -173,6 +173,10 @@ linters:
             - pkg: colonyhall/internal/modules/lease/memory
             - pkg: colonyhall/internal/modules/lease/httpapi
             - pkg: colonyhall/internal/modules/lease/mcptools
+            - pkg: colonyhall/internal/modules/testruns/postgres
+            - pkg: colonyhall/internal/modules/testruns/memory
+            - pkg: colonyhall/internal/modules/testruns/httpapi
+            - pkg: colonyhall/internal/modules/testruns/mcptools
             - pkg: colonyhall/internal/modules/sidebar/postgres
             - pkg: colonyhall/internal/modules/sidebar/memory
             - pkg: colonyhall/internal/modules/sidebar/httpapi

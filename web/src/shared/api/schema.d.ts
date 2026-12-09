@@ -3100,6 +3100,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`. */
+        get: operations["listTestRuns"];
+        put?: never;
+        /** @description Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it. */
+        post: operations["startTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`. */
+        post: operations["requestTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. */
+        get: operations["getTestRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. The run's case results in the order they were reported, and the cases that are flaky on its commit. */
+        get: operations["listTestCases"];
+        put?: never;
+        /** @description The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`. */
+        post: operations["reportTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued. */
+        post: operations["claimTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The run's runner or an admin. Counts the cases, marks flaky ones and sets the final status (a "passed" run with a failed case or a non-zero exit code becomes "failed"). Emits `testrun.finished`. */
+        post: operations["finishTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wiki": {
         parameters: {
             query?: never;
@@ -6408,6 +6520,144 @@ export interface components {
         };
         ScheduleList: {
             schedules: components["schemas"]["Schedule"][];
+        };
+        /** @enum {string} */
+        TestRunStatus: "queued" | "running" | "passed" | "failed" | "error" | "cancelled";
+        TestRunInput: {
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /**
+             * Format: uuid
+             * @description The machine that runs the tests; required for a requested run
+             */
+            host_id?: string;
+            /** @description Branch or tag */
+            ref?: string;
+            commit?: string;
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command?: string;
+            /**
+             * @description The command's output format; empty: unknown
+             * @enum {string}
+             */
+            format?: "go-json" | "junit" | "jest-json" | "playwright-json" | "bruno-json" | "raw";
+        };
+        TestRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /** Format: uuid */
+            host_id?: string;
+            /** @enum {string} */
+            source: "guard" | "ci" | "human";
+            /** Format: uuid */
+            requested_by: string;
+            /**
+             * Format: uuid
+             * @description Absent while a requested run is queued
+             */
+            runner_id?: string;
+            ref: string;
+            commit: string;
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command: string;
+            format: string;
+            status: components["schemas"]["TestRunStatus"];
+            exit_code?: number;
+            /** @description The CI run's page (CI runs only) */
+            url: string;
+            total: number;
+            passed: number;
+            failed: number;
+            skipped: number;
+            flaky: number;
+            /** Format: int64 */
+            duration_ms: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        TestRunList: {
+            test_runs: components["schemas"]["TestRun"][];
+        };
+        /** @enum {string} */
+        TestCaseStatus: "passed" | "failed" | "skipped";
+        TestAttachment: {
+            name: string;
+            content_type: string;
+            /** Format: uuid */
+            file_id: string;
+        };
+        TestCaseInput: {
+            file?: string;
+            name: string;
+            status: components["schemas"]["TestCaseStatus"];
+            /** Format: int64 */
+            duration_ms?: number;
+            /** @description The failure message; clipped to 8000 characters */
+            message?: string;
+            /** @description file:line of the failure */
+            location?: string;
+            /** @description The tool retried it and it passed later */
+            retried?: boolean;
+            attachments?: components["schemas"]["TestAttachment"][];
+        };
+        ReportTestCasesRequest: {
+            cases: components["schemas"]["TestCaseInput"][];
+        };
+        TestCase: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            run_id: string;
+            seq: number;
+            file: string;
+            name: string;
+            status: components["schemas"]["TestCaseStatus"];
+            /** Format: int64 */
+            duration_ms: number;
+            message: string;
+            location: string;
+            retried: boolean;
+            attachments: components["schemas"]["TestAttachment"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        TestCaseKey: {
+            file: string;
+            name: string;
+        };
+        TestCaseList: {
+            cases: components["schemas"]["TestCase"][];
+            /** @description GET only: the cases that both failed and passed on the run's commit */
+            flaky?: components["schemas"]["TestCaseKey"][];
+        };
+        FinishTestRunRequest: {
+            /**
+             * @description The runner's verdict; absent: derived from the exit code and the cases
+             * @enum {string}
+             */
+            status?: "passed" | "failed" | "error" | "cancelled";
+            exit_code?: number;
+            /**
+             * Format: int64
+             * @description Wall-clock time; absent or 0: start to now
+             */
+            duration_ms?: number;
         };
         /** @enum {string} */
         ApprovalState: "pending" | "allowed" | "denied" | "expired";
@@ -13343,6 +13593,208 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTestRuns: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                plan_id?: string;
+                work_item_id?: string;
+                host_id?: string;
+                commit?: string;
+                status?: components["schemas"]["TestRunStatus"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRunInput"];
+            };
+        };
+        responses: {
+            /** @description Running */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    requestTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRunInput"];
+            };
+        };
+        responses: {
+            /** @description Queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In reporting order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reportTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTestCasesRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    claimTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    finishTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishTestRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Finished */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
             };
             default: components["responses"]["Problem"];
         };

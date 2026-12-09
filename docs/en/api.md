@@ -41,6 +41,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [search](#search) (1)
 - [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
+- [testruns](#testruns) (8)
 - [wiki](#wiki) (8)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
@@ -4000,6 +4001,126 @@ Request body (`application/json`, required): [ReorderSidebarItemsRequest](#reord
 | --- | --- |
 | 204 | Reordered |
 
+## testruns
+
+### `GET /test-runs`
+
+`listTestRuns` · Auth: signed in
+
+Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `project_id` | query | string (uuid) |  |  |
+| `plan_id` | query | string (uuid) |  |  |
+| `work_item_id` | query | string (uuid) |  |  |
+| `host_id` | query | string (uuid) |  |  |
+| `commit` | query | string |  |  |
+| `status` | query | [TestRunStatus](#testrunstatus) |  |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [TestRunList](#testrunlist) (`application/json`) |
+
+### `POST /test-runs`
+
+`startTestRun` · Auth: signed in
+
+Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it.
+
+Request body (`application/json`, required): [TestRunInput](#testruninput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Running: [TestRun](#testrun) (`application/json`) |
+
+### `POST /test-runs/request`
+
+`requestTestRun` · Auth: signed in
+
+Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`.
+
+Request body (`application/json`, required): [TestRunInput](#testruninput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Queued: [TestRun](#testrun) (`application/json`) |
+
+### `GET /test-runs/{testRunId}`
+
+`getTestRun` · Auth: signed in
+
+Any member.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | The run: [TestRun](#testrun) (`application/json`) |
+
+### `GET /test-runs/{testRunId}/cases`
+
+`listTestCases` · Auth: signed in
+
+Any member. The run's case results in the order they were reported, and the cases that are flaky on its commit.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | In reporting order: [TestCaseList](#testcaselist) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/cases`
+
+`reportTestCases` · Auth: signed in
+
+The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ReportTestCasesRequest](#reporttestcasesrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Recorded: [TestCaseList](#testcaselist) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/claim`
+
+`claimTestRun` · Auth: signed in
+
+The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Running: [TestRun](#testrun) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/finish`
+
+`finishTestRun` · Auth: signed in
+
+The run's runner or an admin. Counts the cases, marks flaky ones and sets the final status (a "passed" run with a failed case or a non-zero exit code becomes "failed"). Emits `testrun.finished`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FinishTestRunRequest](#finishtestrunrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Finished: [TestRun](#testrun) (`application/json`) |
+
 ## wiki
 
 ### `GET /wiki`
@@ -6186,6 +6307,14 @@ Optional features of this server, switched on by its configuration
 | `max_file_mb` | integer | yes |  |
 | `max_image_mb` | integer | yes |  |
 
+### FinishTestRunRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `duration_ms` | integer (int64) |  | Wall-clock time; absent or 0: start to now |
+| `exit_code` | integer |  |  |
+| `status` | string |  | The runner's verdict; absent: derived from the exit code and the cases One of: `passed`, `failed`, `error`, `cancelled`. |
+
 ### FolderGrant
 
 | Field | Type | Required | Description |
@@ -7405,6 +7534,12 @@ Agents only. The server builds the silent rate limit note text.
 | `thread_root_id` | string (uuid) |  |  |
 | `web_reads` | string[] |  | Public web URLs read during this run. |
 
+### ReportTestCasesRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cases` | [TestCaseInput](#testcaseinput)[] | yes |  |
+
 ### RetractNoteRequest
 
 The note text is fixed by the server; agents cannot post free text silently.
@@ -8094,12 +8229,126 @@ Type: string
 | `status` | string | yes | One of: `running`, `finished`, `killed`, `error`. |
 | `thread_root_id` | string (uuid), nullable |  |  |
 
+### TestAttachment
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `content_type` | string | yes |  |
+| `file_id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+
+### TestCase
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `attachments` | [TestAttachment](#testattachment)[] | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `duration_ms` | integer (int64) | yes |  |
+| `file` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `location` | string | yes |  |
+| `message` | string | yes |  |
+| `name` | string | yes |  |
+| `retried` | boolean | yes |  |
+| `run_id` | string (uuid) | yes |  |
+| `seq` | integer | yes |  |
+| `status` | [TestCaseStatus](#testcasestatus) | yes | One of: `passed`, `failed`, `skipped`. |
+
+### TestCaseInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `attachments` | [TestAttachment](#testattachment)[] |  |  |
+| `duration_ms` | integer (int64) |  |  |
+| `file` | string |  |  |
+| `location` | string |  | file:line of the failure |
+| `message` | string |  | The failure message; clipped to 8000 characters |
+| `name` | string | yes |  |
+| `retried` | boolean |  | The tool retried it and it passed later |
+| `status` | [TestCaseStatus](#testcasestatus) | yes | One of: `passed`, `failed`, `skipped`. |
+
+### TestCaseKey
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string | yes |  |
+| `name` | string | yes |  |
+
+### TestCaseList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cases` | [TestCase](#testcase)[] | yes |  |
+| `flaky` | [TestCaseKey](#testcasekey)[] |  | GET only: the cases that both failed and passed on the run's commit |
+
+### TestCaseStatus
+
+One of: `passed`, `failed`, `skipped`
+
+Type: string
+
 ### TestExtensionToolRequest
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `input` | object |  |  |
 | `tool` | string | yes |  |
+
+### TestRun
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string | yes |  |
+| `commit` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `duration_ms` | integer (int64) | yes |  |
+| `exit_code` | integer |  |  |
+| `failed` | integer | yes |  |
+| `finished_at` | string (date-time) |  |  |
+| `flaky` | integer | yes |  |
+| `format` | string | yes |  |
+| `host_id` | string (uuid) |  |  |
+| `id` | string (uuid) | yes |  |
+| `level` | string | yes | One of: `unit`, `integration`, `e2e`. |
+| `passed` | integer | yes |  |
+| `plan_id` | string (uuid) |  |  |
+| `project_id` | string (uuid) |  |  |
+| `ref` | string | yes |  |
+| `requested_by` | string (uuid) | yes |  |
+| `runner_id` | string (uuid) |  | Absent while a requested run is queued |
+| `skipped` | integer | yes |  |
+| `source` | string | yes | One of: `guard`, `ci`, `human`. |
+| `started_at` | string (date-time) |  |  |
+| `status` | [TestRunStatus](#testrunstatus) | yes | One of: `queued`, `running`, `passed`, `failed`, `error`, `cancelled`. |
+| `total` | integer | yes |  |
+| `url` | string | yes | The CI run's page (CI runs only) |
+| `work_item_id` | string (uuid) |  |  |
+
+### TestRunInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string |  |  |
+| `commit` | string |  |  |
+| `format` | string |  | The command's output format; empty: unknown One of: `go-json`, `junit`, `jest-json`, `playwright-json`, `bruno-json`, `raw`. |
+| `host_id` | string (uuid) |  | The machine that runs the tests; required for a requested run |
+| `level` | string | yes | One of: `unit`, `integration`, `e2e`. |
+| `plan_id` | string (uuid) |  |  |
+| `project_id` | string (uuid) |  |  |
+| `ref` | string |  | Branch or tag |
+| `work_item_id` | string (uuid) |  |  |
+
+### TestRunList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `test_runs` | [TestRun](#testrun)[] | yes |  |
+
+### TestRunStatus
+
+One of: `queued`, `running`, `passed`, `failed`, `error`, `cancelled`
+
+Type: string
 
 ### Thread
 
