@@ -1989,6 +1989,102 @@ func (e SearchSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for SessionStatus.
+const (
+	SessionStatusAbandoned SessionStatus = "abandoned"
+	SessionStatusActive    SessionStatus = "active"
+	SessionStatusBlocked   SessionStatus = "blocked"
+	SessionStatusDone      SessionStatus = "done"
+	SessionStatusPaused    SessionStatus = "paused"
+	SessionStatusPlanning  SessionStatus = "planning"
+	SessionStatusWaiting   SessionStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the SessionStatus enum.
+func (e SessionStatus) Valid() bool {
+	switch e {
+	case SessionStatusAbandoned:
+		return true
+	case SessionStatusActive:
+		return true
+	case SessionStatusBlocked:
+		return true
+	case SessionStatusDone:
+		return true
+	case SessionStatusPaused:
+		return true
+	case SessionStatusPlanning:
+		return true
+	case SessionStatusWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionLogEntryKind.
+const (
+	SessionLogEntryKindDecision      SessionLogEntryKind = "decision"
+	SessionLogEntryKindGoalChanged   SessionLogEntryKind = "goal_changed"
+	SessionLogEntryKindHandover      SessionLogEntryKind = "handover"
+	SessionLogEntryKindRuleException SessionLogEntryKind = "rule_exception"
+	SessionLogEntryKindScopeCut      SessionLogEntryKind = "scope_cut"
+	SessionLogEntryKindStatusChange  SessionLogEntryKind = "status_change"
+)
+
+// Valid indicates whether the value is a known member of the SessionLogEntryKind enum.
+func (e SessionLogEntryKind) Valid() bool {
+	switch e {
+	case SessionLogEntryKindDecision:
+		return true
+	case SessionLogEntryKindGoalChanged:
+		return true
+	case SessionLogEntryKindHandover:
+		return true
+	case SessionLogEntryKindRuleException:
+		return true
+	case SessionLogEntryKindScopeCut:
+		return true
+	case SessionLogEntryKindStatusChange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionStateVersionStatus.
+const (
+	SessionStateVersionStatusAbandoned SessionStateVersionStatus = "abandoned"
+	SessionStateVersionStatusActive    SessionStateVersionStatus = "active"
+	SessionStateVersionStatusBlocked   SessionStateVersionStatus = "blocked"
+	SessionStateVersionStatusDone      SessionStateVersionStatus = "done"
+	SessionStateVersionStatusPaused    SessionStateVersionStatus = "paused"
+	SessionStateVersionStatusPlanning  SessionStateVersionStatus = "planning"
+	SessionStateVersionStatusWaiting   SessionStateVersionStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the SessionStateVersionStatus enum.
+func (e SessionStateVersionStatus) Valid() bool {
+	switch e {
+	case SessionStateVersionStatusAbandoned:
+		return true
+	case SessionStateVersionStatusActive:
+		return true
+	case SessionStateVersionStatusBlocked:
+		return true
+	case SessionStateVersionStatusDone:
+		return true
+	case SessionStateVersionStatusPaused:
+		return true
+	case SessionStateVersionStatusPlanning:
+		return true
+	case SessionStateVersionStatusWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetHostStateRequestState.
 const (
 	SetHostStateRequestStateApproved SetHostStateRequestState = "approved"
@@ -2550,6 +2646,39 @@ func (e SearchParamsMode) Valid() bool {
 	case SearchParamsModeKeyword:
 		return true
 	case SearchParamsModeSemantic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSessionsParamsStatus.
+const (
+	ListSessionsParamsStatusAbandoned ListSessionsParamsStatus = "abandoned"
+	ListSessionsParamsStatusActive    ListSessionsParamsStatus = "active"
+	ListSessionsParamsStatusBlocked   ListSessionsParamsStatus = "blocked"
+	ListSessionsParamsStatusDone      ListSessionsParamsStatus = "done"
+	ListSessionsParamsStatusPaused    ListSessionsParamsStatus = "paused"
+	ListSessionsParamsStatusPlanning  ListSessionsParamsStatus = "planning"
+	ListSessionsParamsStatusWaiting   ListSessionsParamsStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ListSessionsParamsStatus enum.
+func (e ListSessionsParamsStatus) Valid() bool {
+	switch e {
+	case ListSessionsParamsStatusAbandoned:
+		return true
+	case ListSessionsParamsStatusActive:
+		return true
+	case ListSessionsParamsStatusBlocked:
+		return true
+	case ListSessionsParamsStatusDone:
+		return true
+	case ListSessionsParamsStatusPaused:
+		return true
+	case ListSessionsParamsStatusPlanning:
+		return true
+	case ListSessionsParamsStatusWaiting:
 		return true
 	default:
 		return false
@@ -3860,6 +3989,18 @@ type EnrollResponse struct {
 	Token string `json:"token"`
 }
 
+// EnsureSessionRequest defines model for EnsureSessionRequest.
+type EnsureSessionRequest struct {
+	Goal         *string            `json:"goal,omitempty"`
+	ThreadRootId openapi_types.UUID `json:"thread_root_id"`
+}
+
+// EnsureSessionResponse defines model for EnsureSessionResponse.
+type EnsureSessionResponse struct {
+	Created bool    `json:"created"`
+	Session Session `json:"session"`
+}
+
 // EventAttachment defines model for EventAttachment.
 type EventAttachment struct {
 	Deleted *bool              `json:"deleted,omitempty"`
@@ -4159,6 +4300,18 @@ type GrantRequest struct {
 // GrantRequestMode defines model for GrantRequest.Mode.
 type GrantRequestMode string
 
+// HandoverSessionRequest defines model for HandoverSessionRequest.
+type HandoverSessionRequest struct {
+	Note      *string            `json:"note,omitempty"`
+	ToAgentId openapi_types.UUID `json:"to_agent_id"`
+}
+
+// HandoverSessionResponse defines model for HandoverSessionResponse.
+type HandoverSessionResponse struct {
+	NewSession Session `json:"new_session"`
+	OldSession Session `json:"old_session"`
+}
+
 // Host defines model for Host.
 type Host struct {
 	Agents []HostAgent `json:"agents"`
@@ -4358,6 +4511,32 @@ type HostPreviewReport struct {
 
 // HostPreviewReportState defines model for HostPreviewReport.State.
 type HostPreviewReportState string
+
+// HostProject defines model for HostProject.
+type HostProject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+
+	// Repos The repository URLs as entered on the project
+	Repos []string `json:"repos"`
+}
+
+// HostProjectList defines model for HostProjectList.
+type HostProjectList struct {
+	Projects []HostProject `json:"projects"`
+}
+
+// HostProjectLocation defines model for HostProjectLocation.
+type HostProjectLocation struct {
+	// Path Absolute path of the checkout on the machine
+	Path      string             `json:"path"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+// HostProjectLocations defines model for HostProjectLocations.
+type HostProjectLocations struct {
+	Locations []HostProjectLocation `json:"locations"`
+}
 
 // HostReport defines model for HostReport.
 type HostReport struct {
@@ -4907,6 +5086,11 @@ type PairingCode struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
+// PauseSessionRequest defines model for PauseSessionRequest.
+type PauseSessionRequest struct {
+	Pause *bool `json:"pause,omitempty"`
+}
+
 // PinList defines model for PinList.
 type PinList struct {
 	Pins []PinnedMessage `json:"pins"`
@@ -5280,6 +5464,11 @@ type ProjectTestSuiteList struct {
 // ProjectType defines model for ProjectType.
 type ProjectType string
 
+// PromoteSessionLogRequest defines model for PromoteSessionLogRequest.
+type PromoteSessionLogRequest struct {
+	Approve bool `json:"approve"`
+}
+
 // Question defines model for Question.
 type Question struct {
 	Answer           *string             `json:"answer,omitempty"`
@@ -5355,6 +5544,11 @@ type ReactionSummary struct {
 // RedeemBreakGlassRequest defines model for RedeemBreakGlassRequest.
 type RedeemBreakGlassRequest struct {
 	Token string `json:"token"`
+}
+
+// RenameSessionRequest defines model for RenameSessionRequest.
+type RenameSessionRequest struct {
+	Name string `json:"name"`
 }
 
 // ReorderSidebarItemsRequest defines model for ReorderSidebarItemsRequest.
@@ -5506,18 +5700,21 @@ type Run struct {
 	InputTokens  int64               `json:"input_tokens"`
 
 	// InstructionsVersion The version of the agent instructions the run got
-	InstructionsVersion *int                `json:"instructions_version,omitempty"`
-	Items               int                 `json:"items"`
-	Model               string              `json:"model"`
-	OutputTokens        int64               `json:"output_tokens"`
-	Phase               RunPhase            `json:"phase"`
-	ReplyMessageId      *openapi_types.UUID `json:"reply_message_id,omitempty"`
-	SessionId           string              `json:"session_id"`
-	Status              RunStatus           `json:"status"`
-	Steps               *[]AgentStep        `json:"steps,omitempty"`
-	ThreadRootId        *openapi_types.UUID `json:"thread_root_id,omitempty"`
-	WebReads            *[]string           `json:"web_reads,omitempty"`
-	WorkspaceId         openapi_types.UUID  `json:"workspace_id"`
+	InstructionsVersion *int   `json:"instructions_version,omitempty"`
+	Items               int    `json:"items"`
+	Model               string `json:"model"`
+
+	// NonConformingReply True when the run reply omitted the §19.10 unified output format.
+	NonConformingReply *bool               `json:"non_conforming_reply,omitempty"`
+	OutputTokens       int64               `json:"output_tokens"`
+	Phase              RunPhase            `json:"phase"`
+	ReplyMessageId     *openapi_types.UUID `json:"reply_message_id,omitempty"`
+	SessionId          string              `json:"session_id"`
+	Status             RunStatus           `json:"status"`
+	Steps              *[]AgentStep        `json:"steps,omitempty"`
+	ThreadRootId       *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	WebReads           *[]string           `json:"web_reads,omitempty"`
+	WorkspaceId        openapi_types.UUID  `json:"workspace_id"`
 }
 
 // RunBilling defines model for Run.Billing.
@@ -5551,6 +5748,11 @@ type RunErrorRequest struct {
 	Detail       *string             `json:"detail,omitempty"`
 	Summary      string              `json:"summary"`
 	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+}
+
+// RunFailedSessionRequest defines model for RunFailedSessionRequest.
+type RunFailedSessionRequest struct {
+	ErrorId *string `json:"error_id,omitempty"`
 }
 
 // RunList defines model for RunList.
@@ -5814,6 +6016,61 @@ type SendResult struct {
 	Message             *Message  `json:"message,omitempty"`
 }
 
+// Session defines model for Session.
+type Session struct {
+	BlockerRef        *string             `json:"blocker_ref,omitempty"`
+	BlockerWaitingFor *string             `json:"blocker_waiting_for,omitempty"`
+	CreatedAt         time.Time           `json:"created_at"`
+	CurrentVersion    int                 `json:"current_version"`
+	Goal              *string             `json:"goal,omitempty"`
+	HandoverFromId    *openapi_types.UUID `json:"handover_from_id,omitempty"`
+	HandoverPending   bool                `json:"handover_pending"`
+	HandoverToId      *openapi_types.UUID `json:"handover_to_id,omitempty"`
+	Id                openapi_types.UUID  `json:"id"`
+	Name              string              `json:"name"`
+	OwnerAgentId      openapi_types.UUID  `json:"owner_agent_id"`
+	PlanId            *openapi_types.UUID `json:"plan_id,omitempty"`
+	PreviousStatus    *string             `json:"previous_status,omitempty"`
+	ProjectId         *openapi_types.UUID `json:"project_id,omitempty"`
+	Stale             bool                `json:"stale"`
+	Status            SessionStatus       `json:"status"`
+	ThreadRootId      openapi_types.UUID  `json:"thread_root_id"`
+	Unnamed           bool                `json:"unnamed"`
+	UpdatedAt         time.Time           `json:"updated_at"`
+	WorkItemId        *openapi_types.UUID `json:"work_item_id,omitempty"`
+	WorkspaceId       openapi_types.UUID  `json:"workspace_id"`
+}
+
+// SessionStatus defines model for Session.Status.
+type SessionStatus string
+
+// SessionBlocker defines model for SessionBlocker.
+type SessionBlocker struct {
+	Ref        *string `json:"ref,omitempty"`
+	Text       string  `json:"text"`
+	WaitingFor *string `json:"waiting_for,omitempty"`
+}
+
+// SessionContextResponse defines model for SessionContextResponse.
+type SessionContextResponse struct {
+	LatestState *SessionStateVersion `json:"latest_state,omitempty"`
+	PromptBlock string               `json:"prompt_block"`
+	ReadOnlyMd  string               `json:"read_only_md"`
+	RecentLog   []SessionLogEntry    `json:"recent_log"`
+	Session     Session              `json:"session"`
+	Since       []string             `json:"since"`
+	TotalLog    int                  `json:"total_log"`
+}
+
+// SessionDetail defines model for SessionDetail.
+type SessionDetail struct {
+	LatestState *SessionStateVersion  `json:"latest_state,omitempty"`
+	Log         []SessionLogEntry     `json:"log"`
+	NameHistory []SessionNameHistory  `json:"name_history"`
+	Session     Session               `json:"session"`
+	Versions    []SessionStateVersion `json:"versions"`
+}
+
 // SessionInfo defines model for SessionInfo.
 type SessionInfo struct {
 	Actor Actor `json:"actor"`
@@ -5824,6 +6081,79 @@ type SessionInfo struct {
 	// CsrfToken Empty for bearer-token callers
 	CsrfToken string `json:"csrf_token"`
 }
+
+// SessionLink defines model for SessionLink.
+type SessionLink struct {
+	Kind string `json:"kind"`
+	Ref  string `json:"ref"`
+}
+
+// SessionListResponse defines model for SessionListResponse.
+type SessionListResponse struct {
+	Sessions []Session `json:"sessions"`
+}
+
+// SessionLogEntry defines model for SessionLogEntry.
+type SessionLogEntry struct {
+	Alternatives       string              `json:"alternatives"`
+	ByActorId          *openapi_types.UUID `json:"by_actor_id,omitempty"`
+	ByLabel            string              `json:"by_label"`
+	CreatedAt          time.Time           `json:"created_at"`
+	Decision           string              `json:"decision"`
+	Id                 openapi_types.UUID  `json:"id"`
+	Kind               SessionLogEntryKind `json:"kind"`
+	Promote            bool                `json:"promote"`
+	PromotedDecisionId *openapi_types.UUID `json:"promoted_decision_id,omitempty"`
+	PromotionState     string              `json:"promotion_state"`
+	Rationale          string              `json:"rationale"`
+	Refs               []string            `json:"refs"`
+	Seq                int                 `json:"seq"`
+	SessionId          openapi_types.UUID  `json:"session_id"`
+}
+
+// SessionLogEntryKind defines model for SessionLogEntry.Kind.
+type SessionLogEntryKind string
+
+// SessionLogResponse defines model for SessionLogResponse.
+type SessionLogResponse struct {
+	Entries []SessionLogEntry `json:"entries"`
+}
+
+// SessionNameHistory defines model for SessionNameHistory.
+type SessionNameHistory struct {
+	ChangedById openapi_types.UUID `json:"changed_by_id"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Id          openapi_types.UUID `json:"id"`
+	NewName     string             `json:"new_name"`
+	OldName     string             `json:"old_name"`
+	SessionId   openapi_types.UUID `json:"session_id"`
+}
+
+// SessionSinceResponse defines model for SessionSinceResponse.
+type SessionSinceResponse struct {
+	Lines []string `json:"lines"`
+}
+
+// SessionStateVersion defines model for SessionStateVersion.
+type SessionStateVersion struct {
+	Blocker         *SessionBlocker           `json:"blocker,omitempty"`
+	CreatedAt       time.Time                 `json:"created_at"`
+	Goal            string                    `json:"goal"`
+	Id              openapi_types.UUID        `json:"id"`
+	Links           []SessionLink             `json:"links"`
+	Next            []string                  `json:"next"`
+	Notes           string                    `json:"notes"`
+	Progress        []string                  `json:"progress"`
+	RunId           *string                   `json:"run_id,omitempty"`
+	SessionId       openapi_types.UUID        `json:"session_id"`
+	Status          SessionStateVersionStatus `json:"status"`
+	UpdatedByHandle string                    `json:"updated_by_handle"`
+	UpdatedById     openapi_types.UUID        `json:"updated_by_id"`
+	Version         int                       `json:"version"`
+}
+
+// SessionStateVersionStatus defines model for SessionStateVersion.Status.
+type SessionStateVersionStatus string
 
 // SetClaudeLoginRequest defines model for SetClaudeLoginRequest.
 type SetClaudeLoginRequest struct {
@@ -6017,6 +6347,12 @@ type SystemStatus struct {
 	Security      SecurityStatus `json:"security"`
 	UptimeSeconds int64          `json:"uptime_seconds"`
 	Version       string         `json:"version"`
+}
+
+// TakeoverSessionResponse defines model for TakeoverSessionResponse.
+type TakeoverSessionResponse struct {
+	Markdown string  `json:"markdown"`
+	Session  Session `json:"session"`
 }
 
 // TerminalStartRequest defines model for TerminalStartRequest.
@@ -6811,6 +7147,37 @@ type SearchParams struct {
 // SearchParamsMode defines parameters for Search.
 type SearchParamsMode string
 
+// ListSessionsParams defines parameters for ListSessions.
+type ListSessionsParams struct {
+	Status        *ListSessionsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	AgentId       *openapi_types.UUID       `form:"agent_id,omitempty" json:"agent_id,omitempty"`
+	ProjectId     *openapi_types.UUID       `form:"project_id,omitempty" json:"project_id,omitempty"`
+	PlanId        *openapi_types.UUID       `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+	Q             *string                   `form:"q,omitempty" json:"q,omitempty"`
+	IncludeClosed *bool                     `form:"include_closed,omitempty" json:"include_closed,omitempty"`
+	Limit         *int                      `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSessionsParamsStatus defines parameters for ListSessions.
+type ListSessionsParamsStatus string
+
+// GetSessionContextParams defines parameters for GetSessionContext.
+type GetSessionContextParams struct {
+	Thread openapi_types.UUID `form:"thread" json:"thread"`
+	Run    *string            `form:"run,omitempty" json:"run,omitempty"`
+}
+
+// GetSessionLogParams defines parameters for GetSessionLog.
+type GetSessionLogParams struct {
+	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
+	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetSessionSinceParams defines parameters for GetSessionSince.
+type GetSessionSinceParams struct {
+	Run *string `form:"run,omitempty" json:"run,omitempty"`
+}
+
 // ListTestRunsParams defines parameters for ListTestRuns.
 type ListTestRunsParams struct {
 	ProjectId  *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
@@ -7012,6 +7379,9 @@ type PostHostFsResultJSONRequestBody = HostDirListing
 // HostReportPreviewJSONRequestBody defines body for HostReportPreview for application/json ContentType.
 type HostReportPreviewJSONRequestBody = HostPreviewReport
 
+// HostReportProjectLocationsJSONRequestBody defines body for HostReportProjectLocations for application/json ContentType.
+type HostReportProjectLocationsJSONRequestBody = HostProjectLocations
+
 // HostReportJSONRequestBody defines body for HostReport for application/json ContentType.
 type HostReportJSONRequestBody = HostReport
 
@@ -7125,6 +7495,24 @@ type CreateScheduleJSONRequestBody = CreateScheduleRequest
 
 // PreviewScheduleJSONRequestBody defines body for PreviewSchedule for application/json ContentType.
 type PreviewScheduleJSONRequestBody = SchedulePreviewRequest
+
+// EnsureSessionJSONRequestBody defines body for EnsureSession for application/json ContentType.
+type EnsureSessionJSONRequestBody = EnsureSessionRequest
+
+// HandoverSessionJSONRequestBody defines body for HandoverSession for application/json ContentType.
+type HandoverSessionJSONRequestBody = HandoverSessionRequest
+
+// PromoteSessionLogEntryJSONRequestBody defines body for PromoteSessionLogEntry for application/json ContentType.
+type PromoteSessionLogEntryJSONRequestBody = PromoteSessionLogRequest
+
+// RenameSessionJSONRequestBody defines body for RenameSession for application/json ContentType.
+type RenameSessionJSONRequestBody = RenameSessionRequest
+
+// PauseSessionJSONRequestBody defines body for PauseSession for application/json ContentType.
+type PauseSessionJSONRequestBody = PauseSessionRequest
+
+// RecordSessionRunFailedJSONRequestBody defines body for RecordSessionRunFailed for application/json ContentType.
+type RecordSessionRunFailedJSONRequestBody = RunFailedSessionRequest
 
 // UpdateCompactionSettingsJSONRequestBody defines body for UpdateCompactionSettings for application/json ContentType.
 type UpdateCompactionSettingsJSONRequestBody = UpdateCompactionSettingsRequest

@@ -49,6 +49,20 @@ func (q *Queries) DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentPa
 	return result.RowsAffected(), nil
 }
 
+const deleteLocation = `-- name: DeleteLocation :exec
+DELETE FROM project_location WHERE workspace_id = $1 AND id = $2
+`
+
+type DeleteLocationParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) DeleteLocation(ctx context.Context, arg DeleteLocationParams) error {
+	_, err := q.db.Exec(ctx, deleteLocation, arg.WorkspaceID, arg.ID)
+	return err
+}
+
 const deleteProjectRepos = `-- name: DeleteProjectRepos :exec
 DELETE FROM project_repo WHERE workspace_id = $1 AND project_id = $2
 `
@@ -425,6 +439,43 @@ func (q *Queries) ListEnvironments(ctx context.Context, arg ListEnvironmentsPara
 			&i.SecretNames,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHostLocations = `-- name: ListHostLocations :many
+SELECT id, workspace_id, project_id, host_id, path, reported_at FROM project_location WHERE workspace_id = $1 AND host_id = $2
+ORDER BY project_id, path
+`
+
+type ListHostLocationsParams struct {
+	WorkspaceID uuid.UUID
+	HostID      uuid.UUID
+}
+
+func (q *Queries) ListHostLocations(ctx context.Context, arg ListHostLocationsParams) ([]ProjectLocation, error) {
+	rows, err := q.db.Query(ctx, listHostLocations, arg.WorkspaceID, arg.HostID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectLocation
+	for rows.Next() {
+		var i ProjectLocation
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.HostID,
+			&i.Path,
+			&i.ReportedAt,
 		); err != nil {
 			return nil, err
 		}

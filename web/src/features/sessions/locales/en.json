@@ -1,0 +1,107 @@
+{
+  "title": "Sessions",
+  "backToList": "Back to sessions",
+  "openThread": "Open thread",
+  "openDetail": "Session details",
+  "empty": "No sessions yet.",
+  "emptyFiltered": "No sessions match these filters.",
+  "notFound": "Session not found.",
+  "filters": {
+    "search": "Search by name or goal…",
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "agent": "Agent",
+    "allAgents": "All agents",
+    "includeClosed": "Include closed"
+  },
+  "badges": {
+    "stale": "Stale state",
+    "untitled": "Untitled",
+    "handoverPending": "Handover pending"
+  },
+  "statuses": {
+    "planning": "Planning",
+    "active": "Active",
+    "waiting": "Waiting",
+    "blocked": "Blocked",
+    "paused": "Paused",
+    "done": "Done",
+    "abandoned": "Abandoned"
+  },
+  "actions": {
+    "rename": "Rename",
+    "renameSave": "Save",
+    "renameCancel": "Cancel",
+    "pause": "Pause",
+    "resume": "Resume",
+    "handover": "Hand over",
+    "handoverTitle": "Hand over session",
+    "handoverTarget": "Target agent",
+    "handoverNote": "Handover note (optional)",
+    "handoverSubmit": "Start handover",
+    "takeover": "Take over manually",
+    "takeoverTitle": "Handover summary",
+    "takeoverDescription": "Copy this session snapshot to continue locally:",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "detail": {
+    "version": "v{{version}}",
+    "viewingVersion": "Viewing version",
+    "latest": "Current",
+    "noState": "No state versions recorded yet.",
+    "goal": "Goal",
+    "previousGoal": "Previous goal (v{{version}})",
+    "progress": "Progress",
+    "blocker": "Blocker",
+    "waitingFor": "Waiting for: {{who}}",
+    "next": "Next steps",
+    "links": "Links",
+    "notes": "Notes",
+    "updatedBy": "Updated by {{who}}",
+    "tabs": {
+      "label": "Session sections",
+      "state": "State",
+      "log": "Decision log ({{count}})",
+      "history": "History"
+    }
+  },
+  "log": {
+    "filterKind": "Entry kind",
+    "allKinds": "All kinds",
+    "empty": "No decision log entries yet.",
+    "rationale": "Rationale",
+    "alternatives": "Alternatives considered",
+    "promoteCandidate": "Flagged for global decision",
+    "approve": "Approve",
+    "dismiss": "Dismiss",
+    "promoted": "Promoted",
+    "dismissed": "Dismissed",
+    "kinds": {
+      "decision": "Decision",
+      "goal_changed": "Goal changed",
+      "scope_cut": "Scope cut",
+      "rule_exception": "Rule exception",
+      "handover": "Handover",
+      "status_change": "Status change"
+    }
+  },
+  "history": {
+    "versionsTitle": "State versions",
+    "namesTitle": "Rename history",
+    "noNames": "No renames recorded."
+  },
+  "table": {
+    "name": "Session",
+    "agent": "Agent",
+    "status": "Status",
+    "version": "Version",
+    "updated": "Updated"
+  },
+  "replyCard": {
+    "result": "Result",
+    "changes": "Changes ({{count}})",
+    "open": "Open",
+    "next": "Next"
+  }
+}

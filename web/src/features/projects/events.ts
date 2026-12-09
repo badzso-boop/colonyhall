@@ -14,6 +14,7 @@ const events = [
   "project.environment_deleted",
   "project.test_suite_saved",
   "project.test_suite_deleted",
+  "project.locations_changed",
 ];
 
 /** A change made elsewhere refreshes the open project pages. */

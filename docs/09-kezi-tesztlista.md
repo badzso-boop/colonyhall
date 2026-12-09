@@ -256,6 +256,18 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-145** [őr] Egy agent a `project_rules` eszközzel csak a kért fejezeteket kapja (pl. `migrations`), a fejléc a verziószámot mutatja.
 - [ ] **K-146** Környezetek: az „Éles környezet” bejelölésével a jóváhagyás „Csak ember” lesz, és nem állítható. Hibás titoknév (`bad-name`) nem menthető; a titoknak csak a neve tárolódik. Szerkesztés és törlés működik.
 - [ ] **K-147** Tesztkészlet hozzáadása és törlése. Az archivált projekt minden fülön csak olvasható, és az „Archiváltak is” kapcsolóval látszik a listában.
+- [ ] **K-148** [őr] Bekapcsolt kapcsolóval egy projekt repó-címe (pl. `https://github.com/…/x`) egyezik egy, a gyökerekben lévő klón remote-jával (akár `git@github.com:…/x.git` alakban): legfeljebb 10 percen belül (vagy az őr újraindítása után kb. 20 mp-cel) a projekt Áttekintés fülén megjelenik a gép és az útvonal. A klón törlése vagy átnevezése után a régi hely eltűnik. A `guard.yaml` `projects.paths` listájában a gyökereken kívüli útvonal nem jelenik meg, és az őr naplójában figyelmeztetés van róla.
+
+## 25. Munkamenetek (Fókusz, 2. rész)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló mellett a „Munkamenetek” oldalsáv-elem, a szálfejléc-badge és a `/api/v1/sessions*` végpontok nem látszanak / 404-et adnak.)
+
+- [ ] **K-148** [őr] Egy agent egy új szálban válaszol: ha először `untitled-<dátum>` munkamenettel indul, vagy meghívja a `session_name`-et, a szál fejlécében megjelenik a `<név>` + státusz badge; rákattintva jobbról megnyílik a munkamenet-adatlap (Cél, Haladás, Következő lépések, Hivatkozások, Megjegyzések, Döntési napló, Előzmények).
+- [ ] **K-149** Állapot-verziók és célváltás: ha az agent frissíti a célt, az új cél alatt/felett a korábbi cél áthúzva marad, a verzióválasztóval (`v1`, `v2`, …) visszanézhető bármelyik korábbi állapot.
+- [ ] **K-150** Emberi műveletek a munkameneten: az átnevezés, a Szüneteltetés/Folytatás, az Átadás más agentnek (célagent + megjegyzés -> az új agent megkapja a handovert) és az „Átveszem emberként” (másolható Markdown összefoglaló dialógus) mind hiba nélkül lefut.
+- [ ] **K-151** Döntési napló előléptetés: `[promote]` jelölt bejegyzésnél a „Jóváhagyás” gomb rögzíti a globális döntést (`decision_add`), az „Elvetés” elveti.
+- [ ] **K-152** [őr] Ha egy futás úgy fejeződik be, hogy az MCP-s agent nem frissítette az állapotot, az őr egyszer rákérdez (`--resume`), és ha továbbra sem frissítette, a felületen megjelenik a borostyán „Frissítetlen állapot” jelvény.
+- [ ] **K-153** Strukturált válasz-kártya (§19.10): ha az agent `**Result:**` + `**Changes:**` formátumban válaszol, a chatben kompakt kártyaként jelenik meg lenyitható változtatáslistával.
 
 ---
 

@@ -34,6 +34,7 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/planner"
 	"colonyhall/internal/modules/preview"
+	"colonyhall/internal/modules/sessions"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/server"
@@ -80,6 +81,10 @@ type ctSuite struct {
 
 func TestCrossTenantSuite(t *testing.T) { runCrossTenant(t, nil) }
 
+func TestFocusCrossTenantSuite(t *testing.T) {
+	runCrossTenant(t, func(o *server.Options) { o.FeatureFocus = true })
+}
+
 // TestPostgresCrossTenantSuite runs the suite against Postgres with
 // row-level security (make test-pg), as the application role.
 func TestPostgresCrossTenantSuite(t *testing.T) {
@@ -89,7 +94,7 @@ func TestPostgresCrossTenantSuite(t *testing.T) {
 	}
 	app := storetest.AppRoleDatabase(t, url)
 	runCrossTenant(t, func(o *server.Options) {
-		o.Store, o.DatabaseURL, o.IDs, o.FilesDir = "postgres", app, ids.V7{}, t.TempDir()
+		o.Store, o.DatabaseURL, o.IDs, o.FilesDir, o.FeatureFocus = "postgres", app, ids.V7{}, t.TempDir(), true
 	})
 }
 
@@ -337,6 +342,34 @@ func (s *ctSuite) seedShortLived(ws ids.ID) {
 	put("preview", id, a.app.Preview.Store.Create(ctx, preview.Preview{ID: id, WorkspaceID: ws, AgentID: agent, HostID: host, ChannelID: ch,
 		Name: acmeRef + "-preview", ComposePath: "docker-compose.yaml", State: preview.StateRunning, URL: "http://192.0.2.1:41000",
 		ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now}))
+	// Seed an agent session and log entry so Focus routes/tools are tested even when FeatureFocus is on.
+	sessID := gen.New()
+	if existing, err := a.app.Sessions.Store.GetOpenByThreadAndAgent(ctx, ws, msg, agent); err == nil {
+		sessID = existing.ID
+		existing.Name = "fix-acme-session-bug"
+		existing.Goal = acmeData + " session goal"
+		put("session", sessID, a.app.Sessions.Store.UpdateSessionSummary(ctx, existing))
+	} else {
+		put("session", sessID, a.app.Sessions.Store.CreateSession(ctx, sessions.Session{
+			ID: sessID, WorkspaceID: ws, ThreadRootID: msg, OwnerAgentID: agent,
+			Name: "fix-acme-session-bug", Status: sessions.StatusActive, Goal: acmeData + " session goal",
+			CurrentVersion: 1, CreatedAt: now, UpdatedAt: now,
+		}))
+		_ = a.app.Sessions.Store.InsertStateVersion(ctx, sessions.StateVersion{
+			ID: gen.New(), WorkspaceID: ws, SessionID: sessID, Version: 1,
+			Goal: acmeData + " session goal", Status: sessions.StatusActive,
+			Progress: []string{acmeData + " progress"}, Next: []string{acmeData + " next"},
+			UpdatedByID: agent, UpdatedByHandle: acmeRef + "-bot", CreatedAt: now,
+		})
+	}
+	entryID := gen.New()
+	nextSeq, _ := a.app.Sessions.Store.NextLogSeq(ctx, ws, sessID)
+	put("sessionLog", entryID, a.app.Sessions.Store.InsertLogEntry(ctx, sessions.LogEntry{
+		ID: entryID, WorkspaceID: ws, SessionID: sessID, Seq: nextSeq,
+		Kind: sessions.LogDecision, Decision: acmeData + " log decision", Rationale: acmeData + " rationale",
+		ByActorID: &agent, ByLabel: "@" + acmeRef + "-bot", Promote: true, CreatedAt: now,
+	}))
+	_ = a.app.Sessions.Store.UpsertLogPromotion(ctx, entryID, ws, sessions.PromotionPending, nil, nil, nil)
 }
 
 func (s *ctSuite) upload(e *env, token, channel, content string) string {
@@ -461,6 +494,12 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return "search", false
 	case "previewId":
 		return s.obj["preview"], true
+	case "sessionId":
+		return s.obj["session"], true
+	case "entryId":
+		return s.obj["sessionLog"], true
+	case "threadId":
+		return s.obj["message"], true
 	case "path":
 		// Round 57: the rest of a preview proxy path.
 		return "index.html", false
@@ -696,7 +735,7 @@ func (s *ctSuite) value(name string, ref *openapi3.SchemaRef) (any, bool) {
 		"channel_id": "channel", "thread_root_id": "message", "message_id": "message", "answers_message_id": "message",
 		"reply_message_id": "message", "before_id": "message", "after_id": "message", "actor_id": "actor", "owner_id": "actor",
 		"partner_id": "agent", "compactor_agent_id": "agent", "host_id": "host", "file_id": "file", "error_id": "error",
-		"section_id": "section",
+		"section_id": "section", "agent_id": "agent", "to_agent_id": "agent", "thread": "message",
 	}
 	listByName := map[string]string{
 		"actor_ids": "actor", "member_ids": "actor", "channel_ids": "channel", "file_ids": "file", "section_ids": "section",
@@ -803,6 +842,7 @@ func (s *ctSuite) toolArgs(tool *mcp.Tool) map[string]any {
 		"question": s.obj["question"], "resource": acmeRef + "-res", "file": s.obj["file"], "file_id": s.obj["file"],
 		"slug": s.obj["wiki"], "page": s.obj["wiki"], "agent": "@" + acmeRef + "-bot", "handle": acmeRef + "-bot",
 		"id": s.obj["message"], "ids": []string{s.obj["message"]}, "approval": ids.V7{}.New().String(),
+		"session": s.obj["session"],
 		"project": s.obj["project"],
 	}
 	args := map[string]any{}
@@ -963,6 +1003,14 @@ func (s *ctSuite) intact() {
 	check("/api/v1/projects/"+s.obj["project"]+"/rules", acmeData+" rules")
 	check("/api/v1/projects/"+s.obj["project"]+"/environments", acmeData)
 	check("/api/v1/projects/"+s.obj["project"]+"/test-suites", acmeData)
+	// Part 1c: beta's guard naming acme's project stores nothing for acme.
+	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
+		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {
+		t.Errorf("beta's location report: %d %.200s", st, body)
+	}
+	if st, body := a.raw("GET", "/api/v1/projects/"+s.obj["project"]+"/locations", owner, nil); st != http.StatusOK || strings.Contains(body, "/srv/beta") {
+		t.Errorf("acme's project locations after beta's report: %d %.200s", st, body)
+	}
 	check("/api/v1/me/emoji", acmeEmoji)
 	if st, body := s.beta.raw("GET", "/api/v1/me/emoji", betaOwnerToken, nil); st != http.StatusOK || strings.Contains(body, acmeEmoji) {
 		t.Errorf("beta's emoji usage: %d %.200s", st, body)

@@ -214,6 +214,30 @@ func (s *Store) ListLocations(_ context.Context, workspaceID, projectID ids.ID) 
 	return out, nil
 }
 
+func (s *Store) ListHostLocations(_ context.Context, workspaceID, hostID ids.ID) ([]projects.Location, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []projects.Location{}
+	for _, l := range s.locations {
+		if l.WorkspaceID == workspaceID && l.HostID == hostID {
+			out = append(out, l)
+		}
+	}
+	slices.SortFunc(out, func(a, b projects.Location) int {
+		return cmp.Or(cmp.Compare(a.ProjectID.String(), b.ProjectID.String()), cmp.Compare(a.Path, b.Path))
+	})
+	return out, nil
+}
+
+func (s *Store) DeleteLocation(_ context.Context, workspaceID, id ids.ID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if l, ok := s.locations[id]; ok && l.WorkspaceID == workspaceID {
+		delete(s.locations, id)
+	}
+	return nil
+}
+
 func (s *Store) InsertEnvironment(_ context.Context, e projects.Environment) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

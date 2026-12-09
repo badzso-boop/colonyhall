@@ -140,6 +140,20 @@ func testProjects(t *testing.T, b Backend) {
 	if len(locs) != 1 || !locs[0].ReportedAt.Equal(t0.Add(time.Hour)) {
 		t.Fatalf("ListLocations: %+v", locs)
 	}
+	second := projects.Location{ID: gen.New(), WorkspaceID: f.ws.ID, ProjectID: p.ID, HostID: host.ID, Path: "/srv/quiz-app-2", ReportedAt: t0}
+	must(t, st.UpsertLocation(ctx, second))
+	byHost, err := st.ListHostLocations(ctx, f.ws.ID, host.ID)
+	must(t, err)
+	if len(byHost) != 2 || byHost[0].Path != "/srv/quiz-app" || byHost[1].Path != "/srv/quiz-app-2" {
+		t.Fatalf("ListHostLocations: %+v", byHost)
+	}
+	if none, _ := st.ListHostLocations(ctx, f.ws.ID, gen.New()); len(none) != 0 {
+		t.Fatalf("ListHostLocations of another machine: %+v", none)
+	}
+	must(t, st.DeleteLocation(ctx, f.ws.ID, second.ID))
+	if locs, _ = st.ListLocations(ctx, f.ws.ID, p.ID); len(locs) != 1 || locs[0].Path != "/srv/quiz-app" {
+		t.Fatalf("after DeleteLocation: %+v", locs)
+	}
 
 	// Environments.
 	env := projects.Environment{ID: gen.New(), WorkspaceID: f.ws.ID, ProjectID: p.ID, Name: "staging", Kind: "compose-remote", HostID: &host.ID,

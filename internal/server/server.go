@@ -158,6 +158,11 @@ import (
 	"colonyhall/internal/modules/secrets"
 	secretsmem "colonyhall/internal/modules/secrets/memory"
 	secretspg "colonyhall/internal/modules/secrets/postgres"
+	"colonyhall/internal/modules/sessions"
+	sessionshttp "colonyhall/internal/modules/sessions/httpapi"
+	sessionsmcp "colonyhall/internal/modules/sessions/mcptools"
+	sessionsmem "colonyhall/internal/modules/sessions/memory"
+	sessionspg "colonyhall/internal/modules/sessions/postgres"
 	"colonyhall/internal/modules/sidebar"
 	sidebarhttp "colonyhall/internal/modules/sidebar/httpapi"
 	sidebarmem "colonyhall/internal/modules/sidebar/memory"
@@ -303,6 +308,7 @@ type App struct {
 	Preview        *preview.Service
 	AgentRules     *agentrules.Service
 	Notes          *notes.Service
+	Sessions       *sessions.Service
 	Drafts         *draft.Service
 	Saved          *saved.Service
 	Workshop       *workshop.Service
@@ -384,6 +390,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		cmStore        compaction.Store
 		dgStore        delegation.Store
 		seStore        search.Store
+		ssStore        sessions.Store
 		dsStore        dbstats.Store
 		opStore        operator.Store
 	)
@@ -416,6 +423,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		cmStore = compmem.NewStore()
 		dgStore = delegationmem.New()
 		seStore = searchmem.New()
+		ssStore = sessionsmem.New()
 		dsStore = dbstatsmem.New()
 		opStore = opmem.New()
 		secStore = secretsmem.New()
@@ -469,6 +477,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		cmStore = &comppg.Store{DB: pg}
 		dgStore = &delegationpg.Store{DB: pg}
 		seStore = &searchpg.Store{DB: pg}
+		ssStore = &sessionspg.Store{DB: pg}
 		dsStore = &dbstatspg.Store{DB: pg}
 		opStore = &oppg.Store{DB: pg}
 		secStore = &secretspg.Store{DB: pg}
@@ -700,8 +709,18 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		// Focus plan, docs/27 §10.5 and §16.1: off by default.
 		testrunhttp.Register(mux, trSvc, idSvc)
 	}
-	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock, FeatureFocus: opt.FeatureFocus}
 	runhttp.Register(mux, ruSvc, idSvc)
+	ssSvc := sessions.NewService(ssStore, cvSvc, idSvc, tx, events, b, opt.Clock, opt.IDs)
+	ssSvc.Verbs = rlSvc
+	ssSvc.Runs = ruSvc
+	ssSvc.Decisions = sessionDecisionPromoter{decisions: dcSvc}
+	ssSvc.Links = sessionLinkChecker{conv: cvSvc, questions: qSvc}
+	sessionshttp.Register(mux, ssSvc, idSvc, opt.FeatureFocus)
+	if opt.FeatureFocus {
+		ntSvc.Sessions = ssSvc
+		consumers = append(consumers, &eventlog.Consumer{Name: sessions.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: ssSvc.HandleEvent, Logger: opt.Logger})
+	}
 	apphttp.Register(mux, apSvc, idSvc)
 	qhttp.Register(mux, qSvc, idSvc, cvSvc, idSvc)
 	fileshttp.Register(mux, fiSvc, idSvc)
@@ -721,7 +740,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	dechttp.Register(mux, dcSvc, idSvc)
 	leaseshttp.Register(mux, lsSvc, idSvc)
 	if opt.FeatureFocus {
-		projectshttp.Register(mux, pjSvc, idSvc)
+		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
 	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)
@@ -763,6 +782,9 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		gitmcp.Register(s, gitSvc, current)
 		previewmcp.Register(s, prSvc, current)
 		notesmcp.Register(s, ntSvc, current, r)
+		if opt.FeatureFocus {
+			sessionsmcp.Register(s, ssSvc, idSvc, current, r)
+		}
 		plannermcp.Register(s, plSvc, current)
 		decmcp.Register(s, dcSvc, current, r)
 		leasesmcp.Register(s, lsSvc, current)
@@ -786,7 +808,11 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		if err != nil || actor.Kind != identity.KindAgent {
 			return text, err
 		}
-		return text + searchmcp.Hint, nil
+		out := text + searchmcp.Hint
+		if opt.FeatureFocus {
+			out += "\n\n" + agentrules.FocusOutputFormatRules
+		}
+		return out, nil
 	}, opt.Logger, opt.Multitenant)
 	for _, method := range []string{"GET", "POST", "DELETE"} {
 		mux.Handle(method+" /mcp", mcpHandler)
@@ -941,6 +967,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Preview:        prSvc,
 		AgentRules:     rlSvc,
 		Notes:          ntSvc,
+		Sessions:       ssSvc,
 		Drafts:         drSvc,
 		Saved:          svSvc,
 		Activity:       acSvc,

@@ -26,13 +26,14 @@ func init() {
 	httpx.RegisterValidation(projects.ErrNameInvalid, projects.ErrDescriptionLong, projects.ErrTypeInvalid, projects.ErrCommandInvalid,
 		projects.ErrTestCommandBad, projects.ErrRepoInvalid, projects.ErrTooMany, projects.ErrRulesEmpty, projects.ErrSectionInvalid,
 		projects.ErrSectionDuplicate, projects.ErrNoteTooLong, projects.ErrEnvironmentBad, projects.ErrTestSuiteBad,
-		projects.ErrHostNotFound, projects.ErrChannelNotFound)
+		projects.ErrHostNotFound, projects.ErrChannelNotFound, projects.ErrLocationBad)
 }
 
 // Register mounts the projects endpoints on mux (only with the Focus
 // switch on: the server decides).
-func Register(mux *http.ServeMux, svc *projects.Service, auth identity.RequestAuthenticator) {
+func Register(mux *http.ServeMux, svc *projects.Service, auth identity.RequestAuthenticator, hostAuth HostAuthenticator) {
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(auth, h) }
+	registerHost(mux, svc, hostAuth)
 
 	mux.Handle("GET /api/v1/projects", wrap(func(w http.ResponseWriter, r *http.Request) {
 		archived, _ := strconv.ParseBool(r.URL.Query().Get("archived"))
