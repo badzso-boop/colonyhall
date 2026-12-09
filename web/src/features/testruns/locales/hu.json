@@ -1,0 +1,127 @@
+{
+  "title": "Élő tesztnézet",
+  "planTestsTitle": "Terv tesztek",
+  "projectTestsTitle": "Projekt tesztek",
+  "disabled": "A Fókusz nincs bekapcsolva ezen a szerveren.",
+  "notFound": "A terv vagy projekt nem található.",
+  "backToPlan": "Vissza a tervhez",
+  "backToProject": "Vissza a projekthez",
+  "openStandalone": "Megnyitás külön oldalon",
+  "levels": {
+    "unit": "Unit",
+    "integration": "Integrációs",
+    "e2e": "E2E",
+    "all": "Mindhárom szint",
+    "label": "Tesztszintek"
+  },
+  "status": {
+    "queued": "vár",
+    "running": "fut",
+    "passed": "kész",
+    "failed": "bukott",
+    "error": "hiba",
+    "cancelled": "leállítva"
+  },
+  "source": {
+    "guard": "Helyi",
+    "ci": "CI",
+    "human": "Kért"
+  },
+  "summary": {
+    "progress": "{{done}}/{{total}}",
+    "passed": "✓ {{count}}",
+    "failed": "✗ {{count}}",
+    "skipped": "− {{count}}",
+    "flaky": "{{count}} instabil",
+    "noRun": "Még nincs futás"
+  },
+  "picker": {
+    "label": "Futás kiválasztása",
+    "compareLabel": "Összehasonlítás",
+    "compareAuto": "Előző futással",
+    "compareNone": "Nincs összehasonlítás",
+    "workItem": "Feladat #{{id}}",
+    "diffNewFailures": "+{{count}} új bukás",
+    "diffFixed": "{{count}} javult",
+    "diffSlower": "{{count}} lassult 2×"
+  },
+  "actions": {
+    "run": "Futtatás",
+    "rerun": "Újrafuttatás",
+    "terminal": "Terminál",
+    "openCi": "CI futás megnyitása",
+    "watch": "Figyelem",
+    "watching": "Figyelve",
+    "showAllCases": "Összes teszt mutatása",
+    "failuresOnly": "Csak a bukottak"
+  },
+  "runDialog": {
+    "title": "Tesztek futtatása",
+    "description": "A kiválasztott gép őre a projekt beállított tesztparancsát futtatja.",
+    "level": "Szint",
+    "machine": "Munkagép",
+    "ref": "Ág vagy címke",
+    "commit": "Commit (opcionális)",
+    "commitPlaceholder": "pl. 3f2a1c",
+    "noMachines": "Nincs regisztrált munkagép ehhez a projekthez.",
+    "noCommands": "A projektnek még nincs beállított tesztparancsa.",
+    "submit": "Indítás",
+    "cancel": "Mégse",
+    "queued": "Tesztfutás ütemezve ({{count}})",
+    "failed": "Nem sikerült elindítani: {{detail}}",
+    "online": "elérhető",
+    "offline": "nem elérhető"
+  },
+  "tree": {
+    "filterLabel": "Szűrés",
+    "filters": {
+      "all": "Mind",
+      "failed": "Bukottak",
+      "flaky": "Instabil",
+      "changed": "Változások"
+    },
+    "search": "Keresés teszt vagy fájl alapján…",
+    "noFile": "Általános",
+    "emptyRuns": "Még nincs rögzített tesztfutás.",
+    "emptyCases": "Nincs megjeleníthető teszteset.",
+    "allPassed": "Minden teszt sikeres ({{count}}).",
+    "rawSummary": "Nyers kimenetű vagy részletes esetlista nélküli futás ({{command}}, kilépési kód: {{code}}).",
+    "ciSummary": "CI futás állapota: {{status}}. A részletes kimenet a CI oldalán érhető el.",
+    "badges": {
+      "newFailure": "új bukás",
+      "fixed": "javult",
+      "slower": "lassult 2×",
+      "flaky": "instabil"
+    }
+  },
+  "caseDetail": {
+    "title": "Teszt részletei",
+    "location": "Hely",
+    "copyLocation": "Hely másolása",
+    "locationCopied": "Hely vágólapra másolva",
+    "openFile": "Fájl megnyitása",
+    "output": "Hibaüzenet és kimenet",
+    "copyOutput": "Kimenet másolása",
+    "outputCopied": "Kimenet másolva",
+    "attachments": "Csatolmányok",
+    "traceDownload": "Trace letöltése",
+    "download": "Letöltés",
+    "traceHint": "Megnyitás: npx playwright show-trace",
+    "previousDuration": "Előző: {{prev}}"
+  },
+  "terminal": {
+    "title": "Élő futási kimenet",
+    "backToList": "Vissza a terminálokhoz"
+  },
+  "watch": {
+    "started": "Értesítést kapsz, ha a futás befejeződik.",
+    "summary": {
+      "passed": "Sikeres ({{passed}}/{{total}})",
+      "failed": "Bukott ({{failed}} hiba / {{total}})",
+      "error": "Hiba a futtatásban",
+      "cancelled": "Leállítva",
+      "queued": "Várakozik",
+      "running": "Fut"
+    }
+  }
+}

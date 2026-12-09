@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Bell, BookOpen, Compass, Maximize2, MessageSquare, Minimize2, PanelLeftOpen, Plus } from "lucide-react";
 import { ThreadPane } from "@/features/conversation";
 import { useFeature } from "@/features/identity";
+import { TestRunsView } from "@/features/testruns";
 import {
   CreatePlanDialog,
   PlanDocumentView,
@@ -24,7 +25,7 @@ import { useFocusAttention } from "../api";
 import { PlanActionHeader } from "../components/PlanActionHeader";
 import { PlanSidebar } from "../components/PlanSidebar";
 
-type RightTab = "plan" | "log";
+type RightTab = "plan" | "tests" | "log";
 type MobileTab = "chat" | "plan" | "attention";
 
 /** Colonyhall Focus view (F1): 3 columns on desktop, 3 bottom tabs + fullscreen reader on phone. */
@@ -105,10 +106,11 @@ export default function FocusPage() {
   const docPane = activeDetail ? (
     <div className="flex h-full min-h-0 flex-col bg-surface">
       <PlanActionHeader detail={activeDetail} />
-      <Tabs value={rightTab} onValueChange={(v) => setRightTab(v === "log" ? "log" : "plan")} className="flex min-h-0 flex-1 flex-col">
+      <Tabs value={rightTab} onValueChange={(v) => setRightTab(v === "log" ? "log" : v === "tests" ? "tests" : "plan")} className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between border-b border-border px-3">
           <TabList label={t("tabs.label")}>
             <Tab value="plan">{t("tabs.plan")}</Tab>
+            <Tab value="tests">{t("tabs.tests")}</Tab>
             <Tab value="log">{t("tabs.log")}</Tab>
           </TabList>
           {narrow && rightTab === "plan" ? (
@@ -121,6 +123,15 @@ export default function FocusPage() {
         </div>
         <TabPanel value="plan" className="min-h-0 flex-1 overflow-y-auto p-3">
           <PlanDocumentView detail={activeDetail} onQuote={handleQuote} chapterJump={narrow} />
+        </TabPanel>
+        <TabPanel value="tests" className="min-h-0 flex-1 overflow-y-auto p-3">
+          <TestRunsView
+            planId={activeDetail.plan.id}
+            projectId={activeDetail.plan.project_id ?? undefined}
+            defaultRef={activeDetail.plan.plan_branch}
+            channelId={activeDetail.plan.channel_id}
+            standaloneHref={`/focus/plans/${activeDetail.plan.ref}/tests`}
+          />
         </TabPanel>
         <TabPanel value="log" className="min-h-0 flex-1 overflow-y-auto p-3">
           <PlanLogView planId={activeDetail.plan.id} />

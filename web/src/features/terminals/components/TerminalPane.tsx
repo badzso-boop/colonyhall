@@ -35,7 +35,7 @@ function RelayError({ error, onRetry }: { error: unknown; onRetry: () => void })
   );
 }
 
-function TerminalList({ agentId, channelId }: { agentId: string; channelId: string }) {
+function TerminalList({ agentId, channelId, onSelect }: { agentId: string; channelId: string; onSelect?: (name: string) => void }) {
   const { t, i18n } = useTranslation("terminals");
   const locale = localeOf(i18n.language);
   const [, dispatch] = usePanes();
@@ -49,7 +49,7 @@ function TerminalList({ agentId, channelId }: { agentId: string; channelId: stri
         <li key={term.name}>
           <button
             type="button"
-            onClick={() => dispatch({ type: "openWork", tab: { kind: "terminal", agentId, ref: term.name } })}
+            onClick={() => (onSelect ? onSelect(term.name) : dispatch({ type: "openWork", tab: { kind: "terminal", agentId, ref: term.name } }))}
             className="flex w-full flex-col gap-1 px-4 py-2.5 text-left hover:bg-surface-sunken"
           >
             <span className="flex items-center gap-2">
@@ -188,10 +188,10 @@ function TerminalOutput({ agentId, channelId, name }: { agentId: string; channel
  * The terminal work pane (round 31, part 6): the agent's terminals,
  * or one terminal's output, read-only.
  */
-export function TerminalPane({ agentId, name }: { agentId: string; name: string }) {
+export function TerminalPane({ agentId, name, onSelectTerminal }: { agentId: string; name: string; onSelectTerminal?: (name: string) => void }) {
   const { t } = useTranslation("terminals");
   const { channelId, pending } = useAgentChannel(agentId);
   if (pending) return <Skeleton className="m-4 h-5 w-1/2" />;
   if (!channelId) return <EmptyState icon={<SquareTerminal className="size-8" />} title={t("noChannel")} />;
-  return name ? <TerminalOutput agentId={agentId} channelId={channelId} name={name} /> : <TerminalList agentId={agentId} channelId={channelId} />;
+  return name ? <TerminalOutput agentId={agentId} channelId={channelId} name={name} /> : <TerminalList agentId={agentId} channelId={channelId} onSelect={onSelectTerminal} />;
 }

@@ -24,6 +24,7 @@
   "tabs": {
     "label": "Focus panes",
     "plan": "Plan",
+    "tests": "Tests",
     "log": "Log",
     "chat": "Chat",
     "attention": "Attention"

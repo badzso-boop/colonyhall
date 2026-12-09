@@ -26,18 +26,20 @@ export const projectKeys = {
 
 const path = (projectId: string) => ({ params: { path: { projectId } } });
 
-export function useProjects(archived: boolean) {
+export function useProjects(archived: boolean, enabled = true) {
   return useQuery({
     queryKey: projectKeys.list(archived),
+    enabled,
     queryFn: async () =>
       unwrap(await api.GET("/projects", { params: { query: { archived } } }))
         .projects,
   });
 }
 
-export function useProject(id: string) {
+export function useProject(id: string, enabled = true) {
   return useQuery({
     queryKey: projectKeys.one(id),
+    enabled: Boolean(id) && enabled,
     queryFn: async () =>
       unwrap(await api.GET("/projects/{projectId}", path(id))),
   });
@@ -65,9 +67,10 @@ export function useRulesVersions(id: string, enabled = true) {
   });
 }
 
-export function useLocations(id: string) {
+export function useLocations(id: string, enabled = true) {
   return useQuery({
     queryKey: projectKeys.locations(id),
+    enabled: Boolean(id) && enabled,
     queryFn: async () =>
       unwrap(await api.GET("/projects/{projectId}/locations", path(id)))
         .locations,

@@ -1,0 +1,127 @@
+{
+  "title": "Live test view",
+  "planTestsTitle": "Plan tests",
+  "projectTestsTitle": "Project tests",
+  "disabled": "Focus is not enabled on this server.",
+  "notFound": "Plan or project not found.",
+  "backToPlan": "Back to plan",
+  "backToProject": "Back to project",
+  "openStandalone": "Open standalone page",
+  "levels": {
+    "unit": "Unit",
+    "integration": "Integration",
+    "e2e": "E2E",
+    "all": "All levels",
+    "label": "Test levels"
+  },
+  "status": {
+    "queued": "queued",
+    "running": "running",
+    "passed": "passed",
+    "failed": "failed",
+    "error": "error",
+    "cancelled": "cancelled"
+  },
+  "source": {
+    "guard": "Local",
+    "ci": "CI",
+    "human": "Requested"
+  },
+  "summary": {
+    "progress": "{{done}}/{{total}}",
+    "passed": "✓ {{count}}",
+    "failed": "✗ {{count}}",
+    "skipped": "− {{count}}",
+    "flaky": "{{count}} flaky",
+    "noRun": "No runs yet"
+  },
+  "picker": {
+    "label": "Select run",
+    "compareLabel": "Compare with",
+    "compareAuto": "Previous run",
+    "compareNone": "No comparison",
+    "workItem": "Task #{{id}}",
+    "diffNewFailures": "+{{count}} new failure(s)",
+    "diffFixed": "{{count}} fixed",
+    "diffSlower": "{{count}} 2× slower"
+  },
+  "actions": {
+    "run": "Run",
+    "rerun": "Rerun",
+    "terminal": "Terminal",
+    "openCi": "Open CI run",
+    "watch": "Watch",
+    "watching": "Watching",
+    "showAllCases": "Show all tests",
+    "failuresOnly": "Failures only"
+  },
+  "runDialog": {
+    "title": "Run tests",
+    "description": "The selected machine's guard runs the project's configured test command.",
+    "level": "Level",
+    "machine": "Machine",
+    "ref": "Branch or tag",
+    "commit": "Commit (optional)",
+    "commitPlaceholder": "e.g. 3f2a1c",
+    "noMachines": "No machines registered for this project.",
+    "noCommands": "This project has no configured test commands yet.",
+    "submit": "Start",
+    "cancel": "Cancel",
+    "queued": "Test run queued ({{count}})",
+    "failed": "Failed to start: {{detail}}",
+    "online": "online",
+    "offline": "offline"
+  },
+  "tree": {
+    "filterLabel": "Filter",
+    "filters": {
+      "all": "All",
+      "failed": "Failed",
+      "flaky": "Flaky",
+      "changed": "Changed"
+    },
+    "search": "Filter by test or file…",
+    "noFile": "General",
+    "emptyRuns": "No test runs recorded yet.",
+    "emptyCases": "No test cases to display.",
+    "allPassed": "All tests passed ({{count}}).",
+    "rawSummary": "Raw output or run without case list ({{command}}, exit code: {{code}}).",
+    "ciSummary": "CI run status: {{status}}. Full output is available on the CI page.",
+    "badges": {
+      "newFailure": "new failure",
+      "fixed": "fixed",
+      "slower": "2× slower",
+      "flaky": "flaky"
+    }
+  },
+  "caseDetail": {
+    "title": "Test details",
+    "location": "Location",
+    "copyLocation": "Copy location",
+    "locationCopied": "Location copied",
+    "openFile": "Open file",
+    "output": "Failure message & output",
+    "copyOutput": "Copy output",
+    "outputCopied": "Output copied",
+    "attachments": "Attachments",
+    "traceDownload": "Download trace",
+    "download": "Download",
+    "traceHint": "Open with: npx playwright show-trace",
+    "previousDuration": "Previous: {{prev}}"
+  },
+  "terminal": {
+    "title": "Live run output",
+    "backToList": "Back to terminals"
+  },
+  "watch": {
+    "started": "You will be notified when the run finishes.",
+    "summary": {
+      "passed": "Passed ({{passed}}/{{total}})",
+      "failed": "Failed ({{failed}} failed / {{total}})",
+      "error": "Run errored",
+      "cancelled": "Cancelled",
+      "queued": "Queued",
+      "running": "Running"
+    }
+  }
+}

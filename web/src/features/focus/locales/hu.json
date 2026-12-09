@@ -24,6 +24,7 @@
   "tabs": {
     "label": "Fókusz panelek",
     "plan": "Terv",
+    "tests": "Tesztek",
     "log": "Napló",
     "chat": "Beszélgetés",
     "attention": "Figyelmed kell"
