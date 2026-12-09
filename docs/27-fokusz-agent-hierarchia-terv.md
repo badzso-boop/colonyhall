@@ -214,7 +214,7 @@ Minden időkorlát és küszöb egy helyen, néven nevezett, munkaterületenkén
 
 ### 5.2 Szerkezet és sablon
 
-A terv blokkokból áll; minden blokknak stabil azonosítója (ULID), megjelenített sorszáma (`§4.2`, a fejezet és a sorrend alapján) és típusa van. Fejezetsablon (a tervező kitölti, fejezetet nem törölhet, újat felvehet a 9. előtt):
+A terv blokkokból áll; minden blokknak stabil azonosítója (UUID), megjelenített sorszáma (`§4.2`, a fejezet és a sorrend alapján) és típusa van. Fejezetsablon (a tervező kitölti, fejezetet nem törölhet, újat felvehet a 9. előtt):
 
 | # | Fejezet | Mi legyen benne | Ki olvassa elsősorban |
 | --- | --- | --- | --- |
