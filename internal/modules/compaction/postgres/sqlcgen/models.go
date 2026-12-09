@@ -44,6 +44,7 @@ type Actor struct {
 	ArchivedAt  *time.Time
 	ArchivedBy  *uuid.UUID
 	OwnerID     *uuid.UUID
+	AgentRole   string
 }
 
 type AgentHost struct {
@@ -86,6 +87,15 @@ type AgentNote struct {
 	ThreadRootID uuid.UUID
 	Text         string
 	CreatedAt    time.Time
+}
+
+type AgentRoleRule struct {
+	WorkspaceID uuid.UUID
+	Role        string
+	Version     int32
+	Text        string
+	CreatedBy   uuid.UUID
+	CreatedAt   time.Time
 }
 
 type AgentRule struct {
@@ -1123,10 +1133,11 @@ type SidebarItem struct {
 }
 
 type SidebarPreference struct {
-	WorkspaceID uuid.UUID
-	OwnerID     uuid.UUID
-	HiddenPages []string
-	UpdatedAt   time.Time
+	WorkspaceID  uuid.UUID
+	OwnerID      uuid.UUID
+	HiddenPages  []string
+	UpdatedAt    time.Time
+	FocusEnabled bool
 }
 
 type SidebarSection struct {

@@ -8,7 +8,7 @@ import { Bot, Hash, MessageSquare, Search } from "lucide-react";
 import { cn, fuzzyScore } from "@/shared/lib";
 import { usePanes } from "@/shared/panes";
 import { Dialog, Input } from "@/shared/ui";
-import { useConversationOrder } from "@/features/conversation";
+import { useConversationOrder, useFocusEnabled } from "@/features/conversation";
 import { useActors, useSession, useVersion } from "@/features/identity";
 import { searchPath } from "@/features/search";
 import { openOverlay, useAppOverlay } from "./overlays";
@@ -31,7 +31,9 @@ export function CommandPalette() {
   const [q, setQ] = useState("");
   const [pick, setPick] = useState(0);
 
-  const role = useSession().data?.actor.role;
+  const session = useSession();
+  const role = session.data?.actor.role;
+  const focusEnabled = useFocusEnabled(session.data?.actor.kind === "human");
   const features = useVersion().data?.features;
   const items = useMemo(() => {
     const all: Item[] = [
@@ -44,7 +46,7 @@ export function CommandPalette() {
         run: () => dispatch({ type: "openWork", tab: { kind: "agent", agentId: a.id, ref: "" } }),
       })),
       ...pages
-        .filter((p) => featureOn(p, features ?? {}))
+        .filter((p) => featureOn(p, features ?? {}) && (!p.defaultHidden || focusEnabled))
         .map((p) => ({ id: `p-${p.id}`, group: "pages" as const, label: t(`pages.${p.id}`), icon: p.icon, run: () => navigate(p.route) })),
       ...adminPages
         .filter((p) => (p.ownerOnly ? role === "owner" : role === "owner" || role === "admin"))
@@ -62,7 +64,7 @@ export function CommandPalette() {
         .map((x) => x.i),
       search,
     ];
-  }, [conversations, actors.data, q, navigate, dispatch, t, role, features]);
+  }, [conversations, actors.data, q, navigate, dispatch, t, role, features, focusEnabled]);
 
   const close = () => {
     openOverlay(null);

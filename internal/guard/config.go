@@ -99,6 +99,7 @@ type AgentConfig struct {
 	RootDir          string        `yaml:"root_dir"`    // direct mode root directory
 	Approvals        string        `yaml:"approvals"`   // none | chat
 	WriteScope       string        `yaml:"write_scope"` // all (default) | docs: a docs-only planner (round 38)
+	AgentRole        string        `yaml:"agent_role"`  // general (default) | architect | ...
 	MaxSessionTokens int           `yaml:"max_session_tokens"`
 	DailyTokenLimit  int64         `yaml:"daily_token_limit"`
 	Poll             time.Duration `yaml:"poll"`

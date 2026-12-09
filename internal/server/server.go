@@ -197,6 +197,7 @@ import (
 	"colonyhall/internal/platform/egress"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/secretbox"
+	"colonyhall/internal/policy"
 	"colonyhall/migrations"
 )
 
@@ -572,13 +573,14 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 	hoSvc.Previews = prSvc
 	rlSvc := &agentrules.Service{
-		Store:     rlStore,
-		Directory: idSvc,
-		Events:    events,
-		Bus:       b,
-		Tx:        tx,
-		IDs:       opt.IDs,
-		Clock:     opt.Clock,
+		Store:        rlStore,
+		Directory:    idSvc,
+		Events:       events,
+		Bus:          b,
+		Tx:           tx,
+		IDs:          opt.IDs,
+		Clock:        opt.Clock,
+		FeatureFocus: opt.FeatureFocus,
 	}
 	drSvc := &draft.Service{Store: drStore, Conversation: cvSvc, Files: fiSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
 	svSvc := &saved.Service{Store: svStore, Conversation: cvSvc, Directory: idSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
@@ -739,7 +741,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	qhttp.Register(mux, qSvc, idSvc, cvSvc, idSvc)
 	fileshttp.Register(mux, fiSvc, idSvc)
 	githttp.Register(mux, gitSvc, idSvc)
-	ruleshttp.Register(mux, rlSvc, idSvc)
+	ruleshttp.Register(mux, rlSvc, idSvc, opt.FeatureFocus)
 	noteshttp.Register(mux, ntSvc, idSvc)
 	drafthttp.Register(mux, drSvc, idSvc)
 	savedhttp.Register(mux, svSvc, cvSvc, idSvc)
@@ -756,6 +758,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	if opt.FeatureFocus {
 		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
 		planshttp.Register(mux, pnSvc, idSvc)
+		registerFocus(mux, idSvc, pnSvc)
 	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)
@@ -819,6 +822,32 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		current := func(ctx context.Context) (identity.Actor, error) { return idSvc.Current(ctx, actor.ID) }
 		workshopmcp.Register(s, wsSvc, actor, current, r, opt.Logger)
 		workshopmcp.RegisterBuilder(s, wsSvc, actor, current, r)
+		if opt.FeatureFocus && actor.Kind == identity.KindAgent && policy.IsFocusRole(actor.AgentRole) {
+			role := policy.AgentRole(actor.AgentRole)
+			s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+				return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+					if method == "tools/call" {
+						if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok && !policy.AllowedMCPTool(role, p.Name) {
+							return nil, fmt.Errorf("tool %q is not allowed for role %s", p.Name, role)
+						}
+					}
+					res, err := next(ctx, method, req)
+					if err != nil || method != "tools/list" {
+						return res, err
+					}
+					if lr, ok := res.(*mcp.ListToolsResult); ok {
+						filtered := make([]*mcp.Tool, 0, len(lr.Tools))
+						for _, t := range lr.Tools {
+							if policy.AllowedMCPTool(role, t.Name) {
+								filtered = append(filtered, t)
+							}
+						}
+						lr.Tools = filtered
+					}
+					return res, nil
+				}
+			})
+		}
 	}, func(ctx context.Context, actor identity.Actor) (string, error) {
 		text, err := rlSvc.InstructionsForActor(ctx, actor)
 		if err != nil || actor.Kind != identity.KindAgent {
@@ -888,7 +917,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		httpx.JSON(w, http.StatusOK, apispec.ChannelProgressResponse{Runs: runs})
 	})))
 	registerOverview(mux, idSvc, cvSvc, hoSvc, ruSvc, ntSvc, lsSvc, qSvc, dlSvc, gw, opt.Clock)
-	registerAgents(mux, idSvc, agSvc)
+	registerAgents(mux, idSvc, agSvc, opt.FeatureFocus)
 	dsSvc := &dbstats.Service{Store: dsStore, Clock: opt.Clock}
 	registerVersion(mux, cmp.Or(opt.SourceURL, config.DefaultSourceURL), apispec.Features{Focus: opt.FeatureFocus})
 	registerStatus(mux, statusDeps{Identity: idSvc, Hosts: hoSvc, Schedules: scStore, Compactions: cmStore, DBStats: dsSvc, Events: events,

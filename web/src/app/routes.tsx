@@ -19,6 +19,7 @@ import {
 } from "@/features/conversation";
 import { DecisionsPage } from "@/features/decisions";
 import { DesignPage } from "@/features/design";
+import { FocusPage } from "@/features/focus";
 import { MyFilesPage } from "@/features/files";
 import { HostsPage } from "@/features/hosts";
 import { BreakGlassPage, InvitePage, LoginPage } from "@/features/identity";
@@ -63,6 +64,8 @@ export function AppRoutes() {
         <Route path="agents" element={<AgentsPage />} />
         <Route path="sessions" element={<SessionsPage />} />
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
+        <Route path="focus" element={<FocusPage />} />
+        <Route path="focus/:planId" element={<FocusPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="notes" element={<NotesPage />} />

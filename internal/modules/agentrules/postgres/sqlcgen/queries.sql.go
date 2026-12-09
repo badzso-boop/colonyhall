@@ -12,6 +12,33 @@ import (
 	"github.com/google/uuid"
 )
 
+const getLatestRoleRules = `-- name: GetLatestRoleRules :one
+SELECT workspace_id, role, version, text, created_by, created_at
+FROM agent_role_rules
+WHERE workspace_id = $1 AND role = $2
+ORDER BY version DESC
+LIMIT 1
+`
+
+type GetLatestRoleRulesParams struct {
+	WorkspaceID uuid.UUID
+	Role        string
+}
+
+func (q *Queries) GetLatestRoleRules(ctx context.Context, arg GetLatestRoleRulesParams) (AgentRoleRule, error) {
+	row := q.db.QueryRow(ctx, getLatestRoleRules, arg.WorkspaceID, arg.Role)
+	var i AgentRoleRule
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.Role,
+		&i.Version,
+		&i.Text,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getLatestRules = `-- name: GetLatestRules :one
 SELECT workspace_id, version, text, created_by, created_at
 FROM agent_rules
@@ -55,6 +82,32 @@ func (q *Queries) GetRulesVersion(ctx context.Context, arg GetRulesVersionParams
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const insertRoleRules = `-- name: InsertRoleRules :exec
+INSERT INTO agent_role_rules (workspace_id, role, version, text, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertRoleRulesParams struct {
+	WorkspaceID uuid.UUID
+	Role        string
+	Version     int32
+	Text        string
+	CreatedBy   uuid.UUID
+	CreatedAt   time.Time
+}
+
+func (q *Queries) InsertRoleRules(ctx context.Context, arg InsertRoleRulesParams) error {
+	_, err := q.db.Exec(ctx, insertRoleRules,
+		arg.WorkspaceID,
+		arg.Role,
+		arg.Version,
+		arg.Text,
+		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const insertRules = `-- name: InsertRules :exec

@@ -3504,6 +3504,39 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /agent-rules/roles:
+    get:
+      operationId: listAgentRoleRules
+      tags: [agentrules]
+      description: Humans only (COLONY_FEATURE_FOCUS). Focus agent roles and their active rule texts.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Role rules list
+          content: { application/json: { schema: { $ref: "#/components/schemas/FocusRoleRuleList" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /agent-rules/roles/{role}:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/FocusAgentRole" }
+    put:
+      operationId: updateAgentRoleRules
+      tags: [agentrules]
+      description: Humans only (admin/owner, COLONY_FEATURE_FOCUS). Update rule text for a Focus agent role, creating a new version.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateAgentRulesRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Updated role rules
+          content: { application/json: { schema: { $ref: "#/components/schemas/FocusRoleRule" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /agent-rules/{version}:
     parameters:
       - name: version
@@ -4288,6 +4321,17 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Deleted }
 
+  /focus/attention:
+    get:
+      operationId: getFocusAttention
+      tags: [plans]
+      description: Workspace members (COLONY_FEATURE_FOCUS). Priority-ordered "Needs your attention" items across Focus plans.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Attention items
+          content: { application/json: { schema: { $ref: "#/components/schemas/FocusAttentionList" } } }
+
   /plans:
     get:
       operationId: listFocusPlans
@@ -4626,6 +4670,7 @@ components:
         handle: { type: string }
         display_name: { type: string }
         role: { $ref: "#/components/schemas/Role" }
+        agent_role: { $ref: "#/components/schemas/FocusAgentRole" }
         state: { type: string }
         halted: { type: boolean, description: "Only on /me: true while the actor may not write (paused, stopped or emergency stop)" }
         created_at: { type: string, format: date-time }
@@ -5024,6 +5069,9 @@ components:
           description: The sidebar pages the user switched off (client page identifiers).
           maxItems: 64
           items: { type: string, minLength: 1, maxLength: 40, pattern: "^[A-Za-z0-9_-]+$" }
+        focus_enabled:
+          type: boolean
+          description: Per-user toggle for the Focus view in the sidebar (default false).
 
     SetSidebarItemRequest:
       type: object
@@ -5835,6 +5883,7 @@ components:
         write_scope: { type: string, enum: [all, docs], description: "docs: a full-access Claude Code planner that may write only Markdown and hands code changes to its sandboxed partner (enforced by Claude Code permission rules on the guard)" }
         partner_id: { type: string, format: uuid, description: "docs only: the sandboxed agent that writes the code" }
         partner_handle: { type: string, description: "docs only: the partner's handle, without @" }
+        agent_role: { $ref: "#/components/schemas/FocusAgentRole" }
         grants: { type: array, items: { $ref: "#/components/schemas/FolderGrant" } }
     AssignRequest:
       type: object
@@ -5872,6 +5921,7 @@ components:
         channel_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
         instructions: { type: string, maxLength: 8000, description: "The agent's own instructions, appended to the shared rules; never secrets" }
         owner_id: { type: string, format: uuid, description: "The person the agent belongs to (round 38): they see its runs, steps, errors, folders and terminals and may give it tasks. Absent: nobody's (admins only)." }
+        agent_role: { $ref: "#/components/schemas/FocusAgentRole" }
     SetOwnerRequest:
       type: object
       properties:
@@ -8718,3 +8768,48 @@ components:
       required: [decision]
       properties:
         decision: { type: string, enum: [approve, reject] }
+    FocusAgentRole:
+      type: string
+      enum: [general, architect, orchestrator, worker, reviewer, tester, supervisor, documenter, steward]
+    FocusRoleRule:
+      type: object
+      required: [role, run_mode, git_right, suggested_models, allowed_tools, default_text, version, text]
+      properties:
+        role: { $ref: "#/components/schemas/FocusAgentRole" }
+        run_mode: { type: string }
+        git_right: { type: string }
+        suggested_models:
+          type: object
+          additionalProperties: { type: string }
+        allowed_tools:
+          type: array
+          items: { type: string }
+        default_text: { type: string }
+        version: { type: integer }
+        text: { type: string }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    FocusRoleRuleList:
+      type: object
+      required: [roles]
+      properties:
+        roles: { type: array, items: { $ref: "#/components/schemas/FocusRoleRule" } }
+    FocusAttentionItem:
+      type: object
+      required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed] }
+        priority: { type: integer }
+        plan_id: { type: string, format: uuid }
+        plan_ref: { type: string }
+        plan_title: { type: string }
+        delete_request_id: { type: string, format: uuid }
+        block_ids: { type: array, items: { type: string } }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+    FocusAttentionList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FocusAttentionItem" } }

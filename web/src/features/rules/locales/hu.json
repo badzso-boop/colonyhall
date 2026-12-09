@@ -36,5 +36,37 @@
   "copied": "Másolva",
   "saved": "Mentve: {{version}}. verzió",
   "read": "Olvasás",
-  "skip": "… {{count}} változatlan sor …"
+  "skip": "… {{count}} változatlan sor …",
+  "tabs": {
+    "label": "Szabálylapok",
+    "shared": "Közös szabályok",
+    "roles": "Szerepköri szabályok"
+  },
+  "roleRules": {
+    "intro": "A közös szabályok után fűzött szerepspecifikus szabályok és a hozzájuk tartozó futtatási keretek.",
+    "defaultVersion": "alapértelmezett",
+    "models": "Javasolt modellek",
+    "tools": "Engedélyezett eszközök",
+    "editTitle": "Szerepszabály szerkesztése: {{role}}",
+    "resetDefault": "Alapértelmezett visszaállítása",
+    "saved": "Mentve ({{role}}): {{version}}. verzió",
+    "git": {
+      "any": "bármely ág",
+      "none": "nincs git-jog",
+      "plan_branch": "tervág",
+      "work_branch": "munkaág",
+      "doc_branch": "dokumentumág"
+    },
+    "names": {
+      "general": "Általános",
+      "architect": "Tervező",
+      "orchestrator": "Koordinátor",
+      "worker": "Kivitelező",
+      "reviewer": "Ellenőr",
+      "tester": "Tesztelő",
+      "supervisor": "Felügyelő",
+      "documenter": "Dokumentáló",
+      "steward": "Gazda"
+    }
+  }
 }

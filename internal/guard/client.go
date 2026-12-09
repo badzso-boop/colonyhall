@@ -436,6 +436,7 @@ type HostAgent struct {
 	AllowWebRead     bool    `json:"allow_web_read"`
 	WriteScope       string  `json:"write_scope"`
 	PartnerHandle    string  `json:"partner_handle"`
+	AgentRole        string  `json:"agent_role,omitempty"`
 }
 
 // HostPreview is one preview the guard needs to run or stop.

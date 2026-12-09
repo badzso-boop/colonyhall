@@ -15,7 +15,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 
 - [activity](#activity) (2)
 - [admin](#admin) (7)
-- [agentrules](#agentrules) (4)
+- [agentrules](#agentrules) (6)
 - [agents](#agents) (13)
 - [approval](#approval) (2)
 - [compaction](#compaction) (10)
@@ -32,7 +32,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [notes](#notes) (1)
 - [operator](#operator) (20)
 - [planner](#planner) (11)
-- [plans](#plans) (16)
+- [plans](#plans) (17)
 - [previews](#previews) (11)
 - [projects](#projects) (18)
 - [question](#question) (2)
@@ -204,6 +204,35 @@ Request body (`application/json`, required): [UpdateAgentRulesRequest](#updateag
 | Response | Body |
 | --- | --- |
 | 200 | Updated rules: [AgentRules](#agentrules) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /agent-rules/roles`
+
+`listAgentRoleRules` · Auth: signed in
+
+Humans only (COLONY_FEATURE_FOCUS). Focus agent roles and their active rule texts.
+
+| Response | Body |
+| --- | --- |
+| 200 | Role rules list: [FocusRoleRuleList](#focusrolerulelist) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `PUT /agent-rules/roles/{role}`
+
+`updateAgentRoleRules` · Auth: signed in
+
+Humans only (admin/owner, COLONY_FEATURE_FOCUS). Update rule text for a Focus agent role, creating a new version.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `role` | path | [FocusAgentRole](#focusagentrole) | yes |  |
+
+Request body (`application/json`, required): [UpdateAgentRulesRequest](#updateagentrulesrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Updated role rules: [FocusRoleRule](#focusrolerule) (`application/json`) |
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 
@@ -2869,6 +2898,16 @@ Request body (`application/json`, required): [UpdatePlannerTaskRequest](#updatep
 
 ## plans
 
+### `GET /focus/attention`
+
+`getFocusAttention` · Auth: signed in
+
+Workspace members (COLONY_FEATURE_FOCUS). Priority-ordered "Needs your attention" items across Focus plans.
+
+| Response | Body |
+| --- | --- |
+| 200 | Attention items: [FocusAttentionList](#focusattentionlist) (`application/json`) |
+
 ### `GET /plans`
 
 `listFocusPlans` · Auth: signed in
@@ -5106,6 +5145,7 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `agent_role` | [FocusAgentRole](#focusagentrole) |  | One of: `general`, `architect`, `orchestrator`, `worker`, `reviewer`, `tester`, `supervisor`, `documenter`, `steward`. |
 | `archived_at` | string (date-time) |  | Set on a deleted (archived) agent; its handle may belong to a newer agent |
 | `avatar_emoji` | string |  |  |
 | `color` | [Hue](#hue) |  | A colour of the fixed machine and agent palette (round 33); the client maps it to theme tokens. One of: `red`, `orange`, `amber`, `lime`, `green`, `teal`, `cyan`, `blue`, `violet`, `pink`. |
@@ -5827,6 +5867,7 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `agent_role` | [FocusAgentRole](#focusagentrole) |  | One of: `general`, `architect`, `orchestrator`, `worker`, `reviewer`, `tester`, `supervisor`, `documenter`, `steward`. |
 | `api_key` | boolean |  | An API-key agent with no machine: only the actor and a token (shown once); host fields must be absent |
 | `avatar_emoji` | string |  |  |
 | `channel_ids` | string (uuid)[] |  |  |
@@ -6599,6 +6640,33 @@ Optional features of this server, switched on by its configuration
 | `exit_code` | integer |  |  |
 | `status` | string |  | The runner's verdict; absent: derived from the exit code and the cases One of: `passed`, `failed`, `error`, `cancelled`. |
 
+### FocusAgentRole
+
+One of: `general`, `architect`, `orchestrator`, `worker`, `reviewer`, `tester`, `supervisor`, `documenter`, `steward`
+
+Type: string
+
+### FocusAttentionItem
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `block_ids` | string[] |  |  |
+| `created_at` | string (date-time) | yes |  |
+| `delete_request_id` | string (uuid) |  |  |
+| `id` | string | yes |  |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`. |
+| `plan_id` | string (uuid) | yes |  |
+| `plan_ref` | string | yes |  |
+| `plan_title` | string | yes |  |
+| `priority` | integer | yes |  |
+| `reason` | string |  |  |
+
+### FocusAttentionList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | [FocusAttentionItem](#focusattentionitem)[] | yes |  |
+
 ### FocusCreatePlanDeleteRequest
 
 | Field | Type | Required | Description |
@@ -6750,6 +6818,27 @@ Optional features of this server, switched on by its configuration
 | --- | --- | --- | --- |
 | `revisions` | [FocusPlanRevision](#focusplanrevision)[] | yes |  |
 
+### FocusRoleRule
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `allowed_tools` | string[] | yes |  |
+| `created_at` | string (date-time) |  |  |
+| `created_by` | string (uuid) |  |  |
+| `default_text` | string | yes |  |
+| `git_right` | string | yes |  |
+| `role` | [FocusAgentRole](#focusagentrole) | yes | One of: `general`, `architect`, `orchestrator`, `worker`, `reviewer`, `tester`, `supervisor`, `documenter`, `steward`. |
+| `run_mode` | string | yes |  |
+| `suggested_models` | object | yes |  |
+| `text` | string | yes |  |
+| `version` | integer | yes |  |
+
+### FocusRoleRuleList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `roles` | [FocusRoleRule](#focusrolerule)[] | yes |  |
+
 ### FocusSubmitPlanRevisionRequest
 
 | Field | Type | Required | Description |
@@ -6882,6 +6971,7 @@ Optional features of this server, switched on by its configuration
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `agent_id` | string (uuid) | yes |  |
+| `agent_role` | [FocusAgentRole](#focusagentrole) |  | One of: `general`, `architect`, `orchestrator`, `worker`, `reviewer`, `tester`, `supervisor`, `documenter`, `steward`. |
 | `allow_preview` | boolean |  |  |
 | `allow_web_read` | boolean |  |  |
 | `allow_work` | boolean | yes |  |
@@ -8547,6 +8637,7 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `focus_enabled` | boolean |  | Per-user toggle for the Focus view in the sidebar (default false). |
 | `hidden_pages` | string[] | yes | The sidebar pages the user switched off (client page identifiers). |
 
 ### SidebarSection

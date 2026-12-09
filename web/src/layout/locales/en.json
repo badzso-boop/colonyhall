@@ -4,6 +4,7 @@
   "toggleSidebar": "Show or hide the sidebar",
   "workspace": "Workspace",
   "pages": {
+    "focus": "Focus",
     "search": "Search",
     "tasks": "Tasks",
     "sessions": "Sessions",
