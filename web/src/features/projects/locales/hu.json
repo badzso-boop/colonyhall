@@ -21,7 +21,8 @@
     "overview": "Áttekintés",
     "rules": "Szabályok",
     "environments": "Környezetek",
-    "suites": "Tesztkészletek"
+    "suites": "Tesztkészletek",
+    "tests": "Tesztek"
   },
   "form": {
     "createTitle": "Új projekt",

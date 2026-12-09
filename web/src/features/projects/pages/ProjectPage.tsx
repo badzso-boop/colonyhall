@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { Archive, ArrowLeft, FolderGit2, Pencil } from "lucide-react";
 import { useSession } from "@/features/identity";
+import { TestRunsView } from "@/features/testruns";
 import { ApiError } from "@/shared/api";
 import {
   Badge,
@@ -32,7 +33,7 @@ import { ProjectForm } from "../components/ProjectForm";
 import { RulesTab } from "../components/RulesTab";
 import { SuitesTab } from "../components/SuitesTab";
 
-const tabs = ["overview", "rules", "environments", "suites"] as const;
+const tabs = ["overview", "rules", "environments", "suites", "tests"] as const;
 
 /** The edit form sends every field; the name cannot change, so it is left out. */
 function updateOf(body: CreateProject): UpdateProject {
@@ -169,6 +170,14 @@ export default function ProjectPage() {
             </TabPanel>
             <TabPanel value="suites" className="pt-4">
               <SuitesTab projectId={p.id} canEdit={canEdit} />
+            </TabPanel>
+            <TabPanel value="tests" className="pt-4">
+              <TestRunsView
+                projectId={p.id}
+                defaultRef={p.repos[0]?.default_branch}
+                channelId={p.channel_id ?? undefined}
+                standaloneHref={`/projects/${encodeURIComponent(p.name)}/tests`}
+              />
             </TabPanel>
           </Tabs>
         </div>

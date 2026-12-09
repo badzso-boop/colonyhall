@@ -282,6 +282,16 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló melle
 - [ ] **K-160** **Törlési kérelem és „Mehet ▶” dialógus:** Függőben lévő `delete_request` kártyán a „Jóváhagyás”/„Elutasítás” azonnal dönt és frissíti a Figyelmed kell listát. A „Mehet ▶” gomb a szerver készültségi (`not_ready`) listáját és a még inaktív F2 ütemezési mezőket mutatja; hiányzó feltételnél tiltja a megerősítést, teljes tervnél `ready` állapotba léptet.
 - [ ] **K-161** **Telefonos Fókusz nézet (<768 px):** Alul 3 fül („Beszélgetés”, „Terv”, „Figyelmed kell”), a Terv fülön fejezetugróval és teljes képernyős olvasás gombbal; az „Idézd” gomb beszúrja az idézetet és átvált a Beszélgetés fülre.
 
+## 27. Élő tesztnézet (Fókusz 11. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy projekt tesztparancsokkal (`unit`, `e2e`) és egy regisztrált őrrel (`projects.run_tests: true` a `guard.yaml`-ban).
+
+- [ ] **K-162** **Tesztek fül és önálló oldalak:** A Fókusz nézet „Tesztek” fülén, a `/agent/focus/plans/P-NN/tests` és a `/agent/projects/<név>/tests` oldalakon megjelenik a három tesztszint (`Unit`, `Integrációs`, `E2E`) haladásjelző sávja; kikapcsolt `COLONY_FEATURE_FOCUS` mellett az oldalak csak a letiltott üzenetet mutatják.
+- [ ] **K-163** **Futtatás a felületről és élő frissítés:** A „Futtatás” / „Újrafuttatás” gombbal szint (`unit`, `integration`, `e2e` vagy mind), gép és ág/commit választása után az őr átveszi és lefuttatja a tesztet; a sávok és a fa oldalfrissítés nélkül, WebSocket-eseményekből (`testrun.*`) frissülnek. Agent futásánál a „Terminál” gomb megnyitja az agent terminálpanelét.
+- [ ] **K-164** **Tesztfa, hibák és csatolmányok:** A tesztfában a bukott fájlok és esetek felül jelennek meg, kinyitva látszik a hibaüzenet, a másolható/megnyitható `fájl:sor` hivatkozás, és Playwright bukásnál a képernyőkép (Lightbox), videó vagy trace letöltés.
+- [ ] **K-165** **Futásválasztó, összehasonlítás és instabil tesztek:** A futásválasztóval korábbi futások is megnyithatók, az előző futással való összevetés mutatja az `új bukás`, `javult` és `lassult 2×` jelvényeket, az azonos commiton vegyes kimenetű vagy újrapróbált tesztek `instabil` jelzést kapnak.
+- [ ] **K-166** **Telefonos nézet (<768 px) és „Figyelem” gomb:** Telefonos szélességen a három tömör sáv alatt csak a bukott tesztek listája látszik; egy bukottra koppintva részletlap nyílik (üzenet + képernyőkép). Futó tesztnél a „Figyelem” gomb bekapcsolásával a futás végén egyszeri értesítés érkezik.
+
 ---
 
 ## Futások

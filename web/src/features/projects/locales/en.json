@@ -21,7 +21,8 @@
     "overview": "Overview",
     "rules": "Rules",
     "environments": "Environments",
-    "suites": "Test suites"
+    "suites": "Test suites",
+    "tests": "Tests"
   },
   "form": {
     "createTitle": "New project",

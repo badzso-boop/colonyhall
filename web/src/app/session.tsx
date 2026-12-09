@@ -25,6 +25,7 @@ import { registerRulesEvents } from "@/features/rules";
 import { registerSavedEvents } from "@/features/saved";
 import { registerScheduleEvents } from "@/features/schedules";
 import { registerSessionEvents } from "@/features/sessions";
+import { registerTestRunEvents } from "@/features/testruns";
 import { registerWikiEvents } from "@/features/wiki";
 
 /** Sends the user to /login (and back afterwards) when the session is gone. */
@@ -67,6 +68,7 @@ function useLiveUpdates(enabled: boolean) {
       registerSessionEvents(qc),
       registerPlanEvents(qc),
       registerFocusEvents(qc),
+      registerTestRunEvents(qc),
       registerActivityEvents(qc),
     ];
     const ws = new WsClient(wsURL());

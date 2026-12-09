@@ -13,7 +13,7 @@ export interface PlanSidebarProps {
   plans: Plan[];
   attention: AttentionItem[];
   selectedPlanId: string | undefined;
-  onSelectPlan: (planId: string, preferredTab?: "plan" | "log") => void;
+  onSelectPlan: (planId: string, preferredTab?: "plan" | "tests" | "log") => void;
   onCreatePlan: () => void;
   onCollapse?: () => void;
   className?: string;
