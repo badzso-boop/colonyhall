@@ -8336,7 +8336,7 @@ export interface components {
             channel_id: string;
             /**
              * Format: uuid
-             * @description The thread the plan grew out of; omitted
+             * @description The thread the plan grew out of; omitted, the server starts one
              */
             thread_root_id?: string;
             /** Format: uuid */
@@ -8398,7 +8398,7 @@ export interface components {
             /** @description Display number: 4 for a chapter, 4.2 for a block */
             number: string;
             chapter: number;
-            /** @description K1 */
+            /** @description K1, E3 */
             ref?: string;
             superseded_by?: string;
             /** @description The approved delete request */

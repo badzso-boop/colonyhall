@@ -6181,7 +6181,7 @@ Optional features of this server, switched on by its configuration
 | `architect_id` | string (uuid) |  | The agent that writes the plan |
 | `channel_id` | string (uuid) | yes |  |
 | `project_id` | string (uuid) |  |  |
-| `thread_root_id` | string (uuid) |  | The thread the plan grew out of; omitted |
+| `thread_root_id` | string (uuid) |  | The thread the plan grew out of; omitted, the server starts one |
 | `title` | string | yes |  |
 
 ### FocusDecidePlanDeleteRequest
@@ -6224,7 +6224,7 @@ Optional features of this server, switched on by its configuration
 | `id` | string | yes |  |
 | `kind` | string | yes | One of: `chapter`, `heading`, `paragraph`, `list`, `table`, `code`, `requirement`, `acceptance`, `note`. |
 | `number` | string | yes | Display number: 4 for a chapter, 4.2 for a block |
-| `ref` | string |  | K1 |
+| `ref` | string |  | K1, E3 |
 | `superseded_by` | string |  |  |
 | `text` | string | yes |  |
 

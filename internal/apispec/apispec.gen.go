@@ -4075,7 +4075,7 @@ type FocusCreatePlanRequest struct {
 	ChannelId   openapi_types.UUID  `json:"channel_id"`
 	ProjectId   *openapi_types.UUID `json:"project_id,omitempty"`
 
-	// ThreadRootId The thread the plan grew out of; omitted
+	// ThreadRootId The thread the plan grew out of; omitted, the server starts one
 	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
 	Title        string              `json:"title"`
 }
@@ -4138,7 +4138,7 @@ type FocusPlanBlock struct {
 	// Number Display number: 4 for a chapter, 4.2 for a block
 	Number string `json:"number"`
 
-	// Ref K1
+	// Ref K1, E3
 	Ref          *string `json:"ref,omitempty"`
 	SupersededBy *string `json:"superseded_by,omitempty"`
 	Text         string  `json:"text"`

@@ -7931,7 +7931,7 @@ components:
         title: { type: string }
         slug: { type: string }
         state: { type: string, enum: [draft, ready, paused, cancelled] }
-        paused_from: { type: string, enum: [draft, ready], description: The state a paused plan returns to }
+        paused_from: { type: string, enum: [draft, ready], description: "The state a paused plan returns to" }
         project_id: { type: string, format: uuid }
         architect_id: { type: string, format: uuid }
         channel_id: { type: string, format: uuid }
@@ -7955,15 +7955,15 @@ components:
       properties:
         title: { type: string, maxLength: 200 }
         channel_id: { type: string, format: uuid }
-        thread_root_id: { type: string, format: uuid, description: The thread the plan grew out of; omitted, the server starts one }
+        thread_root_id: { type: string, format: uuid, description: "The thread the plan grew out of; omitted, the server starts one" }
         project_id: { type: string, format: uuid }
-        architect_id: { type: string, format: uuid, description: The agent that writes the plan }
+        architect_id: { type: string, format: uuid, description: "The agent that writes the plan" }
     FocusPlanCreated:
       type: object
       required: [plan, file]
       properties:
         plan: { $ref: "#/components/schemas/FocusPlan" }
-        file: { type: string, description: The template plan file to commit at file_path }
+        file: { type: string, description: "The template plan file to commit at file_path" }
     FocusPlanProblem:
       type: object
       required: [code, text]
@@ -7982,7 +7982,7 @@ components:
         problems: { type: array, items: { $ref: "#/components/schemas/FocusPlanProblem" } }
         submitted_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
-        content: { type: string, description: Only when one revision is read }
+        content: { type: string, description: "Only when one revision is read" }
     FocusPlanRevisionList:
       type: object
       required: [revisions]
@@ -7992,14 +7992,14 @@ components:
       type: object
       required: [content]
       properties:
-        commit: { type: string, maxLength: 64, description: The commit the file was pushed at (hex) }
+        commit: { type: string, maxLength: 64, description: "The commit the file was pushed at (hex)" }
         content: { type: string }
     FocusSubmitPlanRevisionResult:
       type: object
       required: [revision, duplicate]
       properties:
         revision: { $ref: "#/components/schemas/FocusPlanRevision" }
-        duplicate: { type: boolean, description: The same commit and content as the last revision; nothing new was stored }
+        duplicate: { type: boolean, description: "The same commit and content as the last revision; nothing new was stored" }
     FocusPlanDetail:
       type: object
       required: [plan, not_ready, pending_delete_requests]
@@ -8007,7 +8007,7 @@ components:
         plan: { $ref: "#/components/schemas/FocusPlan" }
         last_revision: { $ref: "#/components/schemas/FocusPlanRevision" }
         valid_revision: { $ref: "#/components/schemas/FocusPlanRevision" }
-        not_ready: { type: array, items: { type: string }, description: Why the plan cannot be Ready yet; empty when it can }
+        not_ready: { type: array, items: { type: string }, description: "Why the plan cannot be Ready yet; empty when it can" }
         pending_delete_requests: { type: integer }
     FocusPlanBlock:
       type: object
@@ -8017,9 +8017,9 @@ components:
         kind: { type: string, enum: [chapter, heading, paragraph, list, table, code, requirement, acceptance, note] }
         number: { type: string, description: "Display number: 4 for a chapter, 4.2 for a block" }
         chapter: { type: integer }
-        ref: { type: string, description: K1, E3 }
+        ref: { type: string, description: "K1, E3" }
         superseded_by: { type: string }
-        deleted: { type: string, description: The approved delete request }
+        deleted: { type: string, description: "The approved delete request" }
         approval: { type: string }
         text: { type: string }
     FocusPlanChange:
@@ -8028,7 +8028,7 @@ components:
       properties:
         kind: { type: string, enum: [added, appended, superseded, deleted] }
         block: { $ref: "#/components/schemas/FocusPlanBlock" }
-        before: { type: string, description: The earlier text of an appended block }
+        before: { type: string, description: "The earlier text of an appended block" }
     FocusPlanDocument:
       type: object
       required: [plan, revision, header, blocks]
@@ -8037,7 +8037,7 @@ components:
         revision: { $ref: "#/components/schemas/FocusPlanRevision" }
         header: { type: string }
         blocks: { type: array, items: { $ref: "#/components/schemas/FocusPlanBlock" } }
-        changes: { type: array, items: { $ref: "#/components/schemas/FocusPlanChange" }, description: With since only }
+        changes: { type: array, items: { $ref: "#/components/schemas/FocusPlanChange" }, description: "With since only" }
     FocusPlanDeleteRequest:
       type: object
       required: [id, plan_id, block_ids, reason, request_message_id, requested_by, state, created_at]
@@ -8063,7 +8063,7 @@ components:
       properties:
         blocks: { type: array, items: { type: string }, maxItems: 100, description: "Block ids or display numbers (4.2, §4.2)" }
         reason: { type: string, maxLength: 1000 }
-        message_id: { type: string, format: uuid, description: The human's message in the plan's thread that asked for the delete }
+        message_id: { type: string, format: uuid, description: "The human's message in the plan's thread that asked for the delete" }
     FocusDecidePlanDeleteRequest:
       type: object
       required: [decision]
