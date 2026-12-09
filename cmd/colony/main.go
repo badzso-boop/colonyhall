@@ -32,6 +32,8 @@ const usage = `usage:
       download, verify and switch to a new colony, then restart the guard
   colony uninstall [--server] [--purge] [--dry-run]
       remove the guard service and binary (or the server stack); data stays unless --purge
+  colony plan check [--base REF] [--repo DIR] [FILE...]
+      check the Focus plan files (docs/plans/*.md): structure, and with --base the append-only rule per commit
   colony guard enroll -server URL -code CODE -name NAME [-token-file PATH]
       pair this machine (the admin creates the code); stores the host token
   colony guard install -config PATH [-print] [-force]
@@ -55,6 +57,9 @@ func main() {
 			stop()
 			os.Exit(code)
 		}
+	}
+	if len(os.Args) > 1 && os.Args[1] == "plan" {
+		os.Exit(runPlan(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "sandbox-bridge" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
