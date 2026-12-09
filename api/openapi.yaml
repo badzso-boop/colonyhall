@@ -2542,6 +2542,59 @@ paths:
         "204": { description: Stored }
         "400": { $ref: "#/components/responses/Problem" }
 
+  /host/test-runs:
+    get:
+      operationId: hostQueuedTestRuns
+      tags: [testruns]
+      description: |
+        Focus. Guard (host token). The requested runs queued on this
+        machine, oldest first. 404 while the Focus switch is off.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Oldest first, content: { application/json: { schema: { $ref: "#/components/schemas/TestRunList" } } } }
+
+  /host/test-runs/{testRunId}/claim:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: hostClaimTestRun
+      tags: [testruns]
+      description: |
+        Focus. Guard (host token). Marks a run queued on this machine as
+        running; 409 when it is no longer queued, 404 when it was queued on
+        another machine. Emits `testrun.started`.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Running, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /host/test-runs/{testRunId}/cases:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: hostReportTestCases
+      tags: [testruns]
+      description: Focus. Guard (host token), for a run this machine claimed. Same as `reportTestCases`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ReportTestCasesRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
+
+  /host/test-runs/{testRunId}/finish:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: hostFinishTestRun
+      tags: [testruns]
+      description: Focus. Guard (host token), for a run this machine claimed. Same as `finishTestRun`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FinishTestRunRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Finished, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
   /host/agents/{agentId}/token:
     parameters:
       - { name: agentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2774,7 +2827,7 @@ paths:
     get:
       operationId: listTestRuns
       tags: [testruns]
-      description: Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`.
+      description: Any member (Focus switch on). Test runs, newest first.
       parameters:
         - { name: project_id, in: query, schema: { type: string, format: uuid } }
         - { name: plan_id, in: query, schema: { type: string, format: uuid } }
@@ -2801,7 +2854,13 @@ paths:
     post:
       operationId: requestTestRun
       tags: [testruns]
-      description: Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`.
+      description: |
+        Humans ("run again"). Queues a run on a machine; the machine's guard
+        claims and runs it. `project_id`, `host_id` and `level` are required;
+        the command and its format come from the project's test command for
+        the level (a request with `command` or `format` is refused), and the
+        machine must have a checkout of the project. Emits
+        `testrun.requested` and wakes the machine's guard.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/TestRunInput" } } }
@@ -2840,17 +2899,6 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "201": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
-
-  /test-runs/{testRunId}/claim:
-    parameters:
-      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      operationId: claimTestRun
-      tags: [testruns]
-      description: The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued.
-      responses:
-        default: { $ref: "#/components/responses/Problem" }
-        "200": { description: Running, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
 
   /test-runs/{testRunId}/finish:
     parameters:

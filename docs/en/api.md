@@ -41,7 +41,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [search](#search) (1)
 - [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
-- [testruns](#testruns) (8)
+- [testruns](#testruns) (11)
 - [wiki](#wiki) (8)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
@@ -4003,11 +4003,70 @@ Request body (`application/json`, required): [ReorderSidebarItemsRequest](#reord
 
 ## testruns
 
+### `GET /host/test-runs`
+
+`hostQueuedTestRuns` · Auth: signed in
+
+Focus. Guard (host token). The requested runs queued on this
+machine, oldest first. 404 while the Focus switch is off.
+
+| Response | Body |
+| --- | --- |
+| 200 | Oldest first: [TestRunList](#testrunlist) (`application/json`) |
+
+### `POST /host/test-runs/{testRunId}/cases`
+
+`hostReportTestCases` · Auth: signed in
+
+Focus. Guard (host token), for a run this machine claimed. Same as `reportTestCases`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ReportTestCasesRequest](#reporttestcasesrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Recorded: [TestCaseList](#testcaselist) (`application/json`) |
+
+### `POST /host/test-runs/{testRunId}/claim`
+
+`hostClaimTestRun` · Auth: signed in
+
+Focus. Guard (host token). Marks a run queued on this machine as
+running; 409 when it is no longer queued, 404 when it was queued on
+another machine. Emits `testrun.started`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Running: [TestRun](#testrun) (`application/json`) |
+
+### `POST /host/test-runs/{testRunId}/finish`
+
+`hostFinishTestRun` · Auth: signed in
+
+Focus. Guard (host token), for a run this machine claimed. Same as `finishTestRun`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FinishTestRunRequest](#finishtestrunrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Finished: [TestRun](#testrun) (`application/json`) |
+
 ### `GET /test-runs`
 
 `listTestRuns` · Auth: signed in
 
-Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`.
+Any member (Focus switch on). Test runs, newest first.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -4039,7 +4098,12 @@ Request body (`application/json`, required): [TestRunInput](#testruninput)
 
 `requestTestRun` · Auth: signed in
 
-Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`.
+Humans ("run again"). Queues a run on a machine; the machine's guard
+claims and runs it. `project_id`, `host_id` and `level` are required;
+the command and its format come from the project's test command for
+the level (a request with `command` or `format` is refused), and the
+machine must have a checkout of the project. Emits
+`testrun.requested` and wakes the machine's guard.
 
 Request body (`application/json`, required): [TestRunInput](#testruninput)
 
@@ -4090,20 +4154,6 @@ Request body (`application/json`, required): [ReportTestCasesRequest](#reporttes
 | Response | Body |
 | --- | --- |
 | 201 | Recorded: [TestCaseList](#testcaselist) (`application/json`) |
-
-### `POST /test-runs/{testRunId}/claim`
-
-`claimTestRun` · Auth: signed in
-
-The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued.
-
-| Parameter | In | Type | Required | Description |
-| --- | --- | --- | --- | --- |
-| `testRunId` | path | string (uuid) | yes |  |
-
-| Response | Body |
-| --- | --- |
-| 200 | Running: [TestRun](#testrun) (`application/json`) |
 
 ### `POST /test-runs/{testRunId}/finish`
 

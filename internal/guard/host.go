@@ -106,6 +106,9 @@ type Supervisor struct {
 	previews  *PreviewSupervisor
 	terminals *TerminalManager
 	runSlots  *RunSlots // max_concurrent_runs, shared by all agents
+	// testRunWake is poked by the host WebSocket when a person queued a
+	// test run on this machine.
+	testRunWake chan struct{}
 
 	mu               sync.Mutex
 	lastOK           time.Time
@@ -115,6 +118,8 @@ type Supervisor struct {
 	reported         time.Time
 	exchangeOK       bool
 	worktrees        []Worktree
+	projectLocs      []ProjectLocation // the last matched checkouts
+	projectsScanned  bool              // projectLocs is set
 	fileFetchLimiter chan struct{}
 	agyUsage         []apispec.AgyUsageGroup
 	usageCheckedAt   time.Time
@@ -257,9 +262,15 @@ func (s *Supervisor) RunHost(ctx context.Context) error {
 	}
 	s.Log.Info("guard: host mode", "server", s.Cfg.Server, "roots", strings.Join(s.roots, ","), "sandbox", sandbox, "sandbox_network", s.Cfg.SandboxNetwork)
 	s.report(ctx)
+	if s.Cfg.Projects.RunTests {
+		s.testRunWake = make(chan struct{}, 1) // before the host socket can poke it
+	}
 	go s.hostWS().Run(ctx)
 	go s.pollUsage(ctx)
 	go s.locateProjects(ctx)
+	if s.testRunWake != nil {
+		go s.runQueuedTests(ctx)
+	}
 	t := time.NewTicker(s.Cfg.ConfigPoll)
 	defer t.Stop()
 	for {
@@ -304,7 +315,8 @@ func (s *Supervisor) hostWS() *HostWS {
 		DenyFiles: []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}, ExchangeDir: s.Cfg.ExchangeDir},
 		Login:      s.login,
 		CheckLogin: NewLoginChecker(run, s.clientBin("claude-code"), filepath.Join(s.stateDir(), "login-check")),
-		OnLogin:    func() { s.report(context.Background()) }}
+		OnLogin:    func() { s.report(context.Background()) },
+		OnTestRun:  s.wakeTestRuns}
 }
 
 func (s *Supervisor) sync(ctx context.Context) {

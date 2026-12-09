@@ -19,7 +19,8 @@ import (
 func init() {
 	httpx.RegisterForbidden(testruns.ErrForbidden)
 	httpx.RegisterValidation(testruns.ErrInvalidLevel, testruns.ErrInvalidFormat, testruns.ErrInvalidStatus,
-		testruns.ErrTooManyCases, testruns.ErrInvalidCase, testruns.ErrFieldTooLong, testruns.ErrHostRequired, testruns.ErrUnknownHost)
+		testruns.ErrTooManyCases, testruns.ErrInvalidCase, testruns.ErrFieldTooLong, testruns.ErrHostRequired, testruns.ErrUnknownHost,
+		testruns.ErrProjectRequired, testruns.ErrUnknownProject, testruns.ErrCommandFromProject, testruns.ErrNoTestCommand, testruns.ErrProjectNotOnHost)
 	httpx.RegisterStatus(http.StatusNotFound, testruns.ErrNotFound)
 	httpx.RegisterStatus(http.StatusConflict, testruns.ErrFinished, testruns.ErrNotStarted, testruns.ErrDuplicateCase)
 }
@@ -116,29 +117,12 @@ func Register(mux *http.ServeMux, svc *testruns.Service, auth identity.RequestAu
 			httpx.Error(w, r, err)
 			return
 		}
-		cases := make([]testruns.CaseInput, 0, len(in.Cases))
-		for _, c := range in.Cases {
-			cases = append(cases, caseInput(c))
-		}
-		out, err := svc.ReportCases(r.Context(), httpx.Actor(r), id, cases)
+		out, err := svc.ReportCases(r.Context(), httpx.Actor(r), id, caseInputs(in))
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
 		}
 		httpx.JSON(w, http.StatusCreated, casesToAPI(out))
-	}))
-
-	mux.Handle("POST /api/v1/test-runs/{testRunId}/claim", wrap(func(w http.ResponseWriter, r *http.Request) {
-		id, ok := httpx.PathID(w, r, "testRunId")
-		if !ok {
-			return
-		}
-		run, err := svc.Claim(r.Context(), httpx.Actor(r), id)
-		if err != nil {
-			httpx.Error(w, r, err)
-			return
-		}
-		httpx.JSON(w, http.StatusOK, runToAPI(run))
 	}))
 
 	mux.Handle("POST /api/v1/test-runs/{testRunId}/finish", wrap(func(w http.ResponseWriter, r *http.Request) {
@@ -151,17 +135,29 @@ func Register(mux *http.ServeMux, svc *testruns.Service, auth identity.RequestAu
 			httpx.Error(w, r, err)
 			return
 		}
-		fin := testruns.FinishInput{ExitCode: in.ExitCode, DurationMS: httpx.Deref(in.DurationMs, 0)}
-		if in.Status != nil {
-			fin.Status = testruns.Status(*in.Status)
-		}
-		run, err := svc.Finish(r.Context(), httpx.Actor(r), id, fin)
+		run, err := svc.Finish(r.Context(), httpx.Actor(r), id, finishInput(in))
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
 		}
 		httpx.JSON(w, http.StatusOK, runToAPI(run))
 	}))
+}
+
+func caseInputs(in apispec.ReportTestCasesRequest) []testruns.CaseInput {
+	cases := make([]testruns.CaseInput, 0, len(in.Cases))
+	for _, c := range in.Cases {
+		cases = append(cases, caseInput(c))
+	}
+	return cases
+}
+
+func finishInput(in apispec.FinishTestRunRequest) testruns.FinishInput {
+	fin := testruns.FinishInput{ExitCode: in.ExitCode, DurationMS: httpx.Deref(in.DurationMs, 0)}
+	if in.Status != nil {
+		fin.Status = testruns.Status(*in.Status)
+	}
+	return fin
 }
 
 func listFilter(r *http.Request) (testruns.ListFilter, error) {

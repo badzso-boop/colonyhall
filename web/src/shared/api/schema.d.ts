@@ -2799,6 +2799,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/host/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Focus. Guard (host token). The requested runs queued on this
+         *     machine, oldest first. 404 while the Focus switch is off.
+         */
+        get: operations["hostQueuedTestRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/test-runs/{testRunId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Focus. Guard (host token). Marks a run queued on this machine as
+         *     running; 409 when it is no longer queued, 404 when it was queued on
+         *     another machine. Emits `testrun.started`.
+         */
+        post: operations["hostClaimTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/test-runs/{testRunId}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token), for a run this machine claimed. Same as `reportTestCases`. */
+        post: operations["hostReportTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/test-runs/{testRunId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token), for a run this machine claimed. Same as `finishTestRun`. */
+        post: operations["hostFinishTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/host/agents/{agentId}/token": {
         parameters: {
             query?: never;
@@ -3107,7 +3188,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`. */
+        /** @description Any member (Focus switch on). Test runs, newest first. */
         get: operations["listTestRuns"];
         put?: never;
         /** @description Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it. */
@@ -3127,7 +3208,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`. */
+        /**
+         * @description Humans ("run again"). Queues a run on a machine; the machine's guard
+         *     claims and runs it. `project_id`, `host_id` and `level` are required;
+         *     the command and its format come from the project's test command for
+         *     the level (a request with `command` or `format` is refused), and the
+         *     machine must have a checkout of the project. Emits
+         *     `testrun.requested` and wakes the machine's guard.
+         */
         post: operations["requestTestRun"];
         delete?: never;
         options?: never;
@@ -3168,25 +3256,6 @@ export interface paths {
         put?: never;
         /** @description The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`. */
         post: operations["reportTestCases"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/test-runs/{testRunId}/claim": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                testRunId: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued. */
-        post: operations["claimTestRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13136,6 +13205,104 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    hostQueuedTestRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostClaimTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostReportTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTestCasesRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostFinishTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishTestRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Finished */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     hostAgentToken: {
         parameters: {
             query?: never;
@@ -13744,29 +13911,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestCaseList"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    claimTestRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                testRunId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Running */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestRun"];
                 };
             };
             default: components["responses"]["Problem"];

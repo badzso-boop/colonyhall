@@ -416,6 +416,37 @@ func (s *Service) HostProjects(ctx context.Context, h hosts.Host) ([]Project, er
 	return s.Store.List(ctx, h.WorkspaceID, false)
 }
 
+// TestSetup returns an active project's test command for a level and the
+// machines with a checkout of it (a requested test run, docs/27 §10.5).
+// It runs for the test-runs module with the workspace already checked;
+// an unknown or archived project is db.ErrNotFound, a level without a
+// command gives an empty command.
+func (s *Service) TestSetup(ctx context.Context, workspaceID, projectID ids.ID, level string) (TestCommand, []ids.ID, error) {
+	p, err := s.Store.Get(ctx, workspaceID, projectID)
+	if err != nil {
+		return TestCommand{}, nil, err
+	}
+	if p.ArchivedAt != nil {
+		return TestCommand{}, nil, db.ErrNotFound
+	}
+	var cmd TestCommand
+	for _, c := range p.TestCommands {
+		if c.Level == level {
+			cmd = c
+			break
+		}
+	}
+	locs, err := s.Store.ListLocations(ctx, workspaceID, projectID)
+	if err != nil {
+		return TestCommand{}, nil, err
+	}
+	hostIDs := make([]ids.ID, 0, len(locs))
+	for _, l := range locs {
+		hostIDs = append(hostIDs, l.HostID)
+	}
+	return cmd, hostIDs, nil
+}
+
 // ReportLocations replaces the machine's checkouts with the reported ones:
 // new ones are added, the others refreshed, the ones no longer reported
 // removed. Unknown and archived projects are skipped (a project archived

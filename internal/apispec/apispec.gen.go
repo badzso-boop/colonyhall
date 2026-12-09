@@ -7385,6 +7385,12 @@ type HostReportProjectLocationsJSONRequestBody = HostProjectLocations
 // HostReportJSONRequestBody defines body for HostReport for application/json ContentType.
 type HostReportJSONRequestBody = HostReport
 
+// HostReportTestCasesJSONRequestBody defines body for HostReportTestCases for application/json ContentType.
+type HostReportTestCasesJSONRequestBody = ReportTestCasesRequest
+
+// HostFinishTestRunJSONRequestBody defines body for HostFinishTestRun for application/json ContentType.
+type HostFinishTestRunJSONRequestBody = FinishTestRunRequest
+
 // EnrollHostJSONRequestBody defines body for EnrollHost for application/json ContentType.
 type EnrollHostJSONRequestBody = EnrollRequest
 
