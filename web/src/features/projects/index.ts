@@ -3,6 +3,7 @@
 
 import { lazy } from "react";
 
+export { useProjects } from "./api";
 export { registerProjectEvents } from "./events";
 export const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
 export const ProjectPage = lazy(() => import("./pages/ProjectPage"));

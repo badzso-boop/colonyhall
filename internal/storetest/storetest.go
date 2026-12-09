@@ -2429,6 +2429,37 @@ func testAgentRules(t *testing.T, b Backend) {
 	if len(history2) != 2 || history2[0].Version != 2 || history2[1].Version != 1 {
 		t.Fatalf("unexpected history order: %+v", history2)
 	}
+
+	// Focus part 4: per-role rules (append-only versioned per role).
+	if _, err := st.GetLatestRoleRules(ctx, f.ws.ID, "architect"); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for empty role rules, got: %v", err)
+	}
+	must(t, st.InsertRoleRules(ctx, agentrules.RoleRules{
+		WorkspaceID: f.ws.ID,
+		Role:        "architect",
+		Version:     1,
+		Text:        "Architect rule v1",
+		CreatedBy:   f.human.ID,
+		CreatedAt:   t0,
+	}))
+	rr1, err := st.GetLatestRoleRules(ctx, f.ws.ID, "architect")
+	must(t, err)
+	if rr1.Version != 1 || rr1.Text != "Architect rule v1" {
+		t.Fatalf("unexpected role rules v1: %+v", rr1)
+	}
+	must(t, st.InsertRoleRules(ctx, agentrules.RoleRules{
+		WorkspaceID: f.ws.ID,
+		Role:        "architect",
+		Version:     2,
+		Text:        "Architect rule v2",
+		CreatedBy:   f.human.ID,
+		CreatedAt:   t0.Add(time.Minute),
+	}))
+	rr2, err := st.GetLatestRoleRules(ctx, f.ws.ID, "architect")
+	must(t, err)
+	if rr2.Version != 2 || rr2.Text != "Architect rule v2" {
+		t.Fatalf("unexpected role rules v2: %+v", rr2)
+	}
 }
 
 func testNotes(t *testing.T, b Backend) {
@@ -2893,11 +2924,16 @@ func testSidebar(t *testing.T, b Backend) {
 	if len(p.HiddenPages) != 0 {
 		t.Fatalf("preferences before any set: %+v", p)
 	}
-	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"tasks", "wiki"}, UpdatedAt: t0}))
+	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"tasks", "wiki"}, FocusEnabled: true, UpdatedAt: t0}))
+	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
+	must(t, err)
+	if !p.FocusEnabled {
+		t.Fatalf("expected FocusEnabled=true, got %+v", p)
+	}
 	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"adminAudit"}, UpdatedAt: t0.Add(time.Minute)}))
 	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
 	must(t, err)
-	if !slices.Equal(p.HiddenPages, []string{"adminAudit"}) || !p.UpdatedAt.Equal(t0.Add(time.Minute)) {
+	if !slices.Equal(p.HiddenPages, []string{"adminAudit"}) || p.FocusEnabled || !p.UpdatedAt.Equal(t0.Add(time.Minute)) {
 		t.Fatalf("preferences after replace: %+v", p)
 	}
 	other, err := st.GetPreferences(ctx, f.ws.ID, f.agent.ID)

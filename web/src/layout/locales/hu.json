@@ -4,6 +4,7 @@
   "toggleSidebar": "Oldalsáv megjelenítése vagy elrejtése",
   "workspace": "Munkaterület",
   "pages": {
+    "focus": "Fókusz",
     "search": "Keresés",
     "tasks": "Feladatok",
     "sessions": "Munkamenetek",

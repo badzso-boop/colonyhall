@@ -7,7 +7,7 @@ import { ExternalLink } from "lucide-react";
 import { cn } from "@/shared/lib";
 import { openWindow } from "@/shared/windows";
 import { ActivityEntry } from "@/features/activity";
-import { ConversationList, DraftsEntry, ThreadsEntry, useHiddenPages } from "@/features/conversation";
+import { ConversationList, DraftsEntry, ThreadsEntry, useFocusEnabled, useHiddenPages } from "@/features/conversation";
 import { useSession, useVersion } from "@/features/identity";
 import { SavedEntry } from "@/features/saved";
 import { pagesFor, visiblePages, type PageEntry } from "./pages";
@@ -66,6 +66,7 @@ export function Sidebar() {
   const { t } = useTranslation("layout");
   const session = useSession();
   const hidden = useHiddenPages(session.data?.actor.kind === "human");
+  const focusEnabled = useFocusEnabled(session.data?.actor.kind === "human");
   const features = useVersion().data?.features;
   const groups = pagesFor(session.data?.actor.role, features);
   return (
@@ -76,8 +77,8 @@ export function Sidebar() {
       <DraftsEntry />
       <SavedEntry />
       <ConversationList />
-      <PageGroup title={t("workspace")} entries={visiblePages(groups.workspace, hidden)} />
-      <PageGroup title={t("administration")} entries={visiblePages(groups.admin, hidden)} />
+      <PageGroup title={t("workspace")} entries={visiblePages(groups.workspace, hidden, focusEnabled)} />
+      <PageGroup title={t("administration")} entries={visiblePages(groups.admin, hidden, focusEnabled)} />
     </div>
   );
 }

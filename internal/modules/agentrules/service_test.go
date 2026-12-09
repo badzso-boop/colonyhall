@@ -19,11 +19,25 @@ import (
 )
 
 type fakeStore struct {
-	rules map[int]Rules
+	rules     map[int]Rules
+	roleRules map[string]RoleRules
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{rules: make(map[int]Rules)}
+	return &fakeStore{rules: make(map[int]Rules), roleRules: make(map[string]RoleRules)}
+}
+
+func (s *fakeStore) InsertRoleRules(_ context.Context, r RoleRules) error {
+	s.roleRules[r.Role] = r
+	return nil
+}
+
+func (s *fakeStore) GetLatestRoleRules(_ context.Context, _ ids.ID, role string) (RoleRules, error) {
+	r, ok := s.roleRules[role]
+	if !ok {
+		return RoleRules{}, db.ErrNotFound
+	}
+	return r, nil
 }
 
 func (s *fakeStore) Insert(_ context.Context, r Rules) error {

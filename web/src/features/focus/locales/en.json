@@ -1,0 +1,47 @@
+{
+  "title": "Focus",
+  "disabled": "Focus mode is turned off on this server.",
+  "sidebar": {
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "attention": "Needs your attention",
+    "attentionEmpty": "Nothing waiting for your decision.",
+    "plans": "Plans",
+    "plansEmpty": "No plans yet.",
+    "filterLabel": "Plan state filter",
+    "filters": {
+      "all": "All",
+      "draft": "Draft",
+      "ready": "Ready",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    }
+  },
+  "attention": {
+    "delete_request": "Delete request ({{count}} block(s))",
+    "plan_ready_proposed": "Proposed Ready"
+  },
+  "tabs": {
+    "label": "Focus panes",
+    "plan": "Plan",
+    "log": "Log",
+    "chat": "Chat",
+    "attention": "Attention"
+  },
+  "mobile": {
+    "fullscreen": "Fullscreen reading",
+    "exitFullscreen": "Exit fullscreen",
+    "navLabel": "Focus views"
+  },
+  "resize": "Resize split",
+  "empty": {
+    "title": "No plan selected",
+    "body": "Create a new plan to open the conversation alongside the living plan document.",
+    "notFound": "The requested plan could not be found."
+  },
+  "quoteInserted": "Quote inserted into chat composer",
+  "paneTitles": {
+    "conversation": "Conversation",
+    "document": "Plan document"
+  }
+}

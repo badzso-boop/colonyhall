@@ -12,9 +12,11 @@ import { registerApprovalEvents } from "@/features/approvals";
 import { registerCompactionEvents } from "@/features/compaction";
 import { registerConversationEvents } from "@/features/conversation";
 import { registerFilesEvents } from "@/features/files";
+import { registerFocusEvents } from "@/features/focus";
 import { registerHostEvents } from "@/features/hosts";
 import { registerIdentityEvents, useSession } from "@/features/identity";
 import { registerLeaseEvents } from "@/features/leases";
+import { registerPlanEvents } from "@/features/plans";
 import { registerPlannerEvents } from "@/features/planner";
 import { registerPreviewEvents } from "@/features/previews";
 import { registerProjectEvents } from "@/features/projects";
@@ -63,6 +65,8 @@ function useLiveUpdates(enabled: boolean) {
       registerFilesEvents(qc),
       registerSavedEvents(qc),
       registerSessionEvents(qc),
+      registerPlanEvents(qc),
+      registerFocusEvents(qc),
       registerActivityEvents(qc),
     ];
     const ws = new WsClient(wsURL());

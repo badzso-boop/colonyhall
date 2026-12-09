@@ -47,6 +47,7 @@ type Channels interface {
 // Rules renders the shared rules (agentrules).
 type Rules interface {
 	RenderShared(ctx context.Context, workspaceID ids.ID, handle string) (int, string, error)
+	RenderRoleSection(ctx context.Context, workspaceID ids.ID, role, handle string) (string, error)
 	RenderText(ctx context.Context, workspaceID ids.ID, text, handle string) string
 }
 
@@ -140,12 +141,16 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 		}
 		own = withDocsOnly(own, p.Handle)
 	}
-	if own != "" && s.Rules != nil {
+	if (own != "" || (in.Profile.AgentRole != "" && in.Profile.AgentRole != "general")) && s.Rules != nil {
 		_, shared, err := s.Rules.RenderShared(ctx, by.WorkspaceID, in.Profile.Handle)
 		if err != nil {
 			return Created{}, err
 		}
-		if utf8.RuneCountInString(Effective(shared, own, in.Profile.Handle)) > MaxEffective {
+		roleSec, err := s.Rules.RenderRoleSection(ctx, by.WorkspaceID, in.Profile.AgentRole, in.Profile.Handle)
+		if err != nil {
+			return Created{}, err
+		}
+		if utf8.RuneCountInString(Effective(shared+roleSec, own, in.Profile.Handle)) > MaxEffective {
 			return Created{}, ErrEffectiveTooLong
 		}
 	}
@@ -347,11 +352,15 @@ func (s *Service) Instructions(ctx context.Context, by identity.Actor, agentID i
 		if err != nil {
 			return InstructionsView{}, err
 		}
+		roleSec, err := s.Rules.RenderRoleSection(ctx, by.WorkspaceID, a.AgentRole, a.Handle)
+		if err != nil {
+			return InstructionsView{}, err
+		}
 		own, err := s.withFixedBlocks(ctx, agentID, v.Text)
 		if err != nil {
 			return InstructionsView{}, err
 		}
-		v.Effective = Effective(shared, s.Rules.RenderText(ctx, by.WorkspaceID, own, a.Handle), a.Handle)
+		v.Effective = Effective(shared+roleSec, s.Rules.RenderText(ctx, by.WorkspaceID, own, a.Handle), a.Handle)
 	}
 	return v, nil
 }

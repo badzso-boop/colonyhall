@@ -280,6 +280,9 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/delete-requests", owner, map[string]any{"blocks": []string{block},
 		"reason": acmeData + " delete", "message_id": s.obj["message"]}, &created), http.StatusCreated, "plan delete request")
 	s.obj["planDelete"] = created.ID
+	// Part 4: custom role rules for architect on acme.
+	must(a.do("PUT", "/api/v1/agent-rules/roles/architect", owner, map[string]any{"text": acmeData + " architect rule"}, nil),
+		http.StatusOK, "architect role rules")
 
 	for _, id := range s.obj {
 		if _, err := ids.Parse(id); err == nil {
@@ -469,6 +472,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return "repo", false
 	case "version":
 		return "1", false
+	case "role":
+		return "architect", false
 	case "id":
 		switch {
 		case strings.HasPrefix(path, "/planner/tasks/"):
@@ -1030,6 +1035,8 @@ func (s *ctSuite) intact() {
 	check("/api/v1/plans", acmeData+" plan")
 	check("/api/v1/plans/"+s.obj["focusPlan"]+"/document", acmeData+" goal")
 	check("/api/v1/plans/"+s.obj["focusPlan"]+"/delete-requests", acmeData+" delete")
+	check("/api/v1/focus/attention", acmeData+" delete")
+	check("/api/v1/agent-rules/roles", acmeData+" architect rule")
 	// Part 1c: beta's guard naming acme's project stores nothing for acme.
 	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
 		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {

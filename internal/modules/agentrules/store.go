@@ -16,4 +16,6 @@ type Store interface {
 	GetLatest(ctx context.Context, workspaceID ids.ID) (Rules, error)
 	GetVersion(ctx context.Context, workspaceID ids.ID, version int) (Rules, error)
 	ListHistory(ctx context.Context, workspaceID ids.ID) ([]RulesMeta, error)
+	InsertRoleRules(ctx context.Context, r RoleRules) error
+	GetLatestRoleRules(ctx context.Context, workspaceID ids.ID, role string) (RoleRules, error)
 }

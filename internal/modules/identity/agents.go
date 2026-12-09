@@ -10,6 +10,7 @@ import (
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/palette"
+	"colonyhall/internal/policy"
 )
 
 // Agent lifecycle (round 33). These run inside the agents module's
@@ -62,7 +63,8 @@ type AgentActorInput struct {
 	// Secret, if set, is the token (the development seed only).
 	Secret string
 	// OwnerID is the person the agent belongs to (round 38); ids.Nil: nobody's.
-	OwnerID ids.ID
+	OwnerID   ids.ID
+	AgentRole string
 }
 
 // ValidateAgentActor checks the profile before anything is written.
@@ -78,6 +80,9 @@ func ValidateAgentActor(in AgentActorInput) error {
 	}
 	if len([]rune(in.Description)) > MaxDescriptionLen {
 		return ErrInvalidDescription
+	}
+	if !policy.ValidAgentRole(in.AgentRole) {
+		return ErrInvalidAgentRole
 	}
 	return nil
 }
@@ -101,7 +106,7 @@ func (s *Service) CreateAgentActor(ctx context.Context, by Actor, in AgentActorI
 		a, secret, _, err = s.createActor(ctx, by.ID, NewActorInput{
 			WorkspaceID: by.WorkspaceID, Kind: KindAgent, Handle: in.Handle, DisplayName: in.DisplayName, Role: RoleMember,
 			NoToken: !in.WithToken, Secret: in.Secret, Description: in.Description, AvatarEmoji: in.AvatarEmoji, Color: in.Color,
-			OwnerID: in.OwnerID,
+			OwnerID: in.OwnerID, AgentRole: in.AgentRole,
 		})
 		return err
 	})

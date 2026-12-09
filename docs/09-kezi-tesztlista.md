@@ -269,6 +269,19 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló melle
 - [ ] **K-152** [őr] Ha egy futás úgy fejeződik be, hogy az MCP-s agent nem frissítette az állapotot, az őr egyszer rákérdez (`--resume`), és ha továbbra sem frissítette, a felületen megjelenik a borostyán „Frissítetlen állapot” jelvény.
 - [ ] **K-153** Strukturált válasz-kártya (§19.10): ha az agent `**Result:**` + `**Changes:**` formátumban válaszol, a chatben kompakt kártyaként jelenik meg lenyitható változtatáslistával.
 
+## 26. Szerepkörök, tervező és Fókusz-felület (Fókusz 4. rész)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló mellett nincs `agent_role` mező, a `PUT /api/v1/agent-rules/roles/{role}` és a `GET /api/v1/focus/attention` 404, a Beállításokban és az oldalsávban pedig nincs Fókusz nézet.)
+
+- [ ] **K-154** **Saját Fókusz-kapcsoló (`/app/settings`):** alapértelmezés szerint kikapcsolva (`focus_enabled=false`), így az oldalsávban nem jelenik meg a Fókusz menüpont. A Beállítások → Oldalsáv részben bekapcsolva azonnal megjelenik a `/app/focus` oldal; újratöltés után is megmarad.
+- [ ] **K-155** **Agent szerepkör létrehozáskor:** Az Agentek oldal „Új agent” párbeszédpanelén kiválasztható a szerep (pl. `Tervező` / `architect`), automatikusan javasolja a szerephez tartozó modellt, a Hozzáférés lépésben figyelmeztet, ha a választott mód/jogosultság szűkíti a szerepet (pl. API-kulcsosként vagy sandboxban), és mentés után a szerepkör nem módosítható; a lista/áttekintő jelvénye mutatja a szerepet.
+- [ ] **K-156** **Szerepköri szabályok (`/app/rules`):** Adminként a „Szerepköri szabályok” fülön látható mind a 8 Fókusz-szerep futtatási módja, git-joga, javasolt modelljei és engedélyezett MCP-eszközei; módosítás után az agent hatályos instrukciójának végén megjelenik a szerep szabályszakasza. Tag csak olvasni tudja.
+- [ ] **K-157** [őr] **MCP-eszközszűrés szerepenként:** `architect` szerepű agent `tools/list` hívásában csak a közös és tervkezelő (`plan_*`) eszközök szerepelnek; tiltott eszköz (`work_claim`) közvetlen hívása elutasítva.
+- [ ] **K-158** **Fókusz 3 oszlopos asztali nézet (`/app/focus`):** Bal oszlop összecsukható/kinyitható, tetején a prioritásos „Figyelmed kell” lista (`delete_request`, `plan_ready_proposed`) és alatta az állapot szerint szűrhető Tervek lista + „Új terv” gomb. Középen a kiválasztott terv beszélgetése (`ThreadPane`), jobb oldalon átméretezhető elválasztóval a „Terv” és „Napló” fülek.
+- [ ] **K-159** **Blokk-idézés, változásjelzés és érvénytelenségi banner:** A Terv fülön egy `§N.M` blokkon az „Idézd” gombra kattintva beszúrja a `> [P-N §N.M] …` idézetet a szál szövegmezőjébe. Ha érkezett érvénytelen tervverzió, piros figyelmeztetés mutatja a hibákat az utolsó érvényes verzió felett; a „Mi változott?” szűrő a választott korábbi verzióhoz képesti módosult blokkokat emeli ki.
+- [ ] **K-160** **Törlési kérelem és „Mehet ▶” dialógus:** Függőben lévő `delete_request` kártyán a „Jóváhagyás”/„Elutasítás” azonnal dönt és frissíti a Figyelmed kell listát. A „Mehet ▶” gomb a szerver készültségi (`not_ready`) listáját és a még inaktív F2 ütemezési mezőket mutatja; hiányzó feltételnél tiltja a megerősítést, teljes tervnél `ready` állapotba léptet.
+- [ ] **K-161** **Telefonos Fókusz nézet (<768 px):** Alul 3 fül („Beszélgetés”, „Terv”, „Figyelmed kell”), a Terv fülön fejezetugróval és teljes képernyős olvasás gombbal; az „Idézd” gomb beszúrja az idézetet és átvált a Beszélgetés fülre.
+
 ---
 
 ## Futások

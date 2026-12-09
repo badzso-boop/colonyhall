@@ -843,6 +843,63 @@ func (e FinishTestRunRequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for FocusAgentRole.
+const (
+	Architect    FocusAgentRole = "architect"
+	Documenter   FocusAgentRole = "documenter"
+	General      FocusAgentRole = "general"
+	Orchestrator FocusAgentRole = "orchestrator"
+	Reviewer     FocusAgentRole = "reviewer"
+	Steward      FocusAgentRole = "steward"
+	Supervisor   FocusAgentRole = "supervisor"
+	Tester       FocusAgentRole = "tester"
+	Worker       FocusAgentRole = "worker"
+)
+
+// Valid indicates whether the value is a known member of the FocusAgentRole enum.
+func (e FocusAgentRole) Valid() bool {
+	switch e {
+	case Architect:
+		return true
+	case Documenter:
+		return true
+	case General:
+		return true
+	case Orchestrator:
+		return true
+	case Reviewer:
+		return true
+	case Steward:
+		return true
+	case Supervisor:
+		return true
+	case Tester:
+		return true
+	case Worker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusAttentionItemKind.
+const (
+	DeleteRequest     FocusAttentionItemKind = "delete_request"
+	PlanReadyProposed FocusAttentionItemKind = "plan_ready_proposed"
+)
+
+// Valid indicates whether the value is a known member of the FocusAttentionItemKind enum.
+func (e FocusAttentionItemKind) Valid() bool {
+	switch e {
+	case DeleteRequest:
+		return true
+	case PlanReadyProposed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusDecidePlanDeleteRequestDecision.
 const (
 	Approve FocusDecidePlanDeleteRequestDecision = "approve"
@@ -2956,6 +3013,8 @@ type ActivityPage struct {
 
 // Actor defines model for Actor.
 type Actor struct {
+	AgentRole *FocusAgentRole `json:"agent_role,omitempty"`
+
 	// ArchivedAt Set on a deleted (archived) agent; its handle may belong to a newer agent
 	ArchivedAt  *time.Time `json:"archived_at,omitempty"`
 	AvatarEmoji *string    `json:"avatar_emoji,omitempty"`
@@ -3745,6 +3804,8 @@ type CreateAgentFileFetchRequest struct {
 
 // CreateAgentRequest defines model for CreateAgentRequest.
 type CreateAgentRequest struct {
+	AgentRole *FocusAgentRole `json:"agent_role,omitempty"`
+
 	// ApiKey An API-key agent with no machine: only the actor and a token (shown once); host fields must be absent
 	ApiKey      *bool                 `json:"api_key,omitempty"`
 	AvatarEmoji *string               `json:"avatar_emoji,omitempty"`
@@ -4380,6 +4441,31 @@ type FinishTestRunRequest struct {
 // FinishTestRunRequestStatus The runner's verdict; absent: derived from the exit code and the cases
 type FinishTestRunRequestStatus string
 
+// FocusAgentRole defines model for FocusAgentRole.
+type FocusAgentRole string
+
+// FocusAttentionItem defines model for FocusAttentionItem.
+type FocusAttentionItem struct {
+	BlockIds        *[]string              `json:"block_ids,omitempty"`
+	CreatedAt       time.Time              `json:"created_at"`
+	DeleteRequestId *openapi_types.UUID    `json:"delete_request_id,omitempty"`
+	Id              string                 `json:"id"`
+	Kind            FocusAttentionItemKind `json:"kind"`
+	PlanId          openapi_types.UUID     `json:"plan_id"`
+	PlanRef         string                 `json:"plan_ref"`
+	PlanTitle       string                 `json:"plan_title"`
+	Priority        int                    `json:"priority"`
+	Reason          *string                `json:"reason,omitempty"`
+}
+
+// FocusAttentionItemKind defines model for FocusAttentionItem.Kind.
+type FocusAttentionItemKind string
+
+// FocusAttentionList defines model for FocusAttentionList.
+type FocusAttentionList struct {
+	Items []FocusAttentionItem `json:"items"`
+}
+
 // FocusCreatePlanDeleteRequest defines model for FocusCreatePlanDeleteRequest.
 type FocusCreatePlanDeleteRequest struct {
 	// Blocks Block ids or display numbers (4.2, §4.2)
@@ -4562,6 +4648,25 @@ type FocusPlanRevisionList struct {
 	Revisions []FocusPlanRevision `json:"revisions"`
 }
 
+// FocusRoleRule defines model for FocusRoleRule.
+type FocusRoleRule struct {
+	AllowedTools    []string            `json:"allowed_tools"`
+	CreatedAt       *time.Time          `json:"created_at,omitempty"`
+	CreatedBy       *openapi_types.UUID `json:"created_by,omitempty"`
+	DefaultText     string              `json:"default_text"`
+	GitRight        string              `json:"git_right"`
+	Role            FocusAgentRole      `json:"role"`
+	RunMode         string              `json:"run_mode"`
+	SuggestedModels map[string]string   `json:"suggested_models"`
+	Text            string              `json:"text"`
+	Version         int                 `json:"version"`
+}
+
+// FocusRoleRuleList defines model for FocusRoleRuleList.
+type FocusRoleRuleList struct {
+	Roles []FocusRoleRule `json:"roles"`
+}
+
 // FocusSubmitPlanRevisionRequest defines model for FocusSubmitPlanRevisionRequest.
 type FocusSubmitPlanRevisionRequest struct {
 	// Commit The commit the file was pushed at (hex)
@@ -4699,6 +4804,7 @@ type HostState string
 // HostAgent defines model for HostAgent.
 type HostAgent struct {
 	AgentId      openapi_types.UUID `json:"agent_id"`
+	AgentRole    *FocusAgentRole    `json:"agent_role,omitempty"`
 	AllowPreview *bool              `json:"allow_preview,omitempty"`
 	AllowWebRead *bool              `json:"allow_web_read,omitempty"`
 	AllowWork    bool               `json:"allow_work"`
@@ -6585,6 +6691,9 @@ type SidebarItem struct {
 
 // SidebarPreferences defines model for SidebarPreferences.
 type SidebarPreferences struct {
+	// FocusEnabled Per-user toggle for the Focus view in the sidebar (default false).
+	FocusEnabled *bool `json:"focus_enabled,omitempty"`
+
 	// HiddenPages The sidebar pages the user switched off (client page identifiers).
 	HiddenPages []string `json:"hidden_pages"`
 }
@@ -7625,6 +7734,9 @@ type EmergencyClearJSONRequestBody = EmergencyClearRequest
 
 // UpdateAgentRulesJSONRequestBody defines body for UpdateAgentRules for application/json ContentType.
 type UpdateAgentRulesJSONRequestBody = UpdateAgentRulesRequest
+
+// UpdateAgentRoleRulesJSONRequestBody defines body for UpdateAgentRoleRules for application/json ContentType.
+type UpdateAgentRoleRulesJSONRequestBody = UpdateAgentRulesRequest
 
 // ReportAgentActivityJSONRequestBody defines body for ReportAgentActivity for application/json ContentType.
 type ReportAgentActivityJSONRequestBody = AgentActivityRequest

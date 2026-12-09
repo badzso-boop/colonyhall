@@ -3781,6 +3781,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent-rules/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Humans only (COLONY_FEATURE_FOCUS). Focus agent roles and their active rule texts. */
+        get: operations["listAgentRoleRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-rules/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: components["schemas"]["FocusAgentRole"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Humans only (admin/owner, COLONY_FEATURE_FOCUS). Update rule text for a Focus agent role, creating a new version. */
+        put: operations["updateAgentRoleRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent-rules/{version}": {
         parameters: {
             query?: never;
@@ -4625,6 +4661,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Workspace members (COLONY_FEATURE_FOCUS). Priority-ordered "Needs your attention" items across Focus plans. */
+        get: operations["getFocusAttention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans": {
         parameters: {
             query?: never;
@@ -4987,6 +5040,7 @@ export interface components {
             handle: string;
             display_name: string;
             role: components["schemas"]["Role"];
+            agent_role?: components["schemas"]["FocusAgentRole"];
             state: string;
             /** @description Only on /me: true while the actor may not write (paused, stopped or emergency stop) */
             halted?: boolean;
@@ -5374,6 +5428,8 @@ export interface components {
         SidebarPreferences: {
             /** @description The sidebar pages the user switched off (client page identifiers). */
             hidden_pages: string[];
+            /** @description Per-user toggle for the Focus view in the sidebar (default false). */
+            focus_enabled?: boolean;
         };
         SetSidebarItemRequest: {
             position?: number;
@@ -6236,6 +6292,7 @@ export interface components {
             partner_id?: string;
             /** @description docs only: the partner's handle, without @ */
             partner_handle?: string;
+            agent_role?: components["schemas"]["FocusAgentRole"];
             grants: components["schemas"]["FolderGrant"][];
         };
         AssignRequest: {
@@ -6295,6 +6352,7 @@ export interface components {
              * @description The person the agent belongs to (round 38): they see its runs, steps, errors, folders and terminals and may give it tasks. Absent: nobody's (admins only).
              */
             owner_id?: string;
+            agent_role?: components["schemas"]["FocusAgentRole"];
         };
         SetOwnerRequest: {
             /**
@@ -9128,6 +9186,46 @@ export interface components {
         FocusDecidePlanDeleteRequest: {
             /** @enum {string} */
             decision: "approve" | "reject";
+        };
+        /** @enum {string} */
+        FocusAgentRole: "general" | "architect" | "orchestrator" | "worker" | "reviewer" | "tester" | "supervisor" | "documenter" | "steward";
+        FocusRoleRule: {
+            role: components["schemas"]["FocusAgentRole"];
+            run_mode: string;
+            git_right: string;
+            suggested_models: {
+                [key: string]: string;
+            };
+            allowed_tools: string[];
+            default_text: string;
+            version: number;
+            text: string;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        FocusRoleRuleList: {
+            roles: components["schemas"]["FocusRoleRule"][];
+        };
+        FocusAttentionItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "delete_request" | "plan_ready_proposed";
+            priority: number;
+            /** Format: uuid */
+            plan_id: string;
+            plan_ref: string;
+            plan_title: string;
+            /** Format: uuid */
+            delete_request_id?: string;
+            block_ids?: string[];
+            reason?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusAttentionList: {
+            items: components["schemas"]["FocusAttentionItem"][];
         };
     };
     responses: {
@@ -15407,6 +15505,57 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listAgentRoleRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role rules list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusRoleRuleList"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAgentRoleRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: components["schemas"]["FocusAgentRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgentRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated role rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusRoleRule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getAgentRulesVersion: {
         parameters: {
             query?: never;
@@ -16886,6 +17035,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFocusAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attention items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusAttentionList"];
+                };
             };
             default: components["responses"]["Problem"];
         };

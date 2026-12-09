@@ -6,6 +6,7 @@ import {
   Bot,
   CalendarDays,
   Clock,
+  Compass,
   FileClock,
   FolderGit2,
   Gauge,
@@ -37,12 +38,15 @@ export type PageEntry = {
   ownerOnly?: boolean;
   /** Shown only while this server feature is on (GET /version features). */
   feature?: keyof Schemas["Features"];
+  /** Opt-in per user (off by default unless explicitly enabled). */
+  defaultHidden?: boolean;
 };
 
 /** The server features that are on; a missing one counts as off. */
 export type Features = Partial<Schemas["Features"]>;
 
 export const pages: PageEntry[] = [
+  { id: "focus", route: "/focus", icon: Compass, feature: "focus", defaultHidden: true },
   { id: "search", route: "/search", icon: Search },
   { id: "agents", route: "/agents", icon: Bot },
   { id: "sessions", route: "/sessions", icon: Layers, feature: "focus" },
@@ -109,6 +113,6 @@ export function pagesFor(role: string | undefined, features: Features = {}): { w
 }
 
 /** The entries left after the viewer switched some off on the settings page. */
-export function visiblePages(entries: PageEntry[], hidden: string[]): PageEntry[] {
-  return entries.filter((p) => !hidden.includes(p.id));
+export function visiblePages(entries: PageEntry[], hidden: string[], focusEnabled = false): PageEntry[] {
+  return entries.filter((p) => (p.defaultHidden ? focusEnabled : !hidden.includes(p.id)));
 }

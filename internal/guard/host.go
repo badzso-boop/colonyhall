@@ -418,7 +418,7 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		}
 		// The limits are not in the key: an admin may change them (round
 		// 33), and the agent takes them over without a restart.
-		key := strings.Join([]string{ha.Client, ha.Model, ha.WorkModel, fmt.Sprint(ha.AllowWork), ha.PermissionMode, ha.Handle, ha.Mode, ha.RootDir, ha.WorktreeRepo, fmt.Sprint(ha.Sandbox), ha.Approvals, ha.WriteScope}, "|")
+		key := strings.Join([]string{ha.Client, ha.Model, ha.WorkModel, fmt.Sprint(ha.AllowWork), ha.PermissionMode, ha.Handle, ha.Mode, ha.RootDir, ha.WorktreeRepo, fmt.Sprint(ha.Sandbox), ha.Approvals, ha.WriteScope, ha.AgentRole}, "|")
 		switch {
 		case m != nil && m.key == key:
 			s.mu.Lock()
@@ -641,6 +641,7 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 	ac.Mode, ac.RootDir = ha.Mode, ha.RootDir
 	ac.Approvals = ha.Approvals
 	ac.WriteScope = ha.WriteScope
+	ac.AgentRole = ha.AgentRole
 	ac.MaxSessionTokens, ac.DailyTokenLimit = ha.MaxSessionTokens, ha.DailyTokenLimit
 	ac.Dir = filepath.Join(dir, "decide") // decision runs: an empty folder, no tools
 	if err := ac.defaults(); err != nil && ha.WriteScope != "" && ha.WriteScope != WriteScopeAll {

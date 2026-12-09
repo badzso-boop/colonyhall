@@ -41,7 +41,7 @@ export function useVersion() {
  * false until the version has loaded, so a switched-off screen never flashes.
  */
 export function useFeature(name: keyof Schemas["Features"]): boolean {
-  return useVersion().data?.features[name] ?? false;
+  return useVersion().data?.features?.[name] ?? false;
 }
 
 export function useLogin() {
