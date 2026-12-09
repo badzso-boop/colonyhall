@@ -2264,6 +2264,267 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List visible agent work sessions (open by default; Focus feature). */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Guard-facing session context (<colonyhall_session> prompt block and read-only mirror) for the calling agent on a thread. */
+        get: operations["getSessionContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/ensure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ensure an open session exists for the calling actor on a thread (assigns untitled-<date> if none exists). */
+        post: operations["ensureSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        /** @description List all visible agent sessions attached to a thread. */
+        get: operations["listThreadSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Get a session's summary, latest state, state version history, decision log, and rename history. */
+        get: operations["getSessionDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Read a session's append-only decision log in chronological order. */
+        get: operations["getSessionLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/since": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Summarize session log and thread messages since a prior run not authored by the owner agent. */
+        get: operations["getSessionSince"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Rename a session (humans only; old name stays in name history). */
+        patch: operations["renameSession"];
+        trace?: never;
+    };
+    "/sessions/{sessionId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Hand a session over to another agent (humans or orchestrators). */
+        post: operations["handoverSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pause a session or resume it back to its previous status. */
+        post: operations["pauseSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pause a session for human takeover and return a copyable Markdown summary. */
+        post: operations["takeoverSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/stale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Mark a session as stale when a run finishes without updating state. */
+        post: operations["markSessionStale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/run-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Append a status_change log entry for a failed run without altering session progress. */
+        post: operations["recordSessionRunFailed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/log/{entryId}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve or dismiss promoting a session log entry to the workspace decision log (D-NN). */
+        post: operations["promoteSessionLogEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{id}/overview": {
         parameters: {
             query?: never;
@@ -2834,6 +3095,118 @@ export interface paths {
         post?: never;
         /** @description The creator or an admin. */
         delete: operations["cancelSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`. */
+        get: operations["listTestRuns"];
+        put?: never;
+        /** @description Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it. */
+        post: operations["startTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`. */
+        post: operations["requestTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. */
+        get: operations["getTestRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. The run's case results in the order they were reported, and the cases that are flaky on its commit. */
+        get: operations["listTestCases"];
+        put?: never;
+        /** @description The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`. */
+        post: operations["reportTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued. */
+        post: operations["claimTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The run's runner or an admin. Counts the cases, marks flaky ones and sets the final status (a "passed" run with a failed case or a non-zero exit code becomes "failed"). Emits `testrun.finished`. */
+        post: operations["finishTestRun"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6179,6 +6552,8 @@ export interface components {
             steps?: components["schemas"]["AgentStep"][];
             /** Format: uuid */
             reply_message_id?: string;
+            /** @description True when the run reply omitted the §19.10 unified output format. */
+            non_conforming_reply?: boolean;
             /**
              * Format: double
              * @description At the price valid at created_at; null when no price matches. Under a subscription: what it would cost on the API
@@ -6395,6 +6770,144 @@ export interface components {
         };
         ScheduleList: {
             schedules: components["schemas"]["Schedule"][];
+        };
+        /** @enum {string} */
+        TestRunStatus: "queued" | "running" | "passed" | "failed" | "error" | "cancelled";
+        TestRunInput: {
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /**
+             * Format: uuid
+             * @description The machine that runs the tests; required for a requested run
+             */
+            host_id?: string;
+            /** @description Branch or tag */
+            ref?: string;
+            commit?: string;
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command?: string;
+            /**
+             * @description The command's output format; empty: unknown
+             * @enum {string}
+             */
+            format?: "go-json" | "junit" | "jest-json" | "playwright-json" | "bruno-json" | "raw";
+        };
+        TestRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /** Format: uuid */
+            host_id?: string;
+            /** @enum {string} */
+            source: "guard" | "ci" | "human";
+            /** Format: uuid */
+            requested_by: string;
+            /**
+             * Format: uuid
+             * @description Absent while a requested run is queued
+             */
+            runner_id?: string;
+            ref: string;
+            commit: string;
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command: string;
+            format: string;
+            status: components["schemas"]["TestRunStatus"];
+            exit_code?: number;
+            /** @description The CI run's page (CI runs only) */
+            url: string;
+            total: number;
+            passed: number;
+            failed: number;
+            skipped: number;
+            flaky: number;
+            /** Format: int64 */
+            duration_ms: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        TestRunList: {
+            test_runs: components["schemas"]["TestRun"][];
+        };
+        /** @enum {string} */
+        TestCaseStatus: "passed" | "failed" | "skipped";
+        TestAttachment: {
+            name: string;
+            content_type: string;
+            /** Format: uuid */
+            file_id: string;
+        };
+        TestCaseInput: {
+            file?: string;
+            name: string;
+            status: components["schemas"]["TestCaseStatus"];
+            /** Format: int64 */
+            duration_ms?: number;
+            /** @description The failure message; clipped to 8000 characters */
+            message?: string;
+            /** @description file:line of the failure */
+            location?: string;
+            /** @description The tool retried it and it passed later */
+            retried?: boolean;
+            attachments?: components["schemas"]["TestAttachment"][];
+        };
+        ReportTestCasesRequest: {
+            cases: components["schemas"]["TestCaseInput"][];
+        };
+        TestCase: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            run_id: string;
+            seq: number;
+            file: string;
+            name: string;
+            status: components["schemas"]["TestCaseStatus"];
+            /** Format: int64 */
+            duration_ms: number;
+            message: string;
+            location: string;
+            retried: boolean;
+            attachments: components["schemas"]["TestAttachment"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        TestCaseKey: {
+            file: string;
+            name: string;
+        };
+        TestCaseList: {
+            cases: components["schemas"]["TestCase"][];
+            /** @description GET only: the cases that both failed and passed on the run's commit */
+            flaky?: components["schemas"]["TestCaseKey"][];
+        };
+        FinishTestRunRequest: {
+            /**
+             * @description The runner's verdict; absent: derived from the exit code and the cases
+             * @enum {string}
+             */
+            status?: "passed" | "failed" | "error" | "cancelled";
+            exit_code?: number;
+            /**
+             * Format: int64
+             * @description Wall-clock time; absent or 0: start to now
+             */
+            duration_ms?: number;
         };
         /** @enum {string} */
         ApprovalState: "pending" | "allowed" | "denied" | "expired";
@@ -8087,6 +8600,164 @@ export interface components {
             size_bytes?: number;
             tables?: components["schemas"]["StatusTableSize"][];
             growth?: components["schemas"]["StatusSizeSample"][];
+        };
+        Session: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** Format: uuid */
+            thread_root_id: string;
+            /** Format: uuid */
+            owner_agent_id: string;
+            name: string;
+            unnamed: boolean;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** @enum {string} */
+            status: "planning" | "active" | "waiting" | "blocked" | "paused" | "done" | "abandoned";
+            previous_status?: string;
+            blocker_waiting_for?: string;
+            blocker_ref?: string;
+            goal?: string;
+            current_version: number;
+            stale: boolean;
+            /** Format: uuid */
+            handover_from_id?: string;
+            /** Format: uuid */
+            handover_to_id?: string;
+            handover_pending: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SessionBlocker: {
+            text: string;
+            waiting_for?: string;
+            ref?: string;
+        };
+        SessionLink: {
+            kind: string;
+            ref: string;
+        };
+        SessionStateVersion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            version: number;
+            goal: string;
+            /** @enum {string} */
+            status: "planning" | "active" | "waiting" | "blocked" | "paused" | "done" | "abandoned";
+            progress: string[];
+            blocker?: components["schemas"]["SessionBlocker"];
+            next: string[];
+            links: components["schemas"]["SessionLink"][];
+            notes: string;
+            run_id?: string;
+            /** Format: uuid */
+            updated_by_id: string;
+            updated_by_handle: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SessionLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            seq: number;
+            /** @enum {string} */
+            kind: "decision" | "goal_changed" | "scope_cut" | "rule_exception" | "handover" | "status_change";
+            decision: string;
+            rationale: string;
+            alternatives: string;
+            refs: string[];
+            /** Format: uuid */
+            by_actor_id?: string;
+            by_label: string;
+            promote: boolean;
+            promotion_state: string;
+            /** Format: uuid */
+            promoted_decision_id?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SessionNameHistory: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            old_name: string;
+            new_name: string;
+            /** Format: uuid */
+            changed_by_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SessionDetail: {
+            session: components["schemas"]["Session"];
+            latest_state?: components["schemas"]["SessionStateVersion"];
+            versions: components["schemas"]["SessionStateVersion"][];
+            log: components["schemas"]["SessionLogEntry"][];
+            name_history: components["schemas"]["SessionNameHistory"][];
+        };
+        SessionListResponse: {
+            sessions: components["schemas"]["Session"][];
+        };
+        SessionLogResponse: {
+            entries: components["schemas"]["SessionLogEntry"][];
+        };
+        SessionSinceResponse: {
+            lines: string[];
+        };
+        SessionContextResponse: {
+            session: components["schemas"]["Session"];
+            latest_state?: components["schemas"]["SessionStateVersion"];
+            recent_log: components["schemas"]["SessionLogEntry"][];
+            total_log: number;
+            since: string[];
+            prompt_block: string;
+            read_only_md: string;
+        };
+        EnsureSessionRequest: {
+            /** Format: uuid */
+            thread_root_id: string;
+            goal?: string;
+        };
+        EnsureSessionResponse: {
+            session: components["schemas"]["Session"];
+            created: boolean;
+        };
+        RenameSessionRequest: {
+            name: string;
+        };
+        HandoverSessionRequest: {
+            /** Format: uuid */
+            to_agent_id: string;
+            note?: string;
+        };
+        HandoverSessionResponse: {
+            old_session: components["schemas"]["Session"];
+            new_session: components["schemas"]["Session"];
+        };
+        PauseSessionRequest: {
+            pause?: boolean;
+        };
+        TakeoverSessionResponse: {
+            session: components["schemas"]["Session"];
+            markdown: string;
+        };
+        RunFailedSessionRequest: {
+            error_id?: string;
+        };
+        PromoteSessionLogRequest: {
+            approve: boolean;
         };
         /** @enum {string} */
         ProjectType: "web" | "api" | "cli" | "library" | "mobile" | "desktop" | "other";
@@ -12138,6 +12809,385 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listSessions: {
+        parameters: {
+            query?: {
+                status?: "planning" | "active" | "waiting" | "blocked" | "paused" | "done" | "abandoned";
+                agent_id?: string;
+                project_id?: string;
+                plan_id?: string;
+                q?: string;
+                include_closed?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionListResponse"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionContext: {
+        parameters: {
+            query: {
+                thread: string;
+                run?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionContextResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    ensureSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnsureSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsureSessionResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listThreadSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionListResponse"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionLog: {
+        parameters: {
+            query?: {
+                since?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLogResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionSince: {
+        parameters: {
+            query?: {
+                run?: string;
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSinceResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    renameSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    handoverSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverSessionResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    pauseSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PauseSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    takeoverSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeoverSessionResponse"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    markSessionStale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    recordSessionRunFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunFailedSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLogEntry"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    promoteSessionLogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoteSessionLogRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLogEntry"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getAgentOverview: {
         parameters: {
             query?: never;
@@ -12964,6 +14014,208 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTestRuns: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                plan_id?: string;
+                work_item_id?: string;
+                host_id?: string;
+                commit?: string;
+                status?: components["schemas"]["TestRunStatus"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRunInput"];
+            };
+        };
+        responses: {
+            /** @description Running */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    requestTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRunInput"];
+            };
+        };
+        responses: {
+            /** @description Queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In reporting order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reportTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTestCasesRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    claimTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    finishTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishTestRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Finished */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
             };
             default: components["responses"]["Problem"];
         };

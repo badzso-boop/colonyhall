@@ -32,6 +32,8 @@ const usage = `usage:
       download, verify and switch to a new colony, then restart the guard
   colony uninstall [--server] [--purge] [--dry-run]
       remove the guard service and binary (or the server stack); data stays unless --purge
+  colony test [-level L] [-format F] [-report FILE] [-offline] -- COMMAND...
+      run a project's tests here and stream the per-test results to the server
   colony plan check [--base REF] [--repo DIR] [FILE...]
       check the Focus plan files (docs/plans/*.md): structure, and with --base the append-only rule per commit
   colony guard enroll -server URL -code CODE -name NAME [-token-file PATH]
@@ -57,6 +59,12 @@ func main() {
 			stop()
 			os.Exit(code)
 		}
+	}
+	if len(os.Args) > 1 && os.Args[1] == "test" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		code := runTest(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		stop()
+		os.Exit(code)
 	}
 	if len(os.Args) > 1 && os.Args[1] == "plan" {
 		os.Exit(runPlan(os.Args[2:], os.Stdout, os.Stderr))

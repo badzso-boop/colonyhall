@@ -13,6 +13,7 @@ import {
   Hammer,
   KeyRound,
   KeySquare,
+  Layers,
   ListChecks,
   NotebookPen,
   Palette,
@@ -44,6 +45,7 @@ export type Features = Partial<Schemas["Features"]>;
 export const pages: PageEntry[] = [
   { id: "search", route: "/search", icon: Search },
   { id: "agents", route: "/agents", icon: Bot },
+  { id: "sessions", route: "/sessions", icon: Layers, feature: "focus" },
   { id: "tasks", route: "/tasks", icon: ListChecks, window: "tasks" },
   {
     id: "calendar",

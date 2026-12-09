@@ -163,10 +163,19 @@ import (
 	"colonyhall/internal/modules/secrets"
 	secretsmem "colonyhall/internal/modules/secrets/memory"
 	secretspg "colonyhall/internal/modules/secrets/postgres"
+	"colonyhall/internal/modules/sessions"
+	sessionshttp "colonyhall/internal/modules/sessions/httpapi"
+	sessionsmcp "colonyhall/internal/modules/sessions/mcptools"
+	sessionsmem "colonyhall/internal/modules/sessions/memory"
+	sessionspg "colonyhall/internal/modules/sessions/postgres"
 	"colonyhall/internal/modules/sidebar"
 	sidebarhttp "colonyhall/internal/modules/sidebar/httpapi"
 	sidebarmem "colonyhall/internal/modules/sidebar/memory"
 	sidebarpg "colonyhall/internal/modules/sidebar/postgres"
+	"colonyhall/internal/modules/testruns"
+	testrunhttp "colonyhall/internal/modules/testruns/httpapi"
+	testrunmem "colonyhall/internal/modules/testruns/memory"
+	testrunpg "colonyhall/internal/modules/testruns/postgres"
 	"colonyhall/internal/modules/wiki"
 	wikihttp "colonyhall/internal/modules/wiki/httpapi"
 	wikimcp "colonyhall/internal/modules/wiki/mcptools"
@@ -295,6 +304,7 @@ type App struct {
 	Audit          *audit.Service
 	Hosts          *hosts.Service
 	Schedule       *schedule.Service
+	TestRuns       *testruns.Service
 	Approval       *approval.Service
 	Wiki           *wiki.Service
 	Question       *question.Service
@@ -303,6 +313,7 @@ type App struct {
 	Preview        *preview.Service
 	AgentRules     *agentrules.Service
 	Notes          *notes.Service
+	Sessions       *sessions.Service
 	Drafts         *draft.Service
 	Saved          *saved.Service
 	Workshop       *workshop.Service
@@ -360,6 +371,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore        hosts.Store
 		ruStore        runs.Store
 		scStore        schedule.Store
+		trStore        testruns.Store
 		apStore        approval.Store
 		wiStore        wiki.Store
 		fiStore        files.Store
@@ -386,6 +398,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		cmStore        compaction.Store
 		dgStore        delegation.Store
 		seStore        search.Store
+		ssStore        sessions.Store
 		dsStore        dbstats.Store
 		opStore        operator.Store
 	)
@@ -396,6 +409,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore = hostmem.New()
 		ruStore = runmem.New()
 		scStore = schedmem.New()
+		trStore = testrunmem.New()
 		apStore = appmem.New()
 		wiStore = wikimem.New()
 		qStore = qmem.New()
@@ -418,6 +432,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		cmStore = compmem.NewStore()
 		dgStore = delegationmem.New()
 		seStore = searchmem.New()
+		ssStore = sessionsmem.New()
 		dsStore = dbstatsmem.New()
 		opStore = opmem.New()
 		secStore = secretsmem.New()
@@ -441,6 +456,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore = &hostpg.Store{DB: pg}
 		ruStore = &runpg.Store{DB: pg}
 		scStore = &schedpg.Store{DB: pg}
+		trStore = &testrunpg.Store{DB: pg}
 		apStore = &apppg.Store{DB: pg}
 		wiStore = &wikipg.Store{DB: pg}
 		qStore = &qpg.Store{DB: pg}
@@ -471,6 +487,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		cmStore = &comppg.Store{DB: pg}
 		dgStore = &delegationpg.Store{DB: pg}
 		seStore = &searchpg.Store{DB: pg}
+		ssStore = &sessionspg.Store{DB: pg}
 		dsStore = &dbstatspg.Store{DB: pg}
 		opStore = &oppg.Store{DB: pg}
 		secStore = &secretspg.Store{DB: pg}
@@ -694,8 +711,27 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 	previewhttp.Register(mux, prSvc, idSvc, hoSvc, previewLinks)
 	schedhttp.Register(mux, scSvc, idSvc)
-	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	trSvc := testruns.NewService(trStore, events, b, tx, opt.Clock, opt.IDs)
+	trSvc.Hosts = testruns.HostLookupFunc(func(ctx context.Context, id ids.ID) (ids.ID, error) {
+		h, err := hoSvc.HostByID(ctx, id)
+		return h.WorkspaceID, err
+	})
+	if opt.FeatureFocus {
+		// Focus plan, docs/27 §10.5 and §16.1: off by default.
+		testrunhttp.Register(mux, trSvc, idSvc)
+	}
+	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock, FeatureFocus: opt.FeatureFocus}
 	runhttp.Register(mux, ruSvc, idSvc)
+	ssSvc := sessions.NewService(ssStore, cvSvc, idSvc, tx, events, b, opt.Clock, opt.IDs)
+	ssSvc.Verbs = rlSvc
+	ssSvc.Runs = ruSvc
+	ssSvc.Decisions = sessionDecisionPromoter{decisions: dcSvc}
+	ssSvc.Links = sessionLinkChecker{conv: cvSvc, questions: qSvc}
+	sessionshttp.Register(mux, ssSvc, idSvc, opt.FeatureFocus)
+	if opt.FeatureFocus {
+		ntSvc.Sessions = ssSvc
+		consumers = append(consumers, &eventlog.Consumer{Name: sessions.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: ssSvc.HandleEvent, Logger: opt.Logger})
+	}
 	apphttp.Register(mux, apSvc, idSvc)
 	qhttp.Register(mux, qSvc, idSvc, cvSvc, idSvc)
 	fileshttp.Register(mux, fiSvc, idSvc)
@@ -758,6 +794,9 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		gitmcp.Register(s, gitSvc, current)
 		previewmcp.Register(s, prSvc, current)
 		notesmcp.Register(s, ntSvc, current, r)
+		if opt.FeatureFocus {
+			sessionsmcp.Register(s, ssSvc, idSvc, current, r)
+		}
 		plannermcp.Register(s, plSvc, current)
 		decmcp.Register(s, dcSvc, current, r)
 		leasesmcp.Register(s, lsSvc, current)
@@ -782,7 +821,11 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		if err != nil || actor.Kind != identity.KindAgent {
 			return text, err
 		}
-		return text + searchmcp.Hint, nil
+		out := text + searchmcp.Hint
+		if opt.FeatureFocus {
+			out += "\n\n" + agentrules.FocusOutputFormatRules
+		}
+		return out, nil
 	}, opt.Logger, opt.Multitenant)
 	for _, method := range []string{"GET", "POST", "DELETE"} {
 		mux.Handle(method+" /mcp", mcpHandler)
@@ -928,6 +971,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Audit:          auSvc,
 		Hosts:          hoSvc,
 		Schedule:       scSvc,
+		TestRuns:       trSvc,
 		Approval:       apSvc,
 		Wiki:           wiSvc,
 		Question:       qSvc,
@@ -936,6 +980,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Preview:        prSvc,
 		AgentRules:     rlSvc,
 		Notes:          ntSvc,
+		Sessions:       ssSvc,
 		Drafts:         drSvc,
 		Saved:          svSvc,
 		Activity:       acSvc,

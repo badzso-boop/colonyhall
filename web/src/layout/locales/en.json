@@ -6,6 +6,7 @@
   "pages": {
     "search": "Search",
     "tasks": "Tasks",
+    "sessions": "Sessions",
     "calendar": "Calendar",
     "notes": "Notes",
     "schedules": "Schedules",
@@ -33,6 +34,7 @@
   "claude": "Claude 5 h: {{five}} % · resets {{reset}} · weekly {{week}} %",
   "windows": {
     "tasks": "Tasks",
+    "sessions": "Sessions",
     "calendar": "Calendar",
     "notes": "Notes",
     "opacity": {

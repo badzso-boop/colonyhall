@@ -38,8 +38,12 @@ import (
 	savedpg "colonyhall/internal/modules/saved/postgres"
 	secretsmem "colonyhall/internal/modules/secrets/memory"
 	secretspg "colonyhall/internal/modules/secrets/postgres"
+	sessionsmem "colonyhall/internal/modules/sessions/memory"
+	sessionspg "colonyhall/internal/modules/sessions/postgres"
 	sidebarmem "colonyhall/internal/modules/sidebar/memory"
 	sidebarpg "colonyhall/internal/modules/sidebar/postgres"
+	testrunsmem "colonyhall/internal/modules/testruns/memory"
+	testrunspg "colonyhall/internal/modules/testruns/postgres"
 	wikimem "colonyhall/internal/modules/wiki/memory"
 	wikipg "colonyhall/internal/modules/wiki/postgres"
 	workshopmem "colonyhall/internal/modules/workshop/memory"
@@ -85,8 +89,8 @@ func TestMemory(t *testing.T) {
 			Conversation: convmem.New(), Delivery: delmem.New(), Audit: audmem.New(), Hosts: hostmem.New(),
 			Runs: runmem.New(), Schedule: schedmem.New(), Approval: appmem.New(), Wiki: wikimem.New(),
 			Question: qmem.New(), Files: filesmem.NewStore(), Git: gitmem.New(), Preview: previewmem.New(),
-			AgentRules: rulesmem.New(), Notes: notesmem.New(), Agents: agentsmem.New(), Planner: plannermem.New(), Decisions: decisionsmem.New(), Leases: leasesmem.New(),
-			Sidebar: sidebarmem.New(), Compaction: compmem.NewStore(), Delegation: delegationmem.New(), Search: searchmem.New(), DBStats: dbstatsmem.New(), Drafts: draftmem.New(), Saved: savedmem.New(), Activity: activitymem.New(), Operator: opmem.New(), Secrets: secretsmem.New(), Workshop: workshopmem.New(), Projects: projectsmem.New(), Plans: plansmem.New(), System: system.Context}
+			AgentRules: rulesmem.New(), Notes: notesmem.New(), Sessions: sessionsmem.New(), Agents: agentsmem.New(), Planner: plannermem.New(), Decisions: decisionsmem.New(), Leases: leasesmem.New(),
+			Sidebar: sidebarmem.New(), Compaction: compmem.NewStore(), Delegation: delegationmem.New(), Search: searchmem.New(), DBStats: dbstatsmem.New(), Drafts: draftmem.New(), Saved: savedmem.New(), Activity: activitymem.New(), Operator: opmem.New(), Secrets: secretsmem.New(), Workshop: workshopmem.New(), Projects: projectsmem.New(), Plans: plansmem.New(), TestRuns: testrunsmem.New(), System: system.Context}
 	})
 }
 
@@ -110,7 +114,7 @@ func TestPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	Run(t, func(t *testing.T) Backend {
-		_, err := pg.Pool.Exec(ctx, `TRUNCATE project_test_suite, project_environment, project_rules_version, project_location, project_repo, project, routine_run, routine_state, message_action, ext_store_doc, extension_approval, extension_version, extension, tool_call, agent_tool_grant, connector, workspace_secret, plan, break_glass, operator_audit, operator_session, operator_backup_code, operator, workspace_invite, workspace_storage, emoji_use, activity_item, saved_item, message_pin, draft, auth_failure, search_chunk_text, search_log, db_size_sample, workspace_gitea, model_price, workspace_currency, agent_instructions, planner_calendar_event, planner_calendar, planner_access, planner_task, terminal_event, delegation, compaction_unit, compaction, workspace_compaction_settings, sidebar_preference, sidebar_item, sidebar_section, lease, decision, agent_note, agent_rules, preview, git_webhook_delivery, git_repo_channel, git_link, question, message_file, file, approval_request, agent_run, wiki_revision, wiki_page, audit_log, schedule, run_error, folder_grant, agent_host, host_pairing_code, host, reaction, delivery, consumer_offset, event, message, channel_member,
+		_, err := pg.Pool.Exec(ctx, `TRUNCATE test_case_result, test_run, agent_session_name_history, agent_session_log_promotion, agent_session_log_entry, agent_session_state_version, agent_session, project_test_suite, project_environment, project_rules_version, project_location, project_repo, project, routine_run, routine_state, message_action, ext_store_doc, extension_approval, extension_version, extension, tool_call, agent_tool_grant, connector, workspace_secret, plan, break_glass, operator_audit, operator_session, operator_backup_code, operator, workspace_invite, workspace_storage, emoji_use, activity_item, saved_item, message_pin, draft, auth_failure, search_chunk_text, search_log, db_size_sample, workspace_gitea, model_price, workspace_currency, agent_instructions, planner_calendar_event, planner_calendar, planner_access, planner_task, terminal_event, delegation, compaction_unit, compaction, workspace_compaction_settings, sidebar_preference, sidebar_item, sidebar_section, lease, decision, agent_note, agent_rules, preview, git_webhook_delivery, git_repo_channel, git_link, question, message_file, file, approval_request, agent_run, wiki_revision, wiki_page, audit_log, schedule, run_error, folder_grant, agent_host, host_pairing_code, host, reaction, delivery, consumer_offset, event, message, channel_member,
 			channel, session, credential, api_token, actor, workspace RESTART IDENTITY CASCADE`)
 		if err != nil {
 			t.Fatal(err)
@@ -119,7 +123,7 @@ func TestPostgres(t *testing.T) {
 			Conversation: &convpg.Store{DB: pg}, Delivery: &delpg.Store{DB: pg}, Audit: &audpg.Store{DB: pg},
 			Hosts: &hostpg.Store{DB: pg}, Runs: &runpg.Store{DB: pg}, Schedule: &schedpg.Store{DB: pg},
 			Approval: &apppg.Store{DB: pg}, Wiki: &wikipg.Store{DB: pg}, Question: &qpg.Store{DB: pg}, Files: &filespg.Store{DB: pg}, Git: &gitpg.Store{DB: pg}, Preview: &previewpg.Store{DB: pg},
-			AgentRules: &rulespg.Store{DB: pg}, Notes: &notespg.Store{DB: pg}, Agents: &agentspg.Store{DB: pg}, Planner: &plannerpg.Store{DB: pg}, Decisions: &decisionspg.Store{DB: pg}, Leases: &leasespg.Store{DB: pg},
-			Sidebar: &sidebarpg.Store{DB: pg}, Compaction: &comppg.Store{DB: pg}, Delegation: &delegationpg.Store{DB: pg}, Search: &searchpg.Store{DB: pg}, DBStats: &dbstatspg.Store{DB: pg}, Drafts: &draftpg.Store{DB: pg}, Saved: &savedpg.Store{DB: pg}, Activity: &activitypg.Store{DB: pg}, Operator: &oppg.Store{DB: pg}, Secrets: &secretspg.Store{DB: pg}, Workshop: &workshoppg.Store{DB: pg}, Projects: &projectspg.Store{DB: pg}, Plans: &planspg.Store{DB: pg}, System: system.Context}
+			AgentRules: &rulespg.Store{DB: pg}, Notes: &notespg.Store{DB: pg}, Sessions: &sessionspg.Store{DB: pg}, Agents: &agentspg.Store{DB: pg}, Planner: &plannerpg.Store{DB: pg}, Decisions: &decisionspg.Store{DB: pg}, Leases: &leasespg.Store{DB: pg},
+			Sidebar: &sidebarpg.Store{DB: pg}, Compaction: &comppg.Store{DB: pg}, Delegation: &delegationpg.Store{DB: pg}, Search: &searchpg.Store{DB: pg}, DBStats: &dbstatspg.Store{DB: pg}, Drafts: &draftpg.Store{DB: pg}, Saved: &savedpg.Store{DB: pg}, Activity: &activitypg.Store{DB: pg}, Operator: &oppg.Store{DB: pg}, Secrets: &secretspg.Store{DB: pg}, Workshop: &workshoppg.Store{DB: pg}, Projects: &projectspg.Store{DB: pg}, Plans: &planspg.Store{DB: pg}, TestRuns: &testrunspg.Store{DB: pg}, System: system.Context}
 	})
 }

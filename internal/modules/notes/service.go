@@ -37,13 +37,20 @@ type ConversationReader interface {
 	MessageByID(ctx context.Context, id ids.ID) (conversation.Message, error)
 }
 
+// SessionBridge syncs legacy note_get/note_set calls with the sessions module (§19.8).
+type SessionBridge interface {
+	SyncFromNote(ctx context.Context, actor identity.Actor, threadRootID ids.ID, text string) error
+	LatestNoteText(ctx context.Context, actor identity.Actor, threadRootID ids.ID) (string, bool, error)
+}
+
 // Service manages agent notebook entries.
 type Service struct {
-	store  Store
-	conv   ConversationReader
-	actors identity.Directory
-	clock  clock.Clock
-	ids    ids.Generator
+	store    Store
+	conv     ConversationReader
+	actors   identity.Directory
+	clock    clock.Clock
+	ids      ids.Generator
+	Sessions SessionBridge
 }
 
 // NewService creates a new notes Service.
@@ -108,7 +115,16 @@ func (s *Service) SetNote(ctx context.Context, actor identity.Actor, threadMsgID
 		Text:         text,
 		CreatedAt:    s.clock.Now(),
 	}
-	return s.store.Create(ctx, n)
+	created, err := s.store.Create(ctx, n)
+	if err != nil {
+		return Note{}, err
+	}
+	if s.Sessions != nil {
+		if err := s.Sessions.SyncFromNote(ctx, actor, rootID, text); err != nil {
+			return Note{}, err
+		}
+	}
+	return created, nil
 }
 
 // GetLatestNote returns the newest note for the caller and thread.
@@ -116,6 +132,17 @@ func (s *Service) GetLatestNote(ctx context.Context, actor identity.Actor, threa
 	rootID, err := s.resolveThreadRoot(ctx, actor, threadMsgID)
 	if err != nil {
 		return Note{}, err
+	}
+	if s.Sessions != nil {
+		if txt, ok, err := s.Sessions.LatestNoteText(ctx, actor, rootID); err == nil && ok {
+			return Note{
+				WorkspaceID:  actor.WorkspaceID,
+				AgentID:      actor.ID,
+				ThreadRootID: rootID,
+				Text:         txt,
+				CreatedAt:    s.clock.Now(),
+			}, nil
+		}
 	}
 	return s.store.GetLatest(ctx, actor.WorkspaceID, actor.ID, rootID)
 }

@@ -26,8 +26,16 @@ type Scenario struct {
 
 // Step reacts to an inbox item.
 type Step struct {
-	On    Match  `yaml:"on"`
-	Reply string `yaml:"reply"` // empty: acknowledge without replying
+	On    Match      `yaml:"on"`
+	Calls []ToolCall `yaml:"calls,omitempty"`
+	Reply string     `yaml:"reply"` // empty: acknowledge without replying
+}
+
+// ToolCall executes an MCP tool before replying.
+type ToolCall struct {
+	Name        string         `yaml:"name"`
+	Args        map[string]any `yaml:"args,omitempty"`
+	ExpectError bool           `yaml:"expect_error,omitempty"`
 }
 
 // Match selects inbox items.
@@ -116,20 +124,35 @@ func (a *Agent) RunOnce(ctx context.Context) (int, error) {
 		if it.DM {
 			kind = "dm"
 		}
-		if step, ok := a.match(kind, it.Body); ok && step.Reply != "" {
+		if step, ok := a.match(kind, it.Body); ok {
 			thread := it.Thread
 			if thread == "" {
 				thread = it.MessageID
 			}
-			// The item id as idempotency key: a retried run never posts twice.
-			out, err := a.Session.CallTool(ctx, &mcp.CallToolParams{Name: "send", Arguments: map[string]any{
-				"channel": it.Channel, "text": step.Reply, "thread": thread, "client_msg_id": "fake-" + it.ID,
-			}})
-			if err != nil {
-				return len(handled), err
+			for _, tc := range step.Calls {
+				args := expandArgs(tc.Args, thread, it.Channel)
+				out, err := a.Session.CallTool(ctx, &mcp.CallToolParams{Name: tc.Name, Arguments: args})
+				if err != nil {
+					return len(handled), err
+				}
+				if tc.ExpectError && !out.IsError {
+					return len(handled), fmt.Errorf("fakeagent: %s expected error, got success", tc.Name)
+				}
+				if !tc.ExpectError && out.IsError {
+					return len(handled), fmt.Errorf("fakeagent: %s: %s", tc.Name, contentText(out))
+				}
 			}
-			if out.IsError {
-				return len(handled), fmt.Errorf("fakeagent: send: %s", contentText(out))
+			if step.Reply != "" {
+				// The item id as idempotency key: a retried run never posts twice.
+				out, err := a.Session.CallTool(ctx, &mcp.CallToolParams{Name: "send", Arguments: map[string]any{
+					"channel": it.Channel, "text": step.Reply, "thread": thread, "client_msg_id": "fake-" + it.ID,
+				}})
+				if err != nil {
+					return len(handled), err
+				}
+				if out.IsError {
+					return len(handled), fmt.Errorf("fakeagent: send: %s", contentText(out))
+				}
 			}
 		}
 		handled = append(handled, it.ID)
@@ -158,6 +181,20 @@ func (a *Agent) match(kind, body string) (Step, bool) {
 		return s, true
 	}
 	return Step{}, false
+}
+
+func expandArgs(in map[string]any, thread, channel string) map[string]any {
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		if s, ok := v.(string); ok {
+			s = strings.ReplaceAll(s, "{{thread}}", thread)
+			s = strings.ReplaceAll(s, "{{channel}}", channel)
+			out[k] = s
+		} else {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func contentText(r *mcp.CallToolResult) string {
