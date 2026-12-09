@@ -39,6 +39,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [saved](#saved) (4)
 - [schedule](#schedule) (4)
 - [search](#search) (1)
+- [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
 - [wiki](#wiki) (8)
 - [workshop](#workshop) (29)
@@ -3624,6 +3625,245 @@ with keywords only, and says so in `degraded` and `notice`. Every search is logg
 | 200 | OK: [SearchResponse](#searchresponse) (`application/json`) |
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 
+## sessions
+
+### `GET /sessions`
+
+`listSessions` · Auth: signed in
+
+List visible agent work sessions (open by default; Focus feature).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `status` | query | string |  |  |
+| `agent_id` | query | string (uuid) |  |  |
+| `project_id` | query | string (uuid) |  |  |
+| `plan_id` | query | string (uuid) |  |  |
+| `q` | query | string |  |  |
+| `include_closed` | query | boolean |  |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionListResponse](#sessionlistresponse) (`application/json`) |
+
+### `GET /sessions/context`
+
+`getSessionContext` · Auth: signed in
+
+Guard-facing session context (<colonyhall_session> prompt block and read-only mirror) for the calling agent on a thread.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `thread` | query | string (uuid) | yes |  |
+| `run` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionContextResponse](#sessioncontextresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/ensure`
+
+`ensureSession` · Auth: signed in
+
+Ensure an open session exists for the calling actor on a thread (assigns untitled-<date> if none exists).
+
+Request body (`application/json`, required): [EnsureSessionRequest](#ensuresessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [EnsureSessionResponse](#ensuresessionresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /sessions/{sessionId}`
+
+`getSessionDetail` · Auth: signed in
+
+Get a session's summary, latest state, state version history, decision log, and rename history.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionDetail](#sessiondetail) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/handover`
+
+`handoverSession` · Auth: signed in
+
+Hand a session over to another agent (humans or orchestrators).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [HandoverSessionRequest](#handoversessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [HandoverSessionResponse](#handoversessionresponse) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /sessions/{sessionId}/log`
+
+`getSessionLog` · Auth: signed in
+
+Read a session's append-only decision log in chronological order.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+| `since` | query | string (date-time) |  |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionLogResponse](#sessionlogresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/log/{entryId}/promote`
+
+`promoteSessionLogEntry` · Auth: signed in
+
+Approve or dismiss promoting a session log entry to the workspace decision log (D-NN).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+| `entryId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [PromoteSessionLogRequest](#promotesessionlogrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionLogEntry](#sessionlogentry) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `PATCH /sessions/{sessionId}/name`
+
+`renameSession` · Auth: signed in
+
+Rename a session (humans only; old name stays in name history).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [RenameSessionRequest](#renamesessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Session](#session) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/pause`
+
+`pauseSession` · Auth: signed in
+
+Pause a session or resume it back to its previous status.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [PauseSessionRequest](#pausesessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Session](#session) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/run-failed`
+
+`recordSessionRunFailed` · Auth: signed in
+
+Append a status_change log entry for a failed run without altering session progress.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [RunFailedSessionRequest](#runfailedsessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionLogEntry](#sessionlogentry) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /sessions/{sessionId}/since`
+
+`getSessionSince` · Auth: signed in
+
+Summarize session log and thread messages since a prior run not authored by the owner agent.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+| `run` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionSinceResponse](#sessionsinceresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/stale`
+
+`markSessionStale` · Auth: signed in
+
+Mark a session as stale when a run finishes without updating state.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Session](#session) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/takeover`
+
+`takeoverSession` · Auth: signed in
+
+Pause a session for human takeover and return a copyable Markdown summary.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [TakeoverSessionResponse](#takeoversessionresponse) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /threads/{threadId}/sessions`
+
+`listThreadSessions` · Auth: signed in
+
+List all visible agent sessions attached to a thread.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `threadId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionListResponse](#sessionlistresponse) (`application/json`) |
+
 ## sidebar
 
 ### `GET /sidebar/preferences`
@@ -5552,6 +5792,20 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `host_id` | string (uuid) | yes |  |
 | `token` | string | yes | Host token; shown once |
 
+### EnsureSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `goal` | string |  |  |
+| `thread_root_id` | string (uuid) | yes |  |
+
+### EnsureSessionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `created` | boolean | yes |  |
+| `session` | [Session](#session) | yes |  |
+
 ### EventActivity
 
 The recipient's feed changed (activity.created, activity.read); sent to them alone.
@@ -6016,6 +6270,20 @@ Optional features of this server, switched on by its configuration
 | --- | --- | --- | --- |
 | `mode` | string | yes | One of: `read`, `write`. |
 | `path` | string | yes |  |
+
+### HandoverSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string |  |  |
+| `to_agent_id` | string (uuid) | yes |  |
+
+### HandoverSessionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `new_session` | [Session](#session) | yes |  |
+| `old_session` | [Session](#session) | yes |  |
 
 ### Host
 
@@ -6662,6 +6930,12 @@ Type: string
 | `code` | string | yes |  |
 | `expires_at` | string (date-time) | yes |  |
 
+### PauseSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `pause` | boolean |  |  |
+
 ### PinList
 
 | Field | Type | Required | Description |
@@ -6996,6 +7270,12 @@ One of: `web`, `api`, `cli`, `library`, `mobile`, `desktop`, `other`
 
 Type: string
 
+### PromoteSessionLogRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approve` | boolean | yes |  |
+
 ### Question
 
 | Field | Type | Required | Description |
@@ -7072,6 +7352,12 @@ Agents only. The server builds the silent rate limit note text.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `token` | string | yes |  |
+
+### RenameSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
 
 ### ReorderSidebarItemsRequest
 
@@ -7203,6 +7489,7 @@ Type: string
 | `instructions_version` | integer |  | The version of the agent instructions the run got |
 | `items` | integer | yes |  |
 | `model` | string | yes |  |
+| `non_conforming_reply` | boolean |  | True when the run reply omitted the §19.10 unified output format. |
 | `output_tokens` | integer (int64) | yes |  |
 | `phase` | string | yes | One of: `decide`, `work`, `direct`. |
 | `reply_message_id` | string (uuid) |  |  |
@@ -7239,6 +7526,12 @@ Type: string
 | `detail` | string |  |  |
 | `summary` | string | yes |  |
 | `thread_root_id` | string (uuid) |  |  |
+
+### RunFailedSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `error_id` | string |  |  |
 
 ### RunList
 
@@ -7465,6 +7758,62 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 | `converted_to_reaction` | [Reaction](#reaction) |  |  |
 | `message` | [Message](#message) |  |  |
 
+### Session
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocker_ref` | string |  |  |
+| `blocker_waiting_for` | string |  |  |
+| `created_at` | string (date-time) | yes |  |
+| `current_version` | integer | yes |  |
+| `goal` | string |  |  |
+| `handover_from_id` | string (uuid) |  |  |
+| `handover_pending` | boolean | yes |  |
+| `handover_to_id` | string (uuid) |  |  |
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `owner_agent_id` | string (uuid) | yes |  |
+| `plan_id` | string (uuid) |  |  |
+| `previous_status` | string |  |  |
+| `project_id` | string (uuid) |  |  |
+| `stale` | boolean | yes |  |
+| `status` | string | yes | One of: `planning`, `active`, `waiting`, `blocked`, `paused`, `done`, `abandoned`. |
+| `thread_root_id` | string (uuid) | yes |  |
+| `unnamed` | boolean | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `work_item_id` | string (uuid) |  |  |
+| `workspace_id` | string (uuid) | yes |  |
+
+### SessionBlocker
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ref` | string |  |  |
+| `text` | string | yes |  |
+| `waiting_for` | string |  |  |
+
+### SessionContextResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `latest_state` | [SessionStateVersion](#sessionstateversion) |  |  |
+| `prompt_block` | string | yes |  |
+| `read_only_md` | string | yes |  |
+| `recent_log` | [SessionLogEntry](#sessionlogentry)[] | yes |  |
+| `session` | [Session](#session) | yes |  |
+| `since` | string[] | yes |  |
+| `total_log` | integer | yes |  |
+
+### SessionDetail
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `latest_state` | [SessionStateVersion](#sessionstateversion) |  |  |
+| `log` | [SessionLogEntry](#sessionlogentry)[] | yes |  |
+| `name_history` | [SessionNameHistory](#sessionnamehistory)[] | yes |  |
+| `session` | [Session](#session) | yes |  |
+| `versions` | [SessionStateVersion](#sessionstateversion)[] | yes |  |
+
 ### SessionInfo
 
 | Field | Type | Required | Description |
@@ -7472,6 +7821,80 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 | `actor` | [Actor](#actor) | yes |  |
 | `break_glass` | [BreakGlassSession](#breakglasssession) |  | The session is the operator's read-only break-glass access (round 51b) |
 | `csrf_token` | string | yes | Empty for bearer-token callers |
+
+### SessionLink
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | string | yes |  |
+| `ref` | string | yes |  |
+
+### SessionListResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sessions` | [Session](#session)[] | yes |  |
+
+### SessionLogEntry
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `alternatives` | string | yes |  |
+| `by_actor_id` | string (uuid) |  |  |
+| `by_label` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `decision` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | string | yes | One of: `decision`, `goal_changed`, `scope_cut`, `rule_exception`, `handover`, `status_change`. |
+| `promote` | boolean | yes |  |
+| `promoted_decision_id` | string (uuid) |  |  |
+| `promotion_state` | string | yes |  |
+| `rationale` | string | yes |  |
+| `refs` | string[] | yes |  |
+| `seq` | integer | yes |  |
+| `session_id` | string (uuid) | yes |  |
+
+### SessionLogResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entries` | [SessionLogEntry](#sessionlogentry)[] | yes |  |
+
+### SessionNameHistory
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `changed_by_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `new_name` | string | yes |  |
+| `old_name` | string | yes |  |
+| `session_id` | string (uuid) | yes |  |
+
+### SessionSinceResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `lines` | string[] | yes |  |
+
+### SessionStateVersion
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocker` | [SessionBlocker](#sessionblocker) |  |  |
+| `created_at` | string (date-time) | yes |  |
+| `goal` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `links` | [SessionLink](#sessionlink)[] | yes |  |
+| `next` | string[] | yes |  |
+| `notes` | string | yes |  |
+| `progress` | string[] | yes |  |
+| `run_id` | string |  |  |
+| `session_id` | string (uuid) | yes |  |
+| `status` | string | yes | One of: `planning`, `active`, `waiting`, `blocked`, `paused`, `done`, `abandoned`. |
+| `updated_by_handle` | string | yes |  |
+| `updated_by_id` | string (uuid) | yes |  |
+| `version` | integer | yes |  |
 
 ### SetClaudeLoginRequest
 
@@ -7638,6 +8061,13 @@ Type: string
 | `security` | [SecurityStatus](#securitystatus) | yes | Round 40: the login and release limits. In multi-tenant mode only the workspace's own lockouts; in single-tenant mode also those of unknown handles. |
 | `uptime_seconds` | integer (int64) | yes |  |
 | `version` | string | yes |  |
+
+### TakeoverSessionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `markdown` | string | yes |  |
+| `session` | [Session](#session) | yes |  |
 
 ### TerminalStartRequest
 

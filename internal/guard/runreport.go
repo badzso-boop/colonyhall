@@ -31,7 +31,7 @@ func (a *Agent) logRun(phase, model string, items int, res RunResult, err error)
 	a.Log.Info("guard: run", attrs...)
 }
 
-func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelID, threadRootID string, items int, res RunResult, status, errorID string, steps []Step, replyMessageID string, webReads ...[]string) {
+func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelID, threadRootID string, items int, res RunResult, status, errorID string, steps []Step, replyMessageID string, webReads ...[]string) string {
 	rctx := ctx
 	if rctx.Err() != nil {
 		rctx = context.Background()
@@ -47,7 +47,7 @@ func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelI
 	if len(webReads) > 0 {
 		urls = webReads[0]
 	}
-	_, err := a.Client.ReportRun(rctx, ReportRunInput{
+	id, err := a.Client.ReportRun(rctx, ReportRunInput{
 		Phase:               phase,
 		Client:              a.Cfg.Client,
 		Model:               model,
@@ -71,6 +71,7 @@ func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelI
 	if err != nil && a.Log != nil {
 		a.Log.Warn("guard: could not report run", "phase", phase, "err", err)
 	}
+	return id
 }
 
 // contextTokens is the session's context size after a run: what the client

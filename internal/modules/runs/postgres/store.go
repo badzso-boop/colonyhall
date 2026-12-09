@@ -105,6 +105,7 @@ func (s *Store) InsertRun(ctx context.Context, r runs.Run) error {
 		WebReads:            webReads,
 		Steps:               stepsJSON,
 		ReplyMessageID:      replyMsgID,
+		NonConformingReply:  r.NonConformingReply,
 	})
 }
 
@@ -185,6 +186,7 @@ func runFromRow(r sqlcgen.AgentRun) runs.Run {
 		Status:              r.Status,
 		CreatedAt:           r.CreatedAt,
 		WebReads:            r.WebReads,
+		NonConformingReply:  r.NonConformingReply,
 	}
 	if r.HostID != nil {
 		item.HostID = *r.HostID

@@ -29,6 +29,7 @@ import { RulesPage } from "@/features/rules";
 import { SavedPage } from "@/features/saved";
 import { SchedulesPage } from "@/features/schedules";
 import { SearchPage } from "@/features/search";
+import { SessionDetailPage, SessionsPage } from "@/features/sessions";
 import { WikiIndexPage, WikiTopicPage } from "@/features/wiki";
 import { CalendarPage, TasksPage } from "@/features/planner";
 import { WorkshopPage } from "@/features/workshop";
@@ -60,6 +61,8 @@ export function AppRoutes() {
         <Route path="saved" element={<SavedPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="agents" element={<AgentsPage />} />
+        <Route path="sessions" element={<SessionsPage />} />
+        <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="notes" element={<NotesPage />} />
