@@ -127,6 +127,11 @@ import (
 	previewmcp "colonyhall/internal/modules/preview/mcptools"
 	previewmem "colonyhall/internal/modules/preview/memory"
 	previewpg "colonyhall/internal/modules/preview/postgres"
+	"colonyhall/internal/modules/projects"
+	projectshttp "colonyhall/internal/modules/projects/httpapi"
+	projectsmcp "colonyhall/internal/modules/projects/mcptools"
+	projectsmem "colonyhall/internal/modules/projects/memory"
+	projectspg "colonyhall/internal/modules/projects/postgres"
 	"colonyhall/internal/modules/question"
 	qhttp "colonyhall/internal/modules/question/httpapi"
 	qmcp "colonyhall/internal/modules/question/mcptools"
@@ -307,10 +312,13 @@ type App struct {
 	Planner        *planner.Service
 	Decisions      *decision.Service
 	Leases         *lease.Service
-	Sidebar        *sidebar.Service
-	Compaction     *compaction.Service
-	Delegation     *delegation.Service
-	DBStats        *dbstats.Service
+	// Projects is the Focus plan's projects module (part 1); its routes and
+	// tools are registered only with Options.FeatureFocus.
+	Projects   *projects.Service
+	Sidebar    *sidebar.Service
+	Compaction *compaction.Service
+	Delegation *delegation.Service
+	DBStats    *dbstats.Service
 	// Operator is the platform operator (round 51); nil in single-tenant mode.
 	Operator    *operator.Service
 	Runs        *runs.Service
@@ -371,6 +379,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		plStore        planner.Store
 		dcStore        decision.Store
 		lsStore        lease.Store
+		pjStore        projects.Store
 		sbStore        sidebar.Store
 		cmStore        compaction.Store
 		dgStore        delegation.Store
@@ -402,6 +411,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		plStore = plannermem.New()
 		dcStore = decmem.New()
 		lsStore = leasesmem.New()
+		pjStore = projectsmem.New()
 		sbStore = sidebarmem.New()
 		cmStore = compmem.NewStore()
 		dgStore = delegationmem.New()
@@ -454,6 +464,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		plStore = &plannerpg.Store{DB: pg}
 		dcStore = &decpg.Store{DB: pg}
 		lsStore = &leasespg.Store{DB: pg}
+		pjStore = &projectspg.Store{DB: pg}
 		sbStore = &sidebarpg.Store{DB: pg}
 		cmStore = &comppg.Store{DB: pg}
 		dgStore = &delegationpg.Store{DB: pg}
@@ -558,6 +569,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	dcSvc := decision.NewService(dcStore, wiSvc, cvSvc, tx, opt.Clock, opt.IDs)
 	dcSvc.Events, dcSvc.Bus = events, b
 	lsSvc := lease.NewService(lsStore, idSvc, events, b, tx, opt.Clock, opt.IDs)
+	pjSvc := &projects.Service{Store: pjStore, Channels: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
 	sbSvc := sidebar.NewService(sbStore, cvSvc, opt.Clock, opt.IDs)
 	cmSvc := &compaction.Service{
 		Store:        cmStore,
@@ -710,6 +722,9 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	plannerhttp.Register(mux, plSvc, idSvc)
 	dechttp.Register(mux, dcSvc, idSvc)
 	leaseshttp.Register(mux, lsSvc, idSvc)
+	if opt.FeatureFocus {
+		projectshttp.Register(mux, pjSvc, idSvc)
+	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)
 	delegationhttp.Register(mux, dgSvc, idSvc)
@@ -756,6 +771,9 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		plannermcp.Register(s, plSvc, current)
 		decmcp.Register(s, dcSvc, current, r)
 		leasesmcp.Register(s, lsSvc, current)
+		if opt.FeatureFocus {
+			projectsmcp.Register(s, pjSvc, current)
+		}
 		searchmcp.Register(s, seSvc, current)
 		hostsmcp.Register(s, hoSvc, idSvc, current)
 	}
@@ -939,6 +957,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		calRefresh:     opt.CalendarRefresh,
 		Decisions:      dcSvc,
 		Leases:         lsSvc,
+		Projects:       pjSvc,
 		Sidebar:        sbSvc,
 		Compaction:     cmSvc,
 		Delegation:     dgSvc,

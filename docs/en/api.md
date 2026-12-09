@@ -33,6 +33,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [operator](#operator) (20)
 - [planner](#planner) (11)
 - [previews](#previews) (11)
+- [projects](#projects) (16)
 - [question](#question) (2)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
@@ -3039,6 +3040,245 @@ Humans. Stop a running preview.
 | --- | --- |
 | 200 | Stopped: [Preview](#preview) (`application/json`) |
 
+## projects
+
+### `GET /projects`
+
+`listProjects` · Auth: signed in
+
+Focus (COLONY_FEATURE_FOCUS, docs/27 6.1). The workspace's projects by name, with their repositories and commands; archived ones only with archived=true. Everyone in the workspace reads them.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `archived` | query | boolean |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectList](#projectlist) (`application/json`) |
+
+### `POST /projects`
+
+`createProject` · Auth: signed in
+
+Focus. Admins only. Creates a project; the name is a lowercase slug, unique in the workspace, and cannot change.
+
+Request body (`application/json`, required): [CreateProjectRequest](#createprojectrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [Project](#project) (`application/json`) |
+
+### `GET /projects/{projectId}`
+
+`getProject` · Auth: signed in
+
+Focus. One project.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Project](#project) (`application/json`) |
+
+### `PATCH /projects/{projectId}`
+
+`updateProject` · Auth: signed in
+
+Focus. Admins only. Changes the description, types, commands, channel or repositories (a list given replaces the old one). Not on an archived project.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [UpdateProjectRequest](#updateprojectrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Project](#project) (`application/json`) |
+
+### `POST /projects/{projectId}/archive`
+
+`archiveProject` · Auth: signed in
+
+Focus. Admins only. Archives the project (projects are never deleted: rules versions and work items point at them).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Project](#project) (`application/json`) |
+
+### `GET /projects/{projectId}/environments`
+
+`listProjectEnvironments` · Auth: signed in
+
+Focus (docs/27 10.3). Where the project may be deployed. Secrets: names only, the values stay on the machines.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectEnvironmentList](#projectenvironmentlist) (`application/json`) |
+
+### `POST /projects/{projectId}/environments`
+
+`createProjectEnvironment` · Auth: signed in
+
+Focus. Admins only. Adds an environment; a production one is always approved by a person (approval human_only).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ProjectEnvironmentInput](#projectenvironmentinput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [ProjectEnvironment](#projectenvironment) (`application/json`) |
+
+### `DELETE /projects/{projectId}/environments/{environmentId}`
+
+`deleteProjectEnvironment` · Auth: signed in
+
+Focus. Admins only. Removes the environment.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `environmentId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Deleted |
+
+### `PUT /projects/{projectId}/environments/{environmentId}`
+
+`updateProjectEnvironment` · Auth: signed in
+
+Focus. Admins only. Replaces the environment's settings.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `environmentId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ProjectEnvironmentInput](#projectenvironmentinput)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectEnvironment](#projectenvironment) (`application/json`) |
+
+### `GET /projects/{projectId}/locations`
+
+`listProjectLocations` · Auth: signed in
+
+Focus. The machines that have a checkout of the project, as their guards reported it.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectLocationList](#projectlocationlist) (`application/json`) |
+
+### `GET /projects/{projectId}/rules`
+
+`getProjectRules` · Auth: signed in
+
+Focus (docs/27 6.2-6.3). A version of the project's rules (the latest without version), only the sections named in sections (keys or titles, comma-separated) when given. 404 while the project has no rules.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `version` | query | integer |  |  |
+| `sections` | query | string |  | Comma-separated section keys or titles |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectRulesVersion](#projectrulesversion) (`application/json`) |
+
+### `POST /projects/{projectId}/rules`
+
+`saveProjectRules` · Auth: signed in
+
+Focus. Admins only. Saves a new version of the rules (append-only: nothing is overwritten). base_version is the version the editor started from (0: none yet); 409 when someone saved a newer one in between.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [SaveProjectRulesRequest](#saveprojectrulesrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Saved: [ProjectRulesVersion](#projectrulesversion) (`application/json`) |
+
+### `GET /projects/{projectId}/rules/versions`
+
+`listProjectRulesVersions` · Auth: signed in
+
+Focus. The saved versions of the rules, newest first (at most 200), with their sections, so any two can be compared.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectRulesVersionList](#projectrulesversionlist) (`application/json`) |
+
+### `GET /projects/{projectId}/test-suites`
+
+`listProjectTestSuites` · Auth: signed in
+
+Focus (docs/27 10.2). The project's test suites: kind and path in the repository.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectTestSuiteList](#projecttestsuitelist) (`application/json`) |
+
+### `POST /projects/{projectId}/test-suites`
+
+`createProjectTestSuite` · Auth: signed in
+
+Focus. Admins only. Adds a test suite.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ProjectTestSuiteInput](#projecttestsuiteinput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [ProjectTestSuite](#projecttestsuite) (`application/json`) |
+
+### `DELETE /projects/{projectId}/test-suites/{testSuiteId}`
+
+`deleteProjectTestSuite` · Auth: signed in
+
+Focus. Admins only. Removes the test suite.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `testSuiteId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Deleted |
+
 ## question
 
 ### `GET /questions`
@@ -5220,6 +5460,18 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `description` | string |  |  |
 | `title` | string | yes |  |
 
+### CreateProjectRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid), nullable |  |  |
+| `commands` | [ProjectCommands](#projectcommands) |  | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
+| `description` | string |  |  |
+| `name` | string | yes |  |
+| `repos` | [ProjectRepo](#projectrepo)[] |  |  |
+| `test_commands` | [ProjectTestCommand](#projecttestcommand)[] |  |  |
+| `types` | [ProjectType](#projecttype)[] |  |  |
+
 ### CreateScheduleRequest
 
 | Field | Type | Required | Description |
@@ -6809,6 +7061,160 @@ Type: string
 | `type` | string | yes |  |
 | `used_bytes` | integer (int64) |  | storage_full (507) only: the workspace's usage |
 
+### Project
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `archived_at` | string (date-time), nullable |  |  |
+| `channel_id` | string (uuid), nullable |  |  |
+| `commands` | [ProjectCommands](#projectcommands) | yes | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `description` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `repos` | [ProjectRepo](#projectrepo)[] | yes |  |
+| `test_commands` | [ProjectTestCommand](#projecttestcommand)[] | yes |  |
+| `types` | [ProjectType](#projecttype)[] | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+
+### ProjectCommands
+
+The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+
+### ProjectEnvironment
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approval` | string | yes | One of: `none`, `first`, `always`, `human_only`. |
+| `created_at` | string (date-time) | yes |  |
+| `host_id` | string (uuid), nullable |  |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | string | yes | One of: `preview`, `compose-remote`, `script`, `static`. |
+| `lease` | string | yes |  |
+| `name` | string | yes |  |
+| `production` | boolean | yes |  |
+| `project_id` | string (uuid) | yes |  |
+| `ref` | string | yes |  |
+| `secret_names` | string[] | yes |  |
+| `ttl_minutes` | integer | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `url` | string | yes |  |
+
+### ProjectEnvironmentInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approval` | string |  | Default always One of: `none`, `first`, `always`, `human_only`. |
+| `host_id` | string (uuid), nullable |  | The machine whose guard deploys |
+| `kind` | string | yes | One of: `preview`, `compose-remote`, `script`, `static`. |
+| `lease` | string |  | The lease a deploy takes |
+| `name` | string | yes |  |
+| `production` | boolean |  | Deployed by a person only (approval becomes human_only) |
+| `ref` | string |  | The compose file or script in the repository |
+| `secret_names` | string[] |  | Names only; the values stay on the machine (docs/27 13.6) |
+| `ttl_minutes` | integer |  | 0: no time limit |
+| `url` | string |  |  |
+
+### ProjectEnvironmentList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `environments` | [ProjectEnvironment](#projectenvironment)[] | yes |  |
+
+### ProjectList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `projects` | [Project](#project)[] | yes |  |
+
+### ProjectLocation
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `host_id` | string (uuid) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `path` | string | yes |  |
+| `reported_at` | string (date-time) | yes |  |
+
+### ProjectLocationList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `locations` | [ProjectLocation](#projectlocation)[] | yes |  |
+
+### ProjectRepo
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `default_branch` | string |  | Default main |
+| `provider` | string | yes | One of: `github`, `gitea`, `other`. |
+| `url` | string | yes |  |
+
+### ProjectRulesSection
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string | yes | Markdown |
+| `key` | string | yes | e.g. migrations, testing, definition_of_done (docs/27 6.2) |
+| `title` | string | yes |  |
+
+### ProjectRulesVersion
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `author_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `note` | string | yes |  |
+| `project_id` | string (uuid) | yes |  |
+| `sections` | [ProjectRulesSection](#projectrulessection)[] | yes |  |
+| `version` | integer | yes |  |
+
+### ProjectRulesVersionList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `versions` | [ProjectRulesVersion](#projectrulesversion)[] | yes |  |
+
+### ProjectTestCommand
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string | yes |  |
+| `format` | string | yes | The output format the guard parses (part 10) One of: `go-json`, `junit`, `jest-json`, `playwright-json`, `bruno-json`, `raw`. |
+| `level` | string | yes | One of: `unit`, `integration`, `e2e`. |
+
+### ProjectTestSuite
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | string | yes | One of: `unit`, `api`, `web`, `cli`, `e2e`, `other`. |
+| `path` | string | yes |  |
+| `project_id` | string (uuid) | yes |  |
+
+### ProjectTestSuiteInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string |  |  |
+| `kind` | string | yes | One of: `unit`, `api`, `web`, `cli`, `e2e`, `other`. |
+| `path` | string | yes | In the repository, e.g. bruno/ or tests/cli/ |
+
+### ProjectTestSuiteList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `test_suites` | [ProjectTestSuite](#projecttestsuite)[] | yes |  |
+
+### ProjectType
+
+One of: `web`, `api`, `cli`, `library`, `mobile`, `desktop`, `other`
+
+Type: string
+
 ### PromoteSessionLogRequest
 
 | Field | Type | Required | Description |
@@ -7101,6 +7507,14 @@ Type: string
 | `message_id` | string (uuid) |  |  |
 | `note` | string |  |  |
 | `remind_at` | string (date-time) |  |  |
+
+### SaveProjectRulesRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `base_version` | integer |  | The version the editor started from (0: none yet); refused with 409 when a newer one exists |
+| `note` | string |  | What changed, shown in the version history |
+| `sections` | [ProjectRulesSection](#projectrulessection)[] | yes |  |
 
 ### SavedItem
 
@@ -7802,6 +8216,19 @@ Type: string
 | `move` | boolean |  | Move the task between after_id and before_id (either may be omitted at the ends) |
 | `status` | [PlannerTaskStatus](#plannertaskstatus) |  | One of: `scheduled`, `started`, `done`. |
 | `title` | string |  |  |
+
+### UpdateProjectRequest
+
+Fields left out stay; channel_id null removes the channel.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid), nullable |  |  |
+| `commands` | [ProjectCommands](#projectcommands) |  | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
+| `description` | string |  |  |
+| `repos` | [ProjectRepo](#projectrepo)[] |  |  |
+| `test_commands` | [ProjectTestCommand](#projecttestcommand)[] |  |  |
+| `types` | [ProjectType](#projecttype)[] |  |  |
 
 ### UpdateSavedRequest
 

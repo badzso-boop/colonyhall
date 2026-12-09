@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Clock,
   FileClock,
+  FolderGit2,
   Gauge,
   Gavel,
   Hammer,
@@ -23,6 +24,7 @@ import {
   Settings,
   Users,
 } from "lucide-react";
+import type { Schemas } from "@/shared/api";
 import type { WindowKind } from "@/shared/windows";
 
 /** The workspace pages of the sidebar and the command palette (round 32, part 2). */
@@ -33,13 +35,17 @@ export type PageEntry = {
   window?: WindowKind;
   adminOnly?: boolean;
   ownerOnly?: boolean;
-  focusOnly?: boolean;
+  /** Shown only while this server feature is on (GET /version features). */
+  feature?: keyof Schemas["Features"];
 };
+
+/** The server features that are on; a missing one counts as off. */
+export type Features = Partial<Schemas["Features"]>;
 
 export const pages: PageEntry[] = [
   { id: "search", route: "/search", icon: Search },
   { id: "agents", route: "/agents", icon: Bot },
-  { id: "sessions", route: "/sessions", icon: Layers, focusOnly: true },
+  { id: "sessions", route: "/sessions", icon: Layers, feature: "focus" },
   { id: "tasks", route: "/tasks", icon: ListChecks, window: "tasks" },
   {
     id: "calendar",
@@ -51,6 +57,8 @@ export const pages: PageEntry[] = [
   { id: "schedules", route: "/schedules", icon: Clock },
   { id: "wiki", route: "/wiki", icon: BookOpen },
   { id: "decisions", route: "/decisions", icon: Gavel },
+  // Focus part 1 (docs/27): behind COLONY_FEATURE_FOCUS.
+  { id: "projects", route: "/projects", icon: FolderGit2, feature: "focus" },
   { id: "leases", route: "/leases", icon: KeyRound },
   { id: "rules", route: "/rules", icon: ScrollText, adminOnly: true },
   // Round 38: a person sees the machines they own (the server filters).
@@ -86,12 +94,17 @@ export const adminPages: PageEntry[] = [
   { id: "adminStatus", route: "/admin/status", icon: Gauge, adminOnly: true },
 ];
 
+/** Whether an entry's server feature (if any) is on. */
+export function featureOn(p: PageEntry, features: Features): boolean {
+  return !p.feature || features[p.feature] === true;
+}
+
 /** The pages a role may open: the workspace group and the administration group (empty for members). */
-export function pagesFor(role: string | undefined, focusEnabled = false): { workspace: PageEntry[]; admin: PageEntry[] } {
+export function pagesFor(role: string | undefined, features: Features = {}): { workspace: PageEntry[]; admin: PageEntry[] } {
   const admin = role === "owner" || role === "admin";
   return {
-    workspace: pages.filter((p) => (!p.adminOnly || admin) && (!p.focusOnly || focusEnabled)),
-    admin: admin ? adminPages.filter((p) => (!p.ownerOnly || role === "owner") && (!p.focusOnly || focusEnabled)) : [],
+    workspace: pages.filter((p) => (!p.adminOnly || admin) && featureOn(p, features)),
+    admin: admin ? adminPages.filter((p) => !p.ownerOnly || role === "owner") : [],
   };
 }
 

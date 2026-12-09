@@ -7,8 +7,7 @@ import { Link } from "react-router";
 import { ChevronRight, Settings } from "lucide-react";
 import { Button, PageHeader, Switch, toast } from "@/shared/ui";
 import { useHiddenPages, useSetPageVisible } from "@/features/conversation";
-import { useSession } from "@/features/identity";
-import { useFocusEnabled } from "@/features/sessions";
+import { useSession, useVersion } from "@/features/identity";
 import { pagesFor, type PageEntry } from "../sidebar/pages";
 
 type SetVisible = (id: string | null, visible: boolean) => void;
@@ -47,8 +46,8 @@ export default function SettingsPage() {
   const { t } = useTranslation("layout");
   const session = useSession();
   const role = session.data?.actor.role;
-  const focusEnabled = useFocusEnabled();
-  const groups = pagesFor(role, focusEnabled);
+  const features = useVersion().data?.features;
+  const groups = pagesFor(role, features);
   const human = session.data?.actor.kind === "human";
   const hidden = useHiddenPages(human);
   const change = useSetPageVisible();

@@ -8,9 +8,8 @@ import { cn } from "@/shared/lib";
 import { openWindow } from "@/shared/windows";
 import { ActivityEntry } from "@/features/activity";
 import { ConversationList, DraftsEntry, ThreadsEntry, useHiddenPages } from "@/features/conversation";
-import { useSession } from "@/features/identity";
+import { useSession, useVersion } from "@/features/identity";
 import { SavedEntry } from "@/features/saved";
-import { useFocusEnabled } from "@/features/sessions";
 import { pagesFor, visiblePages, type PageEntry } from "./pages";
 import { SplitEntry } from "./SplitEntry";
 
@@ -66,9 +65,9 @@ function PageGroup({ title, entries }: { title: string; entries: PageEntry[] }) 
 export function Sidebar() {
   const { t } = useTranslation("layout");
   const session = useSession();
-  const focusEnabled = useFocusEnabled();
   const hidden = useHiddenPages(session.data?.actor.kind === "human");
-  const groups = pagesFor(session.data?.actor.role, focusEnabled);
+  const features = useVersion().data?.features;
+  const groups = pagesFor(session.data?.actor.role, features);
   return (
     <div className="flex h-full flex-col overflow-y-auto px-2 pt-2 pb-6">
       <ActivityEntry />

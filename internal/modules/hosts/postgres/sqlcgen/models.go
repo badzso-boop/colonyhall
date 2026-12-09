@@ -841,6 +841,79 @@ type Preview struct {
 	UpdatedAt    time.Time
 }
 
+type Project struct {
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	Name         string
+	Description  string
+	Types        []string
+	Commands     []byte
+	TestCommands []byte
+	ChannelID    *uuid.UUID
+	CreatedBy    uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ArchivedAt   *time.Time
+}
+
+type ProjectEnvironment struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	Name        string
+	Kind        string
+	Production  bool
+	HostID      *uuid.UUID
+	Ref         string
+	Url         string
+	Approval    string
+	Lease       string
+	TtlMinutes  int32
+	SecretNames []string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type ProjectLocation struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	HostID      uuid.UUID
+	Path        string
+	ReportedAt  time.Time
+}
+
+type ProjectRepo struct {
+	ID            uuid.UUID
+	WorkspaceID   uuid.UUID
+	ProjectID     uuid.UUID
+	Url           string
+	DefaultBranch string
+	Provider      string
+	Position      int32
+}
+
+type ProjectRulesVersion struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	Version     int32
+	Sections    []byte
+	Note        string
+	AuthorID    uuid.UUID
+	CreatedAt   time.Time
+}
+
+type ProjectTestSuite struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	Kind        string
+	Path        string
+	Command     string
+	CreatedAt   time.Time
+}
+
 type Question struct {
 	ID            uuid.UUID
 	Number        int32

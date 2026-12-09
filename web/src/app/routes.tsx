@@ -24,6 +24,7 @@ import { HostsPage } from "@/features/hosts";
 import { BreakGlassPage, InvitePage, LoginPage } from "@/features/identity";
 import { LeasesPage } from "@/features/leases";
 import { NotesPage } from "@/features/notes";
+import { ProjectPage, ProjectsPage } from "@/features/projects";
 import { RulesPage } from "@/features/rules";
 import { SavedPage } from "@/features/saved";
 import { SchedulesPage } from "@/features/schedules";
@@ -72,6 +73,8 @@ export function AppRoutes() {
         <Route path="leases" element={<LeasesPage />} />
         <Route path="rules" element={<RulesPage />} />
         <Route path="decisions" element={<DecisionsPage />} />
+        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="hosts" element={<HostsPage />} />
         <Route path="workshop" element={<WorkshopPage />} />

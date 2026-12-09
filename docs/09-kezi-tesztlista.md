@@ -248,6 +248,15 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-140** [őr] Egy sandboxos Antigravity-agent futása után az őr naplójában nincs `sandbox network refused … aicode.googleapis.com`.
 - [ ] **K-141** A fejléc fogaskerék gombja (a „Mind áll” és az ablakdokk mellett) a Beállítások oldalra (`/settings`) visz. Az „Oldalsáv” részben egy oldal (pl. Feladatok) kikapcsolása azonnal eltünteti az oldalsávból, újratöltés után és egy másik eszközön (ugyanazzal a fiókkal belépve) is; a „Mindet mutat” mindet visszahozza; a kikapcsolt oldal a címén és a Ctrl+K palettán elérhető marad. Tag nem lát Adminisztráció csoportot; adminnak ott a link a munkaterület-beállításokra.
 
+## 24. Projektek (Fókusz 1. rész, `COLONY_FEATURE_FOCUS=1`)
+
+- [ ] **K-142** Kikapcsolt kapcsolóval az oldalsávban és a Ctrl+K palettán nincs „Projektek”; a `/app/projects` cím csak egy tájékoztatót mutat, a `GET /api/v1/projects` 404. Bekapcsolva megjelenik.
+- [ ] **K-143** Admin létrehoz egy projektet (név, típusok, csatorna, `ci_quick`, egy repó, egy tesztparancs); a rossz név (`-x`, nagybetű) nem menthető. A projekt oldala megnyílik, az adatok az Áttekintésben látszanak. Tag nem lát „Új projekt”, „Szerkesztés” és „Archiválás” gombot.
+- [ ] **K-144** Szabályok: az első mentés az ajánlott fejezetekből indul, és az 1. változat lesz. Szerkesztés után a 2. változat jön létre; az „Előzmények” alatt az „Eltérés az előzőhöz” a változást mutatja. Két böngészőfülön ugyanazt szerkesztve a második mentés a „Közben valaki új változatot mentett” figyelmeztetést adja, és nem írja felül az elsőt.
+- [ ] **K-145** [őr] Egy agent a `project_rules` eszközzel csak a kért fejezeteket kapja (pl. `migrations`), a fejléc a verziószámot mutatja.
+- [ ] **K-146** Környezetek: az „Éles környezet” bejelölésével a jóváhagyás „Csak ember” lesz, és nem állítható. Hibás titoknév (`bad-name`) nem menthető; a titoknak csak a neve tárolódik. Szerkesztés és törlés működik.
+- [ ] **K-147** Tesztkészlet hozzáadása és törlése. Az archivált projekt minden fülön csak olvasható, és az „Archiváltak is” kapcsolóval látszik a listában.
+
 ## 25. Munkamenetek (Fókusz, 2. rész)
 
 Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló mellett a „Munkamenetek” oldalsáv-elem, a szálfejléc-badge és a `/api/v1/sessions*` végpontok nem látszanak / 404-et adnak.)
