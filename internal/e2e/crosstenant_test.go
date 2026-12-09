@@ -261,6 +261,25 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/projects/"+s.obj["project"]+"/test-suites", owner, map[string]any{"kind": "api",
 		"path": acmeData + "/bruno"}, &created), http.StatusCreated, "project test suite")
 	s.obj["testSuite"] = created.ID
+	// Part 3: a plan in acme's thread with a valid revision and a pending
+	// delete request.
+	var plan struct {
+		Plan struct {
+			ID string `json:"id"`
+		} `json:"plan"`
+		File string `json:"file"`
+	}
+	must(a.do("POST", "/api/v1/plans", owner, map[string]any{"title": acmeData + " plan", "channel_id": s.obj["channel"],
+		"thread_root_id": s.obj["message"]}, &plan), http.StatusCreated, "plan")
+	s.obj["focusPlan"] = plan.Plan.ID
+	block := ids.V7{}.New().String()
+	second := strings.Index(plan.File[strings.Index(plan.File, "<!-- §")+1:], "<!-- §") + strings.Index(plan.File, "<!-- §") + 1
+	content := plan.File[:second] + "<!-- §id=" + block + " kind=paragraph -->\n" + acmeData + " goal\n\n" + plan.File[second:]
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/revisions", owner, map[string]any{"commit": "abc1234", "content": content}, nil),
+		http.StatusOK, "plan revision")
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/delete-requests", owner, map[string]any{"blocks": []string{block},
+		"reason": acmeData + " delete", "message_id": s.obj["message"]}, &created), http.StatusCreated, "plan delete request")
+	s.obj["planDelete"] = created.ID
 
 	for _, id := range s.obj {
 		if _, err := ids.Parse(id); err == nil {
@@ -510,8 +529,13 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		// Round 51b: an operator's access to acme.
 		return s.obj["breakglass"], true
 	case "planId":
-		// Round 51b: plans are the operator's (admin host only); any id.
-		return ids.V7{}.New().String(), false
+		// Round 51b: the operator's plans (admin host only) and the Focus
+		// plans (part 3) share the name; acme's Focus plan.
+		return s.obj["focusPlan"], true
+	case "deleteRequestId":
+		return s.obj["planDelete"], true
+	case "revision":
+		return "1", false
 	case "projectId":
 		return s.obj["project"], true
 	case "environmentId":
@@ -843,7 +867,7 @@ func (s *ctSuite) toolArgs(tool *mcp.Tool) map[string]any {
 		"slug": s.obj["wiki"], "page": s.obj["wiki"], "agent": "@" + acmeRef + "-bot", "handle": acmeRef + "-bot",
 		"id": s.obj["message"], "ids": []string{s.obj["message"]}, "approval": ids.V7{}.New().String(),
 		"session": s.obj["session"],
-		"project": s.obj["project"],
+		"project": s.obj["project"], "plan": s.obj["focusPlan"],
 	}
 	args := map[string]any{}
 	for name, p := range sc.Properties {
@@ -1003,6 +1027,9 @@ func (s *ctSuite) intact() {
 	check("/api/v1/projects/"+s.obj["project"]+"/rules", acmeData+" rules")
 	check("/api/v1/projects/"+s.obj["project"]+"/environments", acmeData)
 	check("/api/v1/projects/"+s.obj["project"]+"/test-suites", acmeData)
+	check("/api/v1/plans", acmeData+" plan")
+	check("/api/v1/plans/"+s.obj["focusPlan"]+"/document", acmeData+" goal")
+	check("/api/v1/plans/"+s.obj["focusPlan"]+"/delete-requests", acmeData+" delete")
 	// Part 1c: beta's guard naming acme's project stores nothing for acme.
 	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
 		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {

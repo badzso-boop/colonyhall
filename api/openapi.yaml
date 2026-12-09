@@ -4288,6 +4288,186 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Deleted }
 
+  /plans:
+    get:
+      operationId: listFocusPlans
+      tags: [plans]
+      description: "Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them."
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, ready, paused, cancelled] } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanList" } } } }
+    post:
+      operationId: createFocusPlan
+      tags: [plans]
+      description: "Focus. Creates a plan (P-NN) in a channel the caller writes to: in the given thread, or in a new thread the server starts. Returns the template file (chapters 1-11 with their block ids) that the architect commits to the plan branch."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusCreatePlanRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanCreated" } } } }
+
+  /plans/{planId}:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getFocusPlan
+      tags: [plans]
+      description: "Focus. The plan with its last and last valid revision, why it cannot be Ready yet, and how many delete requests wait."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDetail" } } } }
+
+  /plans/{planId}/document:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPlanDocument
+      tags: [plans]
+      description: "Focus. The last valid revision of the plan file, split into blocks with their display numbers; with since, also what changed since that revision. 409 while no valid revision exists."
+      parameters:
+        - { name: since, in: query, required: false, schema: { type: integer, minimum: 0 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDocument" } } } }
+
+  /plans/{planId}/revisions:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPlanRevisions
+      tags: [plans]
+      description: Focus. The submitted versions of the plan file, newest first, without content.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRevisionList" } } } }
+    post:
+      operationId: submitPlanRevision
+      tags: [plans]
+      description: "Focus. The plan's architect or a human. Submits the plan file as pushed at commit (docs/27 5.1, F1a). The server checks its structure, the append-only rule against the last valid revision and, after Ready, the frozen chapters; an invalid version is stored too, with its problems, and the plan keeps reading the last valid one. The same commit and content again is not stored twice."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusSubmitPlanRevisionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusSubmitPlanRevisionResult" } } } }
+
+  /plans/{planId}/revisions/{revision}:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: getPlanRevision
+      tags: [plans]
+      description: Focus. One submitted version of the plan file, with its content and problems.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRevision" } } } }
+
+  /plans/{planId}/delete-requests:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPlanDeleteRequests
+      tags: [plans]
+      description: Focus. The plan's delete requests, oldest first.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDeleteRequestList" } } } }
+    post:
+      operationId: requestPlanDelete
+      tags: [plans]
+      description: "Focus. The plan's architect or a human. Asks a human to delete blocks (docs/27 5.4). message_id must be a human's message in the plan's thread that asked for it; otherwise 400."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusCreatePlanDeleteRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDeleteRequest" } } } }
+
+  /plans/{planId}/delete-requests/{deleteRequestId}/decision:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: deleteRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: decidePlanDelete
+      tags: [plans]
+      description: "Focus. Humans only, once. On approval the request's id is the deleted=<id> mark the listed blocks get in the file."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusDecidePlanDeleteRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDeleteRequest" } } } }
+
+  /plans/{planId}/propose-ready:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: proposePlanReady
+      tags: [plans]
+      description: "Focus. The plan's architect or a human says the plan is complete (chapters 1-6 filled, the last revision valid, no pending delete request); a human decides. 409 with the reasons when it is not."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/ready:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readyPlan
+      tags: [plans]
+      description: "Focus. Humans only: the \"Mehet\" (docs/27 4.1). Same conditions as propose-ready; then chapters 1-8 freeze."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/pause:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: pausePlan
+      tags: [plans]
+      description: "Focus. Humans only. Pauses a Draft or Ready plan."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/resume:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumePlan
+      tags: [plans]
+      description: "Focus. Humans only. Returns a paused plan to the state it was paused in."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/cancel:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cancelPlan
+      tags: [plans]
+      description: "Focus. Humans only. Cancels the plan; its file and branches stay."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/draft:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reopenPlanDraft
+      tags: [plans]
+      description: "Focus. Humans only. Back to Draft from Ready (or paused Ready), for larger changes."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
 components:
   securitySchemes:
     bearer:
@@ -8390,3 +8570,151 @@ components:
       required: [test_suites]
       properties:
         test_suites: { type: array, items: { $ref: "#/components/schemas/ProjectTestSuite" } }
+    FocusPlan:
+      type: object
+      required: [id, number, ref, title, slug, state, channel_id, thread_root_id, file_path, plan_branch, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        ref: { type: string, description: "P-12" }
+        title: { type: string }
+        slug: { type: string }
+        state: { type: string, enum: [draft, ready, paused, cancelled] }
+        paused_from: { type: string, enum: [draft, ready], description: "The state a paused plan returns to" }
+        project_id: { type: string, format: uuid }
+        architect_id: { type: string, format: uuid }
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
+        file_path: { type: string, description: "docs/plans/p12-<slug>.md in the project's repository" }
+        plan_branch: { type: string, description: "docs/plan-p12-<slug>: the architect writes the plan here until Ready" }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        ready_proposed_at: { type: string, format: date-time }
+        ready_at: { type: string, format: date-time }
+        ready_by: { type: string, format: uuid }
+    FocusPlanList:
+      type: object
+      required: [plans]
+      properties:
+        plans: { type: array, items: { $ref: "#/components/schemas/FocusPlan" } }
+    FocusCreatePlanRequest:
+      type: object
+      required: [title, channel_id]
+      properties:
+        title: { type: string, maxLength: 200 }
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid, description: "The thread the plan grew out of; omitted, the server starts one" }
+        project_id: { type: string, format: uuid }
+        architect_id: { type: string, format: uuid, description: "The agent that writes the plan" }
+    FocusPlanCreated:
+      type: object
+      required: [plan, file]
+      properties:
+        plan: { $ref: "#/components/schemas/FocusPlan" }
+        file: { type: string, description: "The template plan file to commit at file_path" }
+    FocusPlanProblem:
+      type: object
+      required: [code, text]
+      properties:
+        block: { type: string }
+        line: { type: integer }
+        code: { type: string }
+        text: { type: string }
+    FocusPlanRevision:
+      type: object
+      required: [revision, commit_sha, valid, problems, submitted_by, created_at]
+      properties:
+        revision: { type: integer }
+        commit_sha: { type: string }
+        valid: { type: boolean }
+        problems: { type: array, items: { $ref: "#/components/schemas/FocusPlanProblem" } }
+        submitted_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        content: { type: string, description: "Only when one revision is read" }
+    FocusPlanRevisionList:
+      type: object
+      required: [revisions]
+      properties:
+        revisions: { type: array, items: { $ref: "#/components/schemas/FocusPlanRevision" } }
+    FocusSubmitPlanRevisionRequest:
+      type: object
+      required: [content]
+      properties:
+        commit: { type: string, maxLength: 64, description: "The commit the file was pushed at (hex)" }
+        content: { type: string }
+    FocusSubmitPlanRevisionResult:
+      type: object
+      required: [revision, duplicate]
+      properties:
+        revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        duplicate: { type: boolean, description: "The same commit and content as the last revision; nothing new was stored" }
+    FocusPlanDetail:
+      type: object
+      required: [plan, not_ready, pending_delete_requests]
+      properties:
+        plan: { $ref: "#/components/schemas/FocusPlan" }
+        last_revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        valid_revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        not_ready: { type: array, items: { type: string }, description: "Why the plan cannot be Ready yet; empty when it can" }
+        pending_delete_requests: { type: integer }
+    FocusPlanBlock:
+      type: object
+      required: [id, kind, number, chapter, text]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [chapter, heading, paragraph, list, table, code, requirement, acceptance, note] }
+        number: { type: string, description: "Display number: 4 for a chapter, 4.2 for a block" }
+        chapter: { type: integer }
+        ref: { type: string, description: "K1, E3" }
+        superseded_by: { type: string }
+        deleted: { type: string, description: "The approved delete request" }
+        approval: { type: string }
+        text: { type: string }
+    FocusPlanChange:
+      type: object
+      required: [kind, block]
+      properties:
+        kind: { type: string, enum: [added, appended, superseded, deleted] }
+        block: { $ref: "#/components/schemas/FocusPlanBlock" }
+        before: { type: string, description: "The earlier text of an appended block" }
+    FocusPlanDocument:
+      type: object
+      required: [plan, revision, header, blocks]
+      properties:
+        plan: { $ref: "#/components/schemas/FocusPlan" }
+        revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        header: { type: string }
+        blocks: { type: array, items: { $ref: "#/components/schemas/FocusPlanBlock" } }
+        changes: { type: array, items: { $ref: "#/components/schemas/FocusPlanChange" }, description: "With since only" }
+    FocusPlanDeleteRequest:
+      type: object
+      required: [id, plan_id, block_ids, reason, request_message_id, requested_by, state, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        block_ids: { type: array, items: { type: string } }
+        reason: { type: string }
+        request_message_id: { type: string, format: uuid }
+        requested_by: { type: string, format: uuid }
+        state: { type: string, enum: [pending, approved, rejected] }
+        decided_by: { type: string, format: uuid }
+        decided_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    FocusPlanDeleteRequestList:
+      type: object
+      required: [delete_requests]
+      properties:
+        delete_requests: { type: array, items: { $ref: "#/components/schemas/FocusPlanDeleteRequest" } }
+    FocusCreatePlanDeleteRequest:
+      type: object
+      required: [blocks, reason, message_id]
+      properties:
+        blocks: { type: array, items: { type: string }, maxItems: 100, description: "Block ids or display numbers (4.2, §4.2)" }
+        reason: { type: string, maxLength: 1000 }
+        message_id: { type: string, format: uuid, description: "The human's message in the plan's thread that asked for the delete" }
+    FocusDecidePlanDeleteRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
