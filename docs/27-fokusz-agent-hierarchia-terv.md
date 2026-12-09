@@ -825,6 +825,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | # | Ág | Fázis | Tartalom (fő fejezetek) | Függ |
 | --- | --- | --- | --- | --- |
 | 1 | `feature/fokusz-01-projects` | F0 | `projects` modul: projekt, repók, helyek, parancsok, típusok, szabályverziók; kézi szabályszerkesztő; `project_list`, `project_rules` (6.1–6.3, 13.2); a `COLONY_FEATURE_FOCUS` kapcsoló | — |
+| 1c | `feature/fokusz-01c-project-locations` | F0 | Az 1. részből leválasztva (2026-12-08): az őr jelenti a projektek helyét a `guard.yaml` gyökerein belül (a felsorolt projektek vagy a repó-remote egyezése alapján), a géptokennel, a nyilvános API-n; a szerveren hozzá egy író végpont. A tábla, az olvasó végpont és a felület már az 1. részben megvan | 1 |
 | 2 | `feature/fokusz-02-sessions` | F0 | `sessions` modul: név, strukturált állapot, döntésnapló, átadás, MCP, őr-blokk, munkamenet-tábla, a `note_set` átvezetése (19); tükörfájl nincs (19.7) | — |
 | 3 | `feature/fokusz-03-plans-backend` | F1 | `plans` modul F1a szerint: metaadatok, a fájl beolvasása blokkokra, csak-hozzáadás ellenőrzése (CI-szkript és szerver), törlési kérés, állapotgép a „Kész”-ig, terv-ág és gyűjtőág létrehozása (5, 4.1) | 1 |
 | 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |

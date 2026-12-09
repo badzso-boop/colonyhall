@@ -26,10 +26,6 @@ type testRunJSON struct {
 	ExitCode *int   `json:"exit_code"`
 }
 
-func focusEnv(t *testing.T) *env {
-	return newEnvWith(t, func(o *server.Options) { o.FeatureFocus = true })
-}
-
 // The test-run routes exist only behind the Focus switch (docs/27 §16.1).
 func TestTestRunsNeedTheFocusSwitch(t *testing.T) {
 	e := newEnv(t)
