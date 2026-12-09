@@ -11,6 +11,7 @@ export const adminKeys = {
   runs: (f: RunFilters) => ["admin", "runs", f] as const,
   prices: ["admin", "prices"] as const,
   currency: ["admin", "currency"] as const,
+  language: ["admin", "language"] as const,
   compaction: ["admin", "compaction"] as const,
   fileFetch: ["admin", "file-fetch"] as const,
   delegation: ["admin", "delegation"] as const,
@@ -106,6 +107,19 @@ export function useSetCurrency() {
   return useMutation({
     mutationFn: async (usd_huf: number) => unwrap(await api.PUT("/settings/currency", { body: { usd_huf } })),
     onSuccess: (c) => qc.setQueryData(adminKeys.currency, c),
+  });
+}
+
+/** The workspace's language for the texts the server and the guards write into the chat. */
+export function useWorkspaceLanguage() {
+  return useQuery({ queryKey: adminKeys.language, queryFn: async () => unwrap(await api.GET("/settings/language")) });
+}
+
+export function useSetWorkspaceLanguage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (language: "hu" | "en") => unwrap(await api.PUT("/settings/language", { body: { language } })),
+    onSuccess: (l) => qc.setQueryData(adminKeys.language, l),
   });
 }
 

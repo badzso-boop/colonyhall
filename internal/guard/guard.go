@@ -119,6 +119,9 @@ type Agent struct {
 	// Storage stops runs while the workspace storage is full (round 54);
 	// nil never stops them.
 	Storage *StorageGate
+	// Lang is the workspace's language for the guard's chat texts; nil is
+	// the default (Hungarian).
+	Lang *Language
 	// OnStorageEvent is called when the server announces a storage state
 	// change, so the machine refetches its config at once.
 	OnStorageEvent func()

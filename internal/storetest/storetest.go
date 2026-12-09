@@ -351,6 +351,10 @@ func testIdentity(t *testing.T, b Backend) {
 	if w, _ := b.Identity.WorkspaceByID(ctx, f.ws.ID); w.EmergencyStopAt != nil {
 		t.Fatalf("emergency stop not cleared: %+v", w)
 	}
+	must(t, b.Identity.SetWorkspaceLanguage(ctx, f.ws.ID, "en"))
+	if w, _ := b.Identity.WorkspaceByID(ctx, f.ws.ID); w.Language != "en" {
+		t.Fatalf("workspace language not saved: %q", w.Language)
+	}
 
 	list, err := b.Identity.ListActors(ctx, f.ws.ID)
 	must(t, err)

@@ -898,7 +898,7 @@ func (q *Queries) ListTokens(ctx context.Context, actorID uuid.UUID) ([]ApiToken
 }
 
 const listWorkspaces = `-- name: ListWorkspaces :many
-SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason FROM workspace ORDER BY created_at, id
+SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason, language FROM workspace ORDER BY created_at, id
 `
 
 func (q *Queries) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
@@ -920,6 +920,7 @@ func (q *Queries) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 			&i.State,
 			&i.SuspendedAt,
 			&i.SuspendedReason,
+			&i.Language,
 		); err != nil {
 			return nil, err
 		}
@@ -1377,6 +1378,20 @@ func (q *Queries) SetInviteUsedBy(ctx context.Context, arg SetInviteUsedByParams
 	return err
 }
 
+const setWorkspaceLanguage = `-- name: SetWorkspaceLanguage :exec
+UPDATE workspace SET language = $1 WHERE id = $2
+`
+
+type SetWorkspaceLanguageParams struct {
+	Language string
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetWorkspaceLanguage(ctx context.Context, arg SetWorkspaceLanguageParams) error {
+	_, err := q.db.Exec(ctx, setWorkspaceLanguage, arg.Language, arg.ID)
+	return err
+}
+
 const setWorkspaceSlug = `-- name: SetWorkspaceSlug :execrows
 UPDATE workspace SET slug = $1 WHERE id = $2
 `
@@ -1586,7 +1601,7 @@ func (q *Queries) UseInvite(ctx context.Context, arg UseInviteParams) (int64, er
 }
 
 const workspaceByID = `-- name: WorkspaceByID :one
-SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason FROM workspace WHERE id = $1
+SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason, language FROM workspace WHERE id = $1
 `
 
 func (q *Queries) WorkspaceByID(ctx context.Context, id uuid.UUID) (Workspace, error) {
@@ -1602,12 +1617,13 @@ func (q *Queries) WorkspaceByID(ctx context.Context, id uuid.UUID) (Workspace, e
 		&i.State,
 		&i.SuspendedAt,
 		&i.SuspendedReason,
+		&i.Language,
 	)
 	return i, err
 }
 
 const workspaceByName = `-- name: WorkspaceByName :one
-SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason FROM workspace WHERE name = $1
+SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason, language FROM workspace WHERE name = $1
 `
 
 func (q *Queries) WorkspaceByName(ctx context.Context, name string) (Workspace, error) {
@@ -1623,6 +1639,7 @@ func (q *Queries) WorkspaceByName(ctx context.Context, name string) (Workspace, 
 		&i.State,
 		&i.SuspendedAt,
 		&i.SuspendedReason,
+		&i.Language,
 	)
 	return i, err
 }

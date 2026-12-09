@@ -4001,6 +4001,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The workspace's language for the texts the server and the guards write into the chat (system notes, approval questions, status notes). Every member may read it. The PWA's own interface language is the browser's choice. */
+        get: operations["getLanguage"];
+        /** @description Active human admins only, audited (workspace.language_changed). Applies to texts written from now on; messages already sent keep their text. */
+        put: operations["setLanguage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/compaction": {
         parameters: {
             query?: never;
@@ -6131,10 +6149,20 @@ export interface components {
         };
         HostConfig: {
             version: string;
+            /** @description The workspace's language for the texts the guard writes into the chat; absent from older servers (Hungarian) */
+            language?: components["schemas"]["WorkspaceLanguage"];
             agents: components["schemas"]["HostAgent"][];
             previews?: components["schemas"]["HostPreview"][];
             /** @description Round 54: while state is full the guard starts no runs; absent from older servers */
             storage?: components["schemas"]["HostStorage"];
+        };
+        /** @enum {string} */
+        WorkspaceLanguage: "hu" | "en";
+        LanguageSettings: {
+            language: components["schemas"]["WorkspaceLanguage"];
+        };
+        SetLanguageRequest: {
+            language: components["schemas"]["WorkspaceLanguage"];
         };
         AgentToken: {
             token: string;
@@ -15345,6 +15373,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrencySettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageSettings"];
                 };
             };
             default: components["responses"]["Problem"];

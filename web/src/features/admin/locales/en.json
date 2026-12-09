@@ -158,6 +158,15 @@
       "changeThreshold": "Threshold: {{from}} → {{to}} tokens",
       "changeScribe": "Scribe: {{from}} → {{to}}"
     },
+    "nyelv": {
+      "title": "Language",
+      "body": "The language the server and the guards write their own chat messages in (system notes, approval questions, status notes). Everyone picks the interface language in their own browser.",
+      "label": "Language of system messages",
+      "hint": "Applies to new messages; messages already sent stay as they are.",
+      "hu": "Hungarian",
+      "en": "English",
+      "change": "Language: {{from}} → {{to}}"
+    },
     "fajllekeres": {
       "title": "File fetch",
       "body": "How large a file agents may fetch from the machines.",

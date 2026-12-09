@@ -14,6 +14,7 @@ import (
 	"colonyhall/internal/httpx"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 func init() {
@@ -21,7 +22,8 @@ func init() {
 	httpx.RegisterValidation(identity.ErrNotAnAgent, identity.ErrInvalidOwner)
 	httpx.RegisterValidation(identity.ErrInvalidHandle, identity.ErrInvalidKind, identity.ErrInvalidRole, identity.ErrWeakPassword,
 		identity.ErrWorkspaceRequired, identity.ErrInvalidState, identity.ErrInvalidTimezone,
-		identity.ErrInvalidDescription, identity.ErrInvalidStatusText, identity.ErrInvalidDisplayName, identity.ErrInvalidAvatarEmoji, identity.ErrInvalidColor, identity.ErrInvalidEmoji)
+		identity.ErrInvalidDescription, identity.ErrInvalidStatusText, identity.ErrInvalidDisplayName, identity.ErrInvalidAvatarEmoji, identity.ErrInvalidColor, identity.ErrInvalidEmoji,
+		identity.ErrInvalidLanguage)
 	httpx.RegisterStatus(http.StatusUnauthorized, identity.ErrBadCredentials)
 	httpx.RegisterStatus(http.StatusTooManyRequests, identity.ErrTooManyAttempts)
 	httpx.RegisterForbidden(identity.ErrHalted, identity.ErrEmojiForbidden)
@@ -49,6 +51,11 @@ func WorkspaceStatus(w identity.Workspace) apispec.AdminStatus {
 		st.EmergencyStop.By = &w.EmergencyStopBy
 	}
 	return st
+}
+
+// LanguageSettings is the API view of the workspace's chat text language.
+func LanguageSettings(w identity.Workspace) apispec.LanguageSettings {
+	return apispec.LanguageSettings{Language: apispec.WorkspaceLanguage(systext.Normalize(w.Language))}
 }
 
 // Options configures the identity routes.
@@ -410,6 +417,29 @@ func Register(mux *http.ServeMux, svc *identity.Service, opt Options) {
 			return
 		}
 		httpx.JSON(w, http.StatusOK, WorkspaceStatus(ws))
+	}))
+
+	mux.Handle("GET /api/v1/settings/language", auth(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := svc.Workspace(r.Context(), httpx.Actor(r))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, LanguageSettings(ws))
+	}))
+
+	mux.Handle("PUT /api/v1/settings/language", auth(func(w http.ResponseWriter, r *http.Request) {
+		var in apispec.SetLanguageRequest
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		ws, err := svc.SetLanguage(r.Context(), httpx.Actor(r), string(in.Language))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, LanguageSettings(ws))
 	}))
 
 	mux.Handle("POST /api/v1/admin/emergency-clear", auth(func(w http.ResponseWriter, r *http.Request) {

@@ -91,7 +91,8 @@
   "message": {
     "more": "Több",
     "less": "Kevesebb",
-    "replies": "{{count}} válasz",
+    "replies_one": "{{count}} válasz",
+    "replies_other": "{{count}} válasz",
     "lastReply": "utolsó {{when}}",
     "copy": "Másolás",
     "copied": "Másolva",

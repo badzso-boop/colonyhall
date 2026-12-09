@@ -13,6 +13,7 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 	"colonyhall/internal/policy"
 )
 
@@ -79,12 +80,12 @@ func (s *Service) UpdateChannel(ctx context.Context, by identity.Actor, channelI
 			return err
 		}
 		if ev.NewName != "" {
-			if seq, err = s.postChangeNote(ctx, by, out, fmt.Sprintf("✏️ @%s átnevezte: #%s → #%s", by.Handle, ev.OldName, ev.NewName)); err != nil {
+			if seq, err = s.postChangeNote(ctx, by, out, s.text(ctx, by, systext.ChannelRenamed, by.Handle, ev.OldName, ev.NewName)); err != nil {
 				return err
 			}
 		}
 		if desc != c.Description {
-			seq, err = s.postChangeNote(ctx, by, out, fmt.Sprintf("📝 @%s frissítette a csatorna leírását", by.Handle))
+			seq, err = s.postChangeNote(ctx, by, out, s.text(ctx, by, systext.ChannelDescription, by.Handle))
 		}
 		return err
 	})
@@ -127,13 +128,13 @@ func (s *Service) setArchived(ctx context.Context, by identity.Actor, channelID 
 		if c.Archived() == archive {
 			return nil
 		}
-		typ, note := EventChannelUnarchive, fmt.Sprintf("🗄 @%s visszaállította a csatornát", by.Handle)
+		typ, note := EventChannelUnarchive, s.text(ctx, by, systext.ChannelUnarchived, by.Handle)
 		var at *time.Time
 		var who *ids.ID
 		if archive {
 			now, id := s.Clock.Now(), by.ID
 			at, who = &now, &id
-			typ, note = EventChannelArchived, fmt.Sprintf("🗄 @%s archiválta a csatornát", by.Handle)
+			typ, note = EventChannelArchived, s.text(ctx, by, systext.ChannelArchived, by.Handle)
 		}
 		// The note goes in first: once archived, nothing may be written.
 		if archive {
@@ -196,13 +197,13 @@ func (s *Service) setAgentLocked(ctx context.Context, by identity.Actor, channel
 		if c.AgentLocked() == lock {
 			return nil
 		}
-		typ, note := EventChannelUnlocked, fmt.Sprintf("🔓 @%s feloldotta a csatorna zárolását", by.Handle)
+		typ, note := EventChannelUnlocked, s.text(ctx, by, systext.ChannelUnlocked, by.Handle)
 		var at *time.Time
 		var who *ids.ID
 		if lock {
 			now, id := s.Clock.Now(), by.ID
 			at, who = &now, &id
-			typ, note = EventChannelLocked, fmt.Sprintf("🔒 @%s zárolta a csatornát az agentek elől", by.Handle)
+			typ, note = EventChannelLocked, s.text(ctx, by, systext.ChannelLocked, by.Handle)
 		}
 		if err := s.Store.SetAgentLocked(ctx, c.ID, at, who); err != nil {
 			return err
@@ -457,4 +458,15 @@ func (s *Service) ChannelInfo(ctx context.Context, by identity.Actor, ref string
 		return ChannelInfo{}, err
 	}
 	return ChannelInfo{Channel: c, Members: members}, nil
+}
+
+// Language is the workspace's language for the texts the server writes
+// into its chat (systext.HU or systext.EN).
+func (s *Service) Language(ctx context.Context, workspaceID ids.ID) string {
+	return identity.WorkspaceLanguage(ctx, s.Directory, workspaceID)
+}
+
+// text is a system note in the workspace's language (systext).
+func (s *Service) text(ctx context.Context, by identity.Actor, key systext.Key, args ...any) string {
+	return systext.T(s.Language(ctx, by.WorkspaceID), key, args...)
 }

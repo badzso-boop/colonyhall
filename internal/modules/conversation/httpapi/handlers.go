@@ -20,6 +20,7 @@ import (
 	"colonyhall/internal/modules/conversation"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 func init() {
@@ -649,7 +650,7 @@ func Register(mux *http.ServeMux, svc *conversation.Service, auth identity.Reque
 		_, err := svc.SendMessage(r.Context(), actor, conversation.SendInput{
 			ChannelID:    in.ChannelId,
 			ThreadRootID: threadRootID,
-			Body:         RetractNoteText,
+			Body:         systext.T(svc.Language(r.Context(), actor.WorkspaceID), systext.RetractNote),
 			Silent:       true,
 		})
 		if err != nil {
@@ -675,24 +676,15 @@ func Register(mux *http.ServeMux, svc *conversation.Service, auth identity.Reque
 			loc = time.UTC
 		}
 		resetTime := in.ResetsAt.In(loc).Format("15:04")
+		lang := svc.Language(r.Context(), actor.WorkspaceID)
 		var body string
 		switch in.Window {
 		case apispec.FiveHour:
-			body = fmt.Sprintf("⏸ A Claude 5 órás kerete %d%%-on, %s-kor folytatom.", in.Utilization, resetTime)
+			body = systext.T(lang, systext.QuotaFiveHour, in.Utilization, resetTime)
 		case apispec.SevenDay:
-			dayNames := map[time.Weekday]string{
-				time.Monday:    "hétfőn",
-				time.Tuesday:   "kedden",
-				time.Wednesday: "szerdán",
-				time.Thursday:  "csütörtökön",
-				time.Friday:    "pénteken",
-				time.Saturday:  "szombaton",
-				time.Sunday:    "vasárnap",
-			}
-			dayName := dayNames[in.ResetsAt.In(loc).Weekday()]
-			body = fmt.Sprintf("⏸ A Claude heti kerete %d%%-on, %s %s-kor folytatom.", in.Utilization, dayName, resetTime)
+			body = systext.T(lang, systext.QuotaSevenDay, in.Utilization, systext.Weekday(lang, in.ResetsAt.In(loc).Weekday()), resetTime)
 		case apispec.MachineBusy:
-			body = "⏳ sorban állok, a gép most foglalt"
+			body = systext.T(lang, systext.MachineBusy)
 		case apispec.AgyQuota, apispec.AgyQuotaRetry:
 			model := strings.Map(func(r rune) rune {
 				if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
@@ -705,12 +697,12 @@ func Register(mux *http.ServeMux, svc *conversation.Service, auth identity.Reque
 				return
 			}
 			if in.Window == apispec.AgyQuota {
-				body = fmt.Sprintf("⏸ Az Antigravity kerete (%s) elfogyott, %s-kor folytatom.", model, resetTime)
+				body = systext.T(lang, systext.AgyQuota, model, resetTime)
 			} else {
-				body = fmt.Sprintf("⏸ Az Antigravity kerete (%s) elfogyott, %s-kor újrapróbálom.", model, resetTime)
+				body = systext.T(lang, systext.AgyQuotaRetry, model, resetTime)
 			}
 		default:
-			body = fmt.Sprintf("⏸ A Claude kerete %d%%-on, %s-kor folytatom.", in.Utilization, resetTime)
+			body = systext.T(lang, systext.QuotaGeneric, in.Utilization, resetTime)
 		}
 		threadRootID := httpx.Deref(in.ThreadRootId, ids.Nil)
 		_, err = svc.SendMessage(r.Context(), actor, conversation.SendInput{
@@ -923,10 +915,6 @@ func parseThreadCursor(s string) (conversation.ThreadCursor, error) {
 	}
 	return conversation.ThreadCursor{LastReplyAt: time.Unix(0, n).UTC(), RootID: root}, nil
 }
-
-// RetractNoteText is the only text of the guard's note after a retracted
-// message stopped a run.
-const RetractNoteText = "⏹ Leállítottam: az üzenetet visszavonták."
 
 var terminalName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 

@@ -212,9 +212,9 @@ func (a *Antigravity) execStream(ctx context.Context, dir string, wrap Wrapper, 
 				if strings.ToUpper(sl.State) == "ACTIVE" {
 					if onStep != nil {
 						if sl.TextDelta != "" {
-							onStep(Step{Kind: StepKindAnswer, Label: "Válaszol…", State: StepStateActive, StartedAt: time.Now()})
+							onStep(Step{Kind: StepKindAnswer, Label: labelAnswering, State: StepStateActive, StartedAt: time.Now()})
 						} else {
-							onStep(Step{Kind: StepKindThink, Label: "Gondolkodik…", State: StepStateActive, StartedAt: time.Now()})
+							onStep(Step{Kind: StepKindThink, Label: labelThinking, State: StepStateActive, StartedAt: time.Now()})
 						}
 					}
 				} else if strings.ToUpper(sl.State) == "DONE" {
@@ -225,7 +225,7 @@ func (a *Antigravity) execStream(ctx context.Context, dir string, wrap Wrapper, 
 						d := time.Duration(sl.DurationSeconds * float64(time.Second))
 						onStep(Step{
 							Kind:       StepKindAnswer,
-							Label:      "Válaszol…",
+							Label:      labelAnswering,
 							State:      StepStateDone,
 							StartedAt:  time.Now(),
 							Duration:   d,

@@ -166,10 +166,11 @@ func (a *Agent) work(ctx context.Context, it PromptItem, task string) error {
 		runKey := uuid.New().String()
 		pr := newProgressReporter(a.Client, it.ChannelID, it.ThreadRootID, runKey, a.Log)
 		origOnStep := pr.OnStep
+		lang := a.Lang.Get()
 		onStep := func(s Step) {
 			rtc.Touch()
 			if origOnStep != nil {
-				origOnStep(s)
+				origOnStep(localizeStep(lang, s))
 			}
 		}
 		started := time.Now()
@@ -230,7 +231,7 @@ func (a *Agent) work(ctx context.Context, it PromptItem, task string) error {
 			return errHalted
 		}
 		if timedOut != timeoutNone {
-			timeoutMsg := timeoutMessage(timedOut, a.Cfg.IdleTimeout, a.Cfg.MaxRun)
+			timeoutMsg := timeoutMessage(a.Lang.Get(), timedOut, a.Cfg.IdleTimeout, a.Cfg.MaxRun)
 			a.Log.Warn("guard: work run killed due to timeout", "agent", a.logName(), "reason", timedOut.String(), "session", res.SessionID)
 			replyMsgID, replyErr := a.replyLongWithID(ctx, it.Item, timeoutMsg, "gw-"+it.ID)
 			a.reportRun(ctx, "work", a.Cfg.WorkModel, res.SessionID, it.ChannelID, it.ThreadRootID, 1, res, "error", "", steps, replyMsgID, visitedURLs)

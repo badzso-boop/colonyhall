@@ -462,6 +462,19 @@ func (s *Store) SetEmergencyStop(_ context.Context, workspaceID ids.ID, at *time
 	return nil
 }
 
+// SetWorkspaceLanguage sets the language of the chat texts the server writes.
+func (s *Store) SetWorkspaceLanguage(_ context.Context, workspaceID ids.ID, language string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w, ok := s.workspaces[workspaceID]
+	if !ok {
+		return db.ErrNotFound
+	}
+	w.Language = language
+	s.workspaces[workspaceID] = w
+	return nil
+}
+
 // SessionStats counts each person's sessions alive at now, and their last login.
 func (s *Store) SessionStats(_ context.Context, workspaceID ids.ID, now time.Time) (map[ids.ID]identity.SessionStat, error) {
 	s.mu.RLock()

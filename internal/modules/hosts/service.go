@@ -23,6 +23,7 @@ import (
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/palette"
+	"colonyhall/internal/platform/systext"
 	"colonyhall/internal/platform/tenant"
 	"colonyhall/internal/platform/textutil"
 )
@@ -827,6 +828,9 @@ type Config struct {
 	Previews []HostPreview
 	// Storage is the workspace storage (round 54); nil without a provider.
 	Storage *HostStorage
+	// Language is the workspace's language for the texts the guard writes
+	// into the chat (systext.HU or systext.EN).
+	Language string
 }
 
 // HostStorage is the workspace storage as the guard sees it: while State is
@@ -874,16 +878,30 @@ func (s *Service) Config(ctx context.Context, h Host) (Config, error) {
 			storageState = st.State
 		}
 	}
+	language := systext.Default
+	if s.Directory != nil {
+		ws, err := s.Directory.WorkspaceByID(ctx, h.WorkspaceID)
+		if err != nil {
+			return Config{}, err
+		}
+		language = systext.Normalize(ws.Language)
+	}
+	// The default language leaves the version as it was before.
+	versionLanguage := ""
+	if language != systext.Default {
+		versionLanguage = language
+	}
 	raw, err := json.Marshal(struct {
 		Agents   []AgentConfig `json:"agents"`
 		Previews []HostPreview `json:"previews"`
 		Storage  string        `json:"storage,omitempty"`
-	}{Agents: agents, Previews: previews, Storage: storageState})
+		Language string        `json:"language,omitempty"`
+	}{Agents: agents, Previews: previews, Storage: storageState, Language: versionLanguage})
 	if err != nil {
 		return Config{}, err
 	}
 	sum := sha256.Sum256(raw)
-	return Config{Version: hex.EncodeToString(sum[:8]), Agents: agents, Previews: previews, Storage: storage}, nil
+	return Config{Version: hex.EncodeToString(sum[:8]), Agents: agents, Previews: previews, Storage: storage, Language: language}, nil
 }
 
 func (s *Service) agentConfigs(ctx context.Context, hostID ids.ID) ([]AgentConfig, error) {

@@ -286,7 +286,8 @@ func Register(mux *http.ServeMux, svc *hosts.Service, auth identity.RequestAuthe
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
-		out := apispec.HostConfig{Version: cfg.Version, Agents: make([]apispec.HostAgent, 0, len(cfg.Agents))}
+		lang := apispec.WorkspaceLanguage(cfg.Language)
+		out := apispec.HostConfig{Version: cfg.Version, Language: &lang, Agents: make([]apispec.HostAgent, 0, len(cfg.Agents))}
 		for _, a := range cfg.Agents {
 			out.Agents = append(out.Agents, AgentOut(a))
 		}

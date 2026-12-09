@@ -110,6 +110,9 @@ UPDATE workspace SET slug = sqlc.arg(slug) WHERE id = sqlc.arg(id);
 -- name: WorkspaceByID :one
 SELECT * FROM workspace WHERE id = $1;
 
+-- name: SetWorkspaceLanguage :exec
+UPDATE workspace SET language = sqlc.arg(language) WHERE id = sqlc.arg(id);
+
 -- name: SetEmergencyStop :exec
 UPDATE workspace SET emergency_stop_at = sqlc.narg(at), emergency_stop_by = sqlc.narg(by) WHERE id = sqlc.arg(id);
 

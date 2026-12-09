@@ -423,6 +423,7 @@ var BreakGlassRoutes = map[string]bool{
 	"GET /api/v1/agent-rules/{version}":         true,
 	"GET /api/v1/settings/prices":               true,
 	"GET /api/v1/settings/currency":             true,
+	"GET /api/v1/settings/language":             true,
 	"GET /api/v1/settings/compaction":           true,
 	"GET /api/v1/settings/file-fetch":           true,
 	"GET /api/v1/workspace/storage":             true,
