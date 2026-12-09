@@ -504,6 +504,55 @@ type FileFetchRequest struct {
 	CompletedAt *time.Time
 }
 
+type FocusPlan struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	Number          int32
+	Title           string
+	Slug            string
+	State           string
+	PausedFrom      *string
+	ProjectID       *uuid.UUID
+	ArchitectID     *uuid.UUID
+	ChannelID       uuid.UUID
+	ThreadRootID    uuid.UUID
+	FilePath        string
+	PlanBranch      string
+	CreatedBy       uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ReadyProposedAt *time.Time
+	ReadyAt         *time.Time
+	ReadyBy         *uuid.UUID
+}
+
+type FocusPlanDeleteRequest struct {
+	ID               uuid.UUID
+	WorkspaceID      uuid.UUID
+	PlanID           uuid.UUID
+	BlockIds         []string
+	Reason           string
+	RequestMessageID uuid.UUID
+	RequestedBy      uuid.UUID
+	State            string
+	DecidedBy        *uuid.UUID
+	DecidedAt        *time.Time
+	CreatedAt        time.Time
+}
+
+type FocusPlanRevision struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+	Revision    int32
+	CommitSha   string
+	Content     string
+	Valid       bool
+	Problems    []byte
+	SubmittedBy uuid.UUID
+	CreatedAt   time.Time
+}
+
 type FolderGrant struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID

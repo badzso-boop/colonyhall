@@ -154,3 +154,7 @@ sql:
     schema: migrations
     queries: internal/modules/projects/postgres/queries.sql
     gen: { go: { <<: *go, out: internal/modules/projects/postgres/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/modules/plans/postgres/queries.sql
+    gen: { go: { <<: *go, out: internal/modules/plans/postgres/sqlcgen } }
