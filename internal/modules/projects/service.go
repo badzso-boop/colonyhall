@@ -400,6 +400,115 @@ func (s *Service) Locations(ctx context.Context, by identity.Actor, projectID id
 	return s.Store.ListLocations(ctx, by.WorkspaceID, projectID)
 }
 
+// MaxHostLocations caps one machine's report.
+const MaxHostLocations = 500
+
+// LocationInput is one checkout a guard found on its machine.
+type LocationInput struct {
+	ProjectID ids.ID
+	Path      string
+}
+
+// HostProjects lists the workspace's active projects for a guard (host
+// token: the machine's workspace, no actor), so it can match its
+// checkouts by repository URL.
+func (s *Service) HostProjects(ctx context.Context, h hosts.Host) ([]Project, error) {
+	return s.Store.List(ctx, h.WorkspaceID, false)
+}
+
+// ReportLocations replaces the machine's checkouts with the reported ones:
+// new ones are added, the others refreshed, the ones no longer reported
+// removed. Unknown and archived projects are skipped (a project archived
+// while the guard was scanning is no error). Each project whose set of
+// checkouts on this machine changed gets a project.locations_changed event.
+func (s *Service) ReportLocations(ctx context.Context, h hosts.Host, in []LocationInput) error {
+	if len(in) > MaxHostLocations {
+		return ErrTooMany
+	}
+	for _, l := range in {
+		if !strings.HasPrefix(l.Path, "/") || len(l.Path) > 1000 || !utf8.ValidString(l.Path) || strings.ContainsRune(l.Path, 0) {
+			return ErrLocationBad
+		}
+	}
+	active, err := s.Store.List(ctx, h.WorkspaceID, false)
+	if err != nil {
+		return err
+	}
+	names := make(map[ids.ID]string, len(active))
+	for _, p := range active {
+		names[p.ID] = p.Name
+	}
+	type key struct {
+		project ids.ID
+		path    string
+	}
+	want := map[key]bool{}
+	for _, l := range in {
+		if _, ok := names[l.ProjectID]; ok {
+			want[key{l.ProjectID, l.Path}] = true
+		}
+	}
+	now := s.Clock.Now()
+	var seqs []int64
+	err = s.Tx.InTx(ctx, func(ctx context.Context) error {
+		seqs = seqs[:0]
+		old, err := s.Store.ListHostLocations(ctx, h.WorkspaceID, h.ID)
+		if err != nil {
+			return err
+		}
+		changed := map[ids.ID]bool{}
+		had := map[key]bool{}
+		for _, l := range old {
+			k := key{l.ProjectID, l.Path}
+			had[k] = true
+			if !want[k] {
+				if err := s.Store.DeleteLocation(ctx, h.WorkspaceID, l.ID); err != nil {
+					return err
+				}
+				changed[l.ProjectID] = true
+			}
+		}
+		for k := range want {
+			if !had[k] {
+				changed[k.project] = true
+			}
+			l := Location{ID: s.IDs.New(), WorkspaceID: h.WorkspaceID, ProjectID: k.project, HostID: h.ID, Path: k.path, ReportedAt: now}
+			if err := s.Store.UpsertLocation(ctx, l); err != nil {
+				return err
+			}
+		}
+		if s.Events == nil {
+			return nil
+		}
+		projectIDs := make([]ids.ID, 0, len(changed))
+		for id := range changed {
+			projectIDs = append(projectIDs, id)
+		}
+		slices.SortFunc(projectIDs, func(a, b ids.ID) int { return strings.Compare(a.String(), b.String()) })
+		for _, id := range projectIDs {
+			ev, err := eventlog.NewEvent(s.IDs.New(), h.WorkspaceID, EventLocationsChanged, ids.Nil, ids.Nil, "project", id,
+				Changed{ProjectID: id.String(), Name: names[id], ObjectID: h.ID.String()}, now)
+			if err != nil {
+				return err
+			}
+			if err := s.Events.Append(ctx, &ev); err != nil {
+				return err
+			}
+			seqs = append(seqs, ev.Seq)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if s.Bus != nil {
+		for _, seq := range seqs {
+			s.Bus.Notify(seq)
+		}
+	}
+	return nil
+}
+
 // EnvironmentInput creates or replaces an environment.
 type EnvironmentInput struct {
 	Name        string

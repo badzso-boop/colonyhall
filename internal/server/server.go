@@ -723,7 +723,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	dechttp.Register(mux, dcSvc, idSvc)
 	leaseshttp.Register(mux, lsSvc, idSvc)
 	if opt.FeatureFocus {
-		projectshttp.Register(mux, pjSvc, idSvc)
+		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
 	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)

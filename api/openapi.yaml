@@ -2513,6 +2513,35 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
 
+  /host/projects:
+    get:
+      operationId: hostProjects
+      tags: [projects]
+      description: |
+        Focus. Guard (host token). The workspace's active projects with
+        their repository URLs, so the guard can find their checkouts inside
+        its roots. 404 while the Focus switch is off.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HostProjectList" } } } }
+
+  /host/project-locations:
+    put:
+      operationId: hostReportProjectLocations
+      tags: [projects]
+      description: |
+        Focus. Guard (host token). Replaces the machine's project checkouts
+        with the reported list: paths no longer reported are removed.
+        Unknown or archived projects are skipped. 404 while the Focus
+        switch is off.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/HostProjectLocations" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Stored }
+        "400": { $ref: "#/components/responses/Problem" }
+
   /host/agents/{agentId}/token:
     parameters:
       - { name: agentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -8024,6 +8053,29 @@ components:
       required: [locations]
       properties:
         locations: { type: array, items: { $ref: "#/components/schemas/ProjectLocation" } }
+    HostProject:
+      type: object
+      required: [id, name, repos]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        repos: { type: array, items: { type: string }, description: The repository URLs as entered on the project }
+    HostProjectList:
+      type: object
+      required: [projects]
+      properties:
+        projects: { type: array, items: { $ref: "#/components/schemas/HostProject" } }
+    HostProjectLocation:
+      type: object
+      required: [project_id, path]
+      properties:
+        project_id: { type: string, format: uuid }
+        path: { type: string, minLength: 1, maxLength: 1000, description: Absolute path of the checkout on the machine }
+    HostProjectLocations:
+      type: object
+      required: [locations]
+      properties:
+        locations: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/HostProjectLocation" } }
     ProjectEnvironmentInput:
       type: object
       required: [name, kind]

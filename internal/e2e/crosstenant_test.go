@@ -988,6 +988,14 @@ func (s *ctSuite) intact() {
 	check("/api/v1/projects/"+s.obj["project"]+"/rules", acmeData+" rules")
 	check("/api/v1/projects/"+s.obj["project"]+"/environments", acmeData)
 	check("/api/v1/projects/"+s.obj["project"]+"/test-suites", acmeData)
+	// Part 1c: beta's guard naming acme's project stores nothing for acme.
+	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
+		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {
+		t.Errorf("beta's location report: %d %.200s", st, body)
+	}
+	if st, body := a.raw("GET", "/api/v1/projects/"+s.obj["project"]+"/locations", owner, nil); st != http.StatusOK || strings.Contains(body, "/srv/beta") {
+		t.Errorf("acme's project locations after beta's report: %d %.200s", st, body)
+	}
 	check("/api/v1/me/emoji", acmeEmoji)
 	if st, body := s.beta.raw("GET", "/api/v1/me/emoji", betaOwnerToken, nil); st != http.StatusOK || strings.Contains(body, acmeEmoji) {
 		t.Errorf("beta's emoji usage: %d %.200s", st, body)

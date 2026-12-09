@@ -33,7 +33,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [operator](#operator) (20)
 - [planner](#planner) (11)
 - [previews](#previews) (11)
-- [projects](#projects) (16)
+- [projects](#projects) (18)
 - [question](#question) (2)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
@@ -3041,6 +3041,34 @@ Humans. Stop a running preview.
 | 200 | Stopped: [Preview](#preview) (`application/json`) |
 
 ## projects
+
+### `PUT /host/project-locations`
+
+`hostReportProjectLocations` · Auth: signed in
+
+Focus. Guard (host token). Replaces the machine's project checkouts
+with the reported list: paths no longer reported are removed.
+Unknown or archived projects are skipped. 404 while the Focus
+switch is off.
+
+Request body (`application/json`, required): [HostProjectLocations](#hostprojectlocations)
+
+| Response | Body |
+| --- | --- |
+| 204 | Stored |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /host/projects`
+
+`hostProjects` · Auth: signed in
+
+Focus. Guard (host token). The workspace's active projects with
+their repository URLs, so the guard can find their checkouts inside
+its roots. 404 while the Focus switch is off.
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [HostProjectList](#hostprojectlist) (`application/json`) |
 
 ### `GET /projects`
 
@@ -6391,6 +6419,33 @@ Folders only. With an empty `path` the entries are the guard.yaml roots
 | `error` | string |  |  |
 | `state` | string | yes | One of: `running`, `stopped`, `failed`. |
 | `url` | string |  |  |
+
+### HostProject
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `repos` | string[] | yes | The repository URLs as entered on the project |
+
+### HostProjectList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `projects` | [HostProject](#hostproject)[] | yes |  |
+
+### HostProjectLocation
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | string | yes | Absolute path of the checkout on the machine |
+| `project_id` | string (uuid) | yes |  |
+
+### HostProjectLocations
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `locations` | [HostProjectLocation](#hostprojectlocation)[] | yes |  |
 
 ### HostReport
 
