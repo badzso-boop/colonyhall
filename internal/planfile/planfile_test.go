@@ -158,7 +158,7 @@ func TestCheckAppendOnly(t *testing.T) {
 			Rules{Approved: map[string][]string{approval: {k1}}}, []string{CodeBadDelete}},
 		"delete approved": {edit(func(d *Doc) { at(d, p1).Deleted = approval }),
 			Rules{Approved: map[string][]string{approval: {p1}}}, nil},
-		"frozen new block in 4": {add(base, 4, Block{ID: newP, Kind: KindParagraph, Text: "More."}), Rules{Frozen: true}, []string{CodeFrozen}},
+		"frozen new block in 4":  {add(base, 4, Block{ID: newP, Kind: KindParagraph, Text: "More."}), Rules{Frozen: true}, []string{CodeFrozen}},
 		"frozen new block in 10": {add(base, 10, Block{ID: newP, Kind: KindParagraph, Text: "Later."}), Rules{Frozen: true}, nil},
 		"frozen supersede without approval": {
 			add(edit(func(d *Doc) { at(d, p1).SupersededBy = newP }), 4, Block{ID: newP, Kind: KindParagraph, Text: "Use a view."}),
