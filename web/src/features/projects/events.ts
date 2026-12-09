@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Ujj Norbert
+
+import type { QueryClient } from "@tanstack/react-query";
+import { onResync, onUntypedEvent } from "@/shared/api";
+import { projectKeys } from "./api";
+
+const events = [
+  "project.created",
+  "project.updated",
+  "project.archived",
+  "project.rules_saved",
+  "project.environment_saved",
+  "project.environment_deleted",
+  "project.test_suite_saved",
+  "project.test_suite_deleted",
+];
+
+/** A change made elsewhere refreshes the open project pages. */
+export function registerProjectEvents(qc: QueryClient): () => void {
+  const refetch = () =>
+    void qc.invalidateQueries({ queryKey: projectKeys.all });
+  const offs = [
+    ...events.map((t) => onUntypedEvent(t, refetch)),
+    onResync(refetch),
+  ];
+  return () => offs.forEach((off) => off());
+}
