@@ -17,10 +17,12 @@ import { registerIdentityEvents, useSession } from "@/features/identity";
 import { registerLeaseEvents } from "@/features/leases";
 import { registerPlannerEvents } from "@/features/planner";
 import { registerPreviewEvents } from "@/features/previews";
+import { registerProjectEvents } from "@/features/projects";
 import { registerQuestionEvents } from "@/features/questions";
 import { registerRulesEvents } from "@/features/rules";
 import { registerSavedEvents } from "@/features/saved";
 import { registerScheduleEvents } from "@/features/schedules";
+import { registerSessionEvents } from "@/features/sessions";
 import { registerWikiEvents } from "@/features/wiki";
 
 /** Sends the user to /login (and back afterwards) when the session is gone. */
@@ -57,8 +59,10 @@ function useLiveUpdates(enabled: boolean) {
       registerRulesEvents(qc),
       registerHostEvents(qc),
       registerPreviewEvents(qc),
+      registerProjectEvents(qc),
       registerFilesEvents(qc),
       registerSavedEvents(qc),
+      registerSessionEvents(qc),
       registerActivityEvents(qc),
     ];
     const ws = new WsClient(wsURL());

@@ -9,10 +9,10 @@ import { cn, fuzzyScore } from "@/shared/lib";
 import { usePanes } from "@/shared/panes";
 import { Dialog, Input } from "@/shared/ui";
 import { useConversationOrder } from "@/features/conversation";
-import { useActors, useSession } from "@/features/identity";
+import { useActors, useSession, useVersion } from "@/features/identity";
 import { searchPath } from "@/features/search";
 import { openOverlay, useAppOverlay } from "./overlays";
-import { adminPages, pages } from "./sidebar/pages";
+import { adminPages, featureOn, pages } from "./sidebar/pages";
 
 type Item = { id: string; group: "conversations" | "agents" | "pages" | "search"; label: string; icon: typeof Hash; run: () => void };
 
@@ -32,6 +32,7 @@ export function CommandPalette() {
   const [pick, setPick] = useState(0);
 
   const role = useSession().data?.actor.role;
+  const features = useVersion().data?.features;
   const items = useMemo(() => {
     const all: Item[] = [
       ...conversations.map((r) => ({
@@ -42,7 +43,9 @@ export function CommandPalette() {
         id: `a-${a.id}`, group: "agents" as const, label: `@${a.handle}`, icon: Bot,
         run: () => dispatch({ type: "openWork", tab: { kind: "agent", agentId: a.id, ref: "" } }),
       })),
-      ...pages.map((p) => ({ id: `p-${p.id}`, group: "pages" as const, label: t(`pages.${p.id}`), icon: p.icon, run: () => navigate(p.route) })),
+      ...pages
+        .filter((p) => featureOn(p, features ?? {}))
+        .map((p) => ({ id: `p-${p.id}`, group: "pages" as const, label: t(`pages.${p.id}`), icon: p.icon, run: () => navigate(p.route) })),
       ...adminPages
         .filter((p) => (p.ownerOnly ? role === "owner" : role === "owner" || role === "admin"))
         .map((p) => ({ id: `p-${p.id}`, group: "pages" as const, label: t(`pages.${p.id}`), icon: p.icon, run: () => navigate(p.route) })),
@@ -59,7 +62,7 @@ export function CommandPalette() {
         .map((x) => x.i),
       search,
     ];
-  }, [conversations, actors.data, q, navigate, dispatch, t, role]);
+  }, [conversations, actors.data, q, navigate, dispatch, t, role, features]);
 
   const close = () => {
     openOverlay(null);

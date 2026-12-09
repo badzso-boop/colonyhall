@@ -54,7 +54,7 @@ paths:
       operationId: getVersion
       tags: [identity]
       security: []
-      description: "Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu."
+      description: "Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. Also the optional features switched on (features), so the web app shows only the screens the server serves."
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/VersionInfo" } } } }
@@ -2109,6 +2109,211 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/AgentNotesResponse" } } }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      description: List visible agent work sessions (open by default; Focus feature).
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [planning, active, waiting, blocked, paused, done, abandoned] } }
+        - { name: agent_id, in: query, schema: { type: string, format: uuid } }
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+        - { name: plan_id, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: include_closed, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionListResponse" } } } }
+
+  /sessions/context:
+    get:
+      operationId: getSessionContext
+      tags: [sessions]
+      description: Guard-facing session context (<colonyhall_session> prompt block and read-only mirror) for the calling agent on a thread.
+      parameters:
+        - { name: thread, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: run, in: query, schema: { type: string } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionContextResponse" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/ensure:
+    post:
+      operationId: ensureSession
+      tags: [sessions]
+      description: Ensure an open session exists for the calling actor on a thread (assigns untitled-<date> if none exists).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EnsureSessionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EnsureSessionResponse" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /threads/{threadId}/sessions:
+    parameters:
+      - { name: threadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listThreadSessions
+      tags: [sessions]
+      description: List all visible agent sessions attached to a thread.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionListResponse" } } } }
+
+  /sessions/{sessionId}:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSessionDetail
+      tags: [sessions]
+      description: Get a session's summary, latest state, state version history, decision log, and rename history.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionDetail" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/log:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSessionLog
+      tags: [sessions]
+      description: Read a session's append-only decision log in chronological order.
+      parameters:
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionLogResponse" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/since:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSessionSince
+      tags: [sessions]
+      description: Summarize session log and thread messages since a prior run not authored by the owner agent.
+      parameters:
+        - { name: run, in: query, schema: { type: string } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionSinceResponse" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/name:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: renameSession
+      tags: [sessions]
+      description: Rename a session (humans only; old name stays in name history).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RenameSessionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/handover:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: handoverSession
+      tags: [sessions]
+      description: Hand a session over to another agent (humans or orchestrators).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/HandoverSessionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HandoverSessionResponse" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/pause:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: pauseSession
+      tags: [sessions]
+      description: Pause a session or resume it back to its previous status.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/PauseSessionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/takeover:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: takeoverSession
+      tags: [sessions]
+      description: Pause a session for human takeover and return a copyable Markdown summary.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TakeoverSessionResponse" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/stale:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: markSessionStale
+      tags: [sessions]
+      description: Mark a session as stale when a run finishes without updating state.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/run-failed:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: recordSessionRunFailed
+      tags: [sessions]
+      description: Append a status_change log entry for a failed run without altering session progress.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/RunFailedSessionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionLogEntry" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /sessions/{sessionId}/log/{entryId}/promote:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: promoteSessionLogEntry
+      tags: [sessions]
+      description: Approve or dismiss promoting a session log entry to the workspace decision log (D-NN).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PromoteSessionLogRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SessionLogEntry" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /agents/{id}/overview:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2307,6 +2512,35 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
+
+  /host/projects:
+    get:
+      operationId: hostProjects
+      tags: [projects]
+      description: |
+        Focus. Guard (host token). The workspace's active projects with
+        their repository URLs, so the guard can find their checkouts inside
+        its roots. 404 while the Focus switch is off.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HostProjectList" } } } }
+
+  /host/project-locations:
+    put:
+      operationId: hostReportProjectLocations
+      tags: [projects]
+      description: |
+        Focus. Guard (host token). Replaces the machine's project checkouts
+        with the reported list: paths no longer reported are removed.
+        Unknown or archived projects are skipped. 404 while the Focus
+        switch is off.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/HostProjectLocations" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Stored }
+        "400": { $ref: "#/components/responses/Problem" }
 
   /host/agents/{agentId}/token:
     parameters:
@@ -2535,6 +2769,102 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Canceled }
+
+  /test-runs:
+    get:
+      operationId: listTestRuns
+      tags: [testruns]
+      description: Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+        - { name: plan_id, in: query, schema: { type: string, format: uuid } }
+        - { name: work_item_id, in: query, schema: { type: string, format: uuid } }
+        - { name: host_id, in: query, schema: { type: string, format: uuid } }
+        - { name: commit, in: query, schema: { type: string, maxLength: 255 } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/TestRunStatus" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Newest first, content: { application/json: { schema: { $ref: "#/components/schemas/TestRunList" } } } }
+    post:
+      operationId: startTestRun
+      tags: [testruns]
+      description: Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TestRunInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Running, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/request:
+    post:
+      operationId: requestTestRun
+      tags: [testruns]
+      description: Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TestRunInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/{testRunId}:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getTestRun
+      tags: [testruns]
+      description: Any member.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: The run, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/{testRunId}/cases:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listTestCases
+      tags: [testruns]
+      description: Any member. The run's case results in the order they were reported, and the cases that are flaky on its commit.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: In reporting order, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
+    post:
+      operationId: reportTestCases
+      tags: [testruns]
+      description: The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ReportTestCasesRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
+
+  /test-runs/{testRunId}/claim:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: claimTestRun
+      tags: [testruns]
+      description: The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Running, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
+
+  /test-runs/{testRunId}/finish:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: finishTestRun
+      tags: [testruns]
+      description: The run's runner or an admin. Counts the cases, marks flaky ones and sets the final status (a "passed" run with a failed case or a non-zero exit code becomes "failed"). Emits `testrun.finished`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FinishTestRunRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Finished, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
 
   /wiki:
     get:
@@ -3735,6 +4065,361 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OperatorDatabase" } } } }
 
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      description: "Focus (COLONY_FEATURE_FOCUS, docs/27 6.1). The workspace's projects by name, with their repositories and commands; archived ones only with archived=true. Everyone in the workspace reads them."
+      parameters:
+        - { name: archived, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectList" } } } }
+    post:
+      operationId: createProject
+      tags: [projects]
+      description: "Focus. Admins only. Creates a project; the name is a lowercase slug, unique in the workspace, and cannot change."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateProjectRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+
+  /projects/{projectId}:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getProject
+      tags: [projects]
+      description: Focus. One project.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+    patch:
+      operationId: updateProject
+      tags: [projects]
+      description: "Focus. Admins only. Changes the description, types, commands, channel or repositories (a list given replaces the old one). Not on an archived project."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateProjectRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+
+  /projects/{projectId}/archive:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: archiveProject
+      tags: [projects]
+      description: "Focus. Admins only. Archives the project (projects are never deleted: rules versions and work items point at them)."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } }
+
+  /projects/{projectId}/rules:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getProjectRules
+      tags: [projects]
+      description: "Focus (docs/27 6.2-6.3). A version of the project's rules (the latest without version), only the sections named in sections (keys or titles, comma-separated) when given. 404 while the project has no rules."
+      parameters:
+        - { name: version, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: sections, in: query, required: false, schema: { type: string }, description: "Comma-separated section keys or titles" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectRulesVersion" } } } }
+    post:
+      operationId: saveProjectRules
+      tags: [projects]
+      description: "Focus. Admins only. Saves a new version of the rules (append-only: nothing is overwritten). base_version is the version the editor started from (0: none yet); 409 when someone saved a newer one in between."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SaveProjectRulesRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectRulesVersion" } } } }
+
+  /projects/{projectId}/rules/versions:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listProjectRulesVersions
+      tags: [projects]
+      description: Focus. The saved versions of the rules, newest first (at most 200), with their sections, so any two can be compared.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectRulesVersionList" } } } }
+
+  /projects/{projectId}/locations:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listProjectLocations
+      tags: [projects]
+      description: Focus. The machines that have a checkout of the project, as their guards reported it.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectLocationList" } } } }
+
+  /projects/{projectId}/environments:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listProjectEnvironments
+      tags: [projects]
+      description: "Focus (docs/27 10.3). Where the project may be deployed. Secrets: names only, the values stay on the machines."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectEnvironmentList" } } } }
+    post:
+      operationId: createProjectEnvironment
+      tags: [projects]
+      description: "Focus. Admins only. Adds an environment; a production one is always approved by a person (approval human_only)."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProjectEnvironmentInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectEnvironment" } } } }
+
+  /projects/{projectId}/environments/{environmentId}:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: environmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateProjectEnvironment
+      tags: [projects]
+      description: Focus. Admins only. Replaces the environment's settings.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProjectEnvironmentInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectEnvironment" } } } }
+    delete:
+      operationId: deleteProjectEnvironment
+      tags: [projects]
+      description: Focus. Admins only. Removes the environment.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Deleted }
+
+  /projects/{projectId}/test-suites:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listProjectTestSuites
+      tags: [projects]
+      description: "Focus (docs/27 10.2). The project's test suites: kind and path in the repository."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectTestSuiteList" } } } }
+    post:
+      operationId: createProjectTestSuite
+      tags: [projects]
+      description: Focus. Admins only. Adds a test suite.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProjectTestSuiteInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectTestSuite" } } } }
+
+  /projects/{projectId}/test-suites/{testSuiteId}:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: testSuiteId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: deleteProjectTestSuite
+      tags: [projects]
+      description: Focus. Admins only. Removes the test suite.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Deleted }
+
+  /plans:
+    get:
+      operationId: listFocusPlans
+      tags: [plans]
+      description: "Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them."
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, ready, paused, cancelled] } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanList" } } } }
+    post:
+      operationId: createFocusPlan
+      tags: [plans]
+      description: "Focus. Creates a plan (P-NN) in a channel the caller writes to: in the given thread, or in a new thread the server starts. Returns the template file (chapters 1-11 with their block ids) that the architect commits to the plan branch."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusCreatePlanRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanCreated" } } } }
+
+  /plans/{planId}:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getFocusPlan
+      tags: [plans]
+      description: "Focus. The plan with its last and last valid revision, why it cannot be Ready yet, and how many delete requests wait."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDetail" } } } }
+
+  /plans/{planId}/document:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPlanDocument
+      tags: [plans]
+      description: "Focus. The last valid revision of the plan file, split into blocks with their display numbers; with since, also what changed since that revision. 409 while no valid revision exists."
+      parameters:
+        - { name: since, in: query, required: false, schema: { type: integer, minimum: 0 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDocument" } } } }
+
+  /plans/{planId}/revisions:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPlanRevisions
+      tags: [plans]
+      description: Focus. The submitted versions of the plan file, newest first, without content.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRevisionList" } } } }
+    post:
+      operationId: submitPlanRevision
+      tags: [plans]
+      description: "Focus. The plan's architect or a human. Submits the plan file as pushed at commit (docs/27 5.1, F1a). The server checks its structure, the append-only rule against the last valid revision and, after Ready, the frozen chapters; an invalid version is stored too, with its problems, and the plan keeps reading the last valid one. The same commit and content again is not stored twice."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusSubmitPlanRevisionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusSubmitPlanRevisionResult" } } } }
+
+  /plans/{planId}/revisions/{revision}:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: getPlanRevision
+      tags: [plans]
+      description: Focus. One submitted version of the plan file, with its content and problems.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRevision" } } } }
+
+  /plans/{planId}/delete-requests:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPlanDeleteRequests
+      tags: [plans]
+      description: Focus. The plan's delete requests, oldest first.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDeleteRequestList" } } } }
+    post:
+      operationId: requestPlanDelete
+      tags: [plans]
+      description: "Focus. The plan's architect or a human. Asks a human to delete blocks (docs/27 5.4). message_id must be a human's message in the plan's thread that asked for it; otherwise 400."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusCreatePlanDeleteRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDeleteRequest" } } } }
+
+  /plans/{planId}/delete-requests/{deleteRequestId}/decision:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: deleteRequestId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: decidePlanDelete
+      tags: [plans]
+      description: "Focus. Humans only, once. On approval the request's id is the deleted=<id> mark the listed blocks get in the file."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusDecidePlanDeleteRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDeleteRequest" } } } }
+
+  /plans/{planId}/propose-ready:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: proposePlanReady
+      tags: [plans]
+      description: "Focus. The plan's architect or a human says the plan is complete (chapters 1-6 filled, the last revision valid, no pending delete request); a human decides. 409 with the reasons when it is not."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/ready:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readyPlan
+      tags: [plans]
+      description: "Focus. Humans only: the \"Mehet\" (docs/27 4.1). Same conditions as propose-ready; then chapters 1-8 freeze."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/pause:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: pausePlan
+      tags: [plans]
+      description: "Focus. Humans only. Pauses a Draft or Ready plan."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/resume:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumePlan
+      tags: [plans]
+      description: "Focus. Humans only. Returns a paused plan to the state it was paused in."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/cancel:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cancelPlan
+      tags: [plans]
+      description: "Focus. Humans only. Cancels the plan; its file and branches stay."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/draft:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reopenPlanDraft
+      tags: [plans]
+      description: "Focus. Humans only. Back to Draft from Ready (or paused Ready), for larger changes."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
 components:
   securitySchemes:
     bearer:
@@ -3958,11 +4643,18 @@ components:
         workspace: { type: string, description: Only needed when the handle exists in several workspaces }
     VersionInfo:
       type: object
-      required: [version, license, source_url]
+      required: [version, license, source_url, features]
       properties:
         version: { type: string, description: "The build's version, \"dev\" for a development build" }
         license: { type: string, description: SPDX identifier, example: AGPL-3.0-only }
         source_url: { type: string, format: uri, description: Where the source code of this server can be downloaded }
+        features: { $ref: "#/components/schemas/Features" }
+    Features:
+      type: object
+      description: Optional features of this server, switched on by its configuration
+      required: [focus]
+      properties:
+        focus: { type: boolean, description: "COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default" }
     SessionInfo:
       type: object
       required: [actor, csrf_token]
@@ -5372,6 +6064,9 @@ components:
         reply_message_id:
           type: string
           format: uuid
+        non_conforming_reply:
+          type: boolean
+          description: True when the run reply omitted the §19.10 unified output format.
         estimated_usd: { type: number, format: double, nullable: true, description: "At the price valid at created_at; null when no price matches. Under a subscription: what it would cost on the API" }
         billing: { type: string, enum: [subscription, api] }
     RunList:
@@ -5531,6 +6226,117 @@ components:
       required: [schedules]
       properties:
         schedules: { type: array, items: { $ref: "#/components/schemas/Schedule" } }
+    TestRunStatus:
+      type: string
+      enum: [queued, running, passed, failed, error, cancelled]
+    TestRunInput:
+      type: object
+      required: [level]
+      properties:
+        project_id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        work_item_id: { type: string, format: uuid }
+        host_id: { type: string, format: uuid, description: The machine that runs the tests; required for a requested run }
+        ref: { type: string, maxLength: 255, description: Branch or tag }
+        commit: { type: string, maxLength: 255 }
+        level: { type: string, enum: [unit, integration, e2e] }
+        command: { type: string, maxLength: 1000 }
+        format: { type: string, enum: [go-json, junit, jest-json, playwright-json, bruno-json, raw], description: "The command's output format; empty: unknown" }
+    TestRun:
+      type: object
+      required: [id, source, requested_by, level, command, format, status, ref, commit, url, total, passed, failed, skipped, flaky, duration_ms, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        work_item_id: { type: string, format: uuid }
+        host_id: { type: string, format: uuid }
+        source: { type: string, enum: [guard, ci, human] }
+        requested_by: { type: string, format: uuid }
+        runner_id: { type: string, format: uuid, description: Absent while a requested run is queued }
+        ref: { type: string }
+        commit: { type: string }
+        level: { type: string, enum: [unit, integration, e2e] }
+        command: { type: string }
+        format: { type: string }
+        status: { $ref: "#/components/schemas/TestRunStatus" }
+        exit_code: { type: integer }
+        url: { type: string, description: The CI run's page (CI runs only) }
+        total: { type: integer }
+        passed: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer }
+        flaky: { type: integer }
+        duration_ms: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    TestRunList:
+      type: object
+      required: [test_runs]
+      properties:
+        test_runs: { type: array, items: { $ref: "#/components/schemas/TestRun" } }
+    TestCaseStatus:
+      type: string
+      enum: [passed, failed, skipped]
+    TestAttachment:
+      type: object
+      required: [name, content_type, file_id]
+      properties:
+        name: { type: string }
+        content_type: { type: string }
+        file_id: { type: string, format: uuid }
+    TestCaseInput:
+      type: object
+      required: [name, status]
+      properties:
+        file: { type: string }
+        name: { type: string, minLength: 1 }
+        status: { $ref: "#/components/schemas/TestCaseStatus" }
+        duration_ms: { type: integer, format: int64 }
+        message: { type: string, description: The failure message; clipped to 8000 characters }
+        location: { type: string, description: "file:line of the failure" }
+        retried: { type: boolean, description: The tool retried it and it passed later }
+        attachments: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/TestAttachment" } }
+    ReportTestCasesRequest:
+      type: object
+      required: [cases]
+      properties:
+        cases: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/TestCaseInput" } }
+    TestCase:
+      type: object
+      required: [id, run_id, seq, file, name, status, duration_ms, message, location, retried, attachments, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        run_id: { type: string, format: uuid }
+        seq: { type: integer }
+        file: { type: string }
+        name: { type: string }
+        status: { $ref: "#/components/schemas/TestCaseStatus" }
+        duration_ms: { type: integer, format: int64 }
+        message: { type: string }
+        location: { type: string }
+        retried: { type: boolean }
+        attachments: { type: array, items: { $ref: "#/components/schemas/TestAttachment" } }
+        created_at: { type: string, format: date-time }
+    TestCaseKey:
+      type: object
+      required: [file, name]
+      properties:
+        file: { type: string }
+        name: { type: string }
+    TestCaseList:
+      type: object
+      required: [cases]
+      properties:
+        cases: { type: array, items: { $ref: "#/components/schemas/TestCase" } }
+        flaky: { type: array, items: { $ref: "#/components/schemas/TestCaseKey" }, description: "GET only: the cases that both failed and passed on the run's commit" }
+    FinishTestRunRequest:
+      type: object
+      properties:
+        status: { type: string, enum: [passed, failed, error, cancelled], description: "The runner's verdict; absent: derived from the exit code and the cases" }
+        exit_code: { type: integer }
+        duration_ms: { type: integer, format: int64, description: "Wall-clock time; absent or 0: start to now" }
     ApprovalState:
       type: string
       enum: [pending, allowed, denied, expired]
@@ -7345,3 +8151,522 @@ components:
         size_bytes: { type: integer, format: int64, description: "pg_database_size; absent on the memory store" }
         tables: { type: array, items: { $ref: "#/components/schemas/StatusTableSize" } }
         growth: { type: array, items: { $ref: "#/components/schemas/StatusSizeSample" } }
+    Session:
+      type: object
+      required: [id, workspace_id, thread_root_id, owner_agent_id, name, unnamed, status, current_version, stale, handover_pending, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        workspace_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
+        owner_agent_id: { type: string, format: uuid }
+        name: { type: string }
+        unnamed: { type: boolean }
+        plan_id: { type: string, format: uuid }
+        work_item_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        status: { type: string, enum: [planning, active, waiting, blocked, paused, done, abandoned] }
+        previous_status: { type: string }
+        blocker_waiting_for: { type: string }
+        blocker_ref: { type: string }
+        goal: { type: string }
+        current_version: { type: integer }
+        stale: { type: boolean }
+        handover_from_id: { type: string, format: uuid }
+        handover_to_id: { type: string, format: uuid }
+        handover_pending: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    SessionBlocker:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        waiting_for: { type: string }
+        ref: { type: string }
+
+    SessionLink:
+      type: object
+      required: [kind, ref]
+      properties:
+        kind: { type: string }
+        ref: { type: string }
+
+    SessionStateVersion:
+      type: object
+      required: [id, session_id, version, goal, status, progress, next, links, notes, updated_by_id, updated_by_handle, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        version: { type: integer }
+        goal: { type: string }
+        status: { type: string, enum: [planning, active, waiting, blocked, paused, done, abandoned] }
+        progress: { type: array, items: { type: string } }
+        blocker: { $ref: "#/components/schemas/SessionBlocker" }
+        next: { type: array, items: { type: string } }
+        links: { type: array, items: { $ref: "#/components/schemas/SessionLink" } }
+        notes: { type: string }
+        run_id: { type: string }
+        updated_by_id: { type: string, format: uuid }
+        updated_by_handle: { type: string }
+        created_at: { type: string, format: date-time }
+
+    SessionLogEntry:
+      type: object
+      required: [id, session_id, seq, kind, decision, rationale, alternatives, refs, by_label, promote, promotion_state, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        seq: { type: integer }
+        kind: { type: string, enum: [decision, goal_changed, scope_cut, rule_exception, handover, status_change] }
+        decision: { type: string }
+        rationale: { type: string }
+        alternatives: { type: string }
+        refs: { type: array, items: { type: string } }
+        by_actor_id: { type: string, format: uuid }
+        by_label: { type: string }
+        promote: { type: boolean }
+        promotion_state: { type: string }
+        promoted_decision_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+
+    SessionNameHistory:
+      type: object
+      required: [id, session_id, old_name, new_name, changed_by_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        old_name: { type: string }
+        new_name: { type: string }
+        changed_by_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+
+    SessionDetail:
+      type: object
+      required: [session, versions, log, name_history]
+      properties:
+        session: { $ref: "#/components/schemas/Session" }
+        latest_state: { $ref: "#/components/schemas/SessionStateVersion" }
+        versions: { type: array, items: { $ref: "#/components/schemas/SessionStateVersion" } }
+        log: { type: array, items: { $ref: "#/components/schemas/SessionLogEntry" } }
+        name_history: { type: array, items: { $ref: "#/components/schemas/SessionNameHistory" } }
+
+    SessionListResponse:
+      type: object
+      required: [sessions]
+      properties:
+        sessions: { type: array, items: { $ref: "#/components/schemas/Session" } }
+
+    SessionLogResponse:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: "#/components/schemas/SessionLogEntry" } }
+
+    SessionSinceResponse:
+      type: object
+      required: [lines]
+      properties:
+        lines: { type: array, items: { type: string } }
+
+    SessionContextResponse:
+      type: object
+      required: [session, recent_log, total_log, since, prompt_block, read_only_md]
+      properties:
+        session: { $ref: "#/components/schemas/Session" }
+        latest_state: { $ref: "#/components/schemas/SessionStateVersion" }
+        recent_log: { type: array, items: { $ref: "#/components/schemas/SessionLogEntry" } }
+        total_log: { type: integer }
+        since: { type: array, items: { type: string } }
+        prompt_block: { type: string }
+        read_only_md: { type: string }
+
+    EnsureSessionRequest:
+      type: object
+      required: [thread_root_id]
+      properties:
+        thread_root_id: { type: string, format: uuid }
+        goal: { type: string }
+
+    EnsureSessionResponse:
+      type: object
+      required: [session, created]
+      properties:
+        session: { $ref: "#/components/schemas/Session" }
+        created: { type: boolean }
+
+    RenameSessionRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 60 }
+
+    HandoverSessionRequest:
+      type: object
+      required: [to_agent_id]
+      properties:
+        to_agent_id: { type: string, format: uuid }
+        note: { type: string, maxLength: 500 }
+
+    HandoverSessionResponse:
+      type: object
+      required: [old_session, new_session]
+      properties:
+        old_session: { $ref: "#/components/schemas/Session" }
+        new_session: { $ref: "#/components/schemas/Session" }
+
+    PauseSessionRequest:
+      type: object
+      properties:
+        pause: { type: boolean }
+
+    TakeoverSessionResponse:
+      type: object
+      required: [session, markdown]
+      properties:
+        session: { $ref: "#/components/schemas/Session" }
+        markdown: { type: string }
+
+    RunFailedSessionRequest:
+      type: object
+      properties:
+        error_id: { type: string }
+
+    PromoteSessionLogRequest:
+      type: object
+      required: [approve]
+      properties:
+        approve: { type: boolean }
+    ProjectType: { type: string, enum: [web, api, cli, library, mobile, desktop, other] }
+    ProjectCommands:
+      type: object
+      description: "The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one."
+      additionalProperties: { type: string, maxLength: 500 }
+    ProjectTestCommand:
+      type: object
+      required: [level, command, format]
+      properties:
+        level: { type: string, enum: [unit, integration, e2e] }
+        command: { type: string, maxLength: 500 }
+        format: { type: string, enum: [go-json, junit, jest-json, playwright-json, bruno-json, raw], description: The output format the guard parses (part 10) }
+    ProjectRepo:
+      type: object
+      required: [url, provider]
+      properties:
+        url: { type: string, maxLength: 500 }
+        default_branch: { type: string, maxLength: 200, description: Default main }
+        provider: { type: string, enum: [github, gitea, other] }
+    Project:
+      type: object
+      required: [id, name, description, types, commands, test_commands, repos, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        types: { type: array, items: { $ref: "#/components/schemas/ProjectType" } }
+        commands: { $ref: "#/components/schemas/ProjectCommands" }
+        test_commands: { type: array, items: { $ref: "#/components/schemas/ProjectTestCommand" } }
+        channel_id: { type: string, format: uuid, nullable: true }
+        repos: { type: array, items: { $ref: "#/components/schemas/ProjectRepo" } }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        archived_at: { type: string, format: date-time, nullable: true }
+    ProjectList:
+      type: object
+      required: [projects]
+      properties:
+        projects: { type: array, items: { $ref: "#/components/schemas/Project" } }
+    CreateProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
+        description: { type: string, maxLength: 500 }
+        types: { type: array, items: { $ref: "#/components/schemas/ProjectType" } }
+        commands: { $ref: "#/components/schemas/ProjectCommands" }
+        test_commands: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectTestCommand" } }
+        channel_id: { type: string, format: uuid, nullable: true }
+        repos: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectRepo" } }
+    UpdateProjectRequest:
+      type: object
+      description: Fields left out stay; channel_id null removes the channel.
+      properties:
+        description: { type: string, maxLength: 500 }
+        types: { type: array, items: { $ref: "#/components/schemas/ProjectType" } }
+        commands: { $ref: "#/components/schemas/ProjectCommands" }
+        test_commands: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectTestCommand" } }
+        channel_id: { type: string, format: uuid, nullable: true }
+        repos: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectRepo" } }
+    ProjectRulesSection:
+      type: object
+      required: [key, title, body]
+      properties:
+        key: { type: string, pattern: "^[a-z][a-z0-9_]{0,62}$", description: "e.g. migrations, testing, definition_of_done (docs/27 6.2)" }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 20000, description: Markdown }
+    ProjectRulesVersion:
+      type: object
+      required: [project_id, version, sections, note, author_id, created_at]
+      properties:
+        project_id: { type: string, format: uuid }
+        version: { type: integer }
+        sections: { type: array, items: { $ref: "#/components/schemas/ProjectRulesSection" } }
+        note: { type: string }
+        author_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    ProjectRulesVersionList:
+      type: object
+      required: [versions]
+      properties:
+        versions: { type: array, items: { $ref: "#/components/schemas/ProjectRulesVersion" } }
+    SaveProjectRulesRequest:
+      type: object
+      required: [sections]
+      properties:
+        sections: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/ProjectRulesSection" } }
+        note: { type: string, maxLength: 300, description: "What changed, shown in the version history" }
+        base_version: { type: integer, minimum: 0, description: "The version the editor started from (0: none yet); refused with 409 when a newer one exists" }
+    ProjectLocation:
+      type: object
+      required: [id, host_id, path, reported_at]
+      properties:
+        id: { type: string, format: uuid }
+        host_id: { type: string, format: uuid }
+        path: { type: string }
+        reported_at: { type: string, format: date-time }
+    ProjectLocationList:
+      type: object
+      required: [locations]
+      properties:
+        locations: { type: array, items: { $ref: "#/components/schemas/ProjectLocation" } }
+    HostProject:
+      type: object
+      required: [id, name, repos]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        repos: { type: array, items: { type: string }, description: The repository URLs as entered on the project }
+    HostProjectList:
+      type: object
+      required: [projects]
+      properties:
+        projects: { type: array, items: { $ref: "#/components/schemas/HostProject" } }
+    HostProjectLocation:
+      type: object
+      required: [project_id, path]
+      properties:
+        project_id: { type: string, format: uuid }
+        path: { type: string, minLength: 1, maxLength: 1000, description: Absolute path of the checkout on the machine }
+    HostProjectLocations:
+      type: object
+      required: [locations]
+      properties:
+        locations: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/HostProjectLocation" } }
+    ProjectEnvironmentInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
+        kind: { type: string, enum: [preview, compose-remote, script, static] }
+        production: { type: boolean, description: "Deployed by a person only (approval becomes human_only)" }
+        host_id: { type: string, format: uuid, nullable: true, description: The machine whose guard deploys }
+        ref: { type: string, maxLength: 500, description: "The compose file or script in the repository" }
+        url: { type: string, maxLength: 500 }
+        approval: { type: string, enum: [none, first, always, human_only], description: Default always }
+        lease: { type: string, maxLength: 100, description: The lease a deploy takes }
+        ttl_minutes: { type: integer, minimum: 0, maximum: 43200, description: "0: no time limit" }
+        secret_names: { type: array, maxItems: 50, items: { type: string, pattern: "^[A-Z][A-Z0-9_]{0,99}$" }, description: "Names only; the values stay on the machine (docs/27 13.6)" }
+    ProjectEnvironment:
+      type: object
+      required: [id, project_id, name, kind, production, ref, url, approval, lease, ttl_minutes, secret_names, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [preview, compose-remote, script, static] }
+        production: { type: boolean }
+        host_id: { type: string, format: uuid, nullable: true }
+        ref: { type: string }
+        url: { type: string }
+        approval: { type: string, enum: [none, first, always, human_only] }
+        lease: { type: string }
+        ttl_minutes: { type: integer }
+        secret_names: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ProjectEnvironmentList:
+      type: object
+      required: [environments]
+      properties:
+        environments: { type: array, items: { $ref: "#/components/schemas/ProjectEnvironment" } }
+    ProjectTestSuiteInput:
+      type: object
+      required: [kind, path]
+      properties:
+        kind: { type: string, enum: [unit, api, web, cli, e2e, other] }
+        path: { type: string, maxLength: 500, description: "In the repository, e.g. bruno/ or tests/cli/" }
+        command: { type: string, maxLength: 500 }
+    ProjectTestSuite:
+      type: object
+      required: [id, project_id, kind, path, command, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        kind: { type: string, enum: [unit, api, web, cli, e2e, other] }
+        path: { type: string }
+        command: { type: string }
+        created_at: { type: string, format: date-time }
+    ProjectTestSuiteList:
+      type: object
+      required: [test_suites]
+      properties:
+        test_suites: { type: array, items: { $ref: "#/components/schemas/ProjectTestSuite" } }
+    FocusPlan:
+      type: object
+      required: [id, number, ref, title, slug, state, channel_id, thread_root_id, file_path, plan_branch, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        ref: { type: string, description: "P-12" }
+        title: { type: string }
+        slug: { type: string }
+        state: { type: string, enum: [draft, ready, paused, cancelled] }
+        paused_from: { type: string, enum: [draft, ready], description: "The state a paused plan returns to" }
+        project_id: { type: string, format: uuid }
+        architect_id: { type: string, format: uuid }
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
+        file_path: { type: string, description: "docs/plans/p12-<slug>.md in the project's repository" }
+        plan_branch: { type: string, description: "docs/plan-p12-<slug>: the architect writes the plan here until Ready" }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        ready_proposed_at: { type: string, format: date-time }
+        ready_at: { type: string, format: date-time }
+        ready_by: { type: string, format: uuid }
+    FocusPlanList:
+      type: object
+      required: [plans]
+      properties:
+        plans: { type: array, items: { $ref: "#/components/schemas/FocusPlan" } }
+    FocusCreatePlanRequest:
+      type: object
+      required: [title, channel_id]
+      properties:
+        title: { type: string, maxLength: 200 }
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid, description: "The thread the plan grew out of; omitted, the server starts one" }
+        project_id: { type: string, format: uuid }
+        architect_id: { type: string, format: uuid, description: "The agent that writes the plan" }
+    FocusPlanCreated:
+      type: object
+      required: [plan, file]
+      properties:
+        plan: { $ref: "#/components/schemas/FocusPlan" }
+        file: { type: string, description: "The template plan file to commit at file_path" }
+    FocusPlanProblem:
+      type: object
+      required: [code, text]
+      properties:
+        block: { type: string }
+        line: { type: integer }
+        code: { type: string }
+        text: { type: string }
+    FocusPlanRevision:
+      type: object
+      required: [revision, commit_sha, valid, problems, submitted_by, created_at]
+      properties:
+        revision: { type: integer }
+        commit_sha: { type: string }
+        valid: { type: boolean }
+        problems: { type: array, items: { $ref: "#/components/schemas/FocusPlanProblem" } }
+        submitted_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        content: { type: string, description: "Only when one revision is read" }
+    FocusPlanRevisionList:
+      type: object
+      required: [revisions]
+      properties:
+        revisions: { type: array, items: { $ref: "#/components/schemas/FocusPlanRevision" } }
+    FocusSubmitPlanRevisionRequest:
+      type: object
+      required: [content]
+      properties:
+        commit: { type: string, maxLength: 64, description: "The commit the file was pushed at (hex)" }
+        content: { type: string }
+    FocusSubmitPlanRevisionResult:
+      type: object
+      required: [revision, duplicate]
+      properties:
+        revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        duplicate: { type: boolean, description: "The same commit and content as the last revision; nothing new was stored" }
+    FocusPlanDetail:
+      type: object
+      required: [plan, not_ready, pending_delete_requests]
+      properties:
+        plan: { $ref: "#/components/schemas/FocusPlan" }
+        last_revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        valid_revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        not_ready: { type: array, items: { type: string }, description: "Why the plan cannot be Ready yet; empty when it can" }
+        pending_delete_requests: { type: integer }
+    FocusPlanBlock:
+      type: object
+      required: [id, kind, number, chapter, text]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [chapter, heading, paragraph, list, table, code, requirement, acceptance, note] }
+        number: { type: string, description: "Display number: 4 for a chapter, 4.2 for a block" }
+        chapter: { type: integer }
+        ref: { type: string, description: "K1, E3" }
+        superseded_by: { type: string }
+        deleted: { type: string, description: "The approved delete request" }
+        approval: { type: string }
+        text: { type: string }
+    FocusPlanChange:
+      type: object
+      required: [kind, block]
+      properties:
+        kind: { type: string, enum: [added, appended, superseded, deleted] }
+        block: { $ref: "#/components/schemas/FocusPlanBlock" }
+        before: { type: string, description: "The earlier text of an appended block" }
+    FocusPlanDocument:
+      type: object
+      required: [plan, revision, header, blocks]
+      properties:
+        plan: { $ref: "#/components/schemas/FocusPlan" }
+        revision: { $ref: "#/components/schemas/FocusPlanRevision" }
+        header: { type: string }
+        blocks: { type: array, items: { $ref: "#/components/schemas/FocusPlanBlock" } }
+        changes: { type: array, items: { $ref: "#/components/schemas/FocusPlanChange" }, description: "With since only" }
+    FocusPlanDeleteRequest:
+      type: object
+      required: [id, plan_id, block_ids, reason, request_message_id, requested_by, state, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        block_ids: { type: array, items: { type: string } }
+        reason: { type: string }
+        request_message_id: { type: string, format: uuid }
+        requested_by: { type: string, format: uuid }
+        state: { type: string, enum: [pending, approved, rejected] }
+        decided_by: { type: string, format: uuid }
+        decided_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    FocusPlanDeleteRequestList:
+      type: object
+      required: [delete_requests]
+      properties:
+        delete_requests: { type: array, items: { $ref: "#/components/schemas/FocusPlanDeleteRequest" } }
+    FocusCreatePlanDeleteRequest:
+      type: object
+      required: [blocks, reason, message_id]
+      properties:
+        blocks: { type: array, items: { type: string }, maxItems: 100, description: "Block ids or display numbers (4.2, §4.2)" }
+        reason: { type: string, maxLength: 1000 }
+        message_id: { type: string, format: uuid, description: "The human's message in the plan's thread that asked for the delete" }
+    FocusDecidePlanDeleteRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }

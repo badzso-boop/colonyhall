@@ -32,13 +32,17 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [notes](#notes) (1)
 - [operator](#operator) (20)
 - [planner](#planner) (11)
+- [plans](#plans) (16)
 - [previews](#previews) (11)
+- [projects](#projects) (18)
 - [question](#question) (2)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
 - [schedule](#schedule) (4)
 - [search](#search) (1)
+- [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
+- [testruns](#testruns) (8)
 - [wiki](#wiki) (8)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
@@ -2356,7 +2360,7 @@ Request body (`application/json`, required): [EmojiUseRequest](#emojiuserequest)
 
 `getVersion` · Auth: public
 
-Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu.
+Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. Also the optional features switched on (features), so the web app shows only the screens the server serves.
 
 | Response | Body |
 | --- | --- |
@@ -2863,6 +2867,239 @@ Request body (`application/json`, required): [UpdatePlannerTaskRequest](#updatep
 | --- | --- |
 | 200 | Updated task: [PlannerTask](#plannertask) (`application/json`) |
 
+## plans
+
+### `GET /plans`
+
+`listFocusPlans` · Auth: signed in
+
+Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `state` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanList](#focusplanlist) (`application/json`) |
+
+### `POST /plans`
+
+`createFocusPlan` · Auth: signed in
+
+Focus. Creates a plan (P-NN) in a channel the caller writes to: in the given thread, or in a new thread the server starts. Returns the template file (chapters 1-11 with their block ids) that the architect commits to the plan branch.
+
+Request body (`application/json`, required): [FocusCreatePlanRequest](#focuscreateplanrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusPlanCreated](#focusplancreated) (`application/json`) |
+
+### `GET /plans/{planId}`
+
+`getFocusPlan` · Auth: signed in
+
+Focus. The plan with its last and last valid revision, why it cannot be Ready yet, and how many delete requests wait.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDetail](#focusplandetail) (`application/json`) |
+
+### `POST /plans/{planId}/cancel`
+
+`cancelPlan` · Auth: signed in
+
+Focus. Humans only. Cancels the plan; its file and branches stay.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `GET /plans/{planId}/delete-requests`
+
+`listPlanDeleteRequests` · Auth: signed in
+
+Focus. The plan's delete requests, oldest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDeleteRequestList](#focusplandeleterequestlist) (`application/json`) |
+
+### `POST /plans/{planId}/delete-requests`
+
+`requestPlanDelete` · Auth: signed in
+
+Focus. The plan's architect or a human. Asks a human to delete blocks (docs/27 5.4). message_id must be a human's message in the plan's thread that asked for it; otherwise 400.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusCreatePlanDeleteRequest](#focuscreateplandeleterequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusPlanDeleteRequest](#focusplandeleterequest) (`application/json`) |
+
+### `POST /plans/{planId}/delete-requests/{deleteRequestId}/decision`
+
+`decidePlanDelete` · Auth: signed in
+
+Focus. Humans only, once. On approval the request's id is the deleted=<id> mark the listed blocks get in the file.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `deleteRequestId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusDecidePlanDeleteRequest](#focusdecideplandeleterequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDeleteRequest](#focusplandeleterequest) (`application/json`) |
+
+### `GET /plans/{planId}/document`
+
+`getPlanDocument` · Auth: signed in
+
+Focus. The last valid revision of the plan file, split into blocks with their display numbers; with since, also what changed since that revision. 409 while no valid revision exists.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `since` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDocument](#focusplandocument) (`application/json`) |
+
+### `POST /plans/{planId}/draft`
+
+`reopenPlanDraft` · Auth: signed in
+
+Focus. Humans only. Back to Draft from Ready (or paused Ready), for larger changes.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/pause`
+
+`pausePlan` · Auth: signed in
+
+Focus. Humans only. Pauses a Draft or Ready plan.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/propose-ready`
+
+`proposePlanReady` · Auth: signed in
+
+Focus. The plan's architect or a human says the plan is complete (chapters 1-6 filled, the last revision valid, no pending delete request); a human decides. 409 with the reasons when it is not.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/ready`
+
+`readyPlan` · Auth: signed in
+
+Focus. Humans only: the "Mehet" (docs/27 4.1). Same conditions as propose-ready; then chapters 1-8 freeze.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/resume`
+
+`resumePlan` · Auth: signed in
+
+Focus. Humans only. Returns a paused plan to the state it was paused in.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `GET /plans/{planId}/revisions`
+
+`listPlanRevisions` · Auth: signed in
+
+Focus. The submitted versions of the plan file, newest first, without content.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanRevisionList](#focusplanrevisionlist) (`application/json`) |
+
+### `POST /plans/{planId}/revisions`
+
+`submitPlanRevision` · Auth: signed in
+
+Focus. The plan's architect or a human. Submits the plan file as pushed at commit (docs/27 5.1, F1a). The server checks its structure, the append-only rule against the last valid revision and, after Ready, the frozen chapters; an invalid version is stored too, with its problems, and the plan keeps reading the last valid one. The same commit and content again is not stored twice.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusSubmitPlanRevisionRequest](#focussubmitplanrevisionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusSubmitPlanRevisionResult](#focussubmitplanrevisionresult) (`application/json`) |
+
+### `GET /plans/{planId}/revisions/{revision}`
+
+`getPlanRevision` · Auth: signed in
+
+Focus. One submitted version of the plan file, with its content and problems.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `revision` | path | integer | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanRevision](#focusplanrevision) (`application/json`) |
+
 ## previews
 
 ### `POST /host/previews/{previewId}`
@@ -3037,6 +3274,273 @@ Humans. Stop a running preview.
 | Response | Body |
 | --- | --- |
 | 200 | Stopped: [Preview](#preview) (`application/json`) |
+
+## projects
+
+### `PUT /host/project-locations`
+
+`hostReportProjectLocations` · Auth: signed in
+
+Focus. Guard (host token). Replaces the machine's project checkouts
+with the reported list: paths no longer reported are removed.
+Unknown or archived projects are skipped. 404 while the Focus
+switch is off.
+
+Request body (`application/json`, required): [HostProjectLocations](#hostprojectlocations)
+
+| Response | Body |
+| --- | --- |
+| 204 | Stored |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /host/projects`
+
+`hostProjects` · Auth: signed in
+
+Focus. Guard (host token). The workspace's active projects with
+their repository URLs, so the guard can find their checkouts inside
+its roots. 404 while the Focus switch is off.
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [HostProjectList](#hostprojectlist) (`application/json`) |
+
+### `GET /projects`
+
+`listProjects` · Auth: signed in
+
+Focus (COLONY_FEATURE_FOCUS, docs/27 6.1). The workspace's projects by name, with their repositories and commands; archived ones only with archived=true. Everyone in the workspace reads them.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `archived` | query | boolean |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectList](#projectlist) (`application/json`) |
+
+### `POST /projects`
+
+`createProject` · Auth: signed in
+
+Focus. Admins only. Creates a project; the name is a lowercase slug, unique in the workspace, and cannot change.
+
+Request body (`application/json`, required): [CreateProjectRequest](#createprojectrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [Project](#project) (`application/json`) |
+
+### `GET /projects/{projectId}`
+
+`getProject` · Auth: signed in
+
+Focus. One project.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Project](#project) (`application/json`) |
+
+### `PATCH /projects/{projectId}`
+
+`updateProject` · Auth: signed in
+
+Focus. Admins only. Changes the description, types, commands, channel or repositories (a list given replaces the old one). Not on an archived project.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [UpdateProjectRequest](#updateprojectrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Project](#project) (`application/json`) |
+
+### `POST /projects/{projectId}/archive`
+
+`archiveProject` · Auth: signed in
+
+Focus. Admins only. Archives the project (projects are never deleted: rules versions and work items point at them).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Project](#project) (`application/json`) |
+
+### `GET /projects/{projectId}/environments`
+
+`listProjectEnvironments` · Auth: signed in
+
+Focus (docs/27 10.3). Where the project may be deployed. Secrets: names only, the values stay on the machines.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectEnvironmentList](#projectenvironmentlist) (`application/json`) |
+
+### `POST /projects/{projectId}/environments`
+
+`createProjectEnvironment` · Auth: signed in
+
+Focus. Admins only. Adds an environment; a production one is always approved by a person (approval human_only).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ProjectEnvironmentInput](#projectenvironmentinput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [ProjectEnvironment](#projectenvironment) (`application/json`) |
+
+### `DELETE /projects/{projectId}/environments/{environmentId}`
+
+`deleteProjectEnvironment` · Auth: signed in
+
+Focus. Admins only. Removes the environment.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `environmentId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Deleted |
+
+### `PUT /projects/{projectId}/environments/{environmentId}`
+
+`updateProjectEnvironment` · Auth: signed in
+
+Focus. Admins only. Replaces the environment's settings.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `environmentId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ProjectEnvironmentInput](#projectenvironmentinput)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectEnvironment](#projectenvironment) (`application/json`) |
+
+### `GET /projects/{projectId}/locations`
+
+`listProjectLocations` · Auth: signed in
+
+Focus. The machines that have a checkout of the project, as their guards reported it.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectLocationList](#projectlocationlist) (`application/json`) |
+
+### `GET /projects/{projectId}/rules`
+
+`getProjectRules` · Auth: signed in
+
+Focus (docs/27 6.2-6.3). A version of the project's rules (the latest without version), only the sections named in sections (keys or titles, comma-separated) when given. 404 while the project has no rules.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `version` | query | integer |  |  |
+| `sections` | query | string |  | Comma-separated section keys or titles |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectRulesVersion](#projectrulesversion) (`application/json`) |
+
+### `POST /projects/{projectId}/rules`
+
+`saveProjectRules` · Auth: signed in
+
+Focus. Admins only. Saves a new version of the rules (append-only: nothing is overwritten). base_version is the version the editor started from (0: none yet); 409 when someone saved a newer one in between.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [SaveProjectRulesRequest](#saveprojectrulesrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Saved: [ProjectRulesVersion](#projectrulesversion) (`application/json`) |
+
+### `GET /projects/{projectId}/rules/versions`
+
+`listProjectRulesVersions` · Auth: signed in
+
+Focus. The saved versions of the rules, newest first (at most 200), with their sections, so any two can be compared.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectRulesVersionList](#projectrulesversionlist) (`application/json`) |
+
+### `GET /projects/{projectId}/test-suites`
+
+`listProjectTestSuites` · Auth: signed in
+
+Focus (docs/27 10.2). The project's test suites: kind and path in the repository.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectTestSuiteList](#projecttestsuitelist) (`application/json`) |
+
+### `POST /projects/{projectId}/test-suites`
+
+`createProjectTestSuite` · Auth: signed in
+
+Focus. Admins only. Adds a test suite.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ProjectTestSuiteInput](#projecttestsuiteinput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [ProjectTestSuite](#projecttestsuite) (`application/json`) |
+
+### `DELETE /projects/{projectId}/test-suites/{testSuiteId}`
+
+`deleteProjectTestSuite` · Auth: signed in
+
+Focus. Admins only. Removes the test suite.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `testSuiteId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Deleted |
 
 ## question
 
@@ -3356,6 +3860,245 @@ with keywords only, and says so in `degraded` and `notice`. Every search is logg
 | 200 | OK: [SearchResponse](#searchresponse) (`application/json`) |
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 
+## sessions
+
+### `GET /sessions`
+
+`listSessions` · Auth: signed in
+
+List visible agent work sessions (open by default; Focus feature).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `status` | query | string |  |  |
+| `agent_id` | query | string (uuid) |  |  |
+| `project_id` | query | string (uuid) |  |  |
+| `plan_id` | query | string (uuid) |  |  |
+| `q` | query | string |  |  |
+| `include_closed` | query | boolean |  |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionListResponse](#sessionlistresponse) (`application/json`) |
+
+### `GET /sessions/context`
+
+`getSessionContext` · Auth: signed in
+
+Guard-facing session context (<colonyhall_session> prompt block and read-only mirror) for the calling agent on a thread.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `thread` | query | string (uuid) | yes |  |
+| `run` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionContextResponse](#sessioncontextresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/ensure`
+
+`ensureSession` · Auth: signed in
+
+Ensure an open session exists for the calling actor on a thread (assigns untitled-<date> if none exists).
+
+Request body (`application/json`, required): [EnsureSessionRequest](#ensuresessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [EnsureSessionResponse](#ensuresessionresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /sessions/{sessionId}`
+
+`getSessionDetail` · Auth: signed in
+
+Get a session's summary, latest state, state version history, decision log, and rename history.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionDetail](#sessiondetail) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/handover`
+
+`handoverSession` · Auth: signed in
+
+Hand a session over to another agent (humans or orchestrators).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [HandoverSessionRequest](#handoversessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [HandoverSessionResponse](#handoversessionresponse) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /sessions/{sessionId}/log`
+
+`getSessionLog` · Auth: signed in
+
+Read a session's append-only decision log in chronological order.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+| `since` | query | string (date-time) |  |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionLogResponse](#sessionlogresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/log/{entryId}/promote`
+
+`promoteSessionLogEntry` · Auth: signed in
+
+Approve or dismiss promoting a session log entry to the workspace decision log (D-NN).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+| `entryId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [PromoteSessionLogRequest](#promotesessionlogrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionLogEntry](#sessionlogentry) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `PATCH /sessions/{sessionId}/name`
+
+`renameSession` · Auth: signed in
+
+Rename a session (humans only; old name stays in name history).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [RenameSessionRequest](#renamesessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Session](#session) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/pause`
+
+`pauseSession` · Auth: signed in
+
+Pause a session or resume it back to its previous status.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [PauseSessionRequest](#pausesessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Session](#session) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/run-failed`
+
+`recordSessionRunFailed` · Auth: signed in
+
+Append a status_change log entry for a failed run without altering session progress.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [RunFailedSessionRequest](#runfailedsessionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionLogEntry](#sessionlogentry) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /sessions/{sessionId}/since`
+
+`getSessionSince` · Auth: signed in
+
+Summarize session log and thread messages since a prior run not authored by the owner agent.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+| `run` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionSinceResponse](#sessionsinceresponse) (`application/json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/stale`
+
+`markSessionStale` · Auth: signed in
+
+Mark a session as stale when a run finishes without updating state.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [Session](#session) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /sessions/{sessionId}/takeover`
+
+`takeoverSession` · Auth: signed in
+
+Pause a session for human takeover and return a copyable Markdown summary.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `sessionId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [TakeoverSessionResponse](#takeoversessionresponse) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /threads/{threadId}/sessions`
+
+`listThreadSessions` · Auth: signed in
+
+List all visible agent sessions attached to a thread.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `threadId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [SessionListResponse](#sessionlistresponse) (`application/json`) |
+
 ## sidebar
 
 ### `GET /sidebar/preferences`
@@ -3491,6 +4234,126 @@ Request body (`application/json`, required): [ReorderSidebarItemsRequest](#reord
 | Response | Body |
 | --- | --- |
 | 204 | Reordered |
+
+## testruns
+
+### `GET /test-runs`
+
+`listTestRuns` · Auth: signed in
+
+Any member (Focus switch on). Test runs, newest first. A guard lists the runs queued on its machine with `host_id` and `status=queued`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `project_id` | query | string (uuid) |  |  |
+| `plan_id` | query | string (uuid) |  |  |
+| `work_item_id` | query | string (uuid) |  |  |
+| `host_id` | query | string (uuid) |  |  |
+| `commit` | query | string |  |  |
+| `status` | query | [TestRunStatus](#testrunstatus) |  |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [TestRunList](#testrunlist) (`application/json`) |
+
+### `POST /test-runs`
+
+`startTestRun` · Auth: signed in
+
+Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it.
+
+Request body (`application/json`, required): [TestRunInput](#testruninput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Running: [TestRun](#testrun) (`application/json`) |
+
+### `POST /test-runs/request`
+
+`requestTestRun` · Auth: signed in
+
+Humans ("run again"). Queues a run on a machine (`host_id` is required); the machine's guard claims and runs it. Emits `testrun.requested`.
+
+Request body (`application/json`, required): [TestRunInput](#testruninput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Queued: [TestRun](#testrun) (`application/json`) |
+
+### `GET /test-runs/{testRunId}`
+
+`getTestRun` · Auth: signed in
+
+Any member.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | The run: [TestRun](#testrun) (`application/json`) |
+
+### `GET /test-runs/{testRunId}/cases`
+
+`listTestCases` · Auth: signed in
+
+Any member. The run's case results in the order they were reported, and the cases that are flaky on its commit.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | In reporting order: [TestCaseList](#testcaselist) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/cases`
+
+`reportTestCases` · Auth: signed in
+
+The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ReportTestCasesRequest](#reporttestcasesrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Recorded: [TestCaseList](#testcaselist) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/claim`
+
+`claimTestRun` · Auth: signed in
+
+The guard of the run's machine. Marks a queued run as running by the caller; 409 when it is no longer queued.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Running: [TestRun](#testrun) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/finish`
+
+`finishTestRun` · Auth: signed in
+
+The run's runner or an admin. Counts the cases, marks flaky ones and sets the final status (a "passed" run with a failed case or a non-zero exit code becomes "failed"). Emits `testrun.finished`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FinishTestRunRequest](#finishtestrunrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Finished: [TestRun](#testrun) (`application/json`) |
 
 ## wiki
 
@@ -4980,6 +5843,18 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `description` | string |  |  |
 | `title` | string | yes |  |
 
+### CreateProjectRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid), nullable |  |  |
+| `commands` | [ProjectCommands](#projectcommands) |  | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
+| `description` | string |  |  |
+| `name` | string | yes |  |
+| `repos` | [ProjectRepo](#projectrepo)[] |  |  |
+| `test_commands` | [ProjectTestCommand](#projecttestcommand)[] |  |  |
+| `types` | [ProjectType](#projecttype)[] |  |  |
+
 ### CreateScheduleRequest
 
 | Field | Type | Required | Description |
@@ -5271,6 +6146,20 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | --- | --- | --- | --- |
 | `host_id` | string (uuid) | yes |  |
 | `token` | string | yes | Host token; shown once |
+
+### EnsureSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `goal` | string |  |  |
+| `thread_root_id` | string (uuid) | yes |  |
+
+### EnsureSessionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `created` | boolean | yes |  |
+| `session` | [Session](#session) | yes |  |
 
 ### EventActivity
 
@@ -5584,6 +6473,14 @@ max_items), connectors, egress hosts and store collections.
 | --- | --- | --- | --- |
 | `error_code` | string | yes | One of: `host_offline`, `not_found`, `denied`, `too_large`, `not_a_file`, `timeout`. |
 
+### Features
+
+Optional features of this server, switched on by its configuration
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `focus` | boolean | yes | COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default |
+
 ### File
 
 | Field | Type | Required | Description |
@@ -5643,6 +6540,179 @@ max_items), connectors, egress hosts and store collections.
 | --- | --- | --- | --- |
 | `max_file_mb` | integer | yes |  |
 | `max_image_mb` | integer | yes |  |
+
+### FinishTestRunRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `duration_ms` | integer (int64) |  | Wall-clock time; absent or 0: start to now |
+| `exit_code` | integer |  |  |
+| `status` | string |  | The runner's verdict; absent: derived from the exit code and the cases One of: `passed`, `failed`, `error`, `cancelled`. |
+
+### FocusCreatePlanDeleteRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocks` | string[] | yes | Block ids or display numbers (4.2, §4.2) |
+| `message_id` | string (uuid) | yes | The human's message in the plan's thread that asked for the delete |
+| `reason` | string | yes |  |
+
+### FocusCreatePlanRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `architect_id` | string (uuid) |  | The agent that writes the plan |
+| `channel_id` | string (uuid) | yes |  |
+| `project_id` | string (uuid) |  |  |
+| `thread_root_id` | string (uuid) |  | The thread the plan grew out of; omitted, the server starts one |
+| `title` | string | yes |  |
+
+### FocusDecidePlanDeleteRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `decision` | string | yes | One of: `approve`, `reject`. |
+
+### FocusPlan
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `architect_id` | string (uuid) |  |  |
+| `channel_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `file_path` | string | yes | docs/plans/p12-<slug>.md in the project's repository |
+| `id` | string (uuid) | yes |  |
+| `number` | integer | yes |  |
+| `paused_from` | string |  | The state a paused plan returns to One of: `draft`, `ready`. |
+| `plan_branch` | string | yes | docs/plan-p12-<slug>: the architect writes the plan here until Ready |
+| `project_id` | string (uuid) |  |  |
+| `ready_at` | string (date-time) |  |  |
+| `ready_by` | string (uuid) |  |  |
+| `ready_proposed_at` | string (date-time) |  |  |
+| `ref` | string | yes | P-12 |
+| `slug` | string | yes |  |
+| `state` | string | yes | One of: `draft`, `ready`, `paused`, `cancelled`. |
+| `thread_root_id` | string (uuid) | yes |  |
+| `title` | string | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+
+### FocusPlanBlock
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approval` | string |  |  |
+| `chapter` | integer | yes |  |
+| `deleted` | string |  | The approved delete request |
+| `id` | string | yes |  |
+| `kind` | string | yes | One of: `chapter`, `heading`, `paragraph`, `list`, `table`, `code`, `requirement`, `acceptance`, `note`. |
+| `number` | string | yes | Display number: 4 for a chapter, 4.2 for a block |
+| `ref` | string |  | K1, E3 |
+| `superseded_by` | string |  |  |
+| `text` | string | yes |  |
+
+### FocusPlanChange
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `before` | string |  | The earlier text of an appended block |
+| `block` | [FocusPlanBlock](#focusplanblock) | yes |  |
+| `kind` | string | yes | One of: `added`, `appended`, `superseded`, `deleted`. |
+
+### FocusPlanCreated
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string | yes | The template plan file to commit at file_path |
+| `plan` | [FocusPlan](#focusplan) | yes |  |
+
+### FocusPlanDeleteRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `block_ids` | string[] | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `decided_at` | string (date-time) |  |  |
+| `decided_by` | string (uuid) |  |  |
+| `id` | string (uuid) | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `reason` | string | yes |  |
+| `request_message_id` | string (uuid) | yes |  |
+| `requested_by` | string (uuid) | yes |  |
+| `state` | string | yes | One of: `pending`, `approved`, `rejected`. |
+
+### FocusPlanDeleteRequestList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `delete_requests` | [FocusPlanDeleteRequest](#focusplandeleterequest)[] | yes |  |
+
+### FocusPlanDetail
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `last_revision` | [FocusPlanRevision](#focusplanrevision) |  |  |
+| `not_ready` | string[] | yes | Why the plan cannot be Ready yet; empty when it can |
+| `pending_delete_requests` | integer | yes |  |
+| `plan` | [FocusPlan](#focusplan) | yes |  |
+| `valid_revision` | [FocusPlanRevision](#focusplanrevision) |  |  |
+
+### FocusPlanDocument
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocks` | [FocusPlanBlock](#focusplanblock)[] | yes |  |
+| `changes` | [FocusPlanChange](#focusplanchange)[] |  | With since only |
+| `header` | string | yes |  |
+| `plan` | [FocusPlan](#focusplan) | yes |  |
+| `revision` | [FocusPlanRevision](#focusplanrevision) | yes |  |
+
+### FocusPlanList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `plans` | [FocusPlan](#focusplan)[] | yes |  |
+
+### FocusPlanProblem
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `block` | string |  |  |
+| `code` | string | yes |  |
+| `line` | integer |  |  |
+| `text` | string | yes |  |
+
+### FocusPlanRevision
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit_sha` | string | yes |  |
+| `content` | string |  | Only when one revision is read |
+| `created_at` | string (date-time) | yes |  |
+| `problems` | [FocusPlanProblem](#focusplanproblem)[] | yes |  |
+| `revision` | integer | yes |  |
+| `submitted_by` | string (uuid) | yes |  |
+| `valid` | boolean | yes |  |
+
+### FocusPlanRevisionList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `revisions` | [FocusPlanRevision](#focusplanrevision)[] | yes |  |
+
+### FocusSubmitPlanRevisionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit` | string |  | The commit the file was pushed at (hex) |
+| `content` | string | yes |  |
+
+### FocusSubmitPlanRevisionResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `duplicate` | boolean | yes | The same commit and content as the last revision; nothing new was stored |
+| `revision` | [FocusPlanRevision](#focusplanrevision) | yes |  |
 
 ### FolderGrant
 
@@ -5728,6 +6798,20 @@ max_items), connectors, egress hosts and store collections.
 | --- | --- | --- | --- |
 | `mode` | string | yes | One of: `read`, `write`. |
 | `path` | string | yes |  |
+
+### HandoverSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string |  |  |
+| `to_agent_id` | string (uuid) | yes |  |
+
+### HandoverSessionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `new_session` | [Session](#session) | yes |  |
+| `old_session` | [Session](#session) | yes |  |
 
 ### Host
 
@@ -5863,6 +6947,33 @@ Folders only. With an empty `path` the entries are the guard.yaml roots
 | `error` | string |  |  |
 | `state` | string | yes | One of: `running`, `stopped`, `failed`. |
 | `url` | string |  |  |
+
+### HostProject
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `repos` | string[] | yes | The repository URLs as entered on the project |
+
+### HostProjectList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `projects` | [HostProject](#hostproject)[] | yes |  |
+
+### HostProjectLocation
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | string | yes | Absolute path of the checkout on the machine |
+| `project_id` | string (uuid) | yes |  |
+
+### HostProjectLocations
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `locations` | [HostProjectLocation](#hostprojectlocation)[] | yes |  |
 
 ### HostReport
 
@@ -6347,6 +7458,12 @@ Type: string
 | `code` | string | yes |  |
 | `expires_at` | string (date-time) | yes |  |
 
+### PauseSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `pause` | boolean |  |  |
+
 ### PinList
 
 | Field | Type | Required | Description |
@@ -6527,6 +7644,166 @@ Type: string
 | `type` | string | yes |  |
 | `used_bytes` | integer (int64) |  | storage_full (507) only: the workspace's usage |
 
+### Project
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `archived_at` | string (date-time), nullable |  |  |
+| `channel_id` | string (uuid), nullable |  |  |
+| `commands` | [ProjectCommands](#projectcommands) | yes | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `description` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `repos` | [ProjectRepo](#projectrepo)[] | yes |  |
+| `test_commands` | [ProjectTestCommand](#projecttestcommand)[] | yes |  |
+| `types` | [ProjectType](#projecttype)[] | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+
+### ProjectCommands
+
+The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+
+### ProjectEnvironment
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approval` | string | yes | One of: `none`, `first`, `always`, `human_only`. |
+| `created_at` | string (date-time) | yes |  |
+| `host_id` | string (uuid), nullable |  |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | string | yes | One of: `preview`, `compose-remote`, `script`, `static`. |
+| `lease` | string | yes |  |
+| `name` | string | yes |  |
+| `production` | boolean | yes |  |
+| `project_id` | string (uuid) | yes |  |
+| `ref` | string | yes |  |
+| `secret_names` | string[] | yes |  |
+| `ttl_minutes` | integer | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `url` | string | yes |  |
+
+### ProjectEnvironmentInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approval` | string |  | Default always One of: `none`, `first`, `always`, `human_only`. |
+| `host_id` | string (uuid), nullable |  | The machine whose guard deploys |
+| `kind` | string | yes | One of: `preview`, `compose-remote`, `script`, `static`. |
+| `lease` | string |  | The lease a deploy takes |
+| `name` | string | yes |  |
+| `production` | boolean |  | Deployed by a person only (approval becomes human_only) |
+| `ref` | string |  | The compose file or script in the repository |
+| `secret_names` | string[] |  | Names only; the values stay on the machine (docs/27 13.6) |
+| `ttl_minutes` | integer |  | 0: no time limit |
+| `url` | string |  |  |
+
+### ProjectEnvironmentList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `environments` | [ProjectEnvironment](#projectenvironment)[] | yes |  |
+
+### ProjectList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `projects` | [Project](#project)[] | yes |  |
+
+### ProjectLocation
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `host_id` | string (uuid) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `path` | string | yes |  |
+| `reported_at` | string (date-time) | yes |  |
+
+### ProjectLocationList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `locations` | [ProjectLocation](#projectlocation)[] | yes |  |
+
+### ProjectRepo
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `default_branch` | string |  | Default main |
+| `provider` | string | yes | One of: `github`, `gitea`, `other`. |
+| `url` | string | yes |  |
+
+### ProjectRulesSection
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string | yes | Markdown |
+| `key` | string | yes | e.g. migrations, testing, definition_of_done (docs/27 6.2) |
+| `title` | string | yes |  |
+
+### ProjectRulesVersion
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `author_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `note` | string | yes |  |
+| `project_id` | string (uuid) | yes |  |
+| `sections` | [ProjectRulesSection](#projectrulessection)[] | yes |  |
+| `version` | integer | yes |  |
+
+### ProjectRulesVersionList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `versions` | [ProjectRulesVersion](#projectrulesversion)[] | yes |  |
+
+### ProjectTestCommand
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string | yes |  |
+| `format` | string | yes | The output format the guard parses (part 10) One of: `go-json`, `junit`, `jest-json`, `playwright-json`, `bruno-json`, `raw`. |
+| `level` | string | yes | One of: `unit`, `integration`, `e2e`. |
+
+### ProjectTestSuite
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | string | yes | One of: `unit`, `api`, `web`, `cli`, `e2e`, `other`. |
+| `path` | string | yes |  |
+| `project_id` | string (uuid) | yes |  |
+
+### ProjectTestSuiteInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string |  |  |
+| `kind` | string | yes | One of: `unit`, `api`, `web`, `cli`, `e2e`, `other`. |
+| `path` | string | yes | In the repository, e.g. bruno/ or tests/cli/ |
+
+### ProjectTestSuiteList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `test_suites` | [ProjectTestSuite](#projecttestsuite)[] | yes |  |
+
+### ProjectType
+
+One of: `web`, `api`, `cli`, `library`, `mobile`, `desktop`, `other`
+
+Type: string
+
+### PromoteSessionLogRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approve` | boolean | yes |  |
+
 ### Question
 
 | Field | Type | Required | Description |
@@ -6604,6 +7881,12 @@ Agents only. The server builds the silent rate limit note text.
 | --- | --- | --- | --- |
 | `token` | string | yes |  |
 
+### RenameSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+
 ### ReorderSidebarItemsRequest
 
 | Field | Type | Required | Description |
@@ -6649,6 +7932,12 @@ Agents only. The server builds the silent rate limit note text.
 | `steps` | [AgentStep](#agentstep)[] |  | Steps executed during this run, capped at 200. |
 | `thread_root_id` | string (uuid) |  |  |
 | `web_reads` | string[] |  | Public web URLs read during this run. |
+
+### ReportTestCasesRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cases` | [TestCaseInput](#testcaseinput)[] | yes |  |
 
 ### RetractNoteRequest
 
@@ -6734,6 +8023,7 @@ Type: string
 | `instructions_version` | integer |  | The version of the agent instructions the run got |
 | `items` | integer | yes |  |
 | `model` | string | yes |  |
+| `non_conforming_reply` | boolean |  | True when the run reply omitted the §19.10 unified output format. |
 | `output_tokens` | integer (int64) | yes |  |
 | `phase` | string | yes | One of: `decide`, `work`, `direct`. |
 | `reply_message_id` | string (uuid) |  |  |
@@ -6771,6 +8061,12 @@ Type: string
 | `summary` | string | yes |  |
 | `thread_root_id` | string (uuid) |  |  |
 
+### RunFailedSessionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `error_id` | string |  |  |
+
 ### RunList
 
 | Field | Type | Required | Description |
@@ -6800,6 +8096,14 @@ Type: string
 | `message_id` | string (uuid) |  |  |
 | `note` | string |  |  |
 | `remind_at` | string (date-time) |  |  |
+
+### SaveProjectRulesRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `base_version` | integer |  | The version the editor started from (0: none yet); refused with 409 when a newer one exists |
+| `note` | string |  | What changed, shown in the version history |
+| `sections` | [ProjectRulesSection](#projectrulessection)[] | yes |  |
 
 ### SavedItem
 
@@ -6988,6 +8292,62 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 | `converted_to_reaction` | [Reaction](#reaction) |  |  |
 | `message` | [Message](#message) |  |  |
 
+### Session
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocker_ref` | string |  |  |
+| `blocker_waiting_for` | string |  |  |
+| `created_at` | string (date-time) | yes |  |
+| `current_version` | integer | yes |  |
+| `goal` | string |  |  |
+| `handover_from_id` | string (uuid) |  |  |
+| `handover_pending` | boolean | yes |  |
+| `handover_to_id` | string (uuid) |  |  |
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `owner_agent_id` | string (uuid) | yes |  |
+| `plan_id` | string (uuid) |  |  |
+| `previous_status` | string |  |  |
+| `project_id` | string (uuid) |  |  |
+| `stale` | boolean | yes |  |
+| `status` | string | yes | One of: `planning`, `active`, `waiting`, `blocked`, `paused`, `done`, `abandoned`. |
+| `thread_root_id` | string (uuid) | yes |  |
+| `unnamed` | boolean | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `work_item_id` | string (uuid) |  |  |
+| `workspace_id` | string (uuid) | yes |  |
+
+### SessionBlocker
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ref` | string |  |  |
+| `text` | string | yes |  |
+| `waiting_for` | string |  |  |
+
+### SessionContextResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `latest_state` | [SessionStateVersion](#sessionstateversion) |  |  |
+| `prompt_block` | string | yes |  |
+| `read_only_md` | string | yes |  |
+| `recent_log` | [SessionLogEntry](#sessionlogentry)[] | yes |  |
+| `session` | [Session](#session) | yes |  |
+| `since` | string[] | yes |  |
+| `total_log` | integer | yes |  |
+
+### SessionDetail
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `latest_state` | [SessionStateVersion](#sessionstateversion) |  |  |
+| `log` | [SessionLogEntry](#sessionlogentry)[] | yes |  |
+| `name_history` | [SessionNameHistory](#sessionnamehistory)[] | yes |  |
+| `session` | [Session](#session) | yes |  |
+| `versions` | [SessionStateVersion](#sessionstateversion)[] | yes |  |
+
 ### SessionInfo
 
 | Field | Type | Required | Description |
@@ -6995,6 +8355,80 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 | `actor` | [Actor](#actor) | yes |  |
 | `break_glass` | [BreakGlassSession](#breakglasssession) |  | The session is the operator's read-only break-glass access (round 51b) |
 | `csrf_token` | string | yes | Empty for bearer-token callers |
+
+### SessionLink
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | string | yes |  |
+| `ref` | string | yes |  |
+
+### SessionListResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sessions` | [Session](#session)[] | yes |  |
+
+### SessionLogEntry
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `alternatives` | string | yes |  |
+| `by_actor_id` | string (uuid) |  |  |
+| `by_label` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `decision` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | string | yes | One of: `decision`, `goal_changed`, `scope_cut`, `rule_exception`, `handover`, `status_change`. |
+| `promote` | boolean | yes |  |
+| `promoted_decision_id` | string (uuid) |  |  |
+| `promotion_state` | string | yes |  |
+| `rationale` | string | yes |  |
+| `refs` | string[] | yes |  |
+| `seq` | integer | yes |  |
+| `session_id` | string (uuid) | yes |  |
+
+### SessionLogResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entries` | [SessionLogEntry](#sessionlogentry)[] | yes |  |
+
+### SessionNameHistory
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `changed_by_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `new_name` | string | yes |  |
+| `old_name` | string | yes |  |
+| `session_id` | string (uuid) | yes |  |
+
+### SessionSinceResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `lines` | string[] | yes |  |
+
+### SessionStateVersion
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocker` | [SessionBlocker](#sessionblocker) |  |  |
+| `created_at` | string (date-time) | yes |  |
+| `goal` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `links` | [SessionLink](#sessionlink)[] | yes |  |
+| `next` | string[] | yes |  |
+| `notes` | string | yes |  |
+| `progress` | string[] | yes |  |
+| `run_id` | string |  |  |
+| `session_id` | string (uuid) | yes |  |
+| `status` | string | yes | One of: `planning`, `active`, `waiting`, `blocked`, `paused`, `done`, `abandoned`. |
+| `updated_by_handle` | string | yes |  |
+| `updated_by_id` | string (uuid) | yes |  |
+| `version` | integer | yes |  |
 
 ### SetClaudeLoginRequest
 
@@ -7162,6 +8596,13 @@ Type: string
 | `uptime_seconds` | integer (int64) | yes |  |
 | `version` | string | yes |  |
 
+### TakeoverSessionResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `markdown` | string | yes |  |
+| `session` | [Session](#session) | yes |  |
+
 ### TerminalStartRequest
 
 | Field | Type | Required | Description |
@@ -7187,12 +8628,126 @@ Type: string
 | `status` | string | yes | One of: `running`, `finished`, `killed`, `error`. |
 | `thread_root_id` | string (uuid), nullable |  |  |
 
+### TestAttachment
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `content_type` | string | yes |  |
+| `file_id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+
+### TestCase
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `attachments` | [TestAttachment](#testattachment)[] | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `duration_ms` | integer (int64) | yes |  |
+| `file` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `location` | string | yes |  |
+| `message` | string | yes |  |
+| `name` | string | yes |  |
+| `retried` | boolean | yes |  |
+| `run_id` | string (uuid) | yes |  |
+| `seq` | integer | yes |  |
+| `status` | [TestCaseStatus](#testcasestatus) | yes | One of: `passed`, `failed`, `skipped`. |
+
+### TestCaseInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `attachments` | [TestAttachment](#testattachment)[] |  |  |
+| `duration_ms` | integer (int64) |  |  |
+| `file` | string |  |  |
+| `location` | string |  | file:line of the failure |
+| `message` | string |  | The failure message; clipped to 8000 characters |
+| `name` | string | yes |  |
+| `retried` | boolean |  | The tool retried it and it passed later |
+| `status` | [TestCaseStatus](#testcasestatus) | yes | One of: `passed`, `failed`, `skipped`. |
+
+### TestCaseKey
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string | yes |  |
+| `name` | string | yes |  |
+
+### TestCaseList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cases` | [TestCase](#testcase)[] | yes |  |
+| `flaky` | [TestCaseKey](#testcasekey)[] |  | GET only: the cases that both failed and passed on the run's commit |
+
+### TestCaseStatus
+
+One of: `passed`, `failed`, `skipped`
+
+Type: string
+
 ### TestExtensionToolRequest
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `input` | object |  |  |
 | `tool` | string | yes |  |
+
+### TestRun
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string | yes |  |
+| `commit` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `duration_ms` | integer (int64) | yes |  |
+| `exit_code` | integer |  |  |
+| `failed` | integer | yes |  |
+| `finished_at` | string (date-time) |  |  |
+| `flaky` | integer | yes |  |
+| `format` | string | yes |  |
+| `host_id` | string (uuid) |  |  |
+| `id` | string (uuid) | yes |  |
+| `level` | string | yes | One of: `unit`, `integration`, `e2e`. |
+| `passed` | integer | yes |  |
+| `plan_id` | string (uuid) |  |  |
+| `project_id` | string (uuid) |  |  |
+| `ref` | string | yes |  |
+| `requested_by` | string (uuid) | yes |  |
+| `runner_id` | string (uuid) |  | Absent while a requested run is queued |
+| `skipped` | integer | yes |  |
+| `source` | string | yes | One of: `guard`, `ci`, `human`. |
+| `started_at` | string (date-time) |  |  |
+| `status` | [TestRunStatus](#testrunstatus) | yes | One of: `queued`, `running`, `passed`, `failed`, `error`, `cancelled`. |
+| `total` | integer | yes |  |
+| `url` | string | yes | The CI run's page (CI runs only) |
+| `work_item_id` | string (uuid) |  |  |
+
+### TestRunInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `command` | string |  |  |
+| `commit` | string |  |  |
+| `format` | string |  | The command's output format; empty: unknown One of: `go-json`, `junit`, `jest-json`, `playwright-json`, `bruno-json`, `raw`. |
+| `host_id` | string (uuid) |  | The machine that runs the tests; required for a requested run |
+| `level` | string | yes | One of: `unit`, `integration`, `e2e`. |
+| `plan_id` | string (uuid) |  |  |
+| `project_id` | string (uuid) |  |  |
+| `ref` | string |  | Branch or tag |
+| `work_item_id` | string (uuid) |  |  |
+
+### TestRunList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `test_runs` | [TestRun](#testrun)[] | yes |  |
+
+### TestRunStatus
+
+One of: `queued`, `running`, `passed`, `failed`, `error`, `cancelled`
+
+Type: string
 
 ### Thread
 
@@ -7365,6 +8920,19 @@ Type: string
 | `status` | [PlannerTaskStatus](#plannertaskstatus) |  | One of: `scheduled`, `started`, `done`. |
 | `title` | string |  |  |
 
+### UpdateProjectRequest
+
+Fields left out stay; channel_id null removes the channel.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid), nullable |  |  |
+| `commands` | [ProjectCommands](#projectcommands) |  | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
+| `description` | string |  |  |
+| `repos` | [ProjectRepo](#projectrepo)[] |  |  |
+| `test_commands` | [ProjectTestCommand](#projecttestcommand)[] |  |  |
+| `types` | [ProjectType](#projecttype)[] |  |  |
+
 ### UpdateSavedRequest
 
 | Field | Type | Required | Description |
@@ -7441,6 +9009,7 @@ One day of one agent, machine or model (group_by). key is empty for runs with no
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `features` | [Features](#features) | yes | Optional features of this server, switched on by its configuration |
 | `license` | string | yes | SPDX identifier |
 | `source_url` | string (uri) | yes | Where the source code of this server can be downloaded |
 | `version` | string | yes | The build's version, "dev" for a development build |

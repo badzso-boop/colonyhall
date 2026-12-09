@@ -63,6 +63,10 @@ type Config struct {
 	// and gives every run the CodeGraph MCP server.
 	CodeGraph CodeGraphConfig `yaml:"codegraph"`
 
+	// Projects (Focus part 1c): how the guard finds the checkouts of the
+	// server's projects inside the roots, to report them.
+	Projects ProjectsConfig `yaml:"projects"`
+
 	RateLimitReserve int `yaml:"rate_limit_reserve"` // default 90 (%)
 	RateLimitWarn    int `yaml:"rate_limit_warn"`    // default 80 (%)
 }
@@ -180,6 +184,21 @@ func (c *Config) validateHost() error {
 		} else if strings.HasPrefix(*p, "~/") {
 			*p = filepath.Join(home, (*p)[2:])
 		}
+	}
+	for i := range c.Projects.Paths {
+		pp := &c.Projects.Paths[i]
+		if pp.Project == "" || pp.Path == "" {
+			return fmt.Errorf("guard: projects.paths %d: needs a project and a path", i+1)
+		}
+		if pp.Path == "~" {
+			pp.Path = home
+		} else if strings.HasPrefix(pp.Path, "~/") {
+			pp.Path = filepath.Join(home, pp.Path[2:])
+		}
+		if !filepath.IsAbs(pp.Path) {
+			return fmt.Errorf("guard: projects.paths %d: %q must be an absolute path", i+1, pp.Path)
+		}
+		pp.Path = filepath.Clean(pp.Path)
 	}
 	if c.ClaudeTokenFile == "" {
 		c.ClaudeTokenFile = filepath.Join(filepath.Dir(c.HostTokenFile), "claude.token")

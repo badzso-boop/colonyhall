@@ -12,6 +12,7 @@ import { GrantBar } from "@/features/approvals";
 import { CompactionLive } from "@/features/compaction";
 import { useActors, useSession } from "@/features/identity";
 import { PreviewHeaderButton } from "@/features/previews";
+import { ThreadSessionBadge } from "@/features/sessions";
 import { useChannels, useMarkThreadRead, useThread } from "../api";
 import { forgetThread, rememberThread } from "../openThreads";
 import { useAttachments } from "../attachments";
@@ -95,6 +96,7 @@ export function ThreadPane({ rootId }: { rootId: string }) {
       <h2 className="text-title font-semibold">{t("message.thread")}</h2>
       {channel && channel.kind !== "dm" ? <span className="truncate text-ui text-fg-muted"># {channel.name}</span> : null}
       <span className="ml-auto flex shrink-0 items-center gap-1">
+        <ThreadSessionBadge threadRootId={rootId} />
         {human && channelId ? <PreviewHeaderButton channelId={channelId} threadRootId={rootId} target="thread" /> : null}
         {host.actions?.(rootId)}
         <IconButton label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => host.close(rootId)} />

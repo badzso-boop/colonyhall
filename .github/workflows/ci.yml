@@ -233,6 +233,7 @@ jobs:
       # A migration that ran is never changed (migrations/RULES.md DB-01):
       # compare with the pull request's base, or with the commit before a push.
       - name: Migrations unchanged
+        id: base
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
@@ -244,6 +245,15 @@ jobs:
             *) echo "no base for a $EVENT run"; exit 0 ;;
           esac
           scripts/check-migrations.sh "$base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      # A Focus plan file is append-only (docs/27 5.1): every commit since the
+      # base is compared with the version before it.
+      - name: Plan files append-only
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: |
+          if [ -z "$BASE" ]; then echo "no base"; exit 0; fi
+          go run ./cmd/colony plan check --base "$BASE"
 
   gen-check:
     needs: changes

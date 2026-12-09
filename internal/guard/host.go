@@ -259,6 +259,7 @@ func (s *Supervisor) RunHost(ctx context.Context) error {
 	s.report(ctx)
 	go s.hostWS().Run(ctx)
 	go s.pollUsage(ctx)
+	go s.locateProjects(ctx)
 	t := time.NewTicker(s.Cfg.ConfigPoll)
 	defer t.Stop()
 	for {

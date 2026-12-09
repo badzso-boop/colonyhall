@@ -1,0 +1,31 @@
+{"Time":"2026-12-08T12:57:27.420382897+01:00","Action":"start","Package":"example.com/demo"}
+{"Time":"2026-12-08T12:57:27.425204943+01:00","Action":"run","Package":"example.com/demo","Test":"TestPass"}
+{"Time":"2026-12-08T12:57:27.425272825+01:00","Action":"output","Package":"example.com/demo","Test":"TestPass","Output":"=== RUN   TestPass\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425301515+01:00","Action":"output","Package":"example.com/demo","Test":"TestPass","Output":"--- PASS: TestPass (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.42530819+01:00","Action":"pass","Package":"example.com/demo","Test":"TestPass","Elapsed":0}
+{"Time":"2026-12-08T12:57:27.425317232+01:00","Action":"run","Package":"example.com/demo","Test":"TestFail"}
+{"Time":"2026-12-08T12:57:27.425321415+01:00","Action":"output","Package":"example.com/demo","Test":"TestFail","Output":"=== RUN   TestFail\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425326714+01:00","Action":"output","Package":"example.com/demo","Test":"TestFail","Output":"    demo_test.go:8: expected 400, got 201\n","OutputType":"error"}
+{"Time":"2026-12-08T12:57:27.425333163+01:00","Action":"output","Package":"example.com/demo","Test":"TestFail","Output":"--- FAIL: TestFail (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425338496+01:00","Action":"fail","Package":"example.com/demo","Test":"TestFail","Elapsed":0}
+{"Time":"2026-12-08T12:57:27.425344512+01:00","Action":"run","Package":"example.com/demo","Test":"TestSkip"}
+{"Time":"2026-12-08T12:57:27.425348472+01:00","Action":"output","Package":"example.com/demo","Test":"TestSkip","Output":"=== RUN   TestSkip\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425353417+01:00","Action":"output","Package":"example.com/demo","Test":"TestSkip","Output":"    demo_test.go:11: needs a database\n"}
+{"Time":"2026-12-08T12:57:27.425359222+01:00","Action":"output","Package":"example.com/demo","Test":"TestSkip","Output":"--- SKIP: TestSkip (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425364588+01:00","Action":"skip","Package":"example.com/demo","Test":"TestSkip","Elapsed":0}
+{"Time":"2026-12-08T12:57:27.425369164+01:00","Action":"run","Package":"example.com/demo","Test":"TestSub"}
+{"Time":"2026-12-08T12:57:27.425372947+01:00","Action":"output","Package":"example.com/demo","Test":"TestSub","Output":"=== RUN   TestSub\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425377953+01:00","Action":"run","Package":"example.com/demo","Test":"TestSub/ok"}
+{"Time":"2026-12-08T12:57:27.425381916+01:00","Action":"output","Package":"example.com/demo","Test":"TestSub/ok","Output":"=== RUN   TestSub/ok\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425388273+01:00","Action":"output","Package":"example.com/demo","Test":"TestSub/ok","Output":"--- PASS: TestSub/ok (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425394062+01:00","Action":"pass","Package":"example.com/demo","Test":"TestSub/ok","Elapsed":0}
+{"Time":"2026-12-08T12:57:27.42539861+01:00","Action":"run","Package":"example.com/demo","Test":"TestSub/bad"}
+{"Time":"2026-12-08T12:57:27.425402519+01:00","Action":"output","Package":"example.com/demo","Test":"TestSub/bad","Output":"=== RUN   TestSub/bad\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425407483+01:00","Action":"output","Package":"example.com/demo","Test":"TestSub/bad","Output":"    demo_test.go:15: boom\n","OutputType":"error"}
+{"Time":"2026-12-08T12:57:27.425413188+01:00","Action":"output","Package":"example.com/demo","Test":"TestSub/bad","Output":"--- FAIL: TestSub/bad (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425419211+01:00","Action":"fail","Package":"example.com/demo","Test":"TestSub/bad","Elapsed":0}
+{"Time":"2026-12-08T12:57:27.425424612+01:00","Action":"output","Package":"example.com/demo","Test":"TestSub","Output":"--- FAIL: TestSub (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.425429876+01:00","Action":"fail","Package":"example.com/demo","Test":"TestSub","Elapsed":0}
+{"Time":"2026-12-08T12:57:27.425434867+01:00","Action":"output","Package":"example.com/demo","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.426523686+01:00","Action":"output","Package":"example.com/demo","Output":"FAIL\texample.com/demo\t0.004s\n","OutputType":"frame"}
+{"Time":"2026-12-08T12:57:27.426553581+01:00","Action":"fail","Package":"example.com/demo","Elapsed":0.006}
