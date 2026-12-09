@@ -4625,6 +4625,256 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them. */
+        get: operations["listFocusPlans"];
+        put?: never;
+        /** @description Focus. Creates a plan (P-NN) in a channel the caller writes to: in the given thread, or in a new thread the server starts. Returns the template file (chapters 1-11 with their block ids) that the architect commits to the plan branch. */
+        post: operations["createFocusPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The plan with its last and last valid revision, why it cannot be Ready yet, and how many delete requests wait. */
+        get: operations["getFocusPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The last valid revision of the plan file, split into blocks with their display numbers; with since, also what changed since that revision. 409 while no valid revision exists. */
+        get: operations["getPlanDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The submitted versions of the plan file, newest first, without content. */
+        get: operations["listPlanRevisions"];
+        put?: never;
+        /** @description Focus. The plan's architect or a human. Submits the plan file as pushed at commit (docs/27 5.1, F1a). The server checks its structure, the append-only rule against the last valid revision and, after Ready, the frozen chapters; an invalid version is stored too, with its problems, and the plan keeps reading the last valid one. The same commit and content again is not stored twice. */
+        post: operations["submitPlanRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. One submitted version of the plan file, with its content and problems. */
+        get: operations["getPlanRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/delete-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The plan's delete requests, oldest first. */
+        get: operations["listPlanDeleteRequests"];
+        put?: never;
+        /** @description Focus. The plan's architect or a human. Asks a human to delete blocks (docs/27 5.4). message_id must be a human's message in the plan's thread that asked for it; otherwise 400. */
+        post: operations["requestPlanDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/delete-requests/{deleteRequestId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                deleteRequestId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only, once. On approval the request's id is the deleted=<id> mark the listed blocks get in the file. */
+        post: operations["decidePlanDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/propose-ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. The plan's architect or a human says the plan is complete (chapters 1-6 filled, the last revision valid, no pending delete request); a human decides. 409 with the reasons when it is not. */
+        post: operations["proposePlanReady"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only: the "Mehet" (docs/27 4.1). Same conditions as propose-ready; then chapters 1-8 freeze. */
+        post: operations["readyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Pauses a Draft or Ready plan. */
+        post: operations["pausePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Returns a paused plan to the state it was paused in. */
+        post: operations["resumePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Cancels the plan; its file and branches stay. */
+        post: operations["cancelPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Back to Draft from Ready (or paused Ready), for larger changes. */
+        post: operations["reopenPlanDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8707,6 +8957,177 @@ export interface components {
         };
         ProjectTestSuiteList: {
             test_suites: components["schemas"]["ProjectTestSuite"][];
+        };
+        FocusPlan: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            /** @description P-12 */
+            ref: string;
+            title: string;
+            slug: string;
+            /** @enum {string} */
+            state: "draft" | "ready" | "paused" | "cancelled";
+            /**
+             * @description The state a paused plan returns to
+             * @enum {string}
+             */
+            paused_from?: "draft" | "ready";
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            architect_id?: string;
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            thread_root_id: string;
+            /** @description docs/plans/p12-<slug>.md in the project's repository */
+            file_path: string;
+            /** @description docs/plan-p12-<slug>: the architect writes the plan here until Ready */
+            plan_branch: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            ready_proposed_at?: string;
+            /** Format: date-time */
+            ready_at?: string;
+            /** Format: uuid */
+            ready_by?: string;
+        };
+        FocusPlanList: {
+            plans: components["schemas"]["FocusPlan"][];
+        };
+        FocusCreatePlanRequest: {
+            title: string;
+            /** Format: uuid */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description The thread the plan grew out of; omitted, the server starts one
+             */
+            thread_root_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            /**
+             * Format: uuid
+             * @description The agent that writes the plan
+             */
+            architect_id?: string;
+        };
+        FocusPlanCreated: {
+            plan: components["schemas"]["FocusPlan"];
+            /** @description The template plan file to commit at file_path */
+            file: string;
+        };
+        FocusPlanProblem: {
+            block?: string;
+            line?: number;
+            code: string;
+            text: string;
+        };
+        FocusPlanRevision: {
+            revision: number;
+            commit_sha: string;
+            valid: boolean;
+            problems: components["schemas"]["FocusPlanProblem"][];
+            /** Format: uuid */
+            submitted_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Only when one revision is read */
+            content?: string;
+        };
+        FocusPlanRevisionList: {
+            revisions: components["schemas"]["FocusPlanRevision"][];
+        };
+        FocusSubmitPlanRevisionRequest: {
+            /** @description The commit the file was pushed at (hex) */
+            commit?: string;
+            content: string;
+        };
+        FocusSubmitPlanRevisionResult: {
+            revision: components["schemas"]["FocusPlanRevision"];
+            /** @description The same commit and content as the last revision; nothing new was stored */
+            duplicate: boolean;
+        };
+        FocusPlanDetail: {
+            plan: components["schemas"]["FocusPlan"];
+            last_revision?: components["schemas"]["FocusPlanRevision"];
+            valid_revision?: components["schemas"]["FocusPlanRevision"];
+            /** @description Why the plan cannot be Ready yet; empty when it can */
+            not_ready: string[];
+            pending_delete_requests: number;
+        };
+        FocusPlanBlock: {
+            id: string;
+            /** @enum {string} */
+            kind: "chapter" | "heading" | "paragraph" | "list" | "table" | "code" | "requirement" | "acceptance" | "note";
+            /** @description Display number: 4 for a chapter, 4.2 for a block */
+            number: string;
+            chapter: number;
+            /** @description K1, E3 */
+            ref?: string;
+            superseded_by?: string;
+            /** @description The approved delete request */
+            deleted?: string;
+            approval?: string;
+            text: string;
+        };
+        FocusPlanChange: {
+            /** @enum {string} */
+            kind: "added" | "appended" | "superseded" | "deleted";
+            block: components["schemas"]["FocusPlanBlock"];
+            /** @description The earlier text of an appended block */
+            before?: string;
+        };
+        FocusPlanDocument: {
+            plan: components["schemas"]["FocusPlan"];
+            revision: components["schemas"]["FocusPlanRevision"];
+            header: string;
+            blocks: components["schemas"]["FocusPlanBlock"][];
+            /** @description With since only */
+            changes?: components["schemas"]["FocusPlanChange"][];
+        };
+        FocusPlanDeleteRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            block_ids: string[];
+            reason: string;
+            /** Format: uuid */
+            request_message_id: string;
+            /** Format: uuid */
+            requested_by: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected";
+            /** Format: uuid */
+            decided_by?: string;
+            /** Format: date-time */
+            decided_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusPlanDeleteRequestList: {
+            delete_requests: components["schemas"]["FocusPlanDeleteRequest"][];
+        };
+        FocusCreatePlanDeleteRequest: {
+            /** @description Block ids or display numbers (4.2, §4.2) */
+            blocks: string[];
+            reason: string;
+            /**
+             * Format: uuid
+             * @description The human's message in the plan's thread that asked for the delete
+             */
+            message_id: string;
+        };
+        FocusDecidePlanDeleteRequest: {
+            /** @enum {string} */
+            decision: "approve" | "reject";
         };
     };
     responses: {
@@ -16465,6 +16886,392 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listFocusPlans: {
+        parameters: {
+            query?: {
+                state?: "draft" | "ready" | "paused" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createFocusPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanCreated"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFocusPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanDocument: {
+        parameters: {
+            query?: {
+                since?: number;
+            };
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDocument"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPlanRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRevisionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    submitPlanRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusSubmitPlanRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSubmitPlanRevisionResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRevision"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPlanDeleteRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDeleteRequestList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    requestPlanDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreatePlanDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDeleteRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    decidePlanDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                deleteRequestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusDecidePlanDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDeleteRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    proposePlanReady: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    readyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    pausePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resumePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reopenPlanDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
             };
             default: components["responses"]["Problem"];
         };

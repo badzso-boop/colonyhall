@@ -32,6 +32,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [notes](#notes) (1)
 - [operator](#operator) (20)
 - [planner](#planner) (11)
+- [plans](#plans) (16)
 - [previews](#previews) (11)
 - [projects](#projects) (18)
 - [question](#question) (2)
@@ -2865,6 +2866,239 @@ Request body (`application/json`, required): [UpdatePlannerTaskRequest](#updatep
 | Response | Body |
 | --- | --- |
 | 200 | Updated task: [PlannerTask](#plannertask) (`application/json`) |
+
+## plans
+
+### `GET /plans`
+
+`listFocusPlans` · Auth: signed in
+
+Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `state` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanList](#focusplanlist) (`application/json`) |
+
+### `POST /plans`
+
+`createFocusPlan` · Auth: signed in
+
+Focus. Creates a plan (P-NN) in a channel the caller writes to: in the given thread, or in a new thread the server starts. Returns the template file (chapters 1-11 with their block ids) that the architect commits to the plan branch.
+
+Request body (`application/json`, required): [FocusCreatePlanRequest](#focuscreateplanrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusPlanCreated](#focusplancreated) (`application/json`) |
+
+### `GET /plans/{planId}`
+
+`getFocusPlan` · Auth: signed in
+
+Focus. The plan with its last and last valid revision, why it cannot be Ready yet, and how many delete requests wait.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDetail](#focusplandetail) (`application/json`) |
+
+### `POST /plans/{planId}/cancel`
+
+`cancelPlan` · Auth: signed in
+
+Focus. Humans only. Cancels the plan; its file and branches stay.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `GET /plans/{planId}/delete-requests`
+
+`listPlanDeleteRequests` · Auth: signed in
+
+Focus. The plan's delete requests, oldest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDeleteRequestList](#focusplandeleterequestlist) (`application/json`) |
+
+### `POST /plans/{planId}/delete-requests`
+
+`requestPlanDelete` · Auth: signed in
+
+Focus. The plan's architect or a human. Asks a human to delete blocks (docs/27 5.4). message_id must be a human's message in the plan's thread that asked for it; otherwise 400.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusCreatePlanDeleteRequest](#focuscreateplandeleterequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusPlanDeleteRequest](#focusplandeleterequest) (`application/json`) |
+
+### `POST /plans/{planId}/delete-requests/{deleteRequestId}/decision`
+
+`decidePlanDelete` · Auth: signed in
+
+Focus. Humans only, once. On approval the request's id is the deleted=<id> mark the listed blocks get in the file.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `deleteRequestId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusDecidePlanDeleteRequest](#focusdecideplandeleterequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDeleteRequest](#focusplandeleterequest) (`application/json`) |
+
+### `GET /plans/{planId}/document`
+
+`getPlanDocument` · Auth: signed in
+
+Focus. The last valid revision of the plan file, split into blocks with their display numbers; with since, also what changed since that revision. 409 while no valid revision exists.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `since` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanDocument](#focusplandocument) (`application/json`) |
+
+### `POST /plans/{planId}/draft`
+
+`reopenPlanDraft` · Auth: signed in
+
+Focus. Humans only. Back to Draft from Ready (or paused Ready), for larger changes.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/pause`
+
+`pausePlan` · Auth: signed in
+
+Focus. Humans only. Pauses a Draft or Ready plan.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/propose-ready`
+
+`proposePlanReady` · Auth: signed in
+
+Focus. The plan's architect or a human says the plan is complete (chapters 1-6 filled, the last revision valid, no pending delete request); a human decides. 409 with the reasons when it is not.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/ready`
+
+`readyPlan` · Auth: signed in
+
+Focus. Humans only: the "Mehet" (docs/27 4.1). Same conditions as propose-ready; then chapters 1-8 freeze.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `POST /plans/{planId}/resume`
+
+`resumePlan` · Auth: signed in
+
+Focus. Humans only. Returns a paused plan to the state it was paused in.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `GET /plans/{planId}/revisions`
+
+`listPlanRevisions` · Auth: signed in
+
+Focus. The submitted versions of the plan file, newest first, without content.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanRevisionList](#focusplanrevisionlist) (`application/json`) |
+
+### `POST /plans/{planId}/revisions`
+
+`submitPlanRevision` · Auth: signed in
+
+Focus. The plan's architect or a human. Submits the plan file as pushed at commit (docs/27 5.1, F1a). The server checks its structure, the append-only rule against the last valid revision and, after Ready, the frozen chapters; an invalid version is stored too, with its problems, and the plan keeps reading the last valid one. The same commit and content again is not stored twice.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusSubmitPlanRevisionRequest](#focussubmitplanrevisionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusSubmitPlanRevisionResult](#focussubmitplanrevisionresult) (`application/json`) |
+
+### `GET /plans/{planId}/revisions/{revision}`
+
+`getPlanRevision` · Auth: signed in
+
+Focus. One submitted version of the plan file, with its content and problems.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `revision` | path | integer | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanRevision](#focusplanrevision) (`application/json`) |
 
 ## previews
 
@@ -6314,6 +6548,171 @@ Optional features of this server, switched on by its configuration
 | `duration_ms` | integer (int64) |  | Wall-clock time; absent or 0: start to now |
 | `exit_code` | integer |  |  |
 | `status` | string |  | The runner's verdict; absent: derived from the exit code and the cases One of: `passed`, `failed`, `error`, `cancelled`. |
+
+### FocusCreatePlanDeleteRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocks` | string[] | yes | Block ids or display numbers (4.2, §4.2) |
+| `message_id` | string (uuid) | yes | The human's message in the plan's thread that asked for the delete |
+| `reason` | string | yes |  |
+
+### FocusCreatePlanRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `architect_id` | string (uuid) |  | The agent that writes the plan |
+| `channel_id` | string (uuid) | yes |  |
+| `project_id` | string (uuid) |  |  |
+| `thread_root_id` | string (uuid) |  | The thread the plan grew out of; omitted, the server starts one |
+| `title` | string | yes |  |
+
+### FocusDecidePlanDeleteRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `decision` | string | yes | One of: `approve`, `reject`. |
+
+### FocusPlan
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `architect_id` | string (uuid) |  |  |
+| `channel_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `file_path` | string | yes | docs/plans/p12-<slug>.md in the project's repository |
+| `id` | string (uuid) | yes |  |
+| `number` | integer | yes |  |
+| `paused_from` | string |  | The state a paused plan returns to One of: `draft`, `ready`. |
+| `plan_branch` | string | yes | docs/plan-p12-<slug>: the architect writes the plan here until Ready |
+| `project_id` | string (uuid) |  |  |
+| `ready_at` | string (date-time) |  |  |
+| `ready_by` | string (uuid) |  |  |
+| `ready_proposed_at` | string (date-time) |  |  |
+| `ref` | string | yes | P-12 |
+| `slug` | string | yes |  |
+| `state` | string | yes | One of: `draft`, `ready`, `paused`, `cancelled`. |
+| `thread_root_id` | string (uuid) | yes |  |
+| `title` | string | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+
+### FocusPlanBlock
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approval` | string |  |  |
+| `chapter` | integer | yes |  |
+| `deleted` | string |  | The approved delete request |
+| `id` | string | yes |  |
+| `kind` | string | yes | One of: `chapter`, `heading`, `paragraph`, `list`, `table`, `code`, `requirement`, `acceptance`, `note`. |
+| `number` | string | yes | Display number: 4 for a chapter, 4.2 for a block |
+| `ref` | string |  | K1, E3 |
+| `superseded_by` | string |  |  |
+| `text` | string | yes |  |
+
+### FocusPlanChange
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `before` | string |  | The earlier text of an appended block |
+| `block` | [FocusPlanBlock](#focusplanblock) | yes |  |
+| `kind` | string | yes | One of: `added`, `appended`, `superseded`, `deleted`. |
+
+### FocusPlanCreated
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string | yes | The template plan file to commit at file_path |
+| `plan` | [FocusPlan](#focusplan) | yes |  |
+
+### FocusPlanDeleteRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `block_ids` | string[] | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `decided_at` | string (date-time) |  |  |
+| `decided_by` | string (uuid) |  |  |
+| `id` | string (uuid) | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `reason` | string | yes |  |
+| `request_message_id` | string (uuid) | yes |  |
+| `requested_by` | string (uuid) | yes |  |
+| `state` | string | yes | One of: `pending`, `approved`, `rejected`. |
+
+### FocusPlanDeleteRequestList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `delete_requests` | [FocusPlanDeleteRequest](#focusplandeleterequest)[] | yes |  |
+
+### FocusPlanDetail
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `last_revision` | [FocusPlanRevision](#focusplanrevision) |  |  |
+| `not_ready` | string[] | yes | Why the plan cannot be Ready yet; empty when it can |
+| `pending_delete_requests` | integer | yes |  |
+| `plan` | [FocusPlan](#focusplan) | yes |  |
+| `valid_revision` | [FocusPlanRevision](#focusplanrevision) |  |  |
+
+### FocusPlanDocument
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `blocks` | [FocusPlanBlock](#focusplanblock)[] | yes |  |
+| `changes` | [FocusPlanChange](#focusplanchange)[] |  | With since only |
+| `header` | string | yes |  |
+| `plan` | [FocusPlan](#focusplan) | yes |  |
+| `revision` | [FocusPlanRevision](#focusplanrevision) | yes |  |
+
+### FocusPlanList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `plans` | [FocusPlan](#focusplan)[] | yes |  |
+
+### FocusPlanProblem
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `block` | string |  |  |
+| `code` | string | yes |  |
+| `line` | integer |  |  |
+| `text` | string | yes |  |
+
+### FocusPlanRevision
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit_sha` | string | yes |  |
+| `content` | string |  | Only when one revision is read |
+| `created_at` | string (date-time) | yes |  |
+| `problems` | [FocusPlanProblem](#focusplanproblem)[] | yes |  |
+| `revision` | integer | yes |  |
+| `submitted_by` | string (uuid) | yes |  |
+| `valid` | boolean | yes |  |
+
+### FocusPlanRevisionList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `revisions` | [FocusPlanRevision](#focusplanrevision)[] | yes |  |
+
+### FocusSubmitPlanRevisionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit` | string |  | The commit the file was pushed at (hex) |
+| `content` | string | yes |  |
+
+### FocusSubmitPlanRevisionResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `duplicate` | boolean | yes | The same commit and content as the last revision; nothing new was stored |
+| `revision` | [FocusPlanRevision](#focusplanrevision) | yes |  |
 
 ### FolderGrant
 
