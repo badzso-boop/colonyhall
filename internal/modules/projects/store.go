@@ -38,6 +38,10 @@ type Store interface {
 	// and path: the report time is refreshed).
 	UpsertLocation(ctx context.Context, l Location) error
 	ListLocations(ctx context.Context, workspaceID, projectID ids.ID) ([]Location, error)
+	// ListHostLocations returns one machine's checkouts of every project.
+	ListHostLocations(ctx context.Context, workspaceID, hostID ids.ID) ([]Location, error)
+	// DeleteLocation removes a checkout the machine no longer reports.
+	DeleteLocation(ctx context.Context, workspaceID, id ids.ID) error
 
 	InsertEnvironment(ctx context.Context, e Environment) error
 	UpdateEnvironment(ctx context.Context, e Environment) error

@@ -4178,6 +4178,32 @@ type HostPreviewReport struct {
 // HostPreviewReportState defines model for HostPreviewReport.State.
 type HostPreviewReportState string
 
+// HostProject defines model for HostProject.
+type HostProject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+
+	// Repos The repository URLs as entered on the project
+	Repos []string `json:"repos"`
+}
+
+// HostProjectList defines model for HostProjectList.
+type HostProjectList struct {
+	Projects []HostProject `json:"projects"`
+}
+
+// HostProjectLocation defines model for HostProjectLocation.
+type HostProjectLocation struct {
+	// Path Absolute path of the checkout on the machine
+	Path      string             `json:"path"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+// HostProjectLocations defines model for HostProjectLocations.
+type HostProjectLocations struct {
+	Locations []HostProjectLocation `json:"locations"`
+}
+
 // HostReport defines model for HostReport.
 type HostReport struct {
 	// AgyLimits Antigravity models paused on this machine after a quota error.
@@ -6684,6 +6710,9 @@ type PostHostFsResultJSONRequestBody = HostDirListing
 
 // HostReportPreviewJSONRequestBody defines body for HostReportPreview for application/json ContentType.
 type HostReportPreviewJSONRequestBody = HostPreviewReport
+
+// HostReportProjectLocationsJSONRequestBody defines body for HostReportProjectLocations for application/json ContentType.
+type HostReportProjectLocationsJSONRequestBody = HostProjectLocations
 
 // HostReportJSONRequestBody defines body for HostReport for application/json ContentType.
 type HostReportJSONRequestBody = HostReport

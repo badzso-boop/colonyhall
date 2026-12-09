@@ -14,6 +14,9 @@ const (
 	EventEnvironmentDeleted = "project.environment_deleted"
 	EventTestSuiteSaved     = "project.test_suite_saved"
 	EventTestSuiteDeleted   = "project.test_suite_deleted"
+	// EventLocationsChanged: a guard reported a different set of
+	// checkouts of the project on its machine.
+	EventLocationsChanged = "project.locations_changed"
 )
 
 // Changed is the payload of the project.* events: which project, and the
@@ -24,6 +27,6 @@ type Changed struct {
 	// Version is the new rules version (project.rules_saved).
 	Version int `json:"version,omitempty"`
 	// ObjectID is the environment or test suite (project.environment_*,
-	// project.test_suite_*).
+	// project.test_suite_*), or the machine (project.locations_changed).
 	ObjectID string `json:"object_id,omitempty"`
 }

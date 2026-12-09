@@ -256,6 +256,7 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-145** [őr] Egy agent a `project_rules` eszközzel csak a kért fejezeteket kapja (pl. `migrations`), a fejléc a verziószámot mutatja.
 - [ ] **K-146** Környezetek: az „Éles környezet” bejelölésével a jóváhagyás „Csak ember” lesz, és nem állítható. Hibás titoknév (`bad-name`) nem menthető; a titoknak csak a neve tárolódik. Szerkesztés és törlés működik.
 - [ ] **K-147** Tesztkészlet hozzáadása és törlése. Az archivált projekt minden fülön csak olvasható, és az „Archiváltak is” kapcsolóval látszik a listában.
+- [ ] **K-148** [őr] Bekapcsolt kapcsolóval egy projekt repó-címe (pl. `https://github.com/…/x`) egyezik egy, a gyökerekben lévő klón remote-jával (akár `git@github.com:…/x.git` alakban): legfeljebb 10 percen belül (vagy az őr újraindítása után kb. 20 mp-cel) a projekt Áttekintés fülén megjelenik a gép és az útvonal. A klón törlése vagy átnevezése után a régi hely eltűnik. A `guard.yaml` `projects.paths` listájában a gyökereken kívüli útvonal nem jelenik meg, és az őr naplójában figyelmeztetés van róla.
 
 ---
 

@@ -232,6 +232,22 @@ func (s *Store) UpsertLocation(ctx context.Context, l projects.Location) error {
 		HostID: l.HostID, Path: l.Path, ReportedAt: l.ReportedAt})
 }
 
+func (s *Store) ListHostLocations(ctx context.Context, workspaceID, hostID ids.ID) ([]projects.Location, error) {
+	rows, err := s.q(ctx).ListHostLocations(ctx, sqlcgen.ListHostLocationsParams{WorkspaceID: workspaceID, HostID: hostID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]projects.Location, len(rows))
+	for i, r := range rows {
+		out[i] = projects.Location{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, HostID: r.HostID, Path: r.Path, ReportedAt: r.ReportedAt}
+	}
+	return out, nil
+}
+
+func (s *Store) DeleteLocation(ctx context.Context, workspaceID, id ids.ID) error {
+	return s.q(ctx).DeleteLocation(ctx, sqlcgen.DeleteLocationParams{WorkspaceID: workspaceID, ID: id})
+}
+
 func (s *Store) ListLocations(ctx context.Context, workspaceID, projectID ids.ID) ([]projects.Location, error) {
 	rows, err := s.q(ctx).ListLocations(ctx, sqlcgen.ListLocationsParams{WorkspaceID: workspaceID, ProjectID: projectID})
 	if err != nil {
