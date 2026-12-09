@@ -26,7 +26,7 @@ const planDir = "docs/plans"
 // structure of the files given (or of the tracked docs/plans/*.md), as they are in the work tree.
 func runPlan(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] != "check" {
-		fmt.Fprintln(stderr, "usage: colony plan check [--base REF] [--repo DIR] [FILE...]")
+		_, _ = fmt.Fprintln(stderr, "usage: colony plan check [--base REF] [--repo DIR] [FILE...]")
 		return 2
 	}
 	fs := flag.NewFlagSet("plan check", flag.ContinueOnError)
@@ -39,11 +39,11 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 	g := gitRepo{dir: *repo}
 	n, err := checkPlans(g, *base, fs.Args(), stdout)
 	if err != nil {
-		fmt.Fprintf(stderr, "colony plan check: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "colony plan check: %v\n", err)
 		return 2
 	}
 	if n > 0 {
-		fmt.Fprintf(stdout, "%d problem(s) in the plan files\n", n)
+		_, _ = fmt.Fprintf(stdout, "%d problem(s) in the plan files\n", n)
 		return 1
 	}
 	return 0
@@ -56,7 +56,7 @@ func (g gitRepo) run(args ...string) (string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(errb.String()))
+		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(errb.String()))
 	}
 	return out.String(), nil
 }
@@ -78,7 +78,7 @@ func checkPlans(g gitRepo, base string, files []string, out io.Writer) (int, err
 	problems := 0
 	report := func(file, where string, ps []planfile.Problem) {
 		for _, p := range ps {
-			fmt.Fprintf(out, "%s%s: %s\n", file, where, p)
+			_, _ = fmt.Fprintf(out, "%s%s: %s\n", file, where, p)
 			problems++
 		}
 	}

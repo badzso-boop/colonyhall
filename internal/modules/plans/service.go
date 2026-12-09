@@ -619,7 +619,7 @@ func (s *Service) Cancel(ctx context.Context, by identity.Actor, planID ids.ID) 
 // BackToDraft reopens a Ready plan for larger changes (4.1).
 func (s *Service) BackToDraft(ctx context.Context, by identity.Actor, planID ids.ID) (Plan, error) {
 	return s.move(ctx, by, planID, func(p *Plan) bool {
-		if p.State != StateReady && !(p.State == StatePaused && p.PausedFrom == StateReady) {
+		if !p.Frozen() {
 			return false
 		}
 		p.State, p.PausedFrom, p.ReadyAt, p.ReadyBy, p.ReadyProposedAt = StateDraft, "", nil, nil, nil

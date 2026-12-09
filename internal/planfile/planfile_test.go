@@ -174,7 +174,7 @@ func TestCheckAppendOnly(t *testing.T) {
 		slices.Sort(got)
 		want := slices.Clone(tc.want)
 		slices.Sort(want)
-		if !slices.Equal(got, want) && !(len(got) == 0 && len(want) == 0) {
+		if !slices.Equal(got, want) && (len(got) != 0 || len(want) != 0) {
 			t.Errorf("%s: got %v, want %v", name, got, want)
 		}
 	}

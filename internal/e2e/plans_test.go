@@ -214,7 +214,9 @@ func TestPlanCreateOpensAThread(t *testing.T) {
 		t.Fatalf("created: %+v", c.Plan)
 	}
 	msgs := e.messages(e.generalID())
-	if !slices.ContainsFunc(msgs, func(m message) bool { return m.ID == c.Plan.ThreadRootId.String() && strings.Contains(m.Body, "**P-1**") }) {
+	if !slices.ContainsFunc(msgs, func(m message) bool {
+		return m.ID == c.Plan.ThreadRootId.String() && strings.Contains(m.Body, "**P-1**")
+	}) {
 		t.Fatalf("the plan's thread root is not in the channel")
 	}
 	if st := e.do("POST", "/api/v1/plans/"+c.Plan.Id.String()+"/revisions", server.DevAgentToken, map[string]any{"content": c.File}, nil); st != http.StatusForbidden {
