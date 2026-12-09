@@ -6,6 +6,7 @@ package testruns
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -29,6 +30,38 @@ type Service struct {
 	// Hosts resolves a machine's workspace, so a run cannot name another
 	// workspace's machine; nil skips the check (unit tests).
 	Hosts HostLookup
+	// Projects gives a requested run its command; nil: requested runs
+	// are refused (Request needs it).
+	Projects ProjectLookup
+	// Waker tells a machine's guard that a run waits for it; nil: the
+	// guard finds it on its next poll.
+	Waker HostWaker
+}
+
+// TestSetup is what a project says about one test level.
+type TestSetup struct {
+	Command string
+	Format  string
+	// Hosts are the machines with a checkout of the project.
+	Hosts []ids.ID
+}
+
+// ProjectLookup returns a project's command for a level, or
+// db.ErrNotFound for an unknown (or archived) project. The command is
+// empty when the project has none for the level.
+type ProjectLookup interface {
+	TestSetup(ctx context.Context, workspaceID, projectID ids.ID, level Level) (TestSetup, error)
+}
+
+// HostWaker pushes "a run waits" to a machine's guard.
+type HostWaker interface {
+	WakeTestRun(hostID ids.ID, runID ids.ID)
+}
+
+// HostRef is a guard authenticated with its host token.
+type HostRef struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
 }
 
 // HostLookup returns the workspace of a machine, or db.ErrNotFound.
@@ -126,7 +159,9 @@ func (s *Service) Start(ctx context.Context, actor identity.Actor, in RunInput) 
 }
 
 // Request queues a run on a machine ("run again", docs/27 §10.5); the
-// machine's guard claims it. Only a person may request one.
+// machine's guard claims it. Only a person may request one. The command
+// and its format come from the project's test command for the level,
+// never from the request, and the machine must have a checkout of it.
 func (s *Service) Request(ctx context.Context, actor identity.Actor, in RunInput) (Run, error) {
 	if actor.Halted {
 		return Run{}, identity.ErrHalted
@@ -143,37 +178,83 @@ func (s *Service) Request(ctx context.Context, actor identity.Actor, in RunInput
 	if err := s.checkHost(ctx, actor, in.HostID); err != nil {
 		return Run{}, err
 	}
+	if in.ProjectID == ids.Nil || s.Projects == nil {
+		return Run{}, ErrProjectRequired
+	}
+	if strings.TrimSpace(in.Command) != "" || in.Format != "" {
+		return Run{}, ErrCommandFromProject
+	}
+	setup, err := s.Projects.TestSetup(ctx, actor.WorkspaceID, in.ProjectID, in.Level)
+	switch {
+	case errors.Is(err, db.ErrNotFound):
+		return Run{}, ErrUnknownProject
+	case err != nil:
+		return Run{}, err
+	case strings.TrimSpace(setup.Command) == "":
+		return Run{}, ErrNoTestCommand
+	case !slices.Contains(setup.Hosts, in.HostID):
+		return Run{}, ErrProjectNotOnHost
+	}
+	in.Command, in.Format = setup.Command, setup.Format
+	if !validFormat(in.Format) {
+		in.Format = ""
+	}
 	r := s.newRun(actor, in, SourceHuman)
 	r.Status = StatusQueued
-	err := s.write(ctx, actor, r, EventRequested, func(txCtx context.Context) error { return s.store.InsertRun(txCtx, r) })
+	err = s.write(ctx, actor, r, EventRequested, func(txCtx context.Context) error { return s.store.InsertRun(txCtx, r) })
+	if err == nil && s.Waker != nil {
+		s.Waker.WakeTestRun(r.HostID, r.ID)
+	}
 	return r, err
 }
 
-// Claim marks a queued run as running by the caller (the guard of the
-// run's machine) and returns it.
-func (s *Service) Claim(ctx context.Context, actor identity.Actor, runID ids.ID) (Run, error) {
-	if actor.Halted {
-		return Run{}, identity.ErrHalted
-	}
+// HostQueued returns the runs queued on the guard's machine, oldest first.
+func (s *Service) HostQueued(ctx context.Context, h HostRef) ([]Run, error) {
+	return s.store.QueuedForHost(ctx, h.WorkspaceID, h.ID)
+}
+
+// HostClaim marks a run queued on the guard's machine as running. Its
+// runner stays empty: the machine runs it for the person who asked.
+func (s *Service) HostClaim(ctx context.Context, h HostRef, runID ids.ID) (Run, error) {
 	var r Run
-	err := s.update(ctx, actor, runID, EventStarted, func(_ context.Context, cur Run) (Run, error) {
+	err := s.change(ctx, h.WorkspaceID, ids.Nil, runID, EventStarted, func(_ context.Context, cur Run) (Run, error) {
+		if cur.HostID != h.ID {
+			return Run{}, ErrNotFound
+		}
 		if cur.Status != StatusQueued {
 			return Run{}, ErrFinished
 		}
 		now := s.clock.Now()
-		cur.Status, cur.RunnerID, cur.StartedAt = StatusRunning, actor.ID, &now
+		cur.Status, cur.StartedAt = StatusRunning, &now
 		r = cur
 		return cur, nil
 	})
 	return r, err
 }
 
-// QueuedFor returns the runs queued on a machine, for its guard.
-func (s *Service) QueuedFor(ctx context.Context, actor identity.Actor, hostID ids.ID) ([]Run, error) {
-	if actor.Halted {
-		return nil, identity.ErrHalted
+// HostReportCases appends cases to a run the guard's machine claimed.
+func (s *Service) HostReportCases(ctx context.Context, h HostRef, runID ids.ID, in []CaseInput) ([]CaseResult, error) {
+	return s.reportCases(ctx, h.WorkspaceID, ids.Nil, runID, in, hostMayReport(h))
+}
+
+// HostFinish ends a run the guard's machine claimed.
+func (s *Service) HostFinish(ctx context.Context, h HostRef, runID ids.ID, in FinishInput) (Run, error) {
+	return s.finish(ctx, h.WorkspaceID, ids.Nil, runID, in, hostMayReport(h))
+}
+
+// hostMayReport allows the machine a requested run was queued on.
+func hostMayReport(h HostRef) func(Run) error {
+	return func(r Run) error {
+		switch {
+		case r.HostID != h.ID || r.Source != SourceHuman:
+			return ErrNotFound
+		case r.Status == StatusQueued:
+			return ErrNotStarted
+		case r.Status.Final():
+			return ErrFinished
+		}
+		return nil
 	}
-	return s.store.QueuedForHost(ctx, actor.WorkspaceID, hostID)
 }
 
 // CaseInput is one finished case reported by the runner.
@@ -194,6 +275,10 @@ func (s *Service) ReportCases(ctx context.Context, actor identity.Actor, runID i
 	if actor.Halted {
 		return nil, identity.ErrHalted
 	}
+	return s.reportCases(ctx, actor.WorkspaceID, actor.ID, runID, in, func(r Run) error { return canReport(actor, r) })
+}
+
+func (s *Service) reportCases(ctx context.Context, ws, by, runID ids.ID, in []CaseInput, may func(Run) error) ([]CaseResult, error) {
 	if len(in) > MaxCasesPerBatch {
 		return nil, ErrTooManyCases
 	}
@@ -205,14 +290,14 @@ func (s *Service) ReportCases(ctx context.Context, actor identity.Actor, runID i
 	var out []CaseResult
 	var seq int64
 	err := s.tx.InTx(ctx, func(txCtx context.Context) error {
-		r, err := s.store.GetRunForUpdate(txCtx, actor.WorkspaceID, runID)
+		r, err := s.store.GetRunForUpdate(txCtx, ws, runID)
 		if err != nil {
 			return mapNotFound(err)
 		}
-		if err := canReport(actor, r); err != nil {
+		if err := may(r); err != nil {
 			return err
 		}
-		counts, err := s.store.CountCases(txCtx, actor.WorkspaceID, runID)
+		counts, err := s.store.CountCases(txCtx, ws, runID)
 		if err != nil {
 			return err
 		}
@@ -221,7 +306,7 @@ func (s *Service) ReportCases(ctx context.Context, actor identity.Actor, runID i
 		out = make([]CaseResult, 0, len(in))
 		for i, c := range in {
 			cr := CaseResult{
-				ID: s.ids.New(), WorkspaceID: actor.WorkspaceID, RunID: runID, Seq: counts.Total + i + 1,
+				ID: s.ids.New(), WorkspaceID: ws, RunID: runID, Seq: counts.Total + i + 1,
 				File: textutil.Clip(strings.TrimSpace(c.File), MaxNameRunes), Name: textutil.Clip(strings.TrimSpace(c.Name), MaxNameRunes),
 				Status: c.Status, DurationMS: max(c.DurationMS, 0),
 				Message: textutil.Clip(c.Message, MaxMessageRunes), Location: textutil.Clip(c.Location, MaxNameRunes),
@@ -236,7 +321,7 @@ func (s *Service) ReportCases(ctx context.Context, actor identity.Actor, runID i
 			}
 			return err
 		}
-		seq, err = s.appendEvent(txCtx, actor, r.ID, EventCases, CasesEvent{RunID: r.ID.String(), Cases: brief})
+		seq, err = s.appendEvent(txCtx, ws, eventActor(by, r), r.ID, EventCases, CasesEvent{RunID: r.ID.String(), Cases: brief})
 		return err
 	})
 	if err != nil {
@@ -262,12 +347,16 @@ func (s *Service) Finish(ctx context.Context, actor identity.Actor, runID ids.ID
 	if actor.Halted {
 		return Run{}, identity.ErrHalted
 	}
+	return s.finish(ctx, actor.WorkspaceID, actor.ID, runID, in, func(r Run) error { return canReport(actor, r) })
+}
+
+func (s *Service) finish(ctx context.Context, ws, by, runID ids.ID, in FinishInput, may func(Run) error) (Run, error) {
 	if in.Status != "" && !in.Status.Final() {
 		return Run{}, ErrInvalidStatus
 	}
 	var r Run
-	err := s.update(ctx, actor, runID, EventFinished, func(txCtx context.Context, cur Run) (Run, error) {
-		if err := canReport(actor, cur); err != nil {
+	err := s.change(ctx, ws, by, runID, EventFinished, func(txCtx context.Context, cur Run) (Run, error) {
+		if err := may(cur); err != nil {
 			return Run{}, err
 		}
 		counts, err := s.countWithFlaky(txCtx, cur)
@@ -392,23 +481,23 @@ func canReport(actor identity.Actor, r Run) error {
 	return nil
 }
 
-// update loads a run under a row lock, applies change and writes it with
+// change loads a run under a row lock, applies apply and writes it with
 // its event in one transaction.
-func (s *Service) update(ctx context.Context, actor identity.Actor, runID ids.ID, typ string, change func(context.Context, Run) (Run, error)) error {
+func (s *Service) change(ctx context.Context, ws, by, runID ids.ID, typ string, apply func(context.Context, Run) (Run, error)) error {
 	var seq int64
 	err := s.tx.InTx(ctx, func(txCtx context.Context) error {
-		cur, err := s.store.GetRunForUpdate(txCtx, actor.WorkspaceID, runID)
+		cur, err := s.store.GetRunForUpdate(txCtx, ws, runID)
 		if err != nil {
 			return mapNotFound(err)
 		}
-		next, err := change(txCtx, cur)
+		next, err := apply(txCtx, cur)
 		if err != nil {
 			return err
 		}
 		if err := s.store.UpdateRun(txCtx, next); err != nil {
 			return err
 		}
-		seq, err = s.appendEvent(txCtx, actor, next.ID, typ, runEvent(next))
+		seq, err = s.appendEvent(txCtx, ws, eventActor(by, next), next.ID, typ, runEvent(next))
 		return err
 	})
 	if err != nil {
@@ -426,7 +515,7 @@ func (s *Service) write(ctx context.Context, actor identity.Actor, r Run, typ st
 			return err
 		}
 		var err error
-		seq, err = s.appendEvent(txCtx, actor, r.ID, typ, runEvent(r))
+		seq, err = s.appendEvent(txCtx, actor.WorkspaceID, actor.ID, r.ID, typ, runEvent(r))
 		return err
 	})
 	if err != nil {
@@ -436,11 +525,23 @@ func (s *Service) write(ctx context.Context, actor identity.Actor, r Run, typ st
 	return nil
 }
 
-func (s *Service) appendEvent(ctx context.Context, actor identity.Actor, runID ids.ID, typ string, payload any) (int64, error) {
+// eventActor is who a change of r is recorded as: the caller, or for a
+// machine's guard (by is nil), the person who asked for the run.
+func eventActor(by ids.ID, r Run) ids.ID {
+	if by != ids.Nil {
+		return by
+	}
+	if r.RunnerID != ids.Nil {
+		return r.RunnerID
+	}
+	return r.RequestedBy
+}
+
+func (s *Service) appendEvent(ctx context.Context, ws, actorID, runID ids.ID, typ string, payload any) (int64, error) {
 	if s.events == nil {
 		return 0, nil
 	}
-	ev, err := eventlog.NewEvent(s.ids.New(), actor.WorkspaceID, typ, actor.ID, ids.Nil, "test_run", runID, payload, s.clock.Now())
+	ev, err := eventlog.NewEvent(s.ids.New(), ws, typ, actorID, ids.Nil, "test_run", runID, payload, s.clock.Now())
 	if err != nil {
 		return 0, err
 	}

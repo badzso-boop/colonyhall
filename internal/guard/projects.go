@@ -29,6 +29,11 @@ type ProjectsConfig struct {
 	// project's URL, e.g. an internal address): project name or id, and
 	// the folder.
 	Paths []ProjectPath `yaml:"paths"`
+	// RunTests lets people's "run again" requests run the projects' test
+	// commands in these checkouts (docs/27 §10.5). Off by default: the
+	// commands come from the server's project settings, so the machine's
+	// owner opts in here.
+	RunTests bool `yaml:"run_tests"`
 }
 
 // ProjectPath is a checkout listed in guard.yaml.
@@ -319,6 +324,9 @@ func (s *Supervisor) locateProjects(ctx context.Context) {
 			repos = findRepos(s.roots, depth, s.home)
 		}
 		locs, warnings := matchLocations(list, repos, s.Cfg.Projects.Paths, s.roots, s.home)
+		s.mu.Lock()
+		s.projectLocs, s.projectsScanned = locs, true
+		s.mu.Unlock()
 		for _, w := range warnings {
 			s.Log.Warn("guard: project locations", "warning", w)
 		}

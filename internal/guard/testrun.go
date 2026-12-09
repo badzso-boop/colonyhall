@@ -53,6 +53,10 @@ type TestRunOptions struct {
 	Commit    string
 	ProjectID string
 	HostID    string
+	// RunID is a run the guard already claimed with its host token (a
+	// person's "run again"): no new run is started, and the cases and the
+	// end go to the host routes.
+	RunID string
 	// Offline runs without the server (nothing is uploaded).
 	Offline bool
 	// LockDir holds the per-project, per-level locks; empty: no lock.
@@ -79,16 +83,38 @@ func (c *Client) StartTestRun(ctx context.Context, in apispec.TestRunInput) (api
 	return out, err
 }
 
-// ReportTestCases appends finished cases to a running run.
-func (c *Client) ReportTestCases(ctx context.Context, runID string, cases []apispec.TestCaseInput) error {
-	return c.do(ctx, "POST", "/api/v1/test-runs/"+runID+"/cases", apispec.ReportTestCasesRequest{Cases: cases}, nil)
+// ReportTestCases appends finished cases to a running run; host: the
+// guard's host route for a run it claimed.
+func (c *Client) ReportTestCases(ctx context.Context, runID string, host bool, cases []apispec.TestCaseInput) error {
+	return c.do(ctx, "POST", testRunPath(host, runID, "cases"), apispec.ReportTestCasesRequest{Cases: cases}, nil)
 }
 
 // FinishTestRun ends a run.
-func (c *Client) FinishTestRun(ctx context.Context, runID string, in apispec.FinishTestRunRequest) (apispec.TestRun, error) {
+func (c *Client) FinishTestRun(ctx context.Context, runID string, host bool, in apispec.FinishTestRunRequest) (apispec.TestRun, error) {
 	var out apispec.TestRun
-	err := c.do(ctx, "POST", "/api/v1/test-runs/"+runID+"/finish", in, &out)
+	err := c.do(ctx, "POST", testRunPath(host, runID, "finish"), in, &out)
 	return out, err
+}
+
+// QueuedTestRuns lists the runs people queued on this machine (host token).
+func (c *Client) QueuedTestRuns(ctx context.Context) ([]apispec.TestRun, error) {
+	var out apispec.TestRunList
+	err := c.do(ctx, "GET", "/api/v1/host/test-runs", nil, &out)
+	return out.TestRuns, err
+}
+
+// ClaimTestRun takes a queued run (host token); 409 when another claim won.
+func (c *Client) ClaimTestRun(ctx context.Context, runID string) (apispec.TestRun, error) {
+	var out apispec.TestRun
+	err := c.do(ctx, "POST", testRunPath(true, runID, "claim"), nil, &out)
+	return out, err
+}
+
+func testRunPath(host bool, runID, action string) string {
+	if host {
+		return "/api/v1/host/test-runs/" + runID + "/" + action
+	}
+	return "/api/v1/test-runs/" + runID + "/" + action
 }
 
 // RunTests runs a test command, prints its output and, unless offline,
@@ -116,8 +142,8 @@ func RunTests(ctx context.Context, c *Client, opt TestRunOptions) (TestRunResult
 		}
 		defer unlock()
 	}
-	rep := &caseReporter{ctx: ctx, c: c, seen: map[string]bool{}}
-	if !opt.Offline {
+	rep := &caseReporter{ctx: ctx, c: c, seen: map[string]bool{}, runID: opt.RunID, host: opt.RunID != ""}
+	if !opt.Offline && opt.RunID == "" {
 		in := apispec.TestRunInput{Level: apispec.TestRunInputLevel(opt.Level), Command: &opt.Command,
 			Ref: nonEmpty(opt.Ref), Commit: nonEmpty(opt.Commit)}
 		f := apispec.TestRunInputFormat(opt.Format)
@@ -171,7 +197,7 @@ func RunTests(ctx context.Context, c *Client, opt TestRunOptions) (TestRunResult
 		s := apispec.FinishTestRunRequestStatus("cancelled")
 		fin.Status = &s
 	}
-	run, err := c.FinishTestRun(finCtx, rep.runID, fin)
+	run, err := c.FinishTestRun(finCtx, rep.runID, rep.host, fin)
 	if err != nil {
 		return res, errors.Join(rep.err, fmt.Errorf("finish the run on the server: %w", err))
 	}
@@ -291,6 +317,7 @@ type caseReporter struct {
 	ctx     context.Context
 	c       *Client
 	runID   string
+	host    bool // the run was claimed with the host token
 	mu      sync.Mutex
 	cases   []testreport.Case
 	pending []testreport.Case
@@ -342,7 +369,7 @@ func (r *caseReporter) flush(final bool) {
 		for _, c := range r.pending[:n] {
 			batch = append(batch, caseToAPI(c))
 		}
-		if err := r.c.ReportTestCases(ctx, r.runID, batch); err != nil {
+		if err := r.c.ReportTestCases(ctx, r.runID, r.host, batch); err != nil {
 			r.err = errors.Join(r.err, fmt.Errorf("report test cases: %w", err))
 			r.pending = nil
 			return

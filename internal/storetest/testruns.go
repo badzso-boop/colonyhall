@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"colonyhall/internal/modules/hosts"
+	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/modules/testruns"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
@@ -27,7 +28,10 @@ func testTestRuns(t *testing.T, b Backend) {
 		State: hosts.StateApproved, CreatedBy: f.human.ID, CreatedAt: t0,
 		Report: hosts.Report{Roots: []string{}, Clients: []hosts.Client{}, Rejected: []hosts.Rejected{}}}
 	must(t, b.Hosts.CreateHost(ctx, host))
+	// test_run.project_id is a foreign key (migration 00081).
 	project := gen.New()
+	must(t, b.Projects.Insert(ctx, projects.Project{ID: project, WorkspaceID: f.ws.ID, Name: "tested-app",
+		CreatedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0}))
 
 	started := t0.Add(time.Minute)
 	run1 := testruns.Run{ID: gen.New(), WorkspaceID: f.ws.ID, ProjectID: project, Source: testruns.SourceGuard,

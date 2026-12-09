@@ -141,46 +141,126 @@ func TestRunLifecycle(t *testing.T) {
 	}
 }
 
+// fakeProjects is a project with a unit and an e2e command, checked out
+// on one machine.
+type fakeProjects struct {
+	id, host ids.ID
+}
+
+func (f fakeProjects) TestSetup(_ context.Context, _, projectID ids.ID, level testruns.Level) (testruns.TestSetup, error) {
+	if projectID != f.id {
+		return testruns.TestSetup{}, db.ErrNotFound
+	}
+	out := testruns.TestSetup{Hosts: []ids.ID{f.host}}
+	switch level {
+	case testruns.LevelUnit:
+		out.Command, out.Format = "go test -json ./...", "go-json"
+	case testruns.LevelE2E:
+		out.Command, out.Format = "npx playwright test", "playwright-json"
+	}
+	return out, nil
+}
+
+type wakes []ids.ID
+
+func (w *wakes) WakeTestRun(hostID, _ ids.ID) { *w = append(*w, hostID) }
+
 func TestRequestAndClaim(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	in := testruns.RunInput{HostID: h.host, Ref: "main", Level: testruns.LevelE2E}
+	project := ids.V7{}.New()
+	h.svc.Projects = fakeProjects{id: project, host: h.host}
+	var woken wakes
+	h.svc.Waker = &woken
+	in := testruns.RunInput{ProjectID: project, HostID: h.host, Ref: "main", Level: testruns.LevelE2E}
 	if _, err := h.svc.Request(ctx, h.agent, in); !errors.Is(err, testruns.ErrForbidden) {
 		t.Fatalf("agent request: %v", err)
 	}
-	if _, err := h.svc.Request(ctx, h.human, testruns.RunInput{Level: testruns.LevelE2E}); !errors.Is(err, testruns.ErrHostRequired) {
-		t.Fatalf("request without host: %v", err)
+	for name, c := range map[string]struct {
+		in   testruns.RunInput
+		want error
+	}{
+		"no host":         {testruns.RunInput{ProjectID: project, Level: testruns.LevelE2E}, testruns.ErrHostRequired},
+		"no project":      {testruns.RunInput{HostID: h.host, Level: testruns.LevelE2E}, testruns.ErrProjectRequired},
+		"unknown project": {testruns.RunInput{ProjectID: ids.V7{}.New(), HostID: h.host, Level: testruns.LevelE2E}, testruns.ErrUnknownProject},
+		"own command":     {testruns.RunInput{ProjectID: project, HostID: h.host, Level: testruns.LevelE2E, Command: "rm -rf ~"}, testruns.ErrCommandFromProject},
+		"own format":      {testruns.RunInput{ProjectID: project, HostID: h.host, Level: testruns.LevelE2E, Format: "raw"}, testruns.ErrCommandFromProject},
+		"no command":      {testruns.RunInput{ProjectID: project, HostID: h.host, Level: testruns.LevelIntegration}, testruns.ErrNoTestCommand},
+		"not on machine":  {testruns.RunInput{ProjectID: project, HostID: ids.V7{}.New(), Level: testruns.LevelE2E}, testruns.ErrProjectNotOnHost},
+	} {
+		if _, err := h.svc.Request(ctx, h.human, c.in); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
 	}
 	run, err := h.svc.Request(ctx, h.human, in)
-	if err != nil || run.Status != testruns.StatusQueued || run.Source != testruns.SourceHuman || run.RunnerID != ids.Nil {
+	if err != nil || run.Status != testruns.StatusQueued || run.Source != testruns.SourceHuman || run.RunnerID != ids.Nil ||
+		run.Command != "npx playwright test" || run.Format != "playwright-json" {
 		t.Fatalf("request = %+v, %v", run, err)
 	}
-	if _, err := h.svc.ReportCases(ctx, h.agent, run.ID, nil); !errors.Is(err, testruns.ErrNotStarted) {
+	if len(woken) != 1 || woken[0] != h.host {
+		t.Fatalf("woken = %v, want the run's machine", woken)
+	}
+
+	mine := testruns.HostRef{ID: h.host, WorkspaceID: h.ws}
+	other := testruns.HostRef{ID: ids.V7{}.New(), WorkspaceID: h.ws}
+	if _, err := h.svc.HostReportCases(ctx, mine, run.ID, nil); !errors.Is(err, testruns.ErrNotStarted) {
 		t.Fatalf("report on queued: %v", err)
 	}
-	queued, err := h.svc.QueuedFor(ctx, h.agent, h.host)
+	if q, err := h.svc.HostQueued(ctx, other); err != nil || len(q) != 0 {
+		t.Fatalf("other machine's queue = %+v, %v", q, err)
+	}
+	queued, err := h.svc.HostQueued(ctx, mine)
 	if err != nil || len(queued) != 1 {
 		t.Fatalf("queued = %+v, %v", queued, err)
 	}
-	claimed, err := h.svc.Claim(ctx, h.agent, run.ID)
-	if err != nil || claimed.Status != testruns.StatusRunning || claimed.RunnerID != h.agent.ID {
+	if _, err := h.svc.HostClaim(ctx, other, run.ID); !errors.Is(err, testruns.ErrNotFound) {
+		t.Fatalf("claim by another machine: %v", err)
+	}
+	claimed, err := h.svc.HostClaim(ctx, mine, run.ID)
+	if err != nil || claimed.Status != testruns.StatusRunning || claimed.RunnerID != ids.Nil || claimed.StartedAt == nil {
 		t.Fatalf("claim = %+v, %v", claimed, err)
 	}
-	if _, err := h.svc.Claim(ctx, h.other, run.ID); !errors.Is(err, testruns.ErrFinished) {
+	if _, err := h.svc.HostClaim(ctx, mine, run.ID); !errors.Is(err, testruns.ErrFinished) {
 		t.Fatalf("second claim: %v", err)
 	}
+	// Nobody else reports for the machine: not another machine, not an agent.
+	if _, err := h.svc.HostReportCases(ctx, other, run.ID, nil); !errors.Is(err, testruns.ErrNotFound) {
+		t.Fatalf("report by another machine: %v", err)
+	}
+	if _, err := h.svc.ReportCases(ctx, h.agent, run.ID, nil); !errors.Is(err, testruns.ErrForbidden) {
+		t.Fatalf("report by an agent: %v", err)
+	}
+	if _, err := h.svc.HostReportCases(ctx, mine, run.ID, []testruns.CaseInput{{Name: "login", Status: testruns.CasePassed}}); err != nil {
+		t.Fatal(err)
+	}
+	done, err := h.svc.HostFinish(ctx, mine, run.ID, testruns.FinishInput{ExitCode: new(int)})
+	if err != nil || done.Status != testruns.StatusPassed || done.Counts.Passed != 1 {
+		t.Fatalf("finish = %+v, %v", done, err)
+	}
+	// A run the machine did not get from a person is not the machine's.
+	started, err := h.svc.Start(ctx, h.agent, testruns.RunInput{HostID: h.host, Level: testruns.LevelUnit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.HostFinish(ctx, mine, started.ID, testruns.FinishInput{}); !errors.Is(err, testruns.ErrNotFound) {
+		t.Fatalf("machine finishing an agent's run: %v", err)
+	}
 	// An admin may stop someone else's run.
-	stopped, err := h.svc.Finish(ctx, h.admin, run.ID, testruns.FinishInput{Status: testruns.StatusCancelled})
+	stopped, err := h.svc.Finish(ctx, h.admin, started.ID, testruns.FinishInput{Status: testruns.StatusCancelled})
 	if err != nil || stopped.Status != testruns.StatusCancelled {
 		t.Fatalf("admin cancel = %+v, %v", stopped, err)
 	}
-	evs, err := h.events.Since(ctx, 0, 10)
+	evs, err := h.events.Since(ctx, 0, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var p testruns.RunEvent
 	if err := json.Unmarshal(evs[0].Payload, &p); err != nil || evs[0].Type != testruns.EventRequested || p.HostID != h.host.String() {
 		t.Fatalf("requested event = %+v / %+v, %v", evs[0], p, err)
+	}
+	// The machine's changes are recorded as the person who asked.
+	if evs[1].Type != testruns.EventStarted || evs[1].ActorID != h.human.ID {
+		t.Fatalf("claim event = %+v, want started by the requester", evs[1])
 	}
 }
 
@@ -245,15 +325,17 @@ func TestRunRefusesForeignHost(t *testing.T) {
 		}
 		return ids.Nil, db.ErrNotFound
 	})
+	project := ids.V7{}.New()
+	h.svc.Projects = fakeProjects{id: project, host: h.host}
 	for _, host := range []ids.ID{foreign, ids.V7{}.New()} {
 		if _, err := h.svc.Start(ctx, h.agent, testruns.RunInput{HostID: host, Level: testruns.LevelUnit}); !errors.Is(err, testruns.ErrUnknownHost) {
 			t.Fatalf("start on %v: %v, want ErrUnknownHost", host, err)
 		}
-		if _, err := h.svc.Request(ctx, h.human, testruns.RunInput{HostID: host, Level: testruns.LevelUnit}); !errors.Is(err, testruns.ErrUnknownHost) {
+		if _, err := h.svc.Request(ctx, h.human, testruns.RunInput{ProjectID: project, HostID: host, Level: testruns.LevelUnit}); !errors.Is(err, testruns.ErrUnknownHost) {
 			t.Fatalf("request on %v: %v, want ErrUnknownHost", host, err)
 		}
 	}
-	if _, err := h.svc.Request(ctx, h.human, testruns.RunInput{HostID: h.host, Level: testruns.LevelUnit}); err != nil {
+	if _, err := h.svc.Request(ctx, h.human, testruns.RunInput{ProjectID: project, HostID: h.host, Level: testruns.LevelUnit}); err != nil {
 		t.Fatalf("request on own machine: %v", err)
 	}
 }
