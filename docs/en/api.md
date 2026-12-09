@@ -2356,7 +2356,7 @@ Request body (`application/json`, required): [EmojiUseRequest](#emojiuserequest)
 
 `getVersion` · Auth: public
 
-Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu.
+Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. Also the optional features switched on (features), so the web app shows only the screens the server serves.
 
 | Response | Body |
 | --- | --- |
@@ -5584,6 +5584,14 @@ max_items), connectors, egress hosts and store collections.
 | --- | --- | --- | --- |
 | `error_code` | string | yes | One of: `host_offline`, `not_found`, `denied`, `too_large`, `not_a_file`, `timeout`. |
 
+### Features
+
+Optional features of this server, switched on by its configuration
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `focus` | boolean | yes | COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default |
+
 ### File
 
 | Field | Type | Required | Description |
@@ -7441,6 +7449,7 @@ One day of one agent, machine or model (group_by). key is empty for runs with no
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `features` | [Features](#features) | yes | Optional features of this server, switched on by its configuration |
 | `license` | string | yes | SPDX identifier |
 | `source_url` | string (uri) | yes | Where the source code of this server can be downloaded |
 | `version` | string | yes | The build's version, "dev" for a development build |
