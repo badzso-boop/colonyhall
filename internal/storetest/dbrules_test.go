@@ -39,6 +39,7 @@ var appendOnly = map[string][]string{
 	"extension_approval":    nil,
 	"message_action":        nil,
 	"project_rules_version": nil,
+	"focus_plan_revision":   nil,
 }
 
 // openRulesDB gives a fresh, migrated database as the application role,

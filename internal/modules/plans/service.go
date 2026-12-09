@@ -39,9 +39,9 @@ type Actors interface {
 	ActorByID(ctx context.Context, id ids.ID) (identity.Actor, error)
 }
 
-// Projects finds the plan's project.
+// Projects finds the plan's project by id or name.
 type Projects interface {
-	Get(ctx context.Context, by identity.Actor, id ids.ID) (projects.Project, error)
+	Resolve(ctx context.Context, by identity.Actor, nameOrID string) (projects.Project, error)
 }
 
 // Service is the plans use cases. Every actor of the workspace reads
@@ -62,12 +62,15 @@ type Service struct {
 
 // CreateInput creates a plan. ThreadRootID, when set, is the existing
 // thread the plan grew out of; otherwise a new thread is started.
+// FromMessageID instead of the channel and thread: the conversation of that
+// message (an agent knows the message it answers). Project is a name or id.
 type CreateInput struct {
-	Title        string
-	ChannelID    ids.ID
-	ThreadRootID ids.ID
-	ProjectID    *ids.ID
-	ArchitectID  *ids.ID
+	Title         string
+	ChannelID     ids.ID
+	ThreadRootID  ids.ID
+	FromMessageID ids.ID
+	Project       string
+	ArchitectID   *ids.ID
 }
 
 // Created is a new plan and the first version of its file (the template)
@@ -103,6 +106,16 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 	if title == "" || utf8.RuneCountInString(title) > MaxTitle || strings.ContainsAny(title, "\n\r") {
 		return Created{}, ErrTitleInvalid
 	}
+	if in.FromMessageID != ids.Nil {
+		m, err := s.Conversation.MessageByID(ctx, in.FromMessageID)
+		if err != nil || m.WorkspaceID != by.WorkspaceID {
+			return Created{}, ErrThreadInvalid
+		}
+		in.ChannelID, in.ThreadRootID = m.ChannelID, m.ThreadRootID
+		if in.ThreadRootID == ids.Nil {
+			in.ThreadRootID = m.ID
+		}
+	}
 	ch, err := s.Conversation.ChannelByID(ctx, in.ChannelID)
 	if err != nil || ch.WorkspaceID != by.WorkspaceID {
 		return Created{}, ErrChannelNotFound
@@ -116,10 +129,13 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 			return Created{}, ErrThreadInvalid
 		}
 	}
-	if in.ProjectID != nil {
-		if _, err := s.Projects.Get(ctx, by, *in.ProjectID); err != nil {
+	var projectID *ids.ID
+	if strings.TrimSpace(in.Project) != "" {
+		pr, err := s.Projects.Resolve(ctx, by, in.Project)
+		if err != nil {
 			return Created{}, ErrProjectNotFound
 		}
+		projectID = &pr.ID
 	}
 	if in.ArchitectID != nil {
 		a, err := s.Actors.ActorByID(ctx, *in.ArchitectID)
@@ -139,7 +155,7 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 			return nil, err
 		}
 		p := Plan{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, Number: n, Title: title, Slug: slug, State: StateDraft,
-			ProjectID: in.ProjectID, ArchitectID: in.ArchitectID, ChannelID: ch.ID, ThreadRootID: in.ThreadRootID,
+			ProjectID: projectID, ArchitectID: in.ArchitectID, ChannelID: ch.ID, ThreadRootID: in.ThreadRootID,
 			FilePath: FilePathFor(n, slug), PlanBranch: BranchFor(n, slug), CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
 		if p.ThreadRootID == ids.Nil {
 			root, err := s.Conversation.PostSystemMessage(ctx, by.WorkspaceID, ch.ID, ids.Nil, by.ID,

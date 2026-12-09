@@ -37,6 +37,7 @@ import (
 	"colonyhall/internal/modules/notes"
 	"colonyhall/internal/modules/operator"
 	"colonyhall/internal/modules/planner"
+	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/preview"
 	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/modules/question"
@@ -87,6 +88,7 @@ type Backend struct {
 	Secrets      secrets.Store
 	Workshop     workshop.Store
 	Projects     projects.Store
+	Plans        plans.Store
 	// System puts a context in system mode (the background loops' scope);
 	// only test code may import db/system, so the caller supplies it.
 	System func(context.Context) context.Context
@@ -136,6 +138,7 @@ func Run(t *testing.T, newBackend func(t *testing.T) Backend) {
 	t.Run("workshop", func(t *testing.T) { testWorkshop(t, newBackend(t)) })
 	t.Run("extensions", func(t *testing.T) { testExtensions(t, newBackend(t)) })
 	t.Run("projects", func(t *testing.T) { testProjects(t, newBackend(t)) })
+	t.Run("plans", func(t *testing.T) { testPlans(t, newBackend(t)) })
 	t.Run("routines", func(t *testing.T) { testRoutines(t, newBackend(t)) })
 }
 

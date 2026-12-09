@@ -819,6 +819,150 @@ func (e FileFetchRequestState) Valid() bool {
 	}
 }
 
+// Defines values for FocusDecidePlanDeleteRequestDecision.
+const (
+	Approve FocusDecidePlanDeleteRequestDecision = "approve"
+	Reject  FocusDecidePlanDeleteRequestDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the FocusDecidePlanDeleteRequestDecision enum.
+func (e FocusDecidePlanDeleteRequestDecision) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Reject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanPausedFrom.
+const (
+	FocusPlanPausedFromDraft FocusPlanPausedFrom = "draft"
+	FocusPlanPausedFromReady FocusPlanPausedFrom = "ready"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanPausedFrom enum.
+func (e FocusPlanPausedFrom) Valid() bool {
+	switch e {
+	case FocusPlanPausedFromDraft:
+		return true
+	case FocusPlanPausedFromReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanState.
+const (
+	FocusPlanStateCancelled FocusPlanState = "cancelled"
+	FocusPlanStateDraft     FocusPlanState = "draft"
+	FocusPlanStatePaused    FocusPlanState = "paused"
+	FocusPlanStateReady     FocusPlanState = "ready"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanState enum.
+func (e FocusPlanState) Valid() bool {
+	switch e {
+	case FocusPlanStateCancelled:
+		return true
+	case FocusPlanStateDraft:
+		return true
+	case FocusPlanStatePaused:
+		return true
+	case FocusPlanStateReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanBlockKind.
+const (
+	FocusPlanBlockKindAcceptance  FocusPlanBlockKind = "acceptance"
+	FocusPlanBlockKindChapter     FocusPlanBlockKind = "chapter"
+	FocusPlanBlockKindCode        FocusPlanBlockKind = "code"
+	FocusPlanBlockKindHeading     FocusPlanBlockKind = "heading"
+	FocusPlanBlockKindList        FocusPlanBlockKind = "list"
+	FocusPlanBlockKindNote        FocusPlanBlockKind = "note"
+	FocusPlanBlockKindParagraph   FocusPlanBlockKind = "paragraph"
+	FocusPlanBlockKindRequirement FocusPlanBlockKind = "requirement"
+	FocusPlanBlockKindTable       FocusPlanBlockKind = "table"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanBlockKind enum.
+func (e FocusPlanBlockKind) Valid() bool {
+	switch e {
+	case FocusPlanBlockKindAcceptance:
+		return true
+	case FocusPlanBlockKindChapter:
+		return true
+	case FocusPlanBlockKindCode:
+		return true
+	case FocusPlanBlockKindHeading:
+		return true
+	case FocusPlanBlockKindList:
+		return true
+	case FocusPlanBlockKindNote:
+		return true
+	case FocusPlanBlockKindParagraph:
+		return true
+	case FocusPlanBlockKindRequirement:
+		return true
+	case FocusPlanBlockKindTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanChangeKind.
+const (
+	Added      FocusPlanChangeKind = "added"
+	Appended   FocusPlanChangeKind = "appended"
+	Deleted    FocusPlanChangeKind = "deleted"
+	Superseded FocusPlanChangeKind = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanChangeKind enum.
+func (e FocusPlanChangeKind) Valid() bool {
+	switch e {
+	case Added:
+		return true
+	case Appended:
+		return true
+	case Deleted:
+		return true
+	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanDeleteRequestState.
+const (
+	FocusPlanDeleteRequestStateApproved FocusPlanDeleteRequestState = "approved"
+	FocusPlanDeleteRequestStatePending  FocusPlanDeleteRequestState = "pending"
+	FocusPlanDeleteRequestStateRejected FocusPlanDeleteRequestState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanDeleteRequestState enum.
+func (e FocusPlanDeleteRequestState) Valid() bool {
+	switch e {
+	case FocusPlanDeleteRequestStateApproved:
+		return true
+	case FocusPlanDeleteRequestStatePending:
+		return true
+	case FocusPlanDeleteRequestStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FolderGrantMode.
 const (
 	FolderGrantModeRead  FolderGrantMode = "read"
@@ -2337,6 +2481,30 @@ func (e ListSavedParamsFilter) Valid() bool {
 	case ListSavedParamsFilterDone:
 		return true
 	case ListSavedParamsFilterReminders:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListFocusPlansParamsState.
+const (
+	ListFocusPlansParamsStateCancelled ListFocusPlansParamsState = "cancelled"
+	ListFocusPlansParamsStateDraft     ListFocusPlansParamsState = "draft"
+	ListFocusPlansParamsStatePaused    ListFocusPlansParamsState = "paused"
+	ListFocusPlansParamsStateReady     ListFocusPlansParamsState = "ready"
+)
+
+// Valid indicates whether the value is a known member of the ListFocusPlansParamsState enum.
+func (e ListFocusPlansParamsState) Valid() bool {
+	switch e {
+	case ListFocusPlansParamsStateCancelled:
+		return true
+	case ListFocusPlansParamsStateDraft:
+		return true
+	case ListFocusPlansParamsStatePaused:
+		return true
+	case ListFocusPlansParamsStateReady:
 		return true
 	default:
 		return false
@@ -3888,6 +4056,202 @@ type FileFetchRequestState string
 type FileFetchSettings struct {
 	MaxFileMb  int `json:"max_file_mb"`
 	MaxImageMb int `json:"max_image_mb"`
+}
+
+// FocusCreatePlanDeleteRequest defines model for FocusCreatePlanDeleteRequest.
+type FocusCreatePlanDeleteRequest struct {
+	// Blocks Block ids or display numbers (4.2, §4.2)
+	Blocks []string `json:"blocks"`
+
+	// MessageId The human's message in the plan's thread that asked for the delete
+	MessageId openapi_types.UUID `json:"message_id"`
+	Reason    string             `json:"reason"`
+}
+
+// FocusCreatePlanRequest defines model for FocusCreatePlanRequest.
+type FocusCreatePlanRequest struct {
+	// ArchitectId The agent that writes the plan
+	ArchitectId *openapi_types.UUID `json:"architect_id,omitempty"`
+	ChannelId   openapi_types.UUID  `json:"channel_id"`
+	ProjectId   *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// ThreadRootId The thread the plan grew out of; omitted
+	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title        string              `json:"title"`
+}
+
+// FocusDecidePlanDeleteRequest defines model for FocusDecidePlanDeleteRequest.
+type FocusDecidePlanDeleteRequest struct {
+	Decision FocusDecidePlanDeleteRequestDecision `json:"decision"`
+}
+
+// FocusDecidePlanDeleteRequestDecision defines model for FocusDecidePlanDeleteRequest.Decision.
+type FocusDecidePlanDeleteRequestDecision string
+
+// FocusPlan defines model for FocusPlan.
+type FocusPlan struct {
+	ArchitectId *openapi_types.UUID `json:"architect_id,omitempty"`
+	ChannelId   openapi_types.UUID  `json:"channel_id"`
+	CreatedAt   time.Time           `json:"created_at"`
+	CreatedBy   openapi_types.UUID  `json:"created_by"`
+
+	// FilePath docs/plans/p12-<slug>.md in the project's repository
+	FilePath string             `json:"file_path"`
+	Id       openapi_types.UUID `json:"id"`
+	Number   int                `json:"number"`
+
+	// PausedFrom The state a paused plan returns to
+	PausedFrom *FocusPlanPausedFrom `json:"paused_from,omitempty"`
+
+	// PlanBranch docs/plan-p12-<slug>: the architect writes the plan here until Ready
+	PlanBranch      string              `json:"plan_branch"`
+	ProjectId       *openapi_types.UUID `json:"project_id,omitempty"`
+	ReadyAt         *time.Time          `json:"ready_at,omitempty"`
+	ReadyBy         *openapi_types.UUID `json:"ready_by,omitempty"`
+	ReadyProposedAt *time.Time          `json:"ready_proposed_at,omitempty"`
+
+	// Ref P-12
+	Ref          string             `json:"ref"`
+	Slug         string             `json:"slug"`
+	State        FocusPlanState     `json:"state"`
+	ThreadRootId openapi_types.UUID `json:"thread_root_id"`
+	Title        string             `json:"title"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+}
+
+// FocusPlanPausedFrom The state a paused plan returns to
+type FocusPlanPausedFrom string
+
+// FocusPlanState defines model for FocusPlan.State.
+type FocusPlanState string
+
+// FocusPlanBlock defines model for FocusPlanBlock.
+type FocusPlanBlock struct {
+	Approval *string `json:"approval,omitempty"`
+	Chapter  int     `json:"chapter"`
+
+	// Deleted The approved delete request
+	Deleted *string            `json:"deleted,omitempty"`
+	Id      string             `json:"id"`
+	Kind    FocusPlanBlockKind `json:"kind"`
+
+	// Number Display number: 4 for a chapter, 4.2 for a block
+	Number string `json:"number"`
+
+	// Ref K1
+	Ref          *string `json:"ref,omitempty"`
+	SupersededBy *string `json:"superseded_by,omitempty"`
+	Text         string  `json:"text"`
+}
+
+// FocusPlanBlockKind defines model for FocusPlanBlock.Kind.
+type FocusPlanBlockKind string
+
+// FocusPlanChange defines model for FocusPlanChange.
+type FocusPlanChange struct {
+	// Before The earlier text of an appended block
+	Before *string             `json:"before,omitempty"`
+	Block  FocusPlanBlock      `json:"block"`
+	Kind   FocusPlanChangeKind `json:"kind"`
+}
+
+// FocusPlanChangeKind defines model for FocusPlanChange.Kind.
+type FocusPlanChangeKind string
+
+// FocusPlanCreated defines model for FocusPlanCreated.
+type FocusPlanCreated struct {
+	// File The template plan file to commit at file_path
+	File string    `json:"file"`
+	Plan FocusPlan `json:"plan"`
+}
+
+// FocusPlanDeleteRequest defines model for FocusPlanDeleteRequest.
+type FocusPlanDeleteRequest struct {
+	BlockIds         []string                    `json:"block_ids"`
+	CreatedAt        time.Time                   `json:"created_at"`
+	DecidedAt        *time.Time                  `json:"decided_at,omitempty"`
+	DecidedBy        *openapi_types.UUID         `json:"decided_by,omitempty"`
+	Id               openapi_types.UUID          `json:"id"`
+	PlanId           openapi_types.UUID          `json:"plan_id"`
+	Reason           string                      `json:"reason"`
+	RequestMessageId openapi_types.UUID          `json:"request_message_id"`
+	RequestedBy      openapi_types.UUID          `json:"requested_by"`
+	State            FocusPlanDeleteRequestState `json:"state"`
+}
+
+// FocusPlanDeleteRequestState defines model for FocusPlanDeleteRequest.State.
+type FocusPlanDeleteRequestState string
+
+// FocusPlanDeleteRequestList defines model for FocusPlanDeleteRequestList.
+type FocusPlanDeleteRequestList struct {
+	DeleteRequests []FocusPlanDeleteRequest `json:"delete_requests"`
+}
+
+// FocusPlanDetail defines model for FocusPlanDetail.
+type FocusPlanDetail struct {
+	LastRevision *FocusPlanRevision `json:"last_revision,omitempty"`
+
+	// NotReady Why the plan cannot be Ready yet; empty when it can
+	NotReady              []string           `json:"not_ready"`
+	PendingDeleteRequests int                `json:"pending_delete_requests"`
+	Plan                  FocusPlan          `json:"plan"`
+	ValidRevision         *FocusPlanRevision `json:"valid_revision,omitempty"`
+}
+
+// FocusPlanDocument defines model for FocusPlanDocument.
+type FocusPlanDocument struct {
+	Blocks []FocusPlanBlock `json:"blocks"`
+
+	// Changes With since only
+	Changes  *[]FocusPlanChange `json:"changes,omitempty"`
+	Header   string             `json:"header"`
+	Plan     FocusPlan          `json:"plan"`
+	Revision FocusPlanRevision  `json:"revision"`
+}
+
+// FocusPlanList defines model for FocusPlanList.
+type FocusPlanList struct {
+	Plans []FocusPlan `json:"plans"`
+}
+
+// FocusPlanProblem defines model for FocusPlanProblem.
+type FocusPlanProblem struct {
+	Block *string `json:"block,omitempty"`
+	Code  string  `json:"code"`
+	Line  *int    `json:"line,omitempty"`
+	Text  string  `json:"text"`
+}
+
+// FocusPlanRevision defines model for FocusPlanRevision.
+type FocusPlanRevision struct {
+	CommitSha string `json:"commit_sha"`
+
+	// Content Only when one revision is read
+	Content     *string            `json:"content,omitempty"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Problems    []FocusPlanProblem `json:"problems"`
+	Revision    int                `json:"revision"`
+	SubmittedBy openapi_types.UUID `json:"submitted_by"`
+	Valid       bool               `json:"valid"`
+}
+
+// FocusPlanRevisionList defines model for FocusPlanRevisionList.
+type FocusPlanRevisionList struct {
+	Revisions []FocusPlanRevision `json:"revisions"`
+}
+
+// FocusSubmitPlanRevisionRequest defines model for FocusSubmitPlanRevisionRequest.
+type FocusSubmitPlanRevisionRequest struct {
+	// Commit The commit the file was pushed at (hex)
+	Commit  *string `json:"commit,omitempty"`
+	Content string  `json:"content"`
+}
+
+// FocusSubmitPlanRevisionResult defines model for FocusSubmitPlanRevisionResult.
+type FocusSubmitPlanRevisionResult struct {
+	// Duplicate The same commit and content as the last revision; nothing new was stored
+	Duplicate bool              `json:"duplicate"`
+	Revision  FocusPlanRevision `json:"revision"`
 }
 
 // FolderGrant defines model for FolderGrant.
@@ -6464,6 +6828,19 @@ type ListPlannerEventsParams struct {
 	To   time.Time `form:"to" json:"to"`
 }
 
+// ListFocusPlansParams defines parameters for ListFocusPlans.
+type ListFocusPlansParams struct {
+	State *ListFocusPlansParamsState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListFocusPlansParamsState defines parameters for ListFocusPlans.
+type ListFocusPlansParamsState string
+
+// GetPlanDocumentParams defines parameters for GetPlanDocument.
+type GetPlanDocumentParams struct {
+	Since *int `form:"since,omitempty" json:"since,omitempty"`
+}
+
 // ListPreviewsParams defines parameters for ListPreviews.
 type ListPreviewsParams struct {
 	AgentId *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
@@ -6800,6 +7177,18 @@ type CreatePlannerTaskJSONRequestBody = CreatePlannerTaskRequest
 
 // UpdatePlannerTaskJSONRequestBody defines body for UpdatePlannerTask for application/json ContentType.
 type UpdatePlannerTaskJSONRequestBody = UpdatePlannerTaskRequest
+
+// CreateFocusPlanJSONRequestBody defines body for CreateFocusPlan for application/json ContentType.
+type CreateFocusPlanJSONRequestBody = FocusCreatePlanRequest
+
+// RequestPlanDeleteJSONRequestBody defines body for RequestPlanDelete for application/json ContentType.
+type RequestPlanDeleteJSONRequestBody = FocusCreatePlanDeleteRequest
+
+// DecidePlanDeleteJSONRequestBody defines body for DecidePlanDelete for application/json ContentType.
+type DecidePlanDeleteJSONRequestBody = FocusDecidePlanDeleteRequest
+
+// SubmitPlanRevisionJSONRequestBody defines body for SubmitPlanRevision for application/json ContentType.
+type SubmitPlanRevisionJSONRequestBody = FocusSubmitPlanRevisionRequest
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = CreateProjectRequest
