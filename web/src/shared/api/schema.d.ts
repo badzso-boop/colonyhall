@@ -61,7 +61,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. */
+        /** @description Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. Also the optional features switched on (features), so the web app shows only the screens the server serves. */
         get: operations["getVersion"];
         put?: never;
         post?: never;
@@ -2495,6 +2495,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/host/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Focus. Guard (host token). The workspace's active projects with
+         *     their repository URLs, so the guard can find their checkouts inside
+         *     its roots. 404 while the Focus switch is off.
+         */
+        get: operations["hostProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/project-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Focus. Guard (host token). Replaces the machine's project checkouts
+         *     with the reported list: paths no longer reported are removed.
+         *     Unknown or archived projects are skipped. 404 while the Focus
+         *     switch is off.
+         */
+        put: operations["hostReportProjectLocations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/host/agents/{agentId}/token": {
         parameters: {
             query?: never;
@@ -4013,6 +4056,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (COLONY_FEATURE_FOCUS, docs/27 6.1). The workspace's projects by name, with their repositories and commands; archived ones only with archived=true. Everyone in the workspace reads them. */
+        get: operations["listProjects"];
+        put?: never;
+        /** @description Focus. Admins only. Creates a project; the name is a lowercase slug, unique in the workspace, and cannot change. */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. One project. */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Focus. Admins only. Changes the description, types, commands, channel or repositories (a list given replaces the old one). Not on an archived project. */
+        patch: operations["updateProject"];
+        trace?: never;
+    };
+    "/projects/{projectId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Admins only. Archives the project (projects are never deleted: rules versions and work items point at them). */
+        post: operations["archiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (docs/27 6.2-6.3). A version of the project's rules (the latest without version), only the sections named in sections (keys or titles, comma-separated) when given. 404 while the project has no rules. */
+        get: operations["getProjectRules"];
+        put?: never;
+        /** @description Focus. Admins only. Saves a new version of the rules (append-only: nothing is overwritten). base_version is the version the editor started from (0: none yet); 409 when someone saved a newer one in between. */
+        post: operations["saveProjectRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/rules/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The saved versions of the rules, newest first (at most 200), with their sections, so any two can be compared. */
+        get: operations["listProjectRulesVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The machines that have a checkout of the project, as their guards reported it. */
+        get: operations["listProjectLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (docs/27 10.3). Where the project may be deployed. Secrets: names only, the values stay on the machines. */
+        get: operations["listProjectEnvironments"];
+        put?: never;
+        /** @description Focus. Admins only. Adds an environment; a production one is always approved by a person (approval human_only). */
+        post: operations["createProjectEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/environments/{environmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Focus. Admins only. Replaces the environment's settings. */
+        put: operations["updateProjectEnvironment"];
+        post?: never;
+        /** @description Focus. Admins only. Removes the environment. */
+        delete: operations["deleteProjectEnvironment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/test-suites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (docs/27 10.2). The project's test suites: kind and path in the repository. */
+        get: operations["listProjectTestSuites"];
+        put?: never;
+        /** @description Focus. Admins only. Adds a test suite. */
+        post: operations["createProjectTestSuite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/test-suites/{testSuiteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                testSuiteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Focus. Admins only. Removes the test suite. */
+        delete: operations["deleteProjectTestSuite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4205,6 +4444,12 @@ export interface components {
              * @description Where the source code of this server can be downloaded
              */
             source_url: string;
+            features: components["schemas"]["Features"];
+        };
+        /** @description Optional features of this server, switched on by its configuration */
+        Features: {
+            /** @description COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default */
+            focus: boolean;
         };
         SessionInfo: {
             actor: components["schemas"]["Actor"];
@@ -7592,6 +7837,205 @@ export interface components {
             size_bytes?: number;
             tables?: components["schemas"]["StatusTableSize"][];
             growth?: components["schemas"]["StatusSizeSample"][];
+        };
+        /** @enum {string} */
+        ProjectType: "web" | "api" | "cli" | "library" | "mobile" | "desktop" | "other";
+        /** @description The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. */
+        ProjectCommands: {
+            [key: string]: string;
+        };
+        ProjectTestCommand: {
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command: string;
+            /**
+             * @description The output format the guard parses (part 10)
+             * @enum {string}
+             */
+            format: "go-json" | "junit" | "jest-json" | "playwright-json" | "bruno-json" | "raw";
+        };
+        ProjectRepo: {
+            url: string;
+            /** @description Default main */
+            default_branch?: string;
+            /** @enum {string} */
+            provider: "github" | "gitea" | "other";
+        };
+        Project: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            types: components["schemas"]["ProjectType"][];
+            commands: components["schemas"]["ProjectCommands"];
+            test_commands: components["schemas"]["ProjectTestCommand"][];
+            /** Format: uuid */
+            channel_id?: string | null;
+            repos: components["schemas"]["ProjectRepo"][];
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
+        };
+        ProjectList: {
+            projects: components["schemas"]["Project"][];
+        };
+        CreateProjectRequest: {
+            name: string;
+            description?: string;
+            types?: components["schemas"]["ProjectType"][];
+            commands?: components["schemas"]["ProjectCommands"];
+            test_commands?: components["schemas"]["ProjectTestCommand"][];
+            /** Format: uuid */
+            channel_id?: string | null;
+            repos?: components["schemas"]["ProjectRepo"][];
+        };
+        /** @description Fields left out stay; channel_id null removes the channel. */
+        UpdateProjectRequest: {
+            description?: string;
+            types?: components["schemas"]["ProjectType"][];
+            commands?: components["schemas"]["ProjectCommands"];
+            test_commands?: components["schemas"]["ProjectTestCommand"][];
+            /** Format: uuid */
+            channel_id?: string | null;
+            repos?: components["schemas"]["ProjectRepo"][];
+        };
+        ProjectRulesSection: {
+            /** @description e.g. migrations, testing, definition_of_done (docs/27 6.2) */
+            key: string;
+            title: string;
+            /** @description Markdown */
+            body: string;
+        };
+        ProjectRulesVersion: {
+            /** Format: uuid */
+            project_id: string;
+            version: number;
+            sections: components["schemas"]["ProjectRulesSection"][];
+            note: string;
+            /** Format: uuid */
+            author_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProjectRulesVersionList: {
+            versions: components["schemas"]["ProjectRulesVersion"][];
+        };
+        SaveProjectRulesRequest: {
+            sections: components["schemas"]["ProjectRulesSection"][];
+            /** @description What changed, shown in the version history */
+            note?: string;
+            /** @description The version the editor started from (0: none yet); refused with 409 when a newer one exists */
+            base_version?: number;
+        };
+        ProjectLocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            host_id: string;
+            path: string;
+            /** Format: date-time */
+            reported_at: string;
+        };
+        ProjectLocationList: {
+            locations: components["schemas"]["ProjectLocation"][];
+        };
+        HostProject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The repository URLs as entered on the project */
+            repos: string[];
+        };
+        HostProjectList: {
+            projects: components["schemas"]["HostProject"][];
+        };
+        HostProjectLocation: {
+            /** Format: uuid */
+            project_id: string;
+            /** @description Absolute path of the checkout on the machine */
+            path: string;
+        };
+        HostProjectLocations: {
+            locations: components["schemas"]["HostProjectLocation"][];
+        };
+        ProjectEnvironmentInput: {
+            name: string;
+            /** @enum {string} */
+            kind: "preview" | "compose-remote" | "script" | "static";
+            /** @description Deployed by a person only (approval becomes human_only) */
+            production?: boolean;
+            /**
+             * Format: uuid
+             * @description The machine whose guard deploys
+             */
+            host_id?: string | null;
+            /** @description The compose file or script in the repository */
+            ref?: string;
+            url?: string;
+            /**
+             * @description Default always
+             * @enum {string}
+             */
+            approval?: "none" | "first" | "always" | "human_only";
+            /** @description The lease a deploy takes */
+            lease?: string;
+            /** @description 0: no time limit */
+            ttl_minutes?: number;
+            /** @description Names only; the values stay on the machine (docs/27 13.6) */
+            secret_names?: string[];
+        };
+        ProjectEnvironment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "preview" | "compose-remote" | "script" | "static";
+            production: boolean;
+            /** Format: uuid */
+            host_id?: string | null;
+            ref: string;
+            url: string;
+            /** @enum {string} */
+            approval: "none" | "first" | "always" | "human_only";
+            lease: string;
+            ttl_minutes: number;
+            secret_names: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProjectEnvironmentList: {
+            environments: components["schemas"]["ProjectEnvironment"][];
+        };
+        ProjectTestSuiteInput: {
+            /** @enum {string} */
+            kind: "unit" | "api" | "web" | "cli" | "e2e" | "other";
+            /** @description In the repository, e.g. bruno/ or tests/cli/ */
+            path: string;
+            command?: string;
+        };
+        ProjectTestSuite: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** @enum {string} */
+            kind: "unit" | "api" | "web" | "cli" | "e2e" | "other";
+            path: string;
+            command: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProjectTestSuiteList: {
+            test_suites: components["schemas"]["ProjectTestSuite"][];
         };
     };
     responses: {
@@ -11597,6 +12041,51 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    hostProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostProjectList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostReportProjectLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostProjectLocations"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     hostAgentToken: {
         parameters: {
             query?: never;
@@ -14331,6 +14820,399 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OperatorDatabase"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    archiveProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProjectRules: {
+        parameters: {
+            query?: {
+                version?: number;
+                /** @description Comma-separated section keys or titles */
+                sections?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    saveProjectRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveProjectRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectRulesVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesVersionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectLocationList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectEnvironments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvironmentList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEnvironmentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvironment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEnvironmentInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvironment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectTestSuites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectTestSuiteList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProjectTestSuite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectTestSuiteInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectTestSuite"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteProjectTestSuite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                testSuiteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

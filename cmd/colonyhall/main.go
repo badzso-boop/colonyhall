@@ -254,6 +254,7 @@ func run(logger *slog.Logger) error {
 		GiteaToken:         cfg.GiteaToken,
 		GiteaPublicURL:     cfg.GiteaPublicURL,
 		SourceURL:          cfg.SourceURL,
+		FeatureFocus:       cfg.FeatureFocus,
 		GiteaWebhookSecret: cfg.GiteaWebhookSecret,
 		PreviewAddr:        cfg.PreviewAddr,
 		PreviewOrigin:      cfg.PreviewOrigin,

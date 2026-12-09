@@ -248,6 +248,16 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-140** [őr] Egy sandboxos Antigravity-agent futása után az őr naplójában nincs `sandbox network refused … aicode.googleapis.com`.
 - [ ] **K-141** A fejléc fogaskerék gombja (a „Mind áll” és az ablakdokk mellett) a Beállítások oldalra (`/settings`) visz. Az „Oldalsáv” részben egy oldal (pl. Feladatok) kikapcsolása azonnal eltünteti az oldalsávból, újratöltés után és egy másik eszközön (ugyanazzal a fiókkal belépve) is; a „Mindet mutat” mindet visszahozza; a kikapcsolt oldal a címén és a Ctrl+K palettán elérhető marad. Tag nem lát Adminisztráció csoportot; adminnak ott a link a munkaterület-beállításokra.
 
+## 24. Projektek (Fókusz 1. rész, `COLONY_FEATURE_FOCUS=1`)
+
+- [ ] **K-142** Kikapcsolt kapcsolóval az oldalsávban és a Ctrl+K palettán nincs „Projektek”; a `/app/projects` cím csak egy tájékoztatót mutat, a `GET /api/v1/projects` 404. Bekapcsolva megjelenik.
+- [ ] **K-143** Admin létrehoz egy projektet (név, típusok, csatorna, `ci_quick`, egy repó, egy tesztparancs); a rossz név (`-x`, nagybetű) nem menthető. A projekt oldala megnyílik, az adatok az Áttekintésben látszanak. Tag nem lát „Új projekt”, „Szerkesztés” és „Archiválás” gombot.
+- [ ] **K-144** Szabályok: az első mentés az ajánlott fejezetekből indul, és az 1. változat lesz. Szerkesztés után a 2. változat jön létre; az „Előzmények” alatt az „Eltérés az előzőhöz” a változást mutatja. Két böngészőfülön ugyanazt szerkesztve a második mentés a „Közben valaki új változatot mentett” figyelmeztetést adja, és nem írja felül az elsőt.
+- [ ] **K-145** [őr] Egy agent a `project_rules` eszközzel csak a kért fejezeteket kapja (pl. `migrations`), a fejléc a verziószámot mutatja.
+- [ ] **K-146** Környezetek: az „Éles környezet” bejelölésével a jóváhagyás „Csak ember” lesz, és nem állítható. Hibás titoknév (`bad-name`) nem menthető; a titoknak csak a neve tárolódik. Szerkesztés és törlés működik.
+- [ ] **K-147** Tesztkészlet hozzáadása és törlése. Az archivált projekt minden fülön csak olvasható, és az „Archiváltak is” kapcsolóval látszik a listában.
+- [ ] **K-148** [őr] Bekapcsolt kapcsolóval egy projekt repó-címe (pl. `https://github.com/…/x`) egyezik egy, a gyökerekben lévő klón remote-jával (akár `git@github.com:…/x.git` alakban): legfeljebb 10 percen belül (vagy az őr újraindítása után kb. 20 mp-cel) a projekt Áttekintés fülén megjelenik a gép és az útvonal. A klón törlése vagy átnevezése után a régi hely eltűnik. A `guard.yaml` `projects.paths` listájában a gyökereken kívüli útvonal nem jelenik meg, és az őr naplójában figyelmeztetés van róla.
+
 ---
 
 ## Futások

@@ -230,6 +230,19 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/workshop/extensions/"+created.ID+"/routines/hook/webhook", owner, nil, &hook), http.StatusOK, "routine webhook")
 	parts := strings.Split(hook.Path, "/")
 	s.obj["routineState"], s.obj["webhookToken"] = parts[len(parts)-2], parts[len(parts)-1]
+	// The Focus plan, part 1: a project with rules, an environment and a
+	// test suite (COLONY_FEATURE_FOCUS is on in mtEnv).
+	must(a.do("POST", "/api/v1/projects", owner, map[string]any{"name": acmeRef + "-project", "description": acmeData + " project",
+		"repos": []map[string]any{{"url": "https://git.example.com/" + acmeData, "provider": "gitea"}}}, &created), http.StatusCreated, "project")
+	s.obj["project"] = created.ID
+	must(a.do("POST", "/api/v1/projects/"+created.ID+"/rules", owner, map[string]any{"sections": []map[string]any{
+		{"key": "migrations", "title": "Migrations", "body": acmeData + " rules"}}}, nil), http.StatusCreated, "project rules")
+	must(a.do("POST", "/api/v1/projects/"+created.ID+"/environments", owner, map[string]any{"name": "staging", "kind": "script",
+		"url": "https://staging.example.com/" + acmeData}, &created), http.StatusCreated, "project environment")
+	s.obj["environment"] = created.ID
+	must(a.do("POST", "/api/v1/projects/"+s.obj["project"]+"/test-suites", owner, map[string]any{"kind": "api",
+		"path": acmeData + "/bruno"}, &created), http.StatusCreated, "project test suite")
+	s.obj["testSuite"] = created.ID
 
 	for _, id := range s.obj {
 		if _, err := ids.Parse(id); err == nil {
@@ -445,6 +458,12 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 	case "planId":
 		// Round 51b: plans are the operator's (admin host only); any id.
 		return ids.V7{}.New().String(), false
+	case "projectId":
+		return s.obj["project"], true
+	case "environmentId":
+		return s.obj["environment"], true
+	case "testSuiteId":
+		return s.obj["testSuite"], true
 	case "requestId":
 		// Relay requests live in memory for seconds: acme has none; an id
 		// that exists nowhere still has to be refused cleanly.
@@ -769,6 +788,7 @@ func (s *ctSuite) toolArgs(tool *mcp.Tool) map[string]any {
 		"question": s.obj["question"], "resource": acmeRef + "-res", "file": s.obj["file"], "file_id": s.obj["file"],
 		"slug": s.obj["wiki"], "page": s.obj["wiki"], "agent": "@" + acmeRef + "-bot", "handle": acmeRef + "-bot",
 		"id": s.obj["message"], "ids": []string{s.obj["message"]}, "approval": ids.V7{}.New().String(),
+		"project": s.obj["project"],
 	}
 	args := map[string]any{}
 	for name, p := range sc.Properties {
@@ -924,6 +944,18 @@ func (s *ctSuite) intact() {
 	check("/api/v1/leases", acmeData+" lease")
 	check("/api/v1/questions", acmeData+" question")
 	check("/api/v1/git/mappings", acmeRef+"/repo")
+	check("/api/v1/projects", acmeData+" project")
+	check("/api/v1/projects/"+s.obj["project"]+"/rules", acmeData+" rules")
+	check("/api/v1/projects/"+s.obj["project"]+"/environments", acmeData)
+	check("/api/v1/projects/"+s.obj["project"]+"/test-suites", acmeData)
+	// Part 1c: beta's guard naming acme's project stores nothing for acme.
+	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
+		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {
+		t.Errorf("beta's location report: %d %.200s", st, body)
+	}
+	if st, body := a.raw("GET", "/api/v1/projects/"+s.obj["project"]+"/locations", owner, nil); st != http.StatusOK || strings.Contains(body, "/srv/beta") {
+		t.Errorf("acme's project locations after beta's report: %d %.200s", st, body)
+	}
 	check("/api/v1/me/emoji", acmeEmoji)
 	if st, body := s.beta.raw("GET", "/api/v1/me/emoji", betaOwnerToken, nil); st != http.StatusOK || strings.Contains(body, acmeEmoji) {
 		t.Errorf("beta's emoji usage: %d %.200s", st, body)
