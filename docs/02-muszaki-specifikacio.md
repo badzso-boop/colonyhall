@@ -1724,7 +1724,7 @@ A Fókusz-terv 4.1 és 5. pontja, az F1a lépcső: **a terv egy fájl a projekt 
 - **MCP:** `plan_list`, `plan_create(title, message, project?)`, `plan_read(plan, sections?, since_revision?)` (fejezet, `§`-szám, `K`/`E` azonosító szerint szűrhető), `plan_submit(plan, commit, content)`, `plan_request_delete(plan, blocks, reason, message)`, `plan_propose_ready(plan)`.
 - **Események:** `plan.created|revision_submitted|ready_proposed|ready|state_changed|delete_requested|delete_decided`, a terv csatornájával, tranzakciós outboxszal. A `plan.ready` indítja majd a karmester bontását (5. rész).
 
-## Szerepkörök, tervező és Fókusz-felület (Fókusz 4. rész, `internal/policy/roles.go`, `00081_roles_and_focus.sql`)
+## Szerepkörök, tervező és Fókusz-felület (Fókusz 4. rész, `internal/policy/roles.go`, `00082_roles_and_focus.sql`)
 
 A Fókusz-terv 3. pontja, 12. pontja és F1 mérföldköve: az agentek szerepkörökhöz kötése, a szerepenkénti MCP-eszközszűrés, a szerepszabályok és a `/app/focus` tervkészítő felület. Minden új végpont, szerepmező, MCP-szűrő és PWA-nézet csak `COLONY_FEATURE_FOCUS=1` mellett aktív; a migráció mindig lefut.
 
