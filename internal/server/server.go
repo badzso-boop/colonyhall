@@ -718,9 +718,12 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		h, err := hoSvc.HostByID(ctx, id)
 		return h.WorkspaceID, err
 	})
+	trSvc.Projects = testRunProjects{pjSvc}
+	trSvc.Waker = testRunWaker{hostGw}
 	if opt.FeatureFocus {
 		// Focus plan, docs/27 §10.5 and §16.1: off by default.
 		testrunhttp.Register(mux, trSvc, idSvc)
+		testrunhttp.RegisterHost(mux, trSvc, hoSvc)
 	}
 	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock, FeatureFocus: opt.FeatureFocus}
 	runhttp.Register(mux, ruSvc, idSvc)

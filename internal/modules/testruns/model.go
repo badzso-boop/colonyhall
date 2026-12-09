@@ -31,6 +31,13 @@ var (
 	ErrFieldTooLong  = errors.New("field too long")
 	ErrHostRequired  = errors.New("a requested run needs a machine")
 	ErrUnknownHost   = errors.New("unknown machine")
+	// A requested run takes its command from the project (docs/27 §10.5):
+	// the guard never runs a command typed on the web.
+	ErrProjectRequired    = errors.New("a requested run needs a project")
+	ErrUnknownProject     = errors.New("unknown project")
+	ErrCommandFromProject = errors.New("a requested run takes its command from the project; leave command and format empty")
+	ErrNoTestCommand      = errors.New("the project has no test command for this level")
+	ErrProjectNotOnHost   = errors.New("the project has no checkout on this machine")
 )
 
 // Source is where a run comes from.

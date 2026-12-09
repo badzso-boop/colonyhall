@@ -112,8 +112,13 @@ roots:
 # compare equal); hidden folders and the deny list are skipped. List a
 # checkout by hand when its remote differs (e.g. an internal address). Only
 # paths inside the roots are reported. Quiet while the server's switch is off.
+# run_tests (Focus part 10, off by default): a person's "run again" on the web
+# runs the project's test command (from the project's settings on the server)
+# in its checkout here, at the requested branch or commit in a temporary git
+# worktree, one run at a time; the output goes to the guard's state folder.
 # projects:
 #   scan_depth: 3
+#   run_tests: false
 #   paths:
 #     - { project: quiz-app, path: ~/work/quiz-app }
 

@@ -262,8 +262,11 @@ type HostWS struct {
 	Login      *ClaudeLogin
 	CheckLogin LoginChecker
 	OnLogin    func()
-	Log        *slog.Logger
-	Backoff    func(attempt int) time.Duration // wsBackoff when nil
+	// OnTestRun is called for a host.testrun.request frame (a person
+	// queued a test run here); nil ignores it.
+	OnTestRun func()
+	Log       *slog.Logger
+	Backoff   func(attempt int) time.Duration // wsBackoff when nil
 }
 
 // Run keeps the connection open until ctx ends.
@@ -341,6 +344,10 @@ func (h *HostWS) runConn(ctx context.Context) (bool, error) {
 		case "host.fs.request":
 			if frame.RequestID != "" {
 				go ServeHostFsRequest(connCtx, h.Client, h.Scope, frame.RequestID, h.Log)
+			}
+		case "host.testrun.request":
+			if h.OnTestRun != nil {
+				h.OnTestRun()
 			}
 		case "host.claude_login.request":
 			if frame.RequestID != "" {
