@@ -92,6 +92,10 @@ sql:
     gen: { go: { <<: *go, out: internal/modules/notes/postgres/sqlcgen } }
   - engine: postgresql
     schema: migrations
+    queries: internal/modules/sessions/postgres/queries.sql
+    gen: { go: { <<: *go, out: internal/modules/sessions/postgres/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
     queries: internal/modules/draft/postgres/queries.sql
     gen: { go: { <<: *go, out: internal/modules/draft/postgres/sqlcgen } }
   - engine: postgresql
@@ -150,3 +154,15 @@ sql:
     schema: migrations
     queries: internal/modules/workshop/postgres/queries.sql
     gen: { go: { <<: *go, out: internal/modules/workshop/postgres/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/modules/projects/postgres/queries.sql
+    gen: { go: { <<: *go, out: internal/modules/projects/postgres/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/modules/testruns/postgres/queries.sql
+    gen: { go: { <<: *go, out: internal/modules/testruns/postgres/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/modules/plans/postgres/queries.sql
+    gen: { go: { <<: *go, out: internal/modules/plans/postgres/sqlcgen } }

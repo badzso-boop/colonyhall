@@ -37,14 +37,18 @@ import (
 	"colonyhall/internal/modules/notes"
 	"colonyhall/internal/modules/operator"
 	"colonyhall/internal/modules/planner"
+	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/preview"
+	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/modules/question"
 	"colonyhall/internal/modules/runs"
 	"colonyhall/internal/modules/saved"
 	"colonyhall/internal/modules/schedule"
 	"colonyhall/internal/modules/search"
 	"colonyhall/internal/modules/secrets"
+	"colonyhall/internal/modules/sessions"
 	"colonyhall/internal/modules/sidebar"
+	"colonyhall/internal/modules/testruns"
 	"colonyhall/internal/modules/wiki"
 	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/platform/db"
@@ -84,7 +88,11 @@ type Backend struct {
 	Activity     activity.Store
 	Operator     operator.Store
 	Secrets      secrets.Store
+	Sessions     sessions.Store
 	Workshop     workshop.Store
+	Projects     projects.Store
+	TestRuns     testruns.Store
+	Plans        plans.Store
 	// System puts a context in system mode (the background loops' scope);
 	// only test code may import db/system, so the caller supplies it.
 	System func(context.Context) context.Context
@@ -113,8 +121,10 @@ func Run(t *testing.T, newBackend func(t *testing.T) Backend) {
 	t.Run("preview", func(t *testing.T) { testPreview(t, newBackend(t)) })
 	t.Run("agentrules", func(t *testing.T) { testAgentRules(t, newBackend(t)) })
 	t.Run("notes", func(t *testing.T) { testNotes(t, newBackend(t)) })
+	t.Run("sessions", func(t *testing.T) { testSessions(t, newBackend(t)) })
 	t.Run("planner", func(t *testing.T) { testPlanner(t, newBackend(t)) })
 	t.Run("decisions", func(t *testing.T) { testDecisions(t, newBackend(t)) })
+	t.Run("testruns", func(t *testing.T) { testTestRuns(t, newBackend(t)) })
 	t.Run("leases", func(t *testing.T) { testLeases(t, newBackend(t)) })
 	t.Run("sidebar", func(t *testing.T) { testSidebar(t, newBackend(t)) })
 	t.Run("compaction", func(t *testing.T) { testCompaction(t, newBackend(t)) })
@@ -133,6 +143,8 @@ func Run(t *testing.T, newBackend func(t *testing.T) Backend) {
 	t.Run("secrets", func(t *testing.T) { testSecrets(t, newBackend(t)) })
 	t.Run("workshop", func(t *testing.T) { testWorkshop(t, newBackend(t)) })
 	t.Run("extensions", func(t *testing.T) { testExtensions(t, newBackend(t)) })
+	t.Run("projects", func(t *testing.T) { testProjects(t, newBackend(t)) })
+	t.Run("plans", func(t *testing.T) { testPlans(t, newBackend(t)) })
 	t.Run("routines", func(t *testing.T) { testRoutines(t, newBackend(t)) })
 }
 
@@ -2417,6 +2429,37 @@ func testAgentRules(t *testing.T, b Backend) {
 	if len(history2) != 2 || history2[0].Version != 2 || history2[1].Version != 1 {
 		t.Fatalf("unexpected history order: %+v", history2)
 	}
+
+	// Focus part 4: per-role rules (append-only versioned per role).
+	if _, err := st.GetLatestRoleRules(ctx, f.ws.ID, "architect"); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for empty role rules, got: %v", err)
+	}
+	must(t, st.InsertRoleRules(ctx, agentrules.RoleRules{
+		WorkspaceID: f.ws.ID,
+		Role:        "architect",
+		Version:     1,
+		Text:        "Architect rule v1",
+		CreatedBy:   f.human.ID,
+		CreatedAt:   t0,
+	}))
+	rr1, err := st.GetLatestRoleRules(ctx, f.ws.ID, "architect")
+	must(t, err)
+	if rr1.Version != 1 || rr1.Text != "Architect rule v1" {
+		t.Fatalf("unexpected role rules v1: %+v", rr1)
+	}
+	must(t, st.InsertRoleRules(ctx, agentrules.RoleRules{
+		WorkspaceID: f.ws.ID,
+		Role:        "architect",
+		Version:     2,
+		Text:        "Architect rule v2",
+		CreatedBy:   f.human.ID,
+		CreatedAt:   t0.Add(time.Minute),
+	}))
+	rr2, err := st.GetLatestRoleRules(ctx, f.ws.ID, "architect")
+	must(t, err)
+	if rr2.Version != 2 || rr2.Text != "Architect rule v2" {
+		t.Fatalf("unexpected role rules v2: %+v", rr2)
+	}
 }
 
 func testNotes(t *testing.T, b Backend) {
@@ -2881,11 +2924,16 @@ func testSidebar(t *testing.T, b Backend) {
 	if len(p.HiddenPages) != 0 {
 		t.Fatalf("preferences before any set: %+v", p)
 	}
-	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"tasks", "wiki"}, UpdatedAt: t0}))
+	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"tasks", "wiki"}, FocusEnabled: true, UpdatedAt: t0}))
+	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
+	must(t, err)
+	if !p.FocusEnabled {
+		t.Fatalf("expected FocusEnabled=true, got %+v", p)
+	}
 	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"adminAudit"}, UpdatedAt: t0.Add(time.Minute)}))
 	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
 	must(t, err)
-	if !slices.Equal(p.HiddenPages, []string{"adminAudit"}) || !p.UpdatedAt.Equal(t0.Add(time.Minute)) {
+	if !slices.Equal(p.HiddenPages, []string{"adminAudit"}) || p.FocusEnabled || !p.UpdatedAt.Equal(t0.Add(time.Minute)) {
 		t.Fatalf("preferences after replace: %+v", p)
 	}
 	other, err := st.GetPreferences(ctx, f.ws.ID, f.agent.ID)
@@ -3354,5 +3402,101 @@ func testDBStats(t *testing.T, b Backend) {
 		if x.Name == "" || x.TotalBytes <= 0 || x.RowsEstimate < 0 || (i > 0 && x.TotalBytes > tables[i-1].TotalBytes) {
 			t.Fatalf("tables not sorted or empty: %+v", tables)
 		}
+	}
+}
+
+func testSessions(t *testing.T, b Backend) {
+	ctx := context.Background()
+	f := setup(t, b)
+	ctx = db.WithWorkspace(ctx, f.ws.ID)
+	st := b.Sessions
+
+	rootMsg := conversation.Message{
+		ID: gen.New(), WorkspaceID: f.ws.ID, ChannelID: f.channel.ID, AuthorID: f.human.ID,
+		Kind: "text", Body: "session thread root", CreatedAt: t0,
+	}
+	must(t, b.Conversation.InsertMessage(ctx, rootMsg))
+
+	sess := sessions.Session{
+		ID: gen.New(), WorkspaceID: f.ws.ID, ThreadRootID: rootMsg.ID, OwnerAgentID: f.agent.ID,
+		Name: "fix-oauth-callback-prod", Status: sessions.StatusActive, Goal: "Fix OAuth",
+		CurrentVersion: 1, CreatedAt: t0, UpdatedAt: t0,
+	}
+	must(t, st.CreateSession(ctx, sess))
+
+	// Duplicate open name conflicts.
+	dup := sess
+	dup.ID = gen.New()
+	dup.ThreadRootID = gen.New()
+	if err := st.CreateSession(ctx, dup); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("expected ErrConflict for duplicate open name, got %v", err)
+	}
+
+	got, err := st.GetOpenByThreadAndAgent(ctx, f.ws.ID, rootMsg.ID, f.agent.ID)
+	must(t, err)
+	if got.Name != sess.Name {
+		t.Fatalf("got %q, want %q", got.Name, sess.Name)
+	}
+
+	// State versions.
+	v1 := sessions.StateVersion{
+		ID: gen.New(), WorkspaceID: f.ws.ID, SessionID: sess.ID, Version: 1,
+		Goal: "Fix OAuth", Status: sessions.StatusActive, Progress: []string{"Started"},
+		Next: []string{"Write test"}, Links: []sessions.Link{{Kind: "pr", Ref: "#44"}},
+		UpdatedByID: f.agent.ID, UpdatedByHandle: f.agent.Handle, CreatedAt: t0,
+	}
+	must(t, st.InsertStateVersion(ctx, v1))
+	latest, err := st.GetLatestState(ctx, f.ws.ID, sess.ID)
+	must(t, err)
+	if latest.Version != 1 || len(latest.Links) != 1 || latest.Links[0].Ref != "#44" {
+		t.Fatalf("unexpected state: %+v", latest)
+	}
+
+	// Log entries + promotion.
+	seq, err := st.NextLogSeq(ctx, f.ws.ID, sess.ID)
+	must(t, err)
+	if seq != 1 {
+		t.Fatalf("want seq 1, got %d", seq)
+	}
+	entry := sessions.LogEntry{
+		ID: gen.New(), WorkspaceID: f.ws.ID, SessionID: sess.ID, Seq: seq,
+		Kind: sessions.LogDecision, Decision: "Use handler fix", Rationale: "LB is shared",
+		Refs: []string{"§4.2"}, ByActorID: &f.agent.ID, ByLabel: "@" + f.agent.Handle,
+		Promote: true, CreatedAt: t0.Add(time.Minute),
+	}
+	must(t, st.InsertLogEntry(ctx, entry))
+	must(t, st.UpsertLogPromotion(ctx, entry.ID, f.ws.ID, sessions.PromotionPending, nil, nil, nil))
+	entries, err := st.ListLogEntries(ctx, f.ws.ID, sess.ID, nil, 0)
+	must(t, err)
+	if len(entries) != 1 || entries[0].PromotionState != sessions.PromotionPending {
+		t.Fatalf("unexpected log entries: %+v", entries)
+	}
+
+	// Name history + summary update.
+	must(t, st.InsertNameHistory(ctx, sessions.NameHistory{
+		ID: gen.New(), WorkspaceID: f.ws.ID, SessionID: sess.ID,
+		OldName: sess.Name, NewName: "fix-oauth-callback-staging", ChangedByID: f.human.ID, CreatedAt: t0.Add(2 * time.Minute),
+	}))
+	sess.Name = "fix-oauth-callback-staging"
+	sess.Status = sessions.StatusBlocked
+	sess.BlockerRef = "Q-41"
+	sess.BlockerWaitingFor = "@norbi"
+	sess.UpdatedAt = t0.Add(2 * time.Minute)
+	must(t, st.UpdateSessionSummary(ctx, sess))
+
+	blocked, err := st.ListOpenByBlockerRef(ctx, f.ws.ID, "Q-41")
+	must(t, err)
+	if len(blocked) != 1 || blocked[0].ID != sess.ID {
+		t.Fatalf("expected 1 blocked session, got %+v", blocked)
+	}
+	listed, err := st.ListSessions(ctx, f.ws.ID, sessions.ListFilter{})
+	must(t, err)
+	if len(listed) != 1 || listed[0].Name != "fix-oauth-callback-staging" {
+		t.Fatalf("unexpected list: %+v", listed)
+	}
+	hist, err := st.ListNameHistory(ctx, f.ws.ID, sess.ID)
+	must(t, err)
+	if len(hist) != 1 || hist[0].OldName != "fix-oauth-callback-prod" {
+		t.Fatalf("unexpected name history: %+v", hist)
 	}
 }

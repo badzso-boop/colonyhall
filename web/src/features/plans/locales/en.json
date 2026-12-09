@@ -1,0 +1,108 @@
+{
+  "states": {
+    "draft": "Draft",
+    "ready": "Ready",
+    "paused": "Paused",
+    "cancelled": "Cancelled",
+    "proposedReady": "Ready proposed"
+  },
+  "create": {
+    "button": "New plan",
+    "title": "Create a new plan",
+    "name": "Plan title",
+    "namePlaceholder": "e.g. Search filter redesign",
+    "channel": "Channel",
+    "channelPlaceholder": "Choose a channel…",
+    "project": "Project (optional)",
+    "projectNone": "No project",
+    "architect": "Architect agent (optional)",
+    "architectNone": "Unassigned",
+    "submit": "Create",
+    "cancel": "Cancel",
+    "close": "Close",
+    "created": "Created {{ref}}"
+  },
+  "actions": {
+    "goReady": "Go ▶",
+    "pause": "Pause",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "backToDraft": "Back to draft",
+    "updated": "State updated: {{state}}"
+  },
+  "ready": {
+    "title": "Start plan: {{ref}}",
+    "summary": "The plan moves to Ready state. Check the server readiness checklist below before confirming.",
+    "file": "Plan file",
+    "branch": "Plan branch",
+    "checksOk": "All structural and completeness checks pass.",
+    "checksBlocked": "Not ready yet:",
+    "f2Section": "Scheduling and execution (F2)",
+    "f2Hint": "Execution fields become editable in F2 (#47/#60).",
+    "f2Orchestrator": "Orchestrator agent",
+    "f2OrchestratorPlaceholder": "Available in F2",
+    "f2Budget": "Run budget (tokens / sessions)",
+    "f2BudgetPlaceholder": "Available in F2",
+    "confirm": "Go (Ready)",
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "doc": {
+    "emptyTitle": "No valid plan revision yet",
+    "emptyBody": "The architect has not submitted a valid revision for `{{path}}` ({{branch}}) yet.",
+    "revisionBadge": "v{{rev}}",
+    "whatChanged": "What changed?",
+    "whatChangedSince": "Compare with:",
+    "baselinePrev": "v{{rev}} (previous)",
+    "showingAll": "All blocks",
+    "showingChanged": "Changed blocks only ({{count}})",
+    "noChanges": "No changes compared to the selected revision.",
+    "chapters": "Chapters",
+    "chapterLabel": "Chapter {{number}}",
+    "quote": "Quote",
+    "quotedToast": "Reference inserted into thread",
+    "superseded": "Superseded by {{id}}",
+    "deleted": "Deleted ({{id}})",
+    "copy": "Copy",
+    "copied": "Copied",
+    "invalidBanner": {
+      "title": "Revision {{rev}} is invalid — showing the last valid revision ({{valid}}).",
+      "noValid": "Revision {{rev}} is invalid and no valid revision exists yet.",
+      "line": "line {{line}}",
+      "block": "§{{block}}"
+    },
+    "changes": {
+      "added": "added",
+      "appended": "appended",
+      "superseded": "superseded",
+      "deleted": "deleted"
+    }
+  },
+  "deleteRequest": {
+    "title": "Delete request",
+    "blocks": "Affected blocks",
+    "reason": "Reason",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approvedToast": "Delete request approved",
+    "rejectedToast": "Delete request rejected",
+    "pendingCount": "{{count}} pending delete request(s)",
+    "states": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
+  },
+  "log": {
+    "revisionsTitle": "Revision history",
+    "emptyRevisions": "No plan revisions submitted yet.",
+    "deleteRequestsTitle": "Delete requests",
+    "emptyDeletes": "No delete requests.",
+    "valid": "Valid",
+    "invalid": "Invalid ({{count}})",
+    "viewRaw": "Source",
+    "hideRaw": "Hide",
+    "loadingRaw": "Loading revision…",
+    "commit": "commit {{sha}}"
+  }
+}

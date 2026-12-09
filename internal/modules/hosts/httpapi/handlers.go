@@ -93,6 +93,10 @@ func AgentOut(a hosts.AgentConfig) apispec.HostAgent {
 	}
 	ws := apispec.HostAgentWriteScope(scope)
 	out.WriteScope = &ws
+	if a.AgentRole != "" && a.AgentRole != "general" {
+		ar := apispec.FocusAgentRole(a.AgentRole)
+		out.AgentRole = &ar
+	}
 	if a.PartnerID != ids.Nil {
 		pid, ph := a.PartnerID, a.PartnerHandle
 		out.PartnerId, out.PartnerHandle = &pid, &ph

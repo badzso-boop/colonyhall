@@ -44,6 +44,7 @@ type Actor struct {
 	ArchivedAt  *time.Time
 	ArchivedBy  *uuid.UUID
 	OwnerID     *uuid.UUID
+	AgentRole   string
 }
 
 type AgentHost struct {
@@ -88,6 +89,15 @@ type AgentNote struct {
 	CreatedAt    time.Time
 }
 
+type AgentRoleRule struct {
+	WorkspaceID uuid.UUID
+	Role        string
+	Version     int32
+	Text        string
+	CreatedBy   uuid.UUID
+	CreatedAt   time.Time
+}
+
 type AgentRule struct {
 	WorkspaceID uuid.UUID
 	Version     int32
@@ -121,6 +131,84 @@ type AgentRun struct {
 	ReplyMessageID      *uuid.UUID
 	ContextTokens       int64
 	InstructionsVersion *int32
+	NonConformingReply  bool
+}
+
+type AgentSession struct {
+	ID                uuid.UUID
+	WorkspaceID       uuid.UUID
+	ThreadRootID      uuid.UUID
+	OwnerAgentID      uuid.UUID
+	Name              string
+	Unnamed           bool
+	PlanID            *uuid.UUID
+	WorkItemID        *uuid.UUID
+	ProjectID         *uuid.UUID
+	Status            string
+	PreviousStatus    string
+	BlockerWaitingFor string
+	BlockerRef        string
+	Goal              string
+	CurrentVersion    int32
+	Stale             bool
+	HandoverFromID    *uuid.UUID
+	HandoverToID      *uuid.UUID
+	HandoverPending   bool
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type AgentSessionLogEntry struct {
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	SessionID    uuid.UUID
+	Seq          int32
+	Kind         string
+	Decision     string
+	Rationale    string
+	Alternatives string
+	Refs         []byte
+	ByActorID    *uuid.UUID
+	ByLabel      string
+	Promote      bool
+	CreatedAt    time.Time
+}
+
+type AgentSessionLogPromotion struct {
+	EntryID            uuid.UUID
+	WorkspaceID        uuid.UUID
+	State              string
+	PromotedDecisionID *uuid.UUID
+	DecidedByID        *uuid.UUID
+	DecidedAt          *time.Time
+}
+
+type AgentSessionNameHistory struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	SessionID   uuid.UUID
+	OldName     string
+	NewName     string
+	ChangedByID uuid.UUID
+	CreatedAt   time.Time
+}
+
+type AgentSessionStateVersion struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	SessionID       uuid.UUID
+	Version         int32
+	Goal            string
+	Status          string
+	Progress        []byte
+	Blocker         []byte
+	Next            []byte
+	Links           []byte
+	Notes           string
+	RunID           string
+	UpdatedByID     uuid.UUID
+	UpdatedByHandle string
+	CreatedAt       time.Time
 }
 
 type AgentToolGrant struct {
@@ -504,6 +592,55 @@ type FileFetchRequest struct {
 	CompletedAt *time.Time
 }
 
+type FocusPlan struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	Number          int32
+	Title           string
+	Slug            string
+	State           string
+	PausedFrom      *string
+	ProjectID       *uuid.UUID
+	ArchitectID     *uuid.UUID
+	ChannelID       uuid.UUID
+	ThreadRootID    uuid.UUID
+	FilePath        string
+	PlanBranch      string
+	CreatedBy       uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ReadyProposedAt *time.Time
+	ReadyAt         *time.Time
+	ReadyBy         *uuid.UUID
+}
+
+type FocusPlanDeleteRequest struct {
+	ID               uuid.UUID
+	WorkspaceID      uuid.UUID
+	PlanID           uuid.UUID
+	BlockIds         []string
+	Reason           string
+	RequestMessageID uuid.UUID
+	RequestedBy      uuid.UUID
+	State            string
+	DecidedBy        *uuid.UUID
+	DecidedAt        *time.Time
+	CreatedAt        time.Time
+}
+
+type FocusPlanRevision struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+	Revision    int32
+	CommitSha   string
+	Content     string
+	Valid       bool
+	Problems    []byte
+	SubmittedBy uuid.UUID
+	CreatedAt   time.Time
+}
+
 type FolderGrant struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
@@ -763,6 +900,79 @@ type Preview struct {
 	UpdatedAt    time.Time
 }
 
+type Project struct {
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	Name         string
+	Description  string
+	Types        []string
+	Commands     []byte
+	TestCommands []byte
+	ChannelID    *uuid.UUID
+	CreatedBy    uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ArchivedAt   *time.Time
+}
+
+type ProjectEnvironment struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	Name        string
+	Kind        string
+	Production  bool
+	HostID      *uuid.UUID
+	Ref         string
+	Url         string
+	Approval    string
+	Lease       string
+	TtlMinutes  int32
+	SecretNames []string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type ProjectLocation struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	HostID      uuid.UUID
+	Path        string
+	ReportedAt  time.Time
+}
+
+type ProjectRepo struct {
+	ID            uuid.UUID
+	WorkspaceID   uuid.UUID
+	ProjectID     uuid.UUID
+	Url           string
+	DefaultBranch string
+	Provider      string
+	Position      int32
+}
+
+type ProjectRulesVersion struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	Version     int32
+	Sections    []byte
+	Note        string
+	AuthorID    uuid.UUID
+	CreatedAt   time.Time
+}
+
+type ProjectTestSuite struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	Kind        string
+	Path        string
+	Command     string
+	CreatedAt   time.Time
+}
+
 type Question struct {
 	ID            uuid.UUID
 	Number        int32
@@ -923,10 +1133,11 @@ type SidebarItem struct {
 }
 
 type SidebarPreference struct {
-	WorkspaceID uuid.UUID
-	OwnerID     uuid.UUID
-	HiddenPages []string
-	UpdatedAt   time.Time
+	WorkspaceID  uuid.UUID
+	OwnerID      uuid.UUID
+	HiddenPages  []string
+	UpdatedAt    time.Time
+	FocusEnabled bool
 }
 
 type SidebarSection struct {
@@ -952,6 +1163,51 @@ type TerminalEvent struct {
 	DurationMs   int64
 	Tail         string
 	CreatedAt    time.Time
+}
+
+type TestCaseResult struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	RunID       uuid.UUID
+	Seq         int32
+	File        string
+	Name        string
+	Status      string
+	DurationMs  int64
+	Message     string
+	Location    string
+	Retried     bool
+	Attachments []byte
+	CreatedAt   time.Time
+}
+
+type TestRun struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   *uuid.UUID
+	PlanID      *uuid.UUID
+	WorkItemID  *uuid.UUID
+	Source      string
+	HostID      *uuid.UUID
+	RequestedBy uuid.UUID
+	RunnerID    *uuid.UUID
+	Ref         string
+	CommitSha   string
+	Level       string
+	Command     string
+	Format      string
+	Status      string
+	ExitCode    *int32
+	Url         string
+	Total       int32
+	Passed      int32
+	Failed      int32
+	Skipped     int32
+	Flaky       int32
+	DurationMs  int64
+	CreatedAt   time.Time
+	StartedAt   *time.Time
+	FinishedAt  *time.Time
 }
 
 type ThreadRead struct {

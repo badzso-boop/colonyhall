@@ -1,0 +1,47 @@
+{
+  "title": "Fókusz",
+  "disabled": "A Fókusz felület ezen a szerveren ki van kapcsolva.",
+  "sidebar": {
+    "collapse": "Oldalsáv összecsukása",
+    "expand": "Oldalsáv megnyitása",
+    "attention": "Figyelmed kell",
+    "attentionEmpty": "Nincs függőben lévő döntés.",
+    "plans": "Tervek",
+    "plansEmpty": "Még nincs terv.",
+    "filterLabel": "Tervállapot szűrő",
+    "filters": {
+      "all": "Mind",
+      "draft": "Tervezet",
+      "ready": "Mehet",
+      "paused": "Szünetel",
+      "cancelled": "Elvetve"
+    }
+  },
+  "attention": {
+    "delete_request": "Törlési kérelem ({{count}} blokk)",
+    "plan_ready_proposed": "Mehetre javasolva"
+  },
+  "tabs": {
+    "label": "Fókusz panelek",
+    "plan": "Terv",
+    "log": "Napló",
+    "chat": "Beszélgetés",
+    "attention": "Figyelmed kell"
+  },
+  "mobile": {
+    "fullscreen": "Teljes képernyős olvasás",
+    "exitFullscreen": "Kilépés a teljes képernyőből",
+    "navLabel": "Fókusz nézetek"
+  },
+  "resize": "Elválasztó átméretezése",
+  "empty": {
+    "title": "Nincs megnyitott terv",
+    "body": "Hozz létre egy új tervet a jobb oldali tervezővel és beszélgetéssel.",
+    "notFound": "A keresett terv nem található."
+  },
+  "quoteInserted": "Idézet beszúrva a beszélgetésbe",
+  "paneTitles": {
+    "conversation": "Beszélgetés",
+    "document": "Tervdokumentum"
+  }
+}

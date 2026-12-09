@@ -219,7 +219,7 @@ func (s *Service) Preferences(ctx context.Context, by identity.Actor) (Preferenc
 // SetPreferences replaces the caller's sidebar preferences. The page
 // identifiers belong to the client: only their form is checked, and a
 // repeated one is kept once.
-func (s *Service) SetPreferences(ctx context.Context, by identity.Actor, hiddenPages []string) (Preferences, error) {
+func (s *Service) SetPreferences(ctx context.Context, by identity.Actor, hiddenPages []string, focusEnabled ...bool) (Preferences, error) {
 	if err := s.checkHuman(by); err != nil {
 		return Preferences{}, err
 	}
@@ -227,7 +227,17 @@ func (s *Service) SetPreferences(ctx context.Context, by identity.Actor, hiddenP
 	if err != nil {
 		return Preferences{}, err
 	}
-	p := Preferences{HiddenPages: pages, UpdatedAt: s.Clock.Now()}
+	var focus bool
+	if len(focusEnabled) > 0 {
+		focus = focusEnabled[0]
+	} else {
+		cur, err := s.Store.GetPreferences(ctx, by.WorkspaceID, by.ID)
+		if err != nil {
+			return Preferences{}, err
+		}
+		focus = cur.FocusEnabled
+	}
+	p := Preferences{HiddenPages: pages, FocusEnabled: focus, UpdatedAt: s.Clock.Now()}
 	if err := s.Store.SetPreferences(ctx, by.WorkspaceID, by.ID, p); err != nil {
 		return Preferences{}, err
 	}
