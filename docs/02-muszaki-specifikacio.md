@@ -1740,3 +1740,50 @@ A Fókusz-terv 3. pontja, 12. pontja és F1 mérföldköve: az agentek szerepkö
   - Agent létrehozásakor szerepválasztó, javasolt modell-tipp, jogosultsági figyelmeztetések és jelvény az áttekintőben.
   - A Szabályok oldalon `Szerepköri szabályok` fül az admin-szerkesztővel.
   - A `/app/focus` és `/app/focus/:planId` nézet: asztalon 3 oszlop (összecsukható Figyelmed kell + Tervek lista, `ThreadPane` beszélgetés, átméretezhető elválasztóval Terv/Napló fülek `§N.M` idézéssel, változásszűrővel, érvénytelenségi bannerrel, törlési kérelem-jóváhagyással és az F2 mezőket szürkítve mutató „Mehet ▶” párbeszédpanellel); telefonon 3 alsó fül, fejezetugró és teljes képernyős tervolvasás.
+
+## Munkák és karmester (Fókusz 5. rész, `internal/modules/work`, `00083_work.sql`)
+
+A Fókusz-terv 4.2, 7.1–7.3, 7.5–7.6, 8., 13. és 14. pontja (F2). Minden végpont, MCP-eszköz, eseménykezelő és a tervhez kötött engedély csak `COLONY_FEATURE_FOCUS=1` mellett él; a migráció mindig lefut. Az eltérések a tervtől: `docs/27` 13.7.
+
+- **Táblák (RLS mindegyiken):** `work_plan_run` (a „Mehet” paraméterei tervenként: karmester, kódolók, párhuzamosság, futáskeret és fogyása, célkörnyezet, a bontás állapota `open`/`proposed`/`approved`), `work_item` (tervenként számozott feladat, `P-12/3`; a hivatkozások, területek, szabályfejezetek és függőségek tömbként, az ellenőrzőlista és a kifogások JSON-ként), `work_item_event` (append-only állapotnapló). A `focus_plan.state` két új állapota: `breakdown` (Bontás) és `in_progress` (Folyamatban); mindkettő fagyott tervet jelent.
+- **„Mehet” (`POST /plans/{id}/go`, csak ember):** vázlat vagy kész terv → `breakdown`; a karmester `orchestrator` vagy `general`, a kódolók `worker` vagy `general` szerepű agentek, és mindegyiknek olvasnia kell a terv csatornáját (különben 400). A karmester rendszerüzenetet kap a terv szálában, és felébred.
+- **Bontás:** a karmester `work_create`/`work_update`-tel veszi fel a feladatokat, a `work_breakdown_submit` lefuttatja a 7.1 gépi ellenőrzését (nem üres; minden `K` és minden `E` lefedve; minden feladat hivatkozik egy `E`-re; létező hivatkozások és függőségek; nincs körkörös függőség; egy hullámon belül nincs átfedő terület; méret S vagy M); hibánál a hibalistát kapja vissza. Ha a „Mehet” kérte, az ember jóváhagyja (`POST /plans/{id}/breakdown/decision`: `approve` vagy `changes` + megjegyzés), különben automatikusan jóváhagyott. Jóváhagyáskor a terv `in_progress`.
+- **Ütemezés (kód, nem agent):** a kész feladatok (minden függőség integrálva vagy megszakítva) hullám, méret (S előbb) és szám szerint; a terv párhuzamossága és a terület-kizárás (ugyanazon projekt foglalt területei, tervek között is) szerint. A terület-kizárást a `work` modul maga ellenőrzi (előtag-egyezés), nem a `lease` modul. Kiosztáskor: ág (`colony/<handle>/p12-3-<slug>`), a feladat kerete (leírás, a hivatkozott blokkok szövege, a projekt szabályfejezetei és a Definition of Done, legfeljebb 30 000 karakter) rendszerüzenetként a feladat saját szálában, a „Mehet”-et mondó ember nevében, és a kódoló ébresztése.
+- **Kódoló:** `work_start`, `work_block` (a karmester értesül), `work_submit` (összefoglaló, ellenőrzőlista `ok`/`n.a.`+megjegyzés, commit, és egy **sikeres, `unit` szintű, ehhez a feladathoz és projekthez tartozó, a kiosztás után indult** tesztfutás: a `ci_quick` kapu).
+- **Review, teszt, integrálás F2-ben kézzel (REST):** `POST /work/{id}/review` és `/test` (ember, vagy `reviewer`/`tester` szerepű agent, de nem a feladat kódolója; bukáshoz blokkoló kifogás kell, a feladat `fix`, a körszámláló nő; 3 kör után a karmester, 6 után az ember jelzést kap), `POST /work/{id}/integrated` (ember, opcionális PR-címmel; utána újraütemezés, az utolsó után üzenet a terv szálában), `POST /work/{id}/assign`, `/cancel`.
+- **Tervhez kötött engedély (`delegation.PlanGrants`):** a terv két résztvevő agentje (karmester, kódolók) között a terv csatornájában, a terv vagy egy feladata szálában emberi jóváhagyás nélkül megy az üzenet, amíg a terv `breakdown` vagy `in_progress`; a kézbesítés `ItemDelegated`, a jóváhagyó a „Mehet”-et mondó ember.
+- **Futáskeret (14.):** a terv szálaiban (a terv szála és a feladatok szálai) jelentett agentfutások (`runs.RunReported.thread_root_id`) fogyasztják a „Mehet”-ben megadott `budget_runs`-t; 80%-nál üzenet a terv szálában, 100%-nál a terv `paused` (új kiosztás nincs, az engedély felfüggesztve). Folytatás után a következő futás újra szünetelteti; a keret emelése későbbi feladat.
+- **Eseménykezelő:** archivált kódoló futó feladatai `new` állapotba kerülnek és újraosztódnak; ember üzenete egy feladat szálában „emberi beavatkozás” jelzést és naplóbejegyzést ad; megszakított terv a nyitott feladatait megszakítja, folytatott terv újraütemez.
+- **Figyelmed kell:** `work_rounds` (1), `breakdown_proposed` (2), `work_review`/`work_test`/`work_integration` (4), `work_blocked` (5).
+- **MCP:** mindenki `work_get`, `work_list`; karmester `work_create`, `work_update`, `work_assign`, `work_cancel`, `work_breakdown_submit`, `plan_status_post`; kódoló `work_start`, `work_block`, `work_submit`.
+
+### A 15.1 mérőszámai lekérdezésként
+
+A 16.0 kapu számai SQL-ből (rendszermódú, csak olvasó kapcsolat; `$1` a terv azonosítója):
+
+```sql
+-- Emberi üzenetek a „Mehet” után a terv és a feladatai szálaiban
+SELECT count(*) FROM message m JOIN actor a ON a.id = m.author_id
+JOIN work_plan_run r ON r.plan_id = $1
+WHERE a.kind = 'human' AND m.kind = 'text' AND m.deleted_at IS NULL AND m.created_at > r.created_at
+  AND (m.thread_root_id = (SELECT thread_root_id FROM focus_plan WHERE id = $1)
+       OR m.thread_root_id IN (SELECT thread_root_id FROM work_item WHERE plan_id = $1 AND thread_root_id IS NOT NULL));
+
+-- Visszaküldések és az első próbálkozásra elfogadott feladatok aránya
+SELECT count(*) FILTER (WHERE rounds > 0) AS sent_back, sum(rounds) AS fix_rounds,
+       round(100.0 * count(*) FILTER (WHERE rounds = 0 AND state = 'integrated') / nullif(count(*) FILTER (WHERE state = 'integrated'), 0)) AS first_pass_pct
+FROM work_item WHERE plan_id = $1;
+
+-- LLM-futások: a terv egésze és feladatonként (a feladat szálában)
+SELECT runs_used FROM work_plan_run WHERE plan_id = $1;
+SELECT i.number, count(ar.*) AS runs FROM work_item i
+LEFT JOIN agent_run ar ON ar.thread_root_id = i.thread_root_id
+WHERE i.plan_id = $1 GROUP BY i.number ORDER BY i.number;
+
+-- Átfutási idő a „Mehet”-től az utolsó integrálásig
+SELECT max(e.created_at) - r.created_at FROM work_plan_run r
+JOIN work_item i ON i.plan_id = r.plan_id JOIN work_item_event e ON e.item_id = i.id AND e.to_state = 'integrated'
+WHERE r.plan_id = $1 GROUP BY r.created_at;
+```
+
+A karmester tervből adott válaszainak pontossága és a push-értesítések a 7. rész (kérdés-útválasztás), az átvétel a 12., a 14 napos javító PR-ek a 9. rész után mérhetők.
