@@ -5064,7 +5064,8 @@ export interface paths {
         /** @description Focus (4.2, 12.3). A plan's work items by number, with its "Mehet" (absent before it). */
         get: operations["listWorkItems"];
         put?: never;
-        post?: never;
+        /** @description Focus (7.1). Humans (the orchestrator uses work_create). Adds a work item to a plan in breakdown or in progress; a change after the breakdown was proposed takes the proposal back. */
+        post: operations["createWorkItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9618,6 +9619,25 @@ export interface components {
             assigned_at?: string;
             /** Format: date-time */
             started_at?: string;
+        };
+        FocusCreateWorkItem: {
+            /** Format: uuid */
+            plan_id: string;
+            title: string;
+            description?: string;
+            /** @enum {string} */
+            size: "S" | "M";
+            /** @description Plan blocks (4.2 or ids) and K/E ids; at least one E */
+            refs?: string[];
+            areas?: string[];
+            rule_sections?: string[];
+            /** @description Item numbers (3), P-12/3 or ids */
+            depends_on?: string[];
+            /** @description The project's name or id; the plan's project when absent */
+            project?: string;
+            skip_test?: boolean;
+            test_kind?: string;
+            environment?: string;
         };
         FocusWorkItemList: {
             run?: components["schemas"]["FocusPlanRun"];
@@ -18071,6 +18091,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusWorkItemList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreateWorkItem"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
                 };
             };
             default: components["responses"]["Problem"];

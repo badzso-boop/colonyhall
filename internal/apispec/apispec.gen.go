@@ -936,6 +936,24 @@ func (e FocusBreakdownDecisionDecision) Valid() bool {
 	}
 }
 
+// Defines values for FocusCreateWorkItemSize.
+const (
+	FocusCreateWorkItemSizeM FocusCreateWorkItemSize = "M"
+	FocusCreateWorkItemSizeS FocusCreateWorkItemSize = "S"
+)
+
+// Valid indicates whether the value is a known member of the FocusCreateWorkItemSize enum.
+func (e FocusCreateWorkItemSize) Valid() bool {
+	switch e {
+	case FocusCreateWorkItemSizeM:
+		return true
+	case FocusCreateWorkItemSizeS:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusDecidePlanDeleteRequestDecision.
 const (
 	FocusDecidePlanDeleteRequestDecisionApprove FocusDecidePlanDeleteRequestDecision = "approve"
@@ -1151,16 +1169,16 @@ func (e FocusWorkFindingSeverity) Valid() bool {
 
 // Defines values for FocusWorkItemSize.
 const (
-	M FocusWorkItemSize = "M"
-	S FocusWorkItemSize = "S"
+	FocusWorkItemSizeM FocusWorkItemSize = "M"
+	FocusWorkItemSizeS FocusWorkItemSize = "S"
 )
 
 // Valid indicates whether the value is a known member of the FocusWorkItemSize enum.
 func (e FocusWorkItemSize) Valid() bool {
 	switch e {
-	case M:
+	case FocusWorkItemSizeM:
 		return true
-	case S:
+	case FocusWorkItemSizeS:
 		return true
 	default:
 		return false
@@ -4698,6 +4716,31 @@ type FocusCreatePlanRequest struct {
 	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
 	Title        string              `json:"title"`
 }
+
+// FocusCreateWorkItem defines model for FocusCreateWorkItem.
+type FocusCreateWorkItem struct {
+	Areas *[]string `json:"areas,omitempty"`
+
+	// DependsOn Item numbers (3), P-12/3 or ids
+	DependsOn   *[]string          `json:"depends_on,omitempty"`
+	Description *string            `json:"description,omitempty"`
+	Environment *string            `json:"environment,omitempty"`
+	PlanId      openapi_types.UUID `json:"plan_id"`
+
+	// Project The project's name or id; the plan's project when absent
+	Project *string `json:"project,omitempty"`
+
+	// Refs Plan blocks (4.2 or ids) and K/E ids; at least one E
+	Refs         *[]string               `json:"refs,omitempty"`
+	RuleSections *[]string               `json:"rule_sections,omitempty"`
+	Size         FocusCreateWorkItemSize `json:"size"`
+	SkipTest     *bool                   `json:"skip_test,omitempty"`
+	TestKind     *string                 `json:"test_kind,omitempty"`
+	Title        string                  `json:"title"`
+}
+
+// FocusCreateWorkItemSize defines model for FocusCreateWorkItem.Size.
+type FocusCreateWorkItemSize string
 
 // FocusDecidePlanDeleteRequest defines model for FocusDecidePlanDeleteRequest.
 type FocusDecidePlanDeleteRequest struct {
@@ -8475,6 +8518,9 @@ type EditWikiPageJSONRequestBody = EditWikiPageRequest
 
 // AppendWikiPageJSONRequestBody defines body for AppendWikiPage for application/json ContentType.
 type AppendWikiPageJSONRequestBody = AppendWikiPageRequest
+
+// CreateWorkItemJSONRequestBody defines body for CreateWorkItem for application/json ContentType.
+type CreateWorkItemJSONRequestBody = FocusCreateWorkItem
 
 // AssignWorkItemJSONRequestBody defines body for AssignWorkItem for application/json ContentType.
 type AssignWorkItemJSONRequestBody = FocusWorkAssign

@@ -91,6 +91,43 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		httpx.JSON(w, http.StatusOK, ToRun(run))
 	}))
 
+	mux.Handle("POST /api/v1/work", wrap(func(w http.ResponseWriter, r *http.Request) {
+		var in apispec.FocusCreateWorkItem
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		by := httpx.Actor(r)
+		if by.Kind != identity.KindHuman {
+			httpx.Error(w, r, work.ErrForbidden)
+			return
+		}
+		ii := work.ItemInput{Title: in.Title, Description: deref(in.Description), Project: deref(in.Project), Size: string(in.Size),
+			TestKind: deref(in.TestKind), Environment: deref(in.Environment)}
+		for _, l := range []struct {
+			dst *[]string
+			src *[]string
+		}{{&ii.Refs, in.Refs}, {&ii.Areas, in.Areas}, {&ii.RuleSections, in.RuleSections}, {&ii.DependsOn, in.DependsOn}} {
+			if l.src != nil {
+				*l.dst = *l.src
+			}
+		}
+		if in.SkipTest != nil {
+			ii.SkipTest = *in.SkipTest
+		}
+		c, err := svc.Create(r.Context(), by, in.PlanId.String(), ii)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		_, p, err := svc.Get(r.Context(), by, c.Item.ID)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusCreated, ToItem(p, c.Item))
+	}))
+
 	mux.Handle("GET /api/v1/work", wrap(func(w http.ResponseWriter, r *http.Request) {
 		planID, err := ids.Parse(r.URL.Query().Get("plan_id"))
 		if err != nil {

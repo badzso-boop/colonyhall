@@ -43,7 +43,7 @@ type ListInput struct {
 // ItemFields are the fields of a work item (7.1).
 type ItemFields struct {
 	Title        string   `json:"title" jsonschema:"what the item delivers, in one line"`
-	Description  string   `json:"description" jsonschema:"5-20 lines, enough to understand the item on its own"`
+	Description  string   `json:"description,omitempty" jsonschema:"5-20 lines, enough to understand the item on its own"`
 	Size         string   `json:"size" jsonschema:"S (at most 2 hours) or M (at most a day); split anything larger"`
 	Refs         []string `json:"refs" jsonschema:"the plan blocks it implements (4.2 or block ids) and its K/E ids; at least one E"`
 	Areas        []string `json:"areas,omitempty" jsonschema:"path patterns it touches (backend/src/quiz/**, migrations/); items with overlapping areas never run at once"`

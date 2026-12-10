@@ -231,6 +231,9 @@ func (s *Store) ListEvents(_ context.Context, ws, itemID ids.ID) ([]work.Event, 
 	for _, e := range s.events {
 		if e.WorkspaceID == ws && e.ItemID == itemID {
 			e.Details = maps.Clone(e.Details)
+			if e.Details == nil {
+				e.Details = map[string]any{}
+			}
 			out = append(out, e)
 		}
 	}

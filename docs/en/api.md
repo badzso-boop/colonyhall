@@ -44,7 +44,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (11)
 - [wiki](#wiki) (8)
-- [work](#work) (11)
+- [work](#work) (12)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -4624,6 +4624,18 @@ Focus (4.2, 12.3). A plan's work items by number, with its "Mehet" (absent befor
 | --- | --- |
 | 200 | OK: [FocusWorkItemList](#focusworkitemlist) (`application/json`) |
 
+### `POST /work`
+
+`createWorkItem` · Auth: signed in
+
+Focus (7.1). Humans (the orchestrator uses work_create). Adds a work item to a plan in breakdown or in progress; a change after the breakdown was proposed takes the proposal back.
+
+Request body (`application/json`, required): [FocusCreateWorkItem](#focuscreateworkitem)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
 ### `GET /work/{workItemId}`
 
 `getWorkItem` · Auth: signed in
@@ -6864,6 +6876,23 @@ Type: string
 | `channel_id` | string (uuid) | yes |  |
 | `project_id` | string (uuid) |  |  |
 | `thread_root_id` | string (uuid) |  | The thread the plan grew out of; omitted, the server starts one |
+| `title` | string | yes |  |
+
+### FocusCreateWorkItem
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `areas` | string[] |  |  |
+| `depends_on` | string[] |  | Item numbers (3), P-12/3 or ids |
+| `description` | string |  |  |
+| `environment` | string |  |  |
+| `plan_id` | string (uuid) | yes |  |
+| `project` | string |  | The project's name or id; the plan's project when absent |
+| `refs` | string[] |  | Plan blocks (4.2 or ids) and K/E ids; at least one E |
+| `rule_sections` | string[] |  |  |
+| `size` | string | yes | One of: `S`, `M`. |
+| `skip_test` | boolean |  |  |
+| `test_kind` | string |  |  |
 | `title` | string | yes |  |
 
 ### FocusDecidePlanDeleteRequest

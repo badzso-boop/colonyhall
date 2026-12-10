@@ -4549,6 +4549,16 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
   /work:
+    post:
+      operationId: createWorkItem
+      tags: [work]
+      description: "Focus (7.1). Humans (the orchestrator uses work_create). Adds a work item to a plan in breakdown or in progress; a change after the breakdown was proposed takes the proposal back."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusCreateWorkItem" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
     get:
       operationId: listWorkItems
       tags: [work]
@@ -9020,6 +9030,22 @@ components:
         updated_at: { type: string, format: date-time }
         assigned_at: { type: string, format: date-time }
         started_at: { type: string, format: date-time }
+    FocusCreateWorkItem:
+      type: object
+      required: [plan_id, title, size]
+      properties:
+        plan_id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 8000 }
+        size: { type: string, enum: [S, M] }
+        refs: { type: array, maxItems: 50, items: { type: string }, description: "Plan blocks (4.2 or ids) and K/E ids; at least one E" }
+        areas: { type: array, maxItems: 30, items: { type: string } }
+        rule_sections: { type: array, maxItems: 30, items: { type: string } }
+        depends_on: { type: array, maxItems: 30, items: { type: string }, description: "Item numbers (3), P-12/3 or ids" }
+        project: { type: string, description: "The project's name or id; the plan's project when absent" }
+        skip_test: { type: boolean }
+        test_kind: { type: string, maxLength: 50 }
+        environment: { type: string, maxLength: 100 }
     FocusWorkItemList:
       type: object
       required: [items]
