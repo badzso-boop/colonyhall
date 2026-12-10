@@ -44,6 +44,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (11)
 - [wiki](#wiki) (8)
+- [work](#work) (11)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -4561,6 +4562,176 @@ Any actor. List all revisions of a wiki page.
 | --- | --- |
 | 200 | Revisions: [WikiRevisionList](#wikirevisionlist) (`application/json`) |
 
+## work
+
+### `POST /plans/{planId}/breakdown/decision`
+
+`decidePlanBreakdown` · Auth: signed in
+
+Focus (7.1). Humans only. Approve the proposed breakdown (the assignment starts) or ask the orchestrator for changes (note required).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusBreakdownDecision](#focusbreakdowndecision)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanRun](#focusplanrun) (`application/json`) |
+
+### `POST /plans/{planId}/go`
+
+`goPlan` · Auth: signed in
+
+Focus (docs/27 4.1, 7.3). Humans only. "Mehet": the plan becomes Ready (if it is a draft) and moves to breakdown; the orchestrator is woken. Once per plan.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusGoRequest](#focusgorequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusPlanRun](#focusplanrun) (`application/json`) |
+
+### `GET /plans/{planId}/run`
+
+`getPlanRun` · Auth: signed in
+
+Focus. The plan's "Mehet": orchestrator, workers, parallelism, budget and the breakdown's state. 404 before "Mehet".
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanRun](#focusplanrun) (`application/json`) |
+
+### `GET /work`
+
+`listWorkItems` · Auth: signed in
+
+Focus (4.2, 12.3). A plan's work items by number, with its "Mehet" (absent before it).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `plan_id` | query | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItemList](#focusworkitemlist) (`application/json`) |
+
+### `GET /work/{workItemId}`
+
+`getWorkItem` · Auth: signed in
+
+Focus. One work item.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `workItemId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
+### `POST /work/{workItemId}/assign`
+
+`assignWorkItem` · Auth: signed in
+
+Focus (7.2). Humans (the orchestrator uses work_assign). Names the worker of a new item; the scheduler assigns it when its dependencies are integrated and its areas are free.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `workItemId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusWorkAssign](#focusworkassign)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
+### `POST /work/{workItemId}/cancel`
+
+`cancelWorkItem` · Auth: signed in
+
+Focus (4.2). Humans (the orchestrator uses work_cancel). The item is no longer needed.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `workItemId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [FocusWorkCancel](#focusworkcancel)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
+### `GET /work/{workItemId}/events`
+
+`listWorkItemEvents` · Auth: signed in
+
+Focus. The item's log, oldest first: state changes, findings, notes, human interventions. Never changed.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `workItemId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItemEventList](#focusworkitemeventlist) (`application/json`) |
+
+### `POST /work/{workItemId}/integrated`
+
+`integrateWorkItem` · Auth: signed in
+
+Focus (4.2, manual in F2). Humans only. The item was merged into the plan branch; items waiting for it can start.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `workItemId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [FocusWorkIntegrated](#focusworkintegrated)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
+### `POST /work/{workItemId}/review`
+
+`reviewWorkItem` · Auth: signed in
+
+Focus (4.2, manual in F2). A human (or a reviewer agent) reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `workItemId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusWorkVerdict](#focusworkverdict)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
+### `POST /work/{workItemId}/test`
+
+`testWorkItem` · Auth: signed in
+
+Focus (4.2, manual in F2). A human (or a tester agent) records the test of the item: pass goes to integration; blocking findings send it back.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `workItemId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusWorkVerdict](#focusworkverdict)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
 ## workshop
 
 ### `POST /hooks/ext/{workspaceId}/{routineId}/{token}`
@@ -6654,18 +6825,28 @@ Type: string
 | `created_at` | string (date-time) | yes |  |
 | `delete_request_id` | string (uuid) |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
 | `priority` | integer | yes |  |
 | `reason` | string |  |  |
+| `work_item_id` | string (uuid) |  |  |
+| `work_item_ref` | string |  | P-12/3 |
+| `work_item_title` | string |  |  |
 
 ### FocusAttentionList
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `items` | [FocusAttentionItem](#focusattentionitem)[] | yes |  |
+
+### FocusBreakdownDecision
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `decision` | string | yes | One of: `approve`, `changes`. |
+| `note` | string |  | Required for changes: what the orchestrator should change |
 
 ### FocusCreatePlanDeleteRequest
 
@@ -6691,6 +6872,17 @@ Type: string
 | --- | --- | --- | --- |
 | `decision` | string | yes | One of: `approve`, `reject`. |
 
+### FocusGoRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approve_breakdown` | boolean |  | A human approves the breakdown before assignment (open question 1) |
+| `budget_runs` | integer |  | The plan's run budget (14); none when absent |
+| `orchestrator_id` | string (uuid) | yes | An agent with the orchestrator (or general) role |
+| `parallelism` | integer |  | At most this many items keep workers busy; default: the number of workers |
+| `target_environment` | string |  |  |
+| `worker_ids` | string (uuid)[] | yes | Agents with the worker (or general) role, in order of preference |
+
 ### FocusPlan
 
 | Field | Type | Required | Description |
@@ -6702,7 +6894,7 @@ Type: string
 | `file_path` | string | yes | docs/plans/p12-<slug>.md in the project's repository |
 | `id` | string (uuid) | yes |  |
 | `number` | integer | yes |  |
-| `paused_from` | string |  | The state a paused plan returns to One of: `draft`, `ready`. |
+| `paused_from` | string |  | The state a paused plan returns to One of: `draft`, `ready`, `breakdown`, `in_progress`. |
 | `plan_branch` | string | yes | docs/plan-p12-<slug>: the architect writes the plan here until Ready |
 | `project_id` | string (uuid) |  |  |
 | `ready_at` | string (date-time) |  |  |
@@ -6710,7 +6902,7 @@ Type: string
 | `ready_proposed_at` | string (date-time) |  |  |
 | `ref` | string | yes | P-12 |
 | `slug` | string | yes |  |
-| `state` | string | yes | One of: `draft`, `ready`, `paused`, `cancelled`. |
+| `state` | string | yes | One of: `draft`, `ready`, `breakdown`, `in_progress`, `paused`, `cancelled`. |
 | `thread_root_id` | string (uuid) | yes |  |
 | `title` | string | yes |  |
 | `updated_at` | string (date-time) | yes |  |
@@ -6818,6 +7010,27 @@ Type: string
 | --- | --- | --- | --- |
 | `revisions` | [FocusPlanRevision](#focusplanrevision)[] | yes |  |
 
+### FocusPlanRun
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approve_breakdown` | boolean | yes |  |
+| `approved_by` | string (uuid) | yes | The human who said "Mehet" |
+| `breakdown_approved_at` | string (date-time) |  |  |
+| `breakdown_approved_by` | string (uuid) |  |  |
+| `breakdown_note` | string | yes | The human's last change request to the orchestrator |
+| `breakdown_proposed_at` | string (date-time) |  |  |
+| `breakdown_state` | string | yes | One of: `open`, `proposed`, `approved`. |
+| `budget_runs` | integer |  |  |
+| `created_at` | string (date-time) | yes |  |
+| `orchestrator_id` | string (uuid) | yes |  |
+| `parallelism` | integer | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `runs_used` | integer | yes |  |
+| `target_environment` | string | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `worker_ids` | string (uuid)[] | yes |  |
+
 ### FocusRoleRule
 
 | Field | Type | Required | Description |
@@ -6852,6 +7065,117 @@ Type: string
 | --- | --- | --- | --- |
 | `duplicate` | boolean | yes | The same commit and content as the last revision; nothing new was stored |
 | `revision` | [FocusPlanRevision](#focusplanrevision) | yes |  |
+
+### FocusWorkAssign
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `worker_id` | string (uuid) | yes |  |
+
+### FocusWorkCancel
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `reason` | string |  |  |
+
+### FocusWorkCheckItem
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `item` | string | yes |  |
+| `note` | string |  |  |
+| `status` | string | yes | One of: `ok`, `n.a.`. |
+
+### FocusWorkFinding
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string |  |  |
+| `line` | integer |  |  |
+| `reason` | string | yes |  |
+| `ref` | string |  | A rule or plan reference (§4.2, K3) |
+| `severity` | string | yes | One of: `blocking`, `suggested`. |
+
+### FocusWorkIntegrated
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `pr_url` | string |  |  |
+
+### FocusWorkItem
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `areas` | string[] | yes | Path patterns the item touches |
+| `assigned_at` | string (date-time) |  |  |
+| `assignee_id` | string (uuid) |  | The worker; on a new item the preferred worker |
+| `blocked_reason` | string | yes |  |
+| `branch` | string | yes |  |
+| `checklist` | [FocusWorkCheckItem](#focusworkcheckitem)[] | yes |  |
+| `commit_sha` | string | yes | The submitted commit |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `depends_on` | string (uuid)[] | yes |  |
+| `description` | string | yes |  |
+| `environment` | string | yes |  |
+| `findings` | [FocusWorkFinding](#focusworkfinding)[] | yes |  |
+| `human_touch` | boolean | yes | A human wrote in the item's thread |
+| `id` | string (uuid) | yes |  |
+| `number` | integer | yes |  |
+| `open_questions` | integer | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `pr_url` | string | yes |  |
+| `project_id` | string (uuid) |  |  |
+| `ref` | string | yes | P-12/3 |
+| `refs` | string[] | yes | Cited plan blocks and K/E ids |
+| `rounds` | integer | yes | How many times it came back to fix |
+| `rule_sections` | string[] | yes |  |
+| `rules_version` | integer |  | The project rules version in force when it was assigned |
+| `size` | string | yes | One of: `S`, `M`. |
+| `skip_test` | boolean | yes |  |
+| `started_at` | string (date-time) |  |  |
+| `state` | string | yes | One of: `new`, `assigned`, `in_progress`, `blocked`, `review`, `fix`, `test`, `integration`, `integrated`, `cancelled`. |
+| `summary` | string | yes |  |
+| `test_kind` | string | yes |  |
+| `test_run_id` | string (uuid) |  |  |
+| `thread_root_id` | string (uuid) |  | The item's thread, where its worker runs |
+| `title` | string | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `wave` | integer | yes |  |
+
+### FocusWorkItemEvent
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actor_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `details` | object | yes |  |
+| `from_state` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | string | yes | One of: `created`, `updated`, `state`, `intervention`. |
+| `note` | string | yes |  |
+| `to_state` | string | yes |  |
+
+### FocusWorkItemEventList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `events` | [FocusWorkItemEvent](#focusworkitemevent)[] | yes |  |
+
+### FocusWorkItemList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | [FocusWorkItem](#focusworkitem)[] | yes |  |
+| `run` | [FocusPlanRun](#focusplanrun) |  |  |
+
+### FocusWorkVerdict
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `findings` | [FocusWorkFinding](#focusworkfinding)[] |  | A fail needs at least one blocking finding |
+| `note` | string |  |  |
+| `pass` | boolean | yes |  |
 
 ### FolderGrant
 

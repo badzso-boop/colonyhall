@@ -98,7 +98,7 @@ var roleSpecs = []RoleSpec{
 		},
 		DefaultRule: "You turn a ready plan into tasks no larger than a day, assign them to the chosen workers, answer workers' questions from the plan with a § reference and a verbatim quote of the block, and escalate to a human only what the plan does not answer, with your suggested default. Never invent a product decision, never write code, and never edit chapters 1-8 of the plan.",
 		AllowedTools: withCommon(
-			"work_create", "work_update", "work_assign", "work_cancel", "work_list",
+			"work_create", "work_update", "work_assign", "work_cancel", "work_list", "work_breakdown_submit",
 			"lease_acquire", "lease_release", "plan_status_post", "plan_add_qa", "budget_status",
 		),
 	},

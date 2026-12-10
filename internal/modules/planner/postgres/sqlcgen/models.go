@@ -1255,6 +1255,79 @@ type WikiRevision struct {
 	WorkspaceID uuid.UUID
 }
 
+type WorkItem struct {
+	ID            uuid.UUID
+	WorkspaceID   uuid.UUID
+	PlanID        uuid.UUID
+	Number        int32
+	Title         string
+	Description   string
+	ProjectID     *uuid.UUID
+	AssigneeID    *uuid.UUID
+	State         string
+	Size          string
+	Wave          int32
+	SkipTest      bool
+	TestKind      string
+	Environment   string
+	Refs          []string
+	Areas         []string
+	RuleSections  []string
+	DependsOn     []uuid.UUID
+	RulesVersion  *int32
+	Branch        string
+	PrUrl         string
+	CommitSha     string
+	Rounds        int32
+	OpenQuestions int32
+	HumanTouch    bool
+	BlockedReason string
+	Summary       string
+	Checklist     []byte
+	Findings      []byte
+	TestRunID     *uuid.UUID
+	ThreadRootID  *uuid.UUID
+	CreatedBy     uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	AssignedAt    *time.Time
+	StartedAt     *time.Time
+}
+
+type WorkItemEvent struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ItemID      uuid.UUID
+	Kind        string
+	FromState   string
+	ToState     string
+	ActorID     uuid.UUID
+	Note        string
+	Details     []byte
+	CreatedAt   time.Time
+}
+
+type WorkPlanRun struct {
+	PlanID              uuid.UUID
+	WorkspaceID         uuid.UUID
+	OrchestratorID      uuid.UUID
+	WorkerIds           []uuid.UUID
+	Parallelism         int32
+	BudgetRuns          *int32
+	RunsUsed            int32
+	BudgetWarned        bool
+	TargetEnvironment   string
+	ApproveBreakdown    bool
+	BreakdownState      string
+	BreakdownNote       string
+	ApprovedBy          uuid.UUID
+	BreakdownProposedAt *time.Time
+	BreakdownApprovedBy *uuid.UUID
+	BreakdownApprovedAt *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
 type Workspace struct {
 	ID              uuid.UUID
 	Name            string

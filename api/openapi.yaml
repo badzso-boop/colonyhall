@@ -4338,7 +4338,7 @@ paths:
       tags: [plans]
       description: "Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them."
       parameters:
-        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, ready, paused, cancelled] } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, ready, breakdown, in_progress, paused, cancelled] } }
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanList" } } } }
@@ -4511,6 +4511,138 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
+  /plans/{planId}/go:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: goPlan
+      tags: [work]
+      description: "Focus (docs/27 4.1, 7.3). Humans only. \"Mehet\": the plan becomes Ready (if it is a draft) and moves to breakdown; the orchestrator is woken. Once per plan."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusGoRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
+  /plans/{planId}/run:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPlanRun
+      tags: [work]
+      description: "Focus. The plan's \"Mehet\": orchestrator, workers, parallelism, budget and the breakdown's state. 404 before \"Mehet\"."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
+  /plans/{planId}/breakdown/decision:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: decidePlanBreakdown
+      tags: [work]
+      description: "Focus (7.1). Humans only. Approve the proposed breakdown (the assignment starts) or ask the orchestrator for changes (note required)."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusBreakdownDecision" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
+  /work:
+    get:
+      operationId: listWorkItems
+      tags: [work]
+      description: "Focus (4.2, 12.3). A plan's work items by number, with its \"Mehet\" (absent before it)."
+      parameters:
+        - { name: plan_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItemList" } } } }
+  /work/{workItemId}:
+    parameters:
+      - { name: workItemId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getWorkItem
+      tags: [work]
+      description: "Focus. One work item."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
+  /work/{workItemId}/events:
+    parameters:
+      - { name: workItemId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listWorkItemEvents
+      tags: [work]
+      description: "Focus. The item's log, oldest first: state changes, findings, notes, human interventions. Never changed."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItemEventList" } } } }
+  /work/{workItemId}/assign:
+    parameters:
+      - { name: workItemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: assignWorkItem
+      tags: [work]
+      description: "Focus (7.2). Humans (the orchestrator uses work_assign). Names the worker of a new item; the scheduler assigns it when its dependencies are integrated and its areas are free."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkAssign" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
+  /work/{workItemId}/review:
+    parameters:
+      - { name: workItemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reviewWorkItem
+      tags: [work]
+      description: "Focus (4.2, manual in F2). A human (or a reviewer agent) reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkVerdict" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
+  /work/{workItemId}/test:
+    parameters:
+      - { name: workItemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: testWorkItem
+      tags: [work]
+      description: "Focus (4.2, manual in F2). A human (or a tester agent) records the test of the item: pass goes to integration; blocking findings send it back."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkVerdict" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
+  /work/{workItemId}/integrated:
+    parameters:
+      - { name: workItemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: integrateWorkItem
+      tags: [work]
+      description: "Focus (4.2, manual in F2). Humans only. The item was merged into the plan branch; items waiting for it can start."
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkIntegrated" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
+  /work/{workItemId}/cancel:
+    parameters:
+      - { name: workItemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cancelWorkItem
+      tags: [work]
+      description: "Focus (4.2). Humans (the orchestrator uses work_cancel). The item is no longer needed."
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkCancel" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
 
 components:
   securitySchemes:
@@ -8629,8 +8761,8 @@ components:
         ref: { type: string, description: "P-12" }
         title: { type: string }
         slug: { type: string }
-        state: { type: string, enum: [draft, ready, paused, cancelled] }
-        paused_from: { type: string, enum: [draft, ready], description: "The state a paused plan returns to" }
+        state: { type: string, enum: [draft, ready, breakdown, in_progress, paused, cancelled] }
+        paused_from: { type: string, enum: [draft, ready, breakdown, in_progress], description: "The state a paused plan returns to" }
         project_id: { type: string, format: uuid }
         architect_id: { type: string, format: uuid }
         channel_id: { type: string, format: uuid }
@@ -8794,12 +8926,149 @@ components:
       required: [roles]
       properties:
         roles: { type: array, items: { $ref: "#/components/schemas/FocusRoleRule" } }
+    FocusGoRequest:
+      type: object
+      required: [orchestrator_id, worker_ids]
+      properties:
+        orchestrator_id: { type: string, format: uuid, description: "An agent with the orchestrator (or general) role" }
+        worker_ids: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the worker (or general) role, in order of preference" }
+        parallelism: { type: integer, minimum: 1, maximum: 20, description: "At most this many items keep workers busy; default: the number of workers" }
+        budget_runs: { type: integer, minimum: 1, description: "The plan's run budget (14); none when absent" }
+        target_environment: { type: string, maxLength: 100 }
+        approve_breakdown: { type: boolean, default: true, description: "A human approves the breakdown before assignment (open question 1)" }
+    FocusPlanRun:
+      type: object
+      required: [plan_id, orchestrator_id, worker_ids, parallelism, runs_used, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, created_at, updated_at]
+      properties:
+        plan_id: { type: string, format: uuid }
+        orchestrator_id: { type: string, format: uuid }
+        worker_ids: { type: array, items: { type: string, format: uuid } }
+        parallelism: { type: integer }
+        budget_runs: { type: integer }
+        runs_used: { type: integer }
+        target_environment: { type: string }
+        approve_breakdown: { type: boolean }
+        breakdown_state: { type: string, enum: [open, proposed, approved] }
+        breakdown_note: { type: string, description: "The human's last change request to the orchestrator" }
+        approved_by: { type: string, format: uuid, description: "The human who said \"Mehet\"" }
+        breakdown_proposed_at: { type: string, format: date-time }
+        breakdown_approved_by: { type: string, format: uuid }
+        breakdown_approved_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    FocusBreakdownDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, changes] }
+        note: { type: string, maxLength: 4000, description: "Required for changes: what the orchestrator should change" }
+    FocusWorkCheckItem:
+      type: object
+      required: [item, status]
+      properties:
+        item: { type: string }
+        status: { type: string, enum: [ok, n.a.] }
+        note: { type: string }
+    FocusWorkFinding:
+      type: object
+      required: [severity, reason]
+      properties:
+        file: { type: string, maxLength: 300 }
+        line: { type: integer, minimum: 0 }
+        severity: { type: string, enum: [blocking, suggested] }
+        reason: { type: string, maxLength: 2000 }
+        ref: { type: string, maxLength: 100, description: "A rule or plan reference (§4.2, K3)" }
+    FocusWorkItem:
+      type: object
+      required: [id, plan_id, ref, number, title, description, state, size, wave, skip_test, test_kind, environment, refs, areas,
+        rule_sections, depends_on, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary,
+        checklist, findings, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        ref: { type: string, description: "P-12/3" }
+        number: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        project_id: { type: string, format: uuid }
+        assignee_id: { type: string, format: uuid, description: "The worker; on a new item the preferred worker" }
+        state: { type: string, enum: [new, assigned, in_progress, blocked, review, fix, test, integration, integrated, cancelled] }
+        size: { type: string, enum: [S, M] }
+        wave: { type: integer }
+        skip_test: { type: boolean }
+        test_kind: { type: string }
+        environment: { type: string }
+        refs: { type: array, items: { type: string }, description: "Cited plan blocks and K/E ids" }
+        areas: { type: array, items: { type: string }, description: "Path patterns the item touches" }
+        rule_sections: { type: array, items: { type: string } }
+        depends_on: { type: array, items: { type: string, format: uuid } }
+        rules_version: { type: integer, description: "The project rules version in force when it was assigned" }
+        branch: { type: string }
+        pr_url: { type: string }
+        commit_sha: { type: string, description: "The submitted commit" }
+        rounds: { type: integer, description: "How many times it came back to fix" }
+        open_questions: { type: integer }
+        human_touch: { type: boolean, description: "A human wrote in the item's thread" }
+        blocked_reason: { type: string }
+        summary: { type: string }
+        checklist: { type: array, items: { $ref: "#/components/schemas/FocusWorkCheckItem" } }
+        findings: { type: array, items: { $ref: "#/components/schemas/FocusWorkFinding" } }
+        test_run_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid, description: "The item's thread, where its worker runs" }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        assigned_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+    FocusWorkItemList:
+      type: object
+      required: [items]
+      properties:
+        run: { $ref: "#/components/schemas/FocusPlanRun" }
+        items: { type: array, items: { $ref: "#/components/schemas/FocusWorkItem" } }
+    FocusWorkItemEvent:
+      type: object
+      required: [id, kind, from_state, to_state, actor_id, note, details, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [created, updated, state, intervention] }
+        from_state: { type: string }
+        to_state: { type: string }
+        actor_id: { type: string, format: uuid }
+        note: { type: string }
+        details: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+    FocusWorkItemEventList:
+      type: object
+      required: [events]
+      properties:
+        events: { type: array, items: { $ref: "#/components/schemas/FocusWorkItemEvent" } }
+    FocusWorkAssign:
+      type: object
+      required: [worker_id]
+      properties:
+        worker_id: { type: string, format: uuid }
+    FocusWorkVerdict:
+      type: object
+      required: [pass]
+      properties:
+        pass: { type: boolean }
+        findings: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/FocusWorkFinding" }, description: "A fail needs at least one blocking finding" }
+        note: { type: string, maxLength: 4000 }
+    FocusWorkIntegrated:
+      type: object
+      properties:
+        pr_url: { type: string, maxLength: 500 }
+    FocusWorkCancel:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 4000 }
     FocusAttentionItem:
       type: object
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }
@@ -8807,6 +9076,9 @@ components:
         delete_request_id: { type: string, format: uuid }
         block_ids: { type: array, items: { type: string } }
         reason: { type: string }
+        work_item_id: { type: string, format: uuid }
+        work_item_ref: { type: string, description: "P-12/3" }
+        work_item_title: { type: string }
         created_at: { type: string, format: date-time }
     FocusAttentionList:
       type: object

@@ -63,9 +63,18 @@ type DeliveryStore interface {
 	Insert(ctx context.Context, d delivery.Delivery) (bool, error)
 }
 
+// PlanGrants tells whether a running Focus plan's "Mehet" covers a message
+// between two of its agents in its threads (docs/27 13.1, 14), and the
+// human whose "Mehet" approved it.
+type PlanGrants interface {
+	PlanGrant(ctx context.Context, workspaceID, fromID, toID, channelID, threadRootID ids.ID) (ids.ID, bool, error)
+}
+
 // Service provides delegation use cases.
 type Service struct {
 	Store        Store
+	// PlanGrants is set with the Focus switch on; nil otherwise.
+	PlanGrants PlanGrants
 	Conversation Conversation
 	Directory    Directory
 	Hosts        Hosts
@@ -220,6 +229,35 @@ func (s *Service) onMessageCreated(ctx context.Context, e eventlog.Event, p conv
 				return err
 			}
 			continue
+		}
+
+		// A running plan's "Mehet" covers its agents' messages in its
+		// threads: the human approved the plan's work as a whole.
+		if s.PlanGrants != nil {
+			approvedBy, ok, err := s.PlanGrants.PlanGrant(ctx, e.WorkspaceID, author.ID, rec.Actor.ID, ch.ID, conv.ThreadRootID)
+			if err != nil {
+				return err
+			}
+			if ok {
+				err = s.deliver(ctx, delivery.Delivery{
+					ID:          s.IDs.New(),
+					WorkspaceID: e.WorkspaceID,
+					RecipientID: rec.Actor.ID,
+					ItemKind:    delivery.ItemDelegated,
+					ItemID:      msgID,
+					ChannelID:   ch.ID,
+					FromActorID: author.ID,
+					DelegatedBy: approvedBy,
+					ViaGrant:    true,
+					Flags:       delivery.FlagUnread | delivery.FlagWake,
+					EventSeq:    e.Seq,
+					CreatedAt:   now,
+				})
+				if err != nil {
+					return err
+				}
+				continue
+			}
 		}
 
 		// A reply is not a task: the full-access agent asked the author here

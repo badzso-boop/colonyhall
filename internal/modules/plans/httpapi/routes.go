@@ -33,7 +33,7 @@ func Register(mux *http.ServeMux, svc *plans.Service, auth identity.RequestAuthe
 	mux.Handle("GET /api/v1/plans", wrap(func(w http.ResponseWriter, r *http.Request) {
 		state := r.URL.Query().Get("state")
 		switch state {
-		case "", plans.StateDraft, plans.StateReady, plans.StatePaused, plans.StateCancelled:
+		case "", plans.StateDraft, plans.StateReady, plans.StateBreakdown, plans.StateInProgress, plans.StatePaused, plans.StateCancelled:
 		default:
 			httpx.Error(w, r, &httpx.BadRequest{Detail: "unknown state"})
 			return

@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Ujj Norbert
+
+package work
+
+import (
+	"context"
+
+	"colonyhall/internal/platform/ids"
+)
+
+// Store keeps the plans' runs, the work items and their logs. The reads
+// return db.ErrNotFound for a missing row.
+type Store interface {
+	InsertRun(ctx context.Context, r Run) error
+	UpdateRun(ctx context.Context, r Run) error
+	GetRun(ctx context.Context, workspaceID, planID ids.ID) (Run, error)
+	// RunsWithAgent lists the runs the agent orchestrates or works in.
+	RunsWithAgent(ctx context.Context, workspaceID, agentID ids.ID) ([]Run, error)
+
+	InsertItem(ctx context.Context, it Item) error
+	UpdateItem(ctx context.Context, it Item) error
+	GetItem(ctx context.Context, workspaceID, id ids.ID) (Item, error)
+	GetItemByNumber(ctx context.Context, workspaceID, planID ids.ID, number int) (Item, error)
+	GetItemByThread(ctx context.Context, workspaceID, threadRootID ids.ID) (Item, error)
+	// ListItems lists a plan's items by number.
+	ListItems(ctx context.Context, workspaceID, planID ids.ID) ([]Item, error)
+	// ActiveItems lists the workspace's items that hold their areas or keep
+	// their assignee busy (every plan), for the scheduler.
+	ActiveItems(ctx context.Context, workspaceID ids.ID) ([]Item, error)
+	// ItemsOf lists the items assigned to the agent that are not done.
+	ItemsOf(ctx context.Context, workspaceID, agentID ids.ID) ([]Item, error)
+	NextNumber(ctx context.Context, workspaceID, planID ids.ID) (int, error)
+
+	InsertEvent(ctx context.Context, e Event) error
+	ListEvents(ctx context.Context, workspaceID, itemID ids.ID) ([]Event, error)
+}
