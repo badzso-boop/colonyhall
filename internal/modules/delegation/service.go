@@ -72,9 +72,9 @@ type PlanGrants interface {
 
 // Service provides delegation use cases.
 type Service struct {
-	Store        Store
+	Store Store
 	// PlanGrants is set with the Focus switch on; nil otherwise.
-	PlanGrants PlanGrants
+	PlanGrants   PlanGrants
 	Conversation Conversation
 	Directory    Directory
 	Hosts        Hosts

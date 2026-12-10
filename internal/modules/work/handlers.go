@@ -7,11 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/conversation"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
+	"colonyhall/internal/modules/runs"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 )
@@ -39,6 +41,17 @@ func (s *Service) HandleEvent(ctx context.Context, ev eventlog.Event) error {
 			return nil
 		}
 		return s.onMessage(ctx, ev, p)
+	case runs.EventRunReported:
+		var p runs.RunReported
+		if err := json.Unmarshal(ev.Payload, &p); err != nil || p.ThreadRootID == "" {
+			return nil
+		}
+		agent, err1 := ids.Parse(p.AgentID)
+		root, err2 := ids.Parse(p.ThreadRootID)
+		if err1 != nil || err2 != nil {
+			return nil
+		}
+		return s.onRun(ctx, ev, agent, root)
 	case plans.EventStateChanged:
 		var p plans.Changed
 		if err := json.Unmarshal(ev.Payload, &p); err != nil {
@@ -221,4 +234,81 @@ func (s *Service) PlanGrant(ctx context.Context, workspaceID, fromID, toID, chan
 		}
 	}
 	return ids.Nil, false, nil
+}
+
+// onRun counts an agent run in a plan's threads against the plan's run
+// budget (14): at 80% a notice in the plan's thread, at 100% the plan
+// pauses (no new assignment; the plan's grant is suspended).
+func (s *Service) onRun(ctx context.Context, ev eventlog.Event, agentID, root ids.ID) error {
+	planID := ids.Nil
+	if it, err := s.Store.GetItemByThread(ctx, ev.WorkspaceID, root); err == nil {
+		planID = it.PlanID
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return err
+	}
+	by := identity.Actor{ID: agentID, WorkspaceID: ev.WorkspaceID, Kind: identity.KindAgent}
+	if planID == ids.Nil {
+		list, err := s.Store.RunsWithAgent(ctx, ev.WorkspaceID, agentID)
+		if err != nil {
+			return err
+		}
+		for _, r := range list {
+			p, err := s.Plans.Get(ctx, by, r.PlanID)
+			if err != nil {
+				return err
+			}
+			if p.ThreadRootID == root {
+				planID = p.ID
+				break
+			}
+		}
+	}
+	if planID == ids.Nil {
+		return nil
+	}
+	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
+		r, err := s.Store.GetRun(ctx, ev.WorkspaceID, planID)
+		if err != nil {
+			return nil, err
+		}
+		p, err := s.Plans.Get(ctx, by, planID)
+		if err != nil {
+			return nil, err
+		}
+		r.RunsUsed++
+		r.UpdatedAt = s.Clock.Now()
+		note := ""
+		pause := false
+		if r.BudgetRuns != nil {
+			pct := r.RunsUsed * 100 / *r.BudgetRuns
+			switch {
+			case pct >= BudgetPausePct && p.Running():
+				pause = true
+				note = fmt.Sprintf("%s used its run budget (%d/%d runs): the plan is paused. A human resumes it after raising the budget.",
+					p.Ref(), r.RunsUsed, *r.BudgetRuns)
+			case pct >= BudgetWarnPct && !r.BudgetWarned:
+				r.BudgetWarned = true
+				note = fmt.Sprintf("%s used %d%% of its run budget (%d/%d runs).", p.Ref(), pct, r.RunsUsed, *r.BudgetRuns)
+			}
+		}
+		if err := s.Store.UpdateRun(ctx, r); err != nil {
+			return nil, err
+		}
+		if note == "" {
+			return nil, nil
+		}
+		if err := s.post(ctx, r, p, p.ThreadRootID, r.ApprovedBy, ids.Nil, note); err != nil {
+			return nil, err
+		}
+		ev2, err := s.runEvent(by, EventBudget, p, r, note)
+		if err != nil {
+			return nil, err
+		}
+		if pause {
+			if _, err := s.Plans.Advance(ctx, by, p.ID, p.State, plans.StatePaused); err != nil {
+				return nil, err
+			}
+		}
+		return []eventlog.Event{ev2}, nil
+	})
 }

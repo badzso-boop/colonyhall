@@ -21,7 +21,7 @@ func init() {
 	httpx.RegisterStatus(http.StatusNotFound, work.ErrNotFound, work.ErrRunNotFound)
 	httpx.RegisterForbidden(work.ErrForbidden, work.ErrNotAssignee)
 	httpx.RegisterStatus(http.StatusConflict, work.ErrState, work.ErrPlanState, work.ErrRunExists, work.ErrBreakdownState)
-	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
+	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrNotInChannel, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
 		work.ErrBreakdownProblems)
 }
 

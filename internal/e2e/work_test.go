@@ -30,6 +30,9 @@ func (e *env) newRoleAgent(t *testing.T, handle, role string) roleAgent {
 		"api_key": true, "agent_role": role, "owner_id": me.Id.String()}, &created); st != http.StatusCreated {
 		t.Fatalf("create %s: %d", handle, st)
 	}
+	if st := e.do("POST", "/api/v1/channels/"+e.generalID()+"/members", server.DevAdminToken, map[string]any{"actor_id": created.Actor.Id.String()}, nil); st >= 300 {
+		t.Fatalf("add %s to #general: %d", handle, st)
+	}
 	return roleAgent{id: created.Actor.Id.String(), handle: handle, token: created.Token}
 }
 
@@ -138,6 +141,18 @@ func TestWorkBreakdownToIntegration(t *testing.T) {
 	}
 	if st := e.do("POST", base+"/go", owner, map[string]any{"orchestrator_id": w1.id, "worker_ids": []string{w2.id}}, nil); st != http.StatusBadRequest {
 		t.Fatalf("a worker as orchestrator: %d, want 400", st)
+	}
+	// An agent that cannot read the plan's channel could not answer there.
+	var outsider struct {
+		Actor apispec.Actor `json:"actor"`
+	}
+	var me apispec.Actor
+	e.do("GET", "/api/v1/me", owner, nil, &me)
+	e.do("POST", "/api/v1/agents", owner, map[string]any{"handle": "outsider", "display_name": "outsider", "api_key": true,
+		"agent_role": "worker", "owner_id": me.Id.String()}, &outsider)
+	if st, body := e.raw("POST", base+"/go", owner, map[string]any{"orchestrator_id": orch.id,
+		"worker_ids": []string{outsider.Actor.Id.String()}}); st != http.StatusBadRequest || !strings.Contains(body, "cannot read the plan") {
+		t.Fatalf("a worker outside the channel: %d %s", st, body)
 	}
 	var run apispec.FocusPlanRun
 	if st := e.do("POST", base+"/go", owner, map[string]any{"orchestrator_id": orch.id, "worker_ids": []string{w1.id, w2.id},
@@ -430,5 +445,67 @@ func TestWorkPlanGrant(t *testing.T) {
 	}
 	if items = e.items(t, planID); !items[1].HumanTouch {
 		t.Fatalf("human intervention not flagged: %+v", items[1])
+	}
+}
+
+// The plan's run budget (docs/27 14): every agent run in the plan's threads
+// counts; at 80% a notice goes to the plan's thread, at 100% the plan
+// pauses. Runs outside the plan's threads do not count.
+func TestWorkRunBudget(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	planID, thread := readyPlan(t, e)
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	base := "/api/v1/plans/" + planID
+	if st := e.do("POST", base+"/go", owner, map[string]any{"orchestrator_id": orch.id, "worker_ids": []string{w1.id},
+		"budget_runs": 5}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	report := func(root string) {
+		t.Helper()
+		body := map[string]any{"phase": "work", "client": "claude-code", "model": "m", "session_id": "s", "channel_id": e.generalID(),
+			"items": 1, "input_tokens": 1, "output_tokens": 1, "cache_read_tokens": 0, "cache_write_tokens": 0, "duration_ms": 1, "status": "ok"}
+		if root != "" {
+			body["thread_root_id"] = root
+		}
+		if st := e.do("POST", "/api/v1/agent/runs", orch.token, body, nil); st != http.StatusCreated {
+			t.Fatalf("report a run: %d", st)
+		}
+		if err := e.app.Drain(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() (apispec.FocusPlanRun, string) {
+		t.Helper()
+		var run apispec.FocusPlanRun
+		var plan apispec.FocusPlanDetail
+		e.do("GET", base+"/run", owner, nil, &run)
+		e.do("GET", base, owner, nil, &plan)
+		return run, string(plan.Plan.State)
+	}
+	report("") // not in a thread: does not count
+	for range 3 {
+		report(thread)
+	}
+	if run, st := state(); run.RunsUsed != 3 || st != "breakdown" {
+		t.Fatalf("after 3 runs: %d %s", run.RunsUsed, st)
+	}
+	report(thread)
+	if run, st := state(); run.RunsUsed != 4 || st != "breakdown" {
+		t.Fatalf("after 4 runs: %d %s", run.RunsUsed, st)
+	}
+	var th apispec.Thread
+	e.do("GET", "/api/v1/messages/"+thread+"/thread", owner, nil, &th)
+	found := false
+	for _, m := range th.Replies {
+		found = found || strings.Contains(m.Body, "used 80% of its run budget (4/5 runs)")
+	}
+	if !found {
+		t.Fatalf("no 80%% notice in the plan's thread")
+	}
+	report(thread)
+	if run, st := state(); run.RunsUsed != 5 || st != "paused" {
+		t.Fatalf("after 5 runs: %d %s", run.RunsUsed, st)
 	}
 }

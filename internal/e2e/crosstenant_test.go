@@ -291,6 +291,11 @@ func (s *ctSuite) seed() {
 		"content": fillPlan(t, plan.File)}, nil), http.StatusOK, "plan two revision")
 	must(a.do("POST", "/api/v1/agents", owner, map[string]any{"handle": acmeRef + "-coder", "display_name": acmeData + " coder",
 		"api_key": true}, &created), http.StatusCreated, "worker agent")
+	for _, id := range []string{s.obj["agent"], created.Actor.ID} {
+		if st := a.do("POST", "/api/v1/channels/"+s.obj["channel"]+"/members", owner, map[string]any{"actor_id": id}, nil); st >= 300 {
+			t.Fatalf("seed: add a plan agent to the channel: %d", st)
+		}
+	}
 	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/go", owner, map[string]any{"orchestrator_id": s.obj["agent"],
 		"worker_ids": []string{created.Actor.ID}}, nil), http.StatusCreated, "Mehet")
 	must(a.do("POST", "/api/v1/work", owner, map[string]any{"plan_id": plan.Plan.ID, "title": acmeData + " item", "size": "S",

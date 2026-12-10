@@ -44,6 +44,7 @@ type Plans interface {
 // Conversation posts the server's messages to the plan's threads.
 type Conversation interface {
 	PostSystemMessage(ctx context.Context, workspaceID, channelID, threadRootID, authorID ids.ID, body string, fileIDs []ids.ID) (conversation.Message, error)
+	CanRead(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
 }
 
 // Actors finds the plan's agents and people.
@@ -156,15 +157,26 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 		(in.BudgetRuns != nil && *in.BudgetRuns < 1) || len(in.TargetEnvironment) > 100 {
 		return Run{}, ErrRunInvalid
 	}
+	// The agents answer in the plan's channel: each must be able to read it
+	// (a member of a private one), or its replies would fail.
+	inChannel := func(a identity.Actor) (bool, error) {
+		return s.Conversation.CanRead(ctx, a, p.ChannelID)
+	}
 	orch, err := s.Actors.ActorByID(ctx, in.OrchestratorID)
 	if err != nil || orch.WorkspaceID != by.WorkspaceID || !roleFits(orch, "orchestrator") {
 		return Run{}, ErrRunInvalid
+	}
+	if ok, err := inChannel(orch); err != nil || !ok {
+		return Run{}, errors.Join(ErrNotInChannel, err)
 	}
 	seen := map[ids.ID]bool{}
 	for _, w := range in.WorkerIDs {
 		a, err := s.Actors.ActorByID(ctx, w)
 		if err != nil || a.WorkspaceID != by.WorkspaceID || !roleFits(a, "worker") || w == orch.ID || seen[w] {
 			return Run{}, ErrRunInvalid
+		}
+		if ok, err := inChannel(a); err != nil || !ok {
+			return Run{}, errors.Join(ErrNotInChannel, err)
 		}
 		seen[w] = true
 	}

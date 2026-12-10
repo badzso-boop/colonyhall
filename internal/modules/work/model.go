@@ -89,6 +89,7 @@ var (
 	ErrState             = errors.New("the work item is not in a state that allows this")
 	ErrPlanState         = errors.New("the plan is not in a state that allows this")
 	ErrRunInvalid        = errors.New("\"Mehet\" needs an orchestrator agent, 1-20 worker agents, a parallelism of 1-20 and a positive budget")
+	ErrNotInChannel      = errors.New("an agent of the plan cannot read the plan's channel: add it to the channel first")
 	ErrRunExists         = errors.New("the plan already has a \"Mehet\"")
 	ErrNotAssignee       = errors.New("only the item's assignee may do this")
 	ErrWorkerInvalid     = errors.New("the worker must be one of the plan's workers")

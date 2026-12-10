@@ -268,6 +268,12 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 				TotalTokens: totalTokens,
 				DurationMS:  r.DurationMS,
 				Status:      r.Status,
+				ThreadRootID: func() string {
+					if r.ThreadRootID == ids.Nil {
+						return ""
+					}
+					return r.ThreadRootID.String()
+				}(),
 			},
 			r.CreatedAt,
 		)
