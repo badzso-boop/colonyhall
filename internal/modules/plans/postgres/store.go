@@ -85,7 +85,8 @@ func (s *Store) Insert(ctx context.Context, p plans.Plan) error {
 // UpdateState implements plans.Store.
 func (s *Store) UpdateState(ctx context.Context, p plans.Plan) error {
 	n, err := s.q(ctx).UpdatePlanState(ctx, sqlcgen.UpdatePlanStateParams{State: p.State, PausedFrom: strPtr(p.PausedFrom),
-		ReadyProposedAt: p.ReadyProposedAt, ReadyAt: p.ReadyAt, ReadyBy: p.ReadyBy, UpdatedAt: p.UpdatedAt, WorkspaceID: p.WorkspaceID, ID: p.ID})
+		PlanBranch: p.PlanBranch, ReadyProposedAt: p.ReadyProposedAt, ReadyAt: p.ReadyAt, ReadyBy: p.ReadyBy,
+		UpdatedAt: p.UpdatedAt, WorkspaceID: p.WorkspaceID, ID: p.ID})
 	if err == nil && n == 0 {
 		return db.ErrNotFound
 	}

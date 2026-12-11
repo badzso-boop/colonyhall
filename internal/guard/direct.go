@@ -544,6 +544,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 		sessionBlock      string
 		preSessionID      string
 		preSessionVersion int
+		worktreeBranch    = a.WorktreeBranch
 	)
 	if focusOn && a.Client != nil {
 		if sctx, err := a.Client.SessionContext(ctx, threadRoot, state.LastRunIDs[threadRoot]); err == nil && sctx.Session.ID != "" {
@@ -554,6 +555,35 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 			preSessionVersion = sctx.Session.CurrentVersion
 			if !SupportsMCP(a.Cfg.Client) && rootDir != "" && sctx.ReadOnlyMD != "" {
 				_ = WriteReadOnlySessionMirror(rootDir, sctx.ReadOnlyMD)
+			}
+		}
+		if wctx, err := a.Client.WorkContext(ctx, threadRoot); err == nil && wctx.Branch != "" && wctx.PlanBranch != "" {
+			repoPath := a.WorktreeRepo
+			if repoPath == "" && wctx.ProjectID != "" && a.ProjectCheckout != nil {
+				repoPath = a.ProjectCheckout(wctx.ProjectID)
+			}
+			if repoPath != "" {
+				home, _ := os.UserHomeDir()
+				if len(a.Roots) > 0 {
+					if realRepo, reason := CheckGrant(repoPath, a.Roots, home); reason == "" {
+						repoPath = realRepo
+					} else {
+						a.Log.Warn("guard: work item repo outside roots", "agent", a.logName(), "path", repoPath, "reason", reason)
+						repoPath = ""
+					}
+				}
+				if repoPath != "" {
+					handle := a.Cfg.Name
+					if handle == "" {
+						handle = a.getMe().Handle
+					}
+					if wtDir, wtErr := EnsurePlanWorktree(ctx, repoPath, handle, wctx.PlanBranch, wctx.Branch, wctx.DefaultBranch); wtErr != nil {
+						a.Log.Warn("guard: plan worktree setup failed", "agent", a.logName(), "repo", repoPath, "branch", wctx.Branch, "err", wtErr)
+					} else {
+						rootDir = wtDir
+						worktreeBranch = wctx.Branch
+					}
+				}
 			}
 		}
 	} else if isFresh && a.Client != nil {
@@ -581,7 +611,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 		summaryBlock = sb.String()
 	}
 
-	prompt := DirectPromptWithBranch(group, a.WorktreeBranch, exchangeDir)
+	prompt := DirectPromptWithBranch(group, worktreeBranch, exchangeDir)
 	if sessionBlock != "" {
 		prompt = sessionBlock + prompt
 	} else if noteBlock != "" {

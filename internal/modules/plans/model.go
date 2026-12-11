@@ -118,6 +118,12 @@ func BranchFor(number int, slug string) string {
 	return fmt.Sprintf("docs/plan-p%d-%s", number, slug)
 }
 
+// GatherBranchFor is the plan branch (gyűjtőág) created at "Mehet" from the
+// project's default branch; worker task branches branch off it (5.1, 8).
+func GatherBranchFor(number int, slug string) string {
+	return fmt.Sprintf("plan/p%d-%s", number, slug)
+}
+
 // Revision is one version of the plan file the server was given.
 type Revision struct {
 	ID          ids.ID

@@ -32,6 +32,7 @@ import { SchedulesPage } from "@/features/schedules";
 import { SearchPage } from "@/features/search";
 import { SessionDetailPage, SessionsPage } from "@/features/sessions";
 import { PlanTestsPage, ProjectTestsPage } from "@/features/testruns";
+import { WorkItemPage } from "@/features/work";
 import { WikiIndexPage, WikiTopicPage } from "@/features/wiki";
 import { CalendarPage, TasksPage } from "@/features/planner";
 import { WorkshopPage } from "@/features/workshop";
@@ -67,7 +68,9 @@ export function AppRoutes() {
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
         <Route path="focus" element={<FocusPage />} />
         <Route path="focus/plans/:planId/tests" element={<PlanTestsPage />} />
+        <Route path="focus/plans/:planId/work/:workItemId" element={<WorkItemPage />} />
         <Route path="focus/:planId/tests" element={<PlanTestsPage />} />
+        <Route path="focus/:planId/work/:workItemId" element={<WorkItemPage />} />
         <Route path="focus/:planId" element={<FocusPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="calendar" element={<CalendarPage />} />

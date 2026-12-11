@@ -5054,6 +5054,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{planId}/branch-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (14). Reports syncing the plan branch (plan/pNN-<slug>) with the default branch; on conflict, posts to the plan thread and wakes the orchestrator. */
+        post: operations["syncPlanBranch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (8). Returns the work item and plan branch context for a thread root (used by the guard to check out the worker's worktree from the plan branch). */
+        get: operations["getWorkContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/work": {
         parameters: {
             query?: never;
@@ -9318,7 +9354,7 @@ export interface components {
             thread_root_id: string;
             /** @description docs/plans/p12-<slug>.md in the project's repository */
             file_path: string;
-            /** @description docs/plan-p12-<slug>: the architect writes the plan here until Ready */
+            /** @description docs/plan-p12-<slug> while Draft/Ready; plan/p12-<slug> from Mehet on */
             plan_branch: string;
             /** Format: uuid */
             created_by: string;
@@ -9560,6 +9596,8 @@ export interface components {
             /** @description A rule or plan reference (§4.2, K3) */
             ref?: string;
         };
+        /** @enum {string} */
+        FocusWorkItemState: "new" | "assigned" | "in_progress" | "blocked" | "review" | "fix" | "test" | "integration" | "integrated" | "cancelled";
         FocusWorkItem: {
             /** Format: uuid */
             id: string;
@@ -9577,8 +9615,7 @@ export interface components {
              * @description The worker; on a new item the preferred worker
              */
             assignee_id?: string;
-            /** @enum {string} */
-            state: "new" | "assigned" | "in_progress" | "blocked" | "review" | "fix" | "test" | "integration" | "integrated" | "cancelled";
+            state: components["schemas"]["FocusWorkItemState"];
             /** @enum {string} */
             size: "S" | "M";
             wave: number;
@@ -9690,6 +9727,38 @@ export interface components {
         };
         FocusWorkCancel: {
             reason?: string;
+        };
+        FocusWorkContext: {
+            /** Format: uuid */
+            work_item_id: string;
+            /** @description P-12/3 */
+            ref: string;
+            state: components["schemas"]["FocusWorkItemState"];
+            branch: string;
+            /** Format: uuid */
+            plan_id: string;
+            /** @description P-12 */
+            plan_ref: string;
+            /** @description plan/p12-<slug> */
+            plan_branch: string;
+            /** Format: uuid */
+            project_id?: string;
+            default_branch?: string;
+        };
+        FocusPlanBranchSyncRequest: {
+            /** @enum {string} */
+            status: "synced" | "conflict";
+            base_branch?: string;
+            conflict_files?: string[];
+            note?: string;
+        };
+        FocusPlanBranchSyncResult: {
+            /** Format: uuid */
+            plan_id: string;
+            plan_branch: string;
+            /** @enum {string} */
+            status: "synced" | "conflict";
+            orchestrator_notified: boolean;
         };
         FocusAttentionItem: {
             id: string;
@@ -14506,6 +14575,7 @@ export interface operations {
                 agent_id?: string;
                 host_id?: string;
                 channel_id?: string;
+                thread_root_id?: string;
                 /** @description The person whose agents ran (round 38). A person who is not an admin always sees only their own agents' runs. */
                 owner_id?: string;
                 status?: "ok" | "error" | "halted" | "stopped";
@@ -18081,6 +18151,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    syncPlanBranch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusPlanBranchSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanBranchSyncResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getWorkContext: {
+        parameters: {
+            query: {
+                thread_root_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkContext"];
                 };
             };
             default: components["responses"]["Problem"];

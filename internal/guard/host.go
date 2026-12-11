@@ -682,6 +682,16 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 			defer s.mu.Unlock()
 			return s.version
 		},
+		ProjectCheckout: func(projectID string) string {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			for _, l := range s.projectLocs {
+				if l.ProjectID == projectID {
+					return l.Path
+				}
+			}
+			return ""
+		},
 		Sandbox:        ha.Sandbox,
 		AllowWebRead:   ha.AllowWebRead,
 		WebReadAllow:   s.Cfg.WebReadAllow,

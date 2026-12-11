@@ -111,15 +111,16 @@ type RunFilter struct {
 	OwnerID ids.ID
 	// AgentIDs, when not nil, is the only agents whose runs match (the
 	// service sets it from OwnerID and from what the caller may see).
-	AgentIDs  []ids.ID
-	AgentID   ids.ID
-	HostID    ids.ID
-	ChannelID ids.ID
-	Status    string
-	From      *time.Time
-	To        *time.Time
-	Before    *RunCursor
-	Limit     int
+	AgentIDs     []ids.ID
+	AgentID      ids.ID
+	HostID       ids.ID
+	ChannelID    ids.ID
+	ThreadRootID ids.ID
+	Status       string
+	From         *time.Time
+	To           *time.Time
+	Before       *RunCursor
+	Limit        int
 }
 
 // UsageRun is what usage needs of one run.

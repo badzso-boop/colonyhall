@@ -95,6 +95,57 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		httpx.JSON(w, http.StatusOK, ToRun(run))
 	}))
 
+	mux.Handle("POST /api/v1/plans/{planId}/branch-sync", withID("planId", func(w http.ResponseWriter, r *http.Request, id ids.ID) {
+		var in apispec.FocusPlanBranchSyncRequest
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		var files []string
+		if in.ConflictFiles != nil {
+			files = *in.ConflictFiles
+		}
+		res, err := svc.ReportBranchSync(r.Context(), httpx.Actor(r), id, work.BranchSyncInput{
+			Status: string(in.Status), BaseBranch: deref(in.BaseBranch), ConflictFiles: files, Note: deref(in.Note),
+		})
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, apispec.FocusPlanBranchSyncResult{
+			PlanId: res.PlanID, PlanBranch: res.PlanBranch,
+			Status: apispec.FocusPlanBranchSyncResultStatus(res.Status), OrchestratorNotified: res.OrchestratorNotified,
+		})
+	}))
+
+	mux.Handle("GET /api/v1/work/context", wrap(func(w http.ResponseWriter, r *http.Request) {
+		threadID, err := ids.Parse(r.URL.Query().Get("thread_root_id"))
+		if err != nil {
+			httpx.Error(w, r, &httpx.BadRequest{Detail: "thread_root_id must be a thread id"})
+			return
+		}
+		ctxOut, err := svc.ContextByThread(r.Context(), httpx.Actor(r), threadID)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		res := apispec.FocusWorkContext{
+			WorkItemId: ctxOut.Item.ID, Ref: work.Ref(ctxOut.Plan.Number, ctxOut.Item.Number),
+			State: apispec.FocusWorkItemState(ctxOut.Item.State), Branch: ctxOut.Item.Branch,
+			PlanId: ctxOut.Plan.ID, PlanRef: ctxOut.Plan.Ref(), PlanBranch: ctxOut.Plan.PlanBranch,
+		}
+		pid := ctxOut.Item.ProjectID
+		if pid == nil {
+			pid = ctxOut.Plan.ProjectID
+		}
+		res.ProjectId = pid
+		if ctxOut.DefaultBranch != "" {
+			db := ctxOut.DefaultBranch
+			res.DefaultBranch = &db
+		}
+		httpx.JSON(w, http.StatusOK, res)
+	}))
+
 	mux.Handle("POST /api/v1/work", wrap(func(w http.ResponseWriter, r *http.Request) {
 		var in apispec.FocusCreateWorkItem
 		if err := httpx.Decode(r, &in); err != nil {

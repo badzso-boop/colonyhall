@@ -2735,6 +2735,7 @@ paths:
         - { name: agent_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: host_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: channel_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: thread_root_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: owner_id, in: query, required: false, description: "The person whose agents ran (round 38). A person who is not an admin always sees only their own agents' runs.", schema: { type: string, format: uuid } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ok, error, halted, stopped] } }
         - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
@@ -4548,6 +4549,29 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
+  /plans/{planId}/branch-sync:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: syncPlanBranch
+      tags: [work]
+      description: "Focus (14). Reports syncing the plan branch (plan/pNN-<slug>) with the default branch; on conflict, posts to the plan thread and wakes the orchestrator."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanBranchSyncRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanBranchSyncResult" } } } }
+  /work/context:
+    get:
+      operationId: getWorkContext
+      tags: [work]
+      description: "Focus (8). Returns the work item and plan branch context for a thread root (used by the guard to check out the worker's worktree from the plan branch)."
+      parameters:
+        - { name: thread_root_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkContext" } } } }
   /work:
     post:
       operationId: createWorkItem
@@ -8778,7 +8802,7 @@ components:
         channel_id: { type: string, format: uuid }
         thread_root_id: { type: string, format: uuid }
         file_path: { type: string, description: "docs/plans/p12-<slug>.md in the project's repository" }
-        plan_branch: { type: string, description: "docs/plan-p12-<slug>: the architect writes the plan here until Ready" }
+        plan_branch: { type: string, description: "docs/plan-p12-<slug> while Draft/Ready; plan/p12-<slug> from Mehet on" }
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -8990,6 +9014,9 @@ components:
         severity: { type: string, enum: [blocking, suggested] }
         reason: { type: string, maxLength: 2000 }
         ref: { type: string, maxLength: 100, description: "A rule or plan reference (§4.2, K3)" }
+    FocusWorkItemState:
+      type: string
+      enum: [new, assigned, in_progress, blocked, review, fix, test, integration, integrated, cancelled]
     FocusWorkItem:
       type: object
       required: [id, plan_id, ref, number, title, description, state, size, wave, skip_test, test_kind, environment, refs, areas,
@@ -9004,7 +9031,7 @@ components:
         description: { type: string }
         project_id: { type: string, format: uuid }
         assignee_id: { type: string, format: uuid, description: "The worker; on a new item the preferred worker" }
-        state: { type: string, enum: [new, assigned, in_progress, blocked, review, fix, test, integration, integrated, cancelled] }
+        state: { $ref: "#/components/schemas/FocusWorkItemState" }
         size: { type: string, enum: [S, M] }
         wave: { type: integer }
         skip_test: { type: boolean }
@@ -9094,6 +9121,35 @@ components:
       type: object
       properties:
         reason: { type: string, maxLength: 4000 }
+    FocusWorkContext:
+      type: object
+      required: [work_item_id, ref, state, branch, plan_id, plan_ref, plan_branch]
+      properties:
+        work_item_id: { type: string, format: uuid }
+        ref: { type: string, description: "P-12/3" }
+        state: { $ref: "#/components/schemas/FocusWorkItemState" }
+        branch: { type: string }
+        plan_id: { type: string, format: uuid }
+        plan_ref: { type: string, description: "P-12" }
+        plan_branch: { type: string, description: "plan/p12-<slug>" }
+        project_id: { type: string, format: uuid }
+        default_branch: { type: string }
+    FocusPlanBranchSyncRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [synced, conflict] }
+        base_branch: { type: string, maxLength: 200 }
+        conflict_files: { type: array, maxItems: 100, items: { type: string, maxLength: 300 } }
+        note: { type: string, maxLength: 4000 }
+    FocusPlanBranchSyncResult:
+      type: object
+      required: [plan_id, plan_branch, status, orchestrator_notified]
+      properties:
+        plan_id: { type: string, format: uuid }
+        plan_branch: { type: string }
+        status: { type: string, enum: [synced, conflict] }
+        orchestrator_notified: { type: boolean }
     FocusAttentionItem:
       type: object
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]

@@ -17,6 +17,7 @@ const (
 	EventReviewPassed      = "work.review_passed"
 	EventReviewFailed      = "work.review_failed"
 	EventBudget            = "work.budget"
+	EventBranchSync        = "work.branch_sync"
 )
 
 // Changed is the payload of the work item events.

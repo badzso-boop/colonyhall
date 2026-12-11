@@ -1757,9 +1757,9 @@ A Fókusz-terv 4.2, 7.1–7.3, 7.5–7.6, 8., 13. és 14. pontja (F2). Minden v�
 - **Figyelmed kell:** `work_rounds` (1), `breakdown_proposed` (2), `work_review` (4; csak ha a feladat nem ment reviewer agenthez), `work_test`/`work_integration` (4), `work_blocked` (5).
 - **MCP:** mindenki `work_get`, `work_list`; karmester `work_create`, `work_update`, `work_assign`, `work_cancel`, `work_breakdown_submit`, `plan_status_post`; kódoló `work_start`, `work_block`, `work_submit`; reviewer `work_diff`, `review_pass`, `review_fail` (8. rész).
 
-### Kódreviewer (Fókusz 8. rész, `00085_work_review.sql`)
+### Kódreviewer (Fókusz 8. rész, `00084_work_review.sql`)
 
-A Fókusz-terv 9.1 és 4.2 pontja (F3); a tervtől való eltérések: `docs/27` 13.8. Csak `COLONY_FEATURE_FOCUS=1` mellett; a migráció mindig lefut (csak oszlopokat ad hozzá).
+A Fókusz-terv 9.1 és 4.2 pontja (F3); a tervtől való eltérések: `docs/27` 13.9. Csak `COLONY_FEATURE_FOCUS=1` mellett; a migráció mindig lefut (csak oszlopokat ad hozzá).
 
 - **„Mehet”:** `reviewer_ids` (0–20; `reviewer` vagy `general` szerepű agent, olvassa a terv csatornáját, nem karmestere vagy kódolója a tervnek). Üres lista: ember reviewol.
 - **Beadás:** a `work_submit` a feladatot reviewerhez rendeli (`work_item.reviewer_id`: újrareviewnál ugyanaz, különben a legkevésbé terhelt), és a feladat szálában, a tervhez kötött engedéllyel felébreszti („is waiting for your review”). A reviewerek a terv résztvevői (`Run.Participant`), így a kifogások ugyanígy érik el a kódolót.
@@ -1797,3 +1797,10 @@ WHERE r.plan_id = $1 GROUP BY r.created_at;
 ```
 
 A karmester tervből adott válaszainak pontossága és a push-értesítések a 7. rész (kérdés-útválasztás), az átvétel a 12., a 14 napos javító PR-ek a 9. rész után mérhetők.
+
+## Munkák fül, feladatlap és gyűjtőág (Fókusz 6. rész)
+
+A Fókusz-terv 8., 12.3, 12.5 és 14. pontja (`COLONY_FEATURE_FOCUS=1`):
+
+- **Gyűjtőág és kódoló-worktree:** `plans.GatherBranchFor` (`plan/pNN-<slug>`) a „Mehet” (`POST /plans/{id}/go`) után aktív; `GET /api/v1/work/context?thread_root_id=…` adja az őrnek a gyűjtőágat, a feladat ágát (`colony/<agent>/pNN-N-<slug>`) és a projekt alapértelmezett ágát (`EnsurePlanWorktree`, `SyncPlanBranch`). Ütközésnél `POST /api/v1/plans/{id}/branch-sync` ébreszti a karmestert.
+- **PWA (`web/src/features/work`):** a Fókusz „Munkák” füle (`Bontás` állapottól; hullámonkénti tábla és telefonos kártyák, bontás-jóváhagyó kártya, „Emberi beavatkozás” jelvény), F2 `Mehet ▶` mezők (`PlanReadyDialog`), valós idejű `work.*` frissítés és a `/app/focus/:planId/work/:workItemId` feladatlap (tervblokkok szövege, `GET /api/v1/runs?thread_root_id=…` futások, `/test-runs` jegyzőkönyvek, `work_item_event` napló, kézi F2 review/teszt/integrálás műveletek).

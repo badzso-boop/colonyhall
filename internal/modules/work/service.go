@@ -52,8 +52,9 @@ type Actors interface {
 	ActorByID(ctx context.Context, id ids.ID) (identity.Actor, error)
 }
 
-// Projects resolves an item's project and reads its rules.
+// Projects resolves an item's project and reads its rules and repos.
 type Projects interface {
+	Get(ctx context.Context, by identity.Actor, id ids.ID) (projects.Project, error)
 	Resolve(ctx context.Context, by identity.Actor, nameOrID string) (projects.Project, error)
 	Rules(ctx context.Context, by identity.Actor, projectID ids.ID, version int, sections []string) (projects.RulesVersion, error)
 }
@@ -1433,6 +1434,129 @@ func (s *Service) StatusPost(ctx context.Context, by identity.Actor, planRef, te
 	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		return nil, s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, text)
 	})
+}
+
+// WorkContext holds the branch and project context for a work item's thread
+// (used by the guard to check out the worker's worktree from the plan branch).
+type WorkContext struct {
+	Item          Item
+	Plan          plans.Plan
+	DefaultBranch string
+}
+
+// ContextByThread returns the work item and plan branch context for a thread root.
+func (s *Service) ContextByThread(ctx context.Context, by identity.Actor, threadRootID ids.ID) (WorkContext, error) {
+	if err := active(by); err != nil {
+		return WorkContext{}, err
+	}
+	it, err := s.Store.GetItemByThread(ctx, by.WorkspaceID, threadRootID)
+	if errors.Is(err, db.ErrNotFound) {
+		return WorkContext{}, ErrNotFound
+	}
+	if err != nil {
+		return WorkContext{}, err
+	}
+	p, err := s.Plans.Get(ctx, by, it.PlanID)
+	if err != nil {
+		return WorkContext{}, err
+	}
+	out := WorkContext{Item: it, Plan: p}
+	pid := it.ProjectID
+	if pid == nil {
+		pid = p.ProjectID
+	}
+	if pid != nil && s.Projects != nil {
+		if pr, err := s.Projects.Get(ctx, by, *pid); err == nil && len(pr.Repos) > 0 {
+			out.DefaultBranch = pr.Repos[0].DefaultBranch
+		}
+	}
+	return out, nil
+}
+
+// BranchSyncInput reports syncing a plan's gather branch with the default branch.
+type BranchSyncInput struct {
+	Status        string
+	BaseBranch    string
+	ConflictFiles []string
+	Note          string
+}
+
+// BranchSyncResult describes the outcome of a plan branch sync report.
+type BranchSyncResult struct {
+	PlanID               ids.ID
+	PlanBranch           string
+	Status               string
+	OrchestratorNotified bool
+}
+
+// ReportBranchSync records syncing the plan branch with the default branch; on
+// conflict it posts to the plan thread and wakes the orchestrator so a conflict
+// resolution item can be scheduled (14).
+func (s *Service) ReportBranchSync(ctx context.Context, by identity.Actor, planID ids.ID, in BranchSyncInput) (BranchSyncResult, error) {
+	if err := active(by); err != nil {
+		return BranchSyncResult{}, err
+	}
+	in.Status = strings.TrimSpace(in.Status)
+	in.BaseBranch = strings.TrimSpace(in.BaseBranch)
+	in.Note = strings.TrimSpace(in.Note)
+	if (in.Status != "synced" && in.Status != "conflict") || len(in.BaseBranch) > 200 || len(in.Note) > MaxNote {
+		return BranchSyncResult{}, ErrInvalid
+	}
+	files, ok := cleanList(in.ConflictFiles, 100, func(s string) (string, bool) {
+		return s, len(s) <= 300
+	})
+	if !ok {
+		return BranchSyncResult{}, ErrInvalid
+	}
+	p, err := s.Plans.Get(ctx, by, planID)
+	if err != nil {
+		return BranchSyncResult{}, err
+	}
+	r, err := s.GetRun(ctx, by, p.ID)
+	if err != nil {
+		return BranchSyncResult{}, err
+	}
+	if by.Kind != identity.KindHuman && by.ID != r.OrchestratorID && by.AgentRole != "reviewer" {
+		return BranchSyncResult{}, ErrForbidden
+	}
+	if !p.Running() {
+		return BranchSyncResult{}, ErrPlanState
+	}
+	base := in.BaseBranch
+	if base == "" {
+		base = "main"
+	}
+	res := BranchSyncResult{PlanID: p.ID, PlanBranch: p.PlanBranch, Status: in.Status}
+	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
+		note := in.Note
+		if in.Status == "conflict" {
+			orch, err := s.Actors.ActorByID(ctx, r.OrchestratorID)
+			if err != nil {
+				return nil, err
+			}
+			var sb strings.Builder
+			fmt.Fprintf(&sb, "@%s Merge conflict updating plan branch `%s` from `%s`.", orch.Handle, p.PlanBranch, base)
+			if len(files) > 0 {
+				fmt.Fprintf(&sb, "\nConflicting files: %s", strings.Join(files, ", "))
+			}
+			if note != "" {
+				fmt.Fprintf(&sb, "\n%s", note)
+			}
+			sb.WriteString("\nPlease create a work item to resolve the conflict.")
+			if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, orch.ID, sb.String()); err != nil {
+				return nil, err
+			}
+			res.OrchestratorNotified = true
+			if note == "" {
+				note = "conflict syncing " + p.PlanBranch + " from " + base
+			}
+		} else if note == "" {
+			note = "synced " + p.PlanBranch + " with " + base
+		}
+		ev, err := s.runEvent(by, EventBranchSync, p, r, note)
+		return []eventlog.Event{ev}, err
+	})
+	return res, err
 }
 
 // ---- helpers ----

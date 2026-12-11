@@ -1065,6 +1065,42 @@ func (e FocusPlanBlockKind) Valid() bool {
 	}
 }
 
+// Defines values for FocusPlanBranchSyncRequestStatus.
+const (
+	FocusPlanBranchSyncRequestStatusConflict FocusPlanBranchSyncRequestStatus = "conflict"
+	FocusPlanBranchSyncRequestStatusSynced   FocusPlanBranchSyncRequestStatus = "synced"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanBranchSyncRequestStatus enum.
+func (e FocusPlanBranchSyncRequestStatus) Valid() bool {
+	switch e {
+	case FocusPlanBranchSyncRequestStatusConflict:
+		return true
+	case FocusPlanBranchSyncRequestStatusSynced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanBranchSyncResultStatus.
+const (
+	FocusPlanBranchSyncResultStatusConflict FocusPlanBranchSyncResultStatus = "conflict"
+	FocusPlanBranchSyncResultStatusSynced   FocusPlanBranchSyncResultStatus = "synced"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanBranchSyncResultStatus enum.
+func (e FocusPlanBranchSyncResultStatus) Valid() bool {
+	switch e {
+	case FocusPlanBranchSyncResultStatusConflict:
+		return true
+	case FocusPlanBranchSyncResultStatusSynced:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusPlanChangeKind.
 const (
 	Added      FocusPlanChangeKind = "added"
@@ -1185,6 +1221,30 @@ func (e FocusWorkItemSize) Valid() bool {
 	}
 }
 
+// Defines values for FocusWorkItemEventKind.
+const (
+	Created      FocusWorkItemEventKind = "created"
+	Intervention FocusWorkItemEventKind = "intervention"
+	State        FocusWorkItemEventKind = "state"
+	Updated      FocusWorkItemEventKind = "updated"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemEventKind enum.
+func (e FocusWorkItemEventKind) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Intervention:
+		return true
+	case State:
+		return true
+	case Updated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusWorkItemState.
 const (
 	FocusWorkItemStateAssigned    FocusWorkItemState = "assigned"
@@ -1221,30 +1281,6 @@ func (e FocusWorkItemState) Valid() bool {
 	case FocusWorkItemStateReview:
 		return true
 	case FocusWorkItemStateTest:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for FocusWorkItemEventKind.
-const (
-	Created      FocusWorkItemEventKind = "created"
-	Intervention FocusWorkItemEventKind = "intervention"
-	State        FocusWorkItemEventKind = "state"
-	Updated      FocusWorkItemEventKind = "updated"
-)
-
-// Valid indicates whether the value is a known member of the FocusWorkItemEventKind enum.
-func (e FocusWorkItemEventKind) Valid() bool {
-	switch e {
-	case Created:
-		return true
-	case Intervention:
-		return true
-	case State:
-		return true
-	case Updated:
 		return true
 	default:
 		return false
@@ -4787,7 +4823,7 @@ type FocusPlan struct {
 	// PausedFrom The state a paused plan returns to
 	PausedFrom *FocusPlanPausedFrom `json:"paused_from,omitempty"`
 
-	// PlanBranch docs/plan-p12-<slug>: the architect writes the plan here until Ready
+	// PlanBranch docs/plan-p12-<slug> while Draft/Ready; plan/p12-<slug> from Mehet on
 	PlanBranch      string              `json:"plan_branch"`
 	ProjectId       *openapi_types.UUID `json:"project_id,omitempty"`
 	ReadyAt         *time.Time          `json:"ready_at,omitempty"`
@@ -4830,6 +4866,28 @@ type FocusPlanBlock struct {
 
 // FocusPlanBlockKind defines model for FocusPlanBlock.Kind.
 type FocusPlanBlockKind string
+
+// FocusPlanBranchSyncRequest defines model for FocusPlanBranchSyncRequest.
+type FocusPlanBranchSyncRequest struct {
+	BaseBranch    *string                          `json:"base_branch,omitempty"`
+	ConflictFiles *[]string                        `json:"conflict_files,omitempty"`
+	Note          *string                          `json:"note,omitempty"`
+	Status        FocusPlanBranchSyncRequestStatus `json:"status"`
+}
+
+// FocusPlanBranchSyncRequestStatus defines model for FocusPlanBranchSyncRequest.Status.
+type FocusPlanBranchSyncRequestStatus string
+
+// FocusPlanBranchSyncResult defines model for FocusPlanBranchSyncResult.
+type FocusPlanBranchSyncResult struct {
+	OrchestratorNotified bool                            `json:"orchestrator_notified"`
+	PlanBranch           string                          `json:"plan_branch"`
+	PlanId               openapi_types.UUID              `json:"plan_id"`
+	Status               FocusPlanBranchSyncResultStatus `json:"status"`
+}
+
+// FocusPlanBranchSyncResultStatus defines model for FocusPlanBranchSyncResult.Status.
+type FocusPlanBranchSyncResultStatus string
 
 // FocusPlanChange defines model for FocusPlanChange.
 type FocusPlanChange struct {
@@ -5007,6 +5065,25 @@ type FocusWorkCheckItem struct {
 // FocusWorkCheckItemStatus defines model for FocusWorkCheckItem.Status.
 type FocusWorkCheckItemStatus string
 
+// FocusWorkContext defines model for FocusWorkContext.
+type FocusWorkContext struct {
+	Branch        string  `json:"branch"`
+	DefaultBranch *string `json:"default_branch,omitempty"`
+
+	// PlanBranch plan/p12-<slug>
+	PlanBranch string             `json:"plan_branch"`
+	PlanId     openapi_types.UUID `json:"plan_id"`
+
+	// PlanRef P-12
+	PlanRef   string              `json:"plan_ref"`
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// Ref P-12/3
+	Ref        string             `json:"ref"`
+	State      FocusWorkItemState `json:"state"`
+	WorkItemId openapi_types.UUID `json:"work_item_id"`
+}
+
 // FocusWorkFinding defines model for FocusWorkFinding.
 type FocusWorkFinding struct {
 	File   *string `json:"file,omitempty"`
@@ -5092,9 +5169,6 @@ type FocusWorkItem struct {
 // FocusWorkItemSize defines model for FocusWorkItem.Size.
 type FocusWorkItemSize string
 
-// FocusWorkItemState defines model for FocusWorkItem.State.
-type FocusWorkItemState string
-
 // FocusWorkItemEvent defines model for FocusWorkItemEvent.
 type FocusWorkItemEvent struct {
 	ActorId   openapi_types.UUID     `json:"actor_id"`
@@ -5120,6 +5194,9 @@ type FocusWorkItemList struct {
 	Items []FocusWorkItem `json:"items"`
 	Run   *FocusPlanRun   `json:"run,omitempty"`
 }
+
+// FocusWorkItemState defines model for FocusWorkItemState.
+type FocusWorkItemState string
 
 // FocusWorkVerdict defines model for FocusWorkVerdict.
 type FocusWorkVerdict struct {
@@ -8053,9 +8130,10 @@ type ListQuestionsParams struct {
 
 // ListRunsParams defines parameters for ListRuns.
 type ListRunsParams struct {
-	AgentId   *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
-	HostId    *openapi_types.UUID `form:"host_id,omitempty" json:"host_id,omitempty"`
-	ChannelId *openapi_types.UUID `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+	AgentId      *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
+	HostId       *openapi_types.UUID `form:"host_id,omitempty" json:"host_id,omitempty"`
+	ChannelId    *openapi_types.UUID `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+	ThreadRootId *openapi_types.UUID `form:"thread_root_id,omitempty" json:"thread_root_id,omitempty"`
 
 	// OwnerId The person whose agents ran (round 38). A person who is not an admin always sees only their own agents' runs.
 	OwnerId *openapi_types.UUID   `form:"owner_id,omitempty" json:"owner_id,omitempty"`
@@ -8150,6 +8228,11 @@ type ListWikiPagesParamsDeleted int
 // ListWorkItemsParams defines parameters for ListWorkItems.
 type ListWorkItemsParams struct {
 	PlanId openapi_types.UUID `form:"plan_id" json:"plan_id"`
+}
+
+// GetWorkContextParams defines parameters for GetWorkContext.
+type GetWorkContextParams struct {
+	ThreadRootId openapi_types.UUID `form:"thread_root_id" json:"thread_root_id"`
 }
 
 // ListToolCallsParams defines parameters for ListToolCalls.
@@ -8422,6 +8505,9 @@ type UpdatePlannerTaskJSONRequestBody = UpdatePlannerTaskRequest
 
 // CreateFocusPlanJSONRequestBody defines body for CreateFocusPlan for application/json ContentType.
 type CreateFocusPlanJSONRequestBody = FocusCreatePlanRequest
+
+// SyncPlanBranchJSONRequestBody defines body for SyncPlanBranch for application/json ContentType.
+type SyncPlanBranchJSONRequestBody = FocusPlanBranchSyncRequest
 
 // DecidePlanBreakdownJSONRequestBody defines body for DecidePlanBreakdown for application/json ContentType.
 type DecidePlanBreakdownJSONRequestBody = FocusBreakdownDecision

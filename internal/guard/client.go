@@ -850,6 +850,28 @@ type GuardSessionContext struct {
 	ReadOnlyMD  string       `json:"read_only_md"`
 }
 
+// GuardWorkContext is returned by GET /api/v1/work/context.
+type GuardWorkContext struct {
+	WorkItemID    string `json:"work_item_id"`
+	Ref           string `json:"ref"`
+	State         string `json:"state"`
+	Branch        string `json:"branch"`
+	PlanID        string `json:"plan_id"`
+	PlanRef       string `json:"plan_ref"`
+	PlanBranch    string `json:"plan_branch"`
+	ProjectID     string `json:"project_id,omitempty"`
+	DefaultBranch string `json:"default_branch,omitempty"`
+}
+
+// WorkContext fetches the Focus work item and plan branch context for threadRootID.
+func (c *Client) WorkContext(ctx context.Context, threadRootID string) (GuardWorkContext, error) {
+	var out GuardWorkContext
+	if err := c.do(ctx, http.MethodGet, "/api/v1/work/context?thread_root_id="+url.QueryEscape(threadRootID), nil, &out); err != nil {
+		return GuardWorkContext{}, err
+	}
+	return out, nil
+}
+
 // FocusEnabled reports whether the server has COLONY_FEATURE_FOCUS active.
 func (c *Client) FocusEnabled(ctx context.Context) bool {
 	var v struct {

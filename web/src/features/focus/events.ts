@@ -13,6 +13,16 @@ const focusInvalidatingEvents = [
   "plan.state_changed",
   "plan.delete_requested",
   "plan.delete_decided",
+  "work.go",
+  "work.breakdown_proposed",
+  "work.breakdown_decided",
+  "work.created",
+  "work.updated",
+  "work.assigned",
+  "work.state_changed",
+  "work.submitted",
+  "work.budget",
+  "work.branch_sync",
 ] as const;
 
 export function registerFocusEvents(qc: QueryClient): () => void {

@@ -623,6 +623,7 @@ func (s *Service) BackToDraft(ctx context.Context, by identity.Actor, planID ids
 			return false
 		}
 		p.State, p.PausedFrom, p.ReadyAt, p.ReadyBy, p.ReadyProposedAt = StateDraft, "", nil, nil, nil
+		p.PlanBranch = BranchFor(p.Number, p.Slug)
 		return true
 	})
 }
@@ -645,6 +646,9 @@ func (s *Service) Advance(ctx context.Context, by identity.Actor, planID ids.ID,
 		p.PausedFrom = to
 	default:
 		return Plan{}, ErrState
+	}
+	if to == StateBreakdown {
+		p.PlanBranch = GatherBranchFor(p.Number, p.Slug)
 	}
 	p.UpdatedAt = s.Clock.Now()
 	return p, s.save(ctx, by, EventStateChanged, p)
