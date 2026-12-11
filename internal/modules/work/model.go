@@ -102,6 +102,53 @@ const (
 	AlertConsecutiveCap3Days = "consecutive_cap_3_days"
 )
 
+// Supervisor parameters (4.3, 11). Per plan settings come later; these are
+// the defaults.
+const (
+	StallAfterS      = 3 * time.Hour    // an S item that has not moved for this long is stalled
+	StallAfterM      = 24 * time.Hour   // an M item likewise
+	FailedRunsSignal = 2                // this many failed runs in a row of an item's assignee
+	ChatterLimit     = 20               // this many agent messages in one item's thread ...
+	ChatterWindow    = 10 * time.Minute // ... within this window
+	SupervisorDigest = time.Hour        // at most one combined notice to a human per plan and window
+)
+
+// Signal kinds (11).
+const (
+	SignalStall        = "stall"
+	SignalFailedRuns   = "failed_runs"
+	SignalRulesChanged = "rules_changed"
+	SignalMissingStep  = "missing_step"
+	SignalScope        = "scope"
+	SignalChatter      = "chatter"
+	SignalBudget       = "budget"
+	SignalPaused       = "paused"
+	SignalFlag         = "flag"
+)
+
+// Signal targets: who has to act on it.
+const (
+	TargetOrchestrator = "orchestrator"
+	TargetHuman        = "human"
+	TargetReviewer     = "reviewer"
+)
+
+// Signal is one finding of the supervisor (11): the server's rule-based
+// ones and the supervisor agent's flags. Never changed; one per DedupeKey
+// and plan.
+type Signal struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
+	PlanID      ids.ID
+	ItemID      *ids.ID
+	Kind        string
+	DedupeKey   string
+	Target      string
+	Note        string
+	ActorID     ids.ID
+	CreatedAt   time.Time
+}
+
 // Limits.
 const (
 	MaxTitle        = 200
@@ -152,7 +199,9 @@ type Run struct {
 	WorkerIDs           []ids.ID
 	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
 	DocumenterID        *ids.ID  // the plan's documenter (9.5); nil: none
-	FinalPRNumber       int      // the plan's final pull request to the default branch (9.2); 0: none yet
+	SupervisorID        *ids.ID  // the plan's supervisor agent (11); nil: the server's rules only
+	DigestAt            *time.Time
+	FinalPRNumber       int // the plan's final pull request to the default branch (9.2); 0: none yet
 	FinalPRURL          string
 	Parallelism         int
 	BudgetRuns          *int
@@ -176,13 +225,16 @@ func (r Run) HasWorker(id ids.ID) bool { return slices.Contains(r.WorkerIDs, id)
 // HasReviewer reports whether id is one of the plan's reviewers.
 func (r Run) HasReviewer(id ids.ID) bool { return slices.Contains(r.ReviewerIDs, id) }
 
+// IsSupervisor reports whether id is the plan's supervisor agent.
+func (r Run) IsSupervisor(id ids.ID) bool { return r.SupervisorID != nil && *r.SupervisorID == id }
+
 // IsDocumenter reports whether id is the plan's documenter.
 func (r Run) IsDocumenter(id ids.ID) bool { return r.DocumenterID != nil && *r.DocumenterID == id }
 
 // Participant reports whether id is the orchestrator, a worker, a reviewer
 // or the documenter.
 func (r Run) Participant(id ids.ID) bool {
-	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id) || r.IsDocumenter(id)
+	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id) || r.IsDocumenter(id) || r.IsSupervisor(id)
 }
 
 // Item is a work item.
@@ -215,6 +267,7 @@ type Item struct {
 	PRNumber         int     // the pull request to the plan branch (9.2); 0: none yet
 	DocImpact        string  // the worker's documentation impact line (9.5)
 	Rounds           int
+	FailedRuns       int // failed runs in a row of the assignee in the item's thread (11)
 	OpenQuestions    int
 	HumanTouch       bool
 	BlockedReason    string
@@ -241,6 +294,23 @@ func (it Item) Done() bool { return it.State == StateIntegrated || it.State == S
 // Busy: the assignee works on it now (it counts toward the parallelism).
 func (it Item) Busy() bool {
 	return it.State == StateAssigned || it.State == StateInProgress || it.State == StateBlocked || it.State == StateFix
+}
+
+// WatchedState reports whether the supervisor watches an item in this state
+// for stalls and rule changes (11): someone is expected to move it.
+func WatchedState(state string) bool {
+	switch state {
+	case StateAssigned, StateInProgress, StateFix, StateReview, StateTest:
+		return true
+	}
+	return false
+}
+
+// Pauses reports whether the signal paused its plan (the supervisor's
+// plan_pause, a missing step, the run budget used up).
+func (sg Signal) Pauses() bool {
+	return sg.Kind == SignalPaused || sg.Kind == SignalMissingStep ||
+		(sg.Kind == SignalBudget && strings.HasPrefix(sg.DedupeKey, fmt.Sprintf("budget:%d:", BudgetPausePct)))
 }
 
 // HoldsAreas: the item's areas are taken from assignment until it is integrated.

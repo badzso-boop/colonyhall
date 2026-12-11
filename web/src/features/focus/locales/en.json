@@ -28,6 +28,7 @@
     "work_integration": "Integrate: {{ref}}",
     "work_rounds": "Fix limit: {{ref}}",
     "work_blocked": "Blocked: {{ref}}",
+    "plan_paused": "Plan paused: only a human resumes it",
     "work_final_pr": "Final PR waiting for merge",
     "work_budget_exhausted": "Daily budget exhausted",
     "budgetSummary": "Daily budget used ({{used}}/{{allow}}%): {{count}} task(s) waiting.",

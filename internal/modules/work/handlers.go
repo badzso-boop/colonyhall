@@ -18,6 +18,34 @@ import (
 	"colonyhall/internal/platform/ids"
 )
 
+// countFailed counts the assignee's failed runs in a row in the item's
+// thread; at FailedRunsSignal the orchestrator gets a stall signal (11).
+// It does not move the item: a run is no progress.
+func (s *Service) countFailed(ctx context.Context, by identity.Actor, p plans.Plan, r Run, it Item, run runs.RunReported) error {
+	it, err := s.Store.GetItem(ctx, it.WorkspaceID, it.ID) // fresh, in the transaction
+	if err != nil {
+		return err
+	}
+	failed := run.Status != runs.StatusOk && run.Status != runs.StatusHalted
+	switch {
+	case failed:
+		it.FailedRuns++
+	case it.FailedRuns == 0:
+		return nil
+	default:
+		it.FailedRuns = 0
+	}
+	if err := s.Store.UpdateItem(ctx, it); err != nil {
+		return err
+	}
+	if !failed || it.FailedRuns != FailedRunsSignal {
+		return nil
+	}
+	note := fmt.Sprintf("%s: the worker's last %d runs failed in a row. Restart or reassign it.", Ref(p.Number, it.Number), it.FailedRuns)
+	_, err = s.signal(ctx, by, p, r, &it, SignalFailedRuns, "failed:"+it.ID.String()+":"+run.RunID, TargetOrchestrator, note)
+	return err
+}
+
 // HandleEvent reacts to the other modules (13.1, 14):
 //   - an archived worker's open items go back to new and are reassigned;
 //     an archived reviewer's items go to another reviewer (or a human);
@@ -140,12 +168,18 @@ func (s *Service) onMessage(ctx context.Context, ev eventlog.Event, p conversati
 	if errors.Is(err, db.ErrNotFound) {
 		return nil
 	}
-	if err != nil || it.HumanTouch || it.Done() {
+	if err != nil || it.Done() {
 		return err
 	}
 	author, err := s.Actors.ActorByID(ctx, ev.ActorID)
-	if err != nil || author.Kind != identity.KindHuman {
+	if err != nil {
 		return err
+	}
+	if author.Kind == identity.KindAgent {
+		return s.onChatter(ctx, it, author)
+	}
+	if author.Kind != identity.KindHuman || it.HumanTouch {
+		return nil
 	}
 	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		it.HumanTouch, it.UpdatedAt = true, s.Clock.Now()
@@ -251,9 +285,10 @@ func (s *Service) PlanGrant(ctx context.Context, workspaceID, fromID, toID, chan
 // and advances plan-scoped run counting when the run belongs to a plan thread.
 func (s *Service) onRunReported(ctx context.Context, ev eventlog.Event, agentID, root ids.ID, p runs.RunReported) error {
 	var planID ids.ID
+	var item *Item
 	if root != ids.Nil {
 		if it, err := s.Store.GetItemByThread(ctx, ev.WorkspaceID, root); err == nil {
-			planID = it.PlanID
+			planID, item = it.PlanID, &it
 		} else if !errors.Is(err, db.ErrNotFound) {
 			return err
 		}
@@ -283,10 +318,14 @@ func (s *Service) onRunReported(ctx context.Context, ev eventlog.Event, agentID,
 	if planID == ids.Nil {
 		return nil
 	}
-	return s.onRunForPlan(ctx, ev, agentID, planID)
+	return s.onRunForPlan(ctx, ev, agentID, planID, item, p)
 }
 
-func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, planID ids.ID) error {
+// onRunForPlan counts an agent run in a plan's threads against the plan's
+// run budget (14): at 80% a notice in the plan's thread, at 100% the plan
+// pauses (no new assignment; the plan's grant is suspended). A run of the
+// item's assignee in its thread counts toward the failed runs in a row (11).
+func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, planID ids.ID, item *Item, run runs.RunReported) error {
 	by := identity.Actor{ID: agentID, WorkspaceID: ev.WorkspaceID, Kind: identity.KindAgent}
 	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		r, err := s.Store.GetRun(ctx, ev.WorkspaceID, planID)
@@ -299,6 +338,8 @@ func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, 
 		}
 		r.RunsUsed++
 		r.UpdatedAt = s.Clock.Now()
+		// The server's signals are recorded under the human whose "Mehet" runs the plan.
+		sys := identity.Actor{ID: r.ApprovedBy, WorkspaceID: r.WorkspaceID, Kind: identity.KindHuman}
 		note := ""
 		pause := false
 		if r.BudgetRuns != nil {
@@ -316,6 +357,11 @@ func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, 
 		if err := s.Store.UpdateRun(ctx, r); err != nil {
 			return nil, err
 		}
+		if item != nil && item.AssigneeID != nil && *item.AssigneeID == agentID {
+			if err := s.countFailed(ctx, sys, p, r, *item, run); err != nil {
+				return nil, err
+			}
+		}
 		if note == "" {
 			return nil, nil
 		}
@@ -326,10 +372,15 @@ func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, 
 		if err != nil {
 			return nil, err
 		}
+		key := fmt.Sprintf("budget:%d", BudgetWarnPct)
 		if pause {
-			if _, err := s.Plans.Advance(ctx, by, p.ID, p.State, plans.StatePaused); err != nil {
+			// Raising the budget and resuming may pause the plan again.
+			key = fmt.Sprintf("budget:%d:%d", BudgetPausePct, r.RunsUsed)
+			if err := s.pausePlan(ctx, sys, p, r, nil, SignalBudget, key, note); err != nil {
 				return nil, err
 			}
+		} else if _, err := s.signal(ctx, sys, p, r, nil, SignalBudget, key, TargetHuman, note); err != nil {
+			return nil, err
 		}
 		return []eventlog.Event{ev2}, nil
 	})

@@ -5,7 +5,8 @@
 // 7.6, 8, 13.4): the orchestrator's work_create, work_update, work_assign,
 // work_cancel, work_list, work_breakdown_submit and plan_status_post; the
 // worker's work_start, work_block and work_submit; the reviewer's work_diff,
-// review_pass and review_fail (9.1); and work_get for all.
+// review_pass and review_fail (9.1); the supervisor's plan_pause and
+// supervisor_flag (11); and work_get for all.
 package mcptools
 
 import (
@@ -102,6 +103,20 @@ type StatusInput struct {
 	Text string `json:"text" jsonschema:"the status: done, in review, blocked (and why), what comes next"`
 }
 
+// PauseInput is the input of plan_pause.
+type PauseInput struct {
+	Plan   string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
+	Reason string `json:"reason" jsonschema:"why new work must stop, for the human who resumes it"`
+}
+
+// FlagInput is the input of supervisor_flag.
+type FlagInput struct {
+	Plan string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
+	Task string `json:"task,omitempty" jsonschema:"the work item it is about: P-12/3 or its number (required for the reviewer)"`
+	To   string `json:"to" jsonschema:"who acts on it: orchestrator, reviewer (the item's) or human (in the hourly combined notice)"`
+	Text string `json:"text" jsonschema:"the finding: what contradicts what (cite the plan block), and what you suggest"`
+}
+
 // SubmitInput is the input of work_submit.
 type SubmitInput struct {
 	Task       string           `json:"task" jsonschema:"the work item: P-12/3 or its id"`
@@ -110,7 +125,7 @@ type SubmitInput struct {
 	Commit     string           `json:"commit" jsonschema:"the commit you pushed to your task branch (git rev-parse HEAD)"`
 	TestRun    string           `json:"test_run,omitempty" jsonschema:"the id of your passed local test run (colony test -level unit with the project's ci_quick); not for a documentation item"`
 	DocImpact  string           `json:"doc_impact,omitempty" jsonschema:"one line: what changed for users, the API or operations, or none (required when the plan has a documenter)"`
-	Files      []string         `json:"files,omitempty" jsonschema:"documentation item: every file you changed (only the project's documentation paths)"`
+	Files      []string         `json:"files,omitempty" jsonschema:"every file you changed (git diff --name-only against the base); required for a documentation item (only the project's documentation paths)"`
 	Deviations []string         `json:"deviations,omitempty" jsonschema:"documentation item: each place where the code deviates from the plan; the orchestrator gets them"`
 }
 
@@ -369,6 +384,38 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 			return nil, nil, err
 		}
 		return mcpx.Text("Posted."), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "plan_pause",
+		Description: "Supervisor: pause a running plan (11): no new item starts, the running ones finish. Only a human resumes it, " +
+			"so use it only for a problem that must stop new work; otherwise supervisor_flag.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in PauseInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		p, err := svc.PausePlan(ctx, by, in.Plan, in.Reason)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(fmt.Sprintf("%s is paused; a human gets your reason in the combined notice.", p.Ref())), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "supervisor_flag",
+		Description: "Supervisor: report a finding that needs judgement (11): a deviation from the plan, an item against the " +
+			"plan's non-goals, contradicting answers of the orchestrator. The orchestrator or the item's reviewer gets it in the " +
+			"item's thread; a human in the hourly combined notice.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in FlagInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, err := svc.Flag(ctx, by, work.FlagInput{Plan: in.Plan, Item: in.Task, Target: strings.TrimSpace(in.To), Text: in.Text}); err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text("Flagged."), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

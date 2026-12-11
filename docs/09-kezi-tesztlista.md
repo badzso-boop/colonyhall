@@ -319,6 +319,14 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, bekötött őr (`claude-cod
 - [ ] **K-176** **90%-os kemény határ és tervköltség-becslés:** A `Mehet ▶` dialógus mutatja a §7.8 becslést és a fiókok napi állását; 90%-os heti kihasználtságnál a „Ma korlát nélkül” felülírás sem indít új feladatot.
 - [ ] **K-177** **Felülírások kezelése és naplózása:** A „Munkák” fül „Előfizetéses keretütemezés → Kezelés” paneljén beállított heti elosztás, hétvége-engedélyezés vagy 24 órás felfüggesztés megjelenik a terv „Napló” fülén (`Keretfelülírások`), valamint a `budget_status` MCP-eszközben.
 
+## 31. Ellenőr (Fókusz 14. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: egy futó terv, a „Mehet” REST-en `supervisor_id`-val (egy `supervisor` szerepű agent).
+
+- [ ] **K-178** **Szüneteltetés és kártya:** Az ellenőr `plan_pause`-zal megállítja a tervet: a terv állapota „Szünetel”, a „Figyelmed kell” lista elején egy „A terv szünetel: csak ember indíthatja újra” kártya az okkal; a kártyára kattintva a terv lapja nyílik. Újraindítás után a kártya eltűnik.
+- [ ] **K-179** **Összevont értesítés:** Az embernek szóló jelzésekről (szüneteltetés, `supervisor_flag to=human`) a terv szálában legfeljebb óránként egy üzenet jön, ami megemlíti a „Mehet”-et adó embert, és felsorolja a jelzéseket.
+- [ ] **K-180** **Elakadás:** Egy S méretű feladat 3 óra mozdulatlanság után a feladat szálában „has not moved” jelzést kap, ami a karmestert ébreszti; ugyanarra az állapotra csak egyszer.
+
 ---
 
 ## Futások

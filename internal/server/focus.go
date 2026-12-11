@@ -24,6 +24,7 @@ func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Ser
 	// In F1 (#46): pending delete requests (priority 3) and plans ready for "Mehet" (priority 6).
 	// In F2 (#47): items past the human round limit (1), a breakdown to approve (2), items waiting
 	// for a human's review, test or merge (4; manual until parts 8, 9 and 12), blocked items (5).
+	// In F5 (#56): a paused plan (1).
 	mux.Handle("GET /api/v1/focus/attention", wrap(func(w http.ResponseWriter, r *http.Request) {
 		actor := httpx.Actor(r)
 		list, err := pnSvc.List(r.Context(), actor, "")
@@ -102,6 +103,24 @@ func workAttention(r *http.Request, actor identity.Actor, wkSvc *work.Service, p
 	if p.State == plans.StateBreakdown && run.BreakdownState == work.BreakdownProposed && run.BreakdownProposedAt != nil {
 		out = append(out, apispec.FocusAttentionItem{Id: "breakdown:" + p.ID.String(), Kind: apispec.BreakdownProposed, Priority: 2,
 			PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title, CreatedAt: *run.BreakdownProposedAt})
+	}
+	if p.State == plans.StatePaused {
+		// The plan is paused (11): by the server, the supervisor or a human;
+		// only a human resumes it. The reason is the last pause signal.
+		item := apispec.FocusAttentionItem{Id: "paused:" + p.ID.String(), Kind: apispec.PlanPaused, Priority: 1,
+			PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title, CreatedAt: p.UpdatedAt}
+		sigs, err := wkSvc.Signals(r.Context(), actor, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		for i := len(sigs) - 1; i >= 0; i-- {
+			if sigs[i].Pauses() {
+				reason := sigs[i].Note
+				item.Reason = &reason
+				break
+			}
+		}
+		out = append(out, item)
 	}
 	if run.FinalPRURL != "" && p.State == plans.StateInProgress {
 		// The final pull request waits for a human merge (9.2, D-27).

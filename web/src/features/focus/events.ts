@@ -26,6 +26,7 @@ const focusInvalidatingEvents = [
   "work.budget_settings",
   "work.budget_signal",
   "work.branch_sync",
+  "work.supervisor",
 ] as const;
 
 export function registerFocusEvents(qc: QueryClient): () => void {

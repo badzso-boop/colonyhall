@@ -913,6 +913,7 @@ func (e FocusAgentRole) Valid() bool {
 const (
 	BreakdownProposed   FocusAttentionItemKind = "breakdown_proposed"
 	DeleteRequest       FocusAttentionItemKind = "delete_request"
+	PlanPaused          FocusAttentionItemKind = "plan_paused"
 	PlanReadyProposed   FocusAttentionItemKind = "plan_ready_proposed"
 	WorkBlocked         FocusAttentionItemKind = "work_blocked"
 	WorkBudgetExhausted FocusAttentionItemKind = "work_budget_exhausted"
@@ -929,6 +930,8 @@ func (e FocusAttentionItemKind) Valid() bool {
 	case BreakdownProposed:
 		return true
 	case DeleteRequest:
+		return true
+	case PlanPaused:
 		return true
 	case PlanReadyProposed:
 		return true
@@ -4901,7 +4904,7 @@ type FocusAttentionItem struct {
 	PlanTitle          string                 `json:"plan_title"`
 	Priority           int                    `json:"priority"`
 
-	// Reason A block reason; for work_final_pr the pull request's link
+	// Reason A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it
 	Reason       *string             `json:"reason,omitempty"`
 	WaitingCount *int                `json:"waiting_count,omitempty"`
 	WorkItemId   *openapi_types.UUID `json:"work_item_id,omitempty"`
@@ -5105,8 +5108,11 @@ type FocusGoRequest struct {
 	Parallelism *int `json:"parallelism,omitempty"`
 
 	// ReviewerIds Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews
-	ReviewerIds       *[]openapi_types.UUID `json:"reviewer_ids,omitempty"`
-	TargetEnvironment *string               `json:"target_environment,omitempty"`
+	ReviewerIds *[]openapi_types.UUID `json:"reviewer_ids,omitempty"`
+
+	// SupervisorId An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only
+	SupervisorId      *openapi_types.UUID `json:"supervisor_id,omitempty"`
+	TargetEnvironment *string             `json:"target_environment,omitempty"`
 
 	// WorkerIds Agents with the worker (or general) role, in order of preference
 	WorkerIds []openapi_types.UUID `json:"worker_ids"`
@@ -5324,8 +5330,11 @@ type FocusPlanRun struct {
 	PlanId         openapi_types.UUID `json:"plan_id"`
 
 	// ReviewerIds The plan's code reviewers; empty: a human reviews
-	ReviewerIds       []openapi_types.UUID `json:"reviewer_ids"`
-	RunsUsed          int                  `json:"runs_used"`
+	ReviewerIds []openapi_types.UUID `json:"reviewer_ids"`
+	RunsUsed    int                  `json:"runs_used"`
+
+	// SupervisorId The plan's supervisor agent (11); absent: none
+	SupervisorId      *openapi_types.UUID  `json:"supervisor_id,omitempty"`
 	TargetEnvironment string               `json:"target_environment"`
 	UpdatedAt         time.Time            `json:"updated_at"`
 	WorkerIds         []openapi_types.UUID `json:"worker_ids"`

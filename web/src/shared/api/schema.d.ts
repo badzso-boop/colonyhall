@@ -9634,6 +9634,11 @@ export interface components {
              * @description An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items
              */
             documenter_id?: string;
+            /**
+             * Format: uuid
+             * @description An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only
+             */
+            supervisor_id?: string;
             /** @description At most this many items keep workers busy; default: the number of workers */
             parallelism?: number;
             /** @description The plan's run budget (14); none when absent */
@@ -9658,6 +9663,11 @@ export interface components {
              * @description The plan's documenter (9.5); absent: none
              */
             documenter_id?: string;
+            /**
+             * Format: uuid
+             * @description The plan's supervisor agent (11); absent: none
+             */
+            supervisor_id?: string;
             parallelism: number;
             budget_runs?: number;
             runs_used: number;
@@ -9896,7 +9906,7 @@ export interface components {
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -9905,7 +9915,7 @@ export interface components {
             /** Format: uuid */
             delete_request_id?: string;
             block_ids?: string[];
-            /** @description A block reason; for work_final_pr the pull request's link */
+            /** @description A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it */
             reason?: string;
             /** Format: uuid */
             work_item_id?: string;
