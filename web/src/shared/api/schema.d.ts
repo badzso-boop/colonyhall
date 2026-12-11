@@ -5176,7 +5176,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Focus (4.2, manual in F2). A human (or a reviewer agent) reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker. */
+        /** @description Focus (4.2, 9.1). A human, or the plan's reviewer the item went to, reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker. Agents use review_pass / review_fail. */
         post: operations["reviewWorkItem"];
         delete?: never;
         options?: never;
@@ -9529,6 +9529,8 @@ export interface components {
             orchestrator_id: string;
             /** @description Agents with the worker (or general) role, in order of preference */
             worker_ids: string[];
+            /** @description Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews */
+            reviewer_ids?: string[];
             /** @description At most this many items keep workers busy; default: the number of workers */
             parallelism?: number;
             /** @description The plan's run budget (14); none when absent */
@@ -9546,6 +9548,8 @@ export interface components {
             /** Format: uuid */
             orchestrator_id: string;
             worker_ids: string[];
+            /** @description The plan's code reviewers; empty: a human reviews */
+            reviewer_ids: string[];
             parallelism: number;
             budget_runs?: number;
             runs_used: number;
@@ -9630,6 +9634,13 @@ export interface components {
             pr_url: string;
             /** @description The submitted commit */
             commit_sha: string;
+            /**
+             * Format: uuid
+             * @description The plan's reviewer the item went to (9.1); absent: a human reviews
+             */
+            reviewer_id?: string;
+            /** @description The commit of the item's last review; a pass is bound to it */
+            review_commit: string;
             /** @description How many times it came back to fix */
             rounds: number;
             open_questions: number;
@@ -9708,6 +9719,8 @@ export interface components {
             /** @description A fail needs at least one blocking finding */
             findings?: components["schemas"]["FocusWorkFinding"][];
             note?: string;
+            /** @description The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it */
+            commit?: string;
         };
         FocusWorkIntegrated: {
             pr_url?: string;

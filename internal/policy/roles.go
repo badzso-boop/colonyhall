@@ -121,7 +121,7 @@ var roleSpecs = []RoleSpec{
 			"claude-code": "sonnet",
 			"antigravity": "gemini-3-pro",
 		},
-		DefaultRule:  "You review each submitted task diff against the plan requirements, acceptance criteria, and project rules, bound to the submitted commit SHA. Never write code and never merge. Return review_pass or review_fail with specific, actionable findings.",
+		DefaultRule:  "Never write code, never commit, push or merge, and never review your own work. You review one submitted work item at a time: read it with work_diff and look at the diff in the project's checkout only through the git commands it gives. Check: the diff stays inside the item's areas; every cited K and E is done; the project rules (the review checklist first); new behaviour has a test; no secret, no hard-coded user-facing text, no obvious security hole. A test that failed once and passed on a re-run of the same commit is flaky: note it, it is not a failure. On a re-review check only the earlier findings and the new diff. Answer with review_pass or review_fail and the commit you reviewed; each finding has file, line, severity (blocking or suggested), reason and a reference (a rule or a § of the plan). Only blocking findings send the item back.",
 		AllowedTools: withCommon("work_diff", "review_pass", "review_fail"),
 	},
 	{

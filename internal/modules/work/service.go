@@ -118,8 +118,11 @@ func orchestrates(by identity.Actor, r Run) error {
 
 // GoInput is the human's "Mehet" dialog (4.1, 7.3).
 type GoInput struct {
-	OrchestratorID    ids.ID
-	WorkerIDs         []ids.ID
+	OrchestratorID ids.ID
+	WorkerIDs      []ids.ID
+	// ReviewerIDs are the plan's code reviewers (9.1); none: a human
+	// reviews, as in F2.
+	ReviewerIDs       []ids.ID
 	Parallelism       int // 0: the number of workers
 	BudgetRuns        *int
 	TargetEnvironment string
@@ -181,9 +184,24 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 		}
 		seen[w] = true
 	}
+	// A reviewer is no worker or orchestrator of the same plan: one agent,
+	// one role per plan (3.1), and nobody reviews their own work (3.3).
+	if len(in.ReviewerIDs) > MaxWorkers {
+		return Run{}, ErrRunInvalid
+	}
+	for _, rv := range in.ReviewerIDs {
+		a, err := s.Actors.ActorByID(ctx, rv)
+		if err != nil || a.WorkspaceID != by.WorkspaceID || !roleFits(a, "reviewer") || rv == orch.ID || seen[rv] {
+			return Run{}, ErrRunInvalid
+		}
+		if ok, err := inChannel(a); err != nil || !ok {
+			return Run{}, errors.Join(ErrNotInChannel, err)
+		}
+		seen[rv] = true
+	}
 	now := s.Clock.Now()
 	r := Run{
-		PlanID: p.ID, WorkspaceID: by.WorkspaceID, OrchestratorID: orch.ID, WorkerIDs: in.WorkerIDs,
+		PlanID: p.ID, WorkspaceID: by.WorkspaceID, OrchestratorID: orch.ID, WorkerIDs: in.WorkerIDs, ReviewerIDs: in.ReviewerIDs,
 		Parallelism: in.Parallelism, BudgetRuns: in.BudgetRuns, TargetEnvironment: strings.TrimSpace(in.TargetEnvironment),
 		ApproveBreakdown: in.ApproveBreakdown, BreakdownState: BreakdownOpen, ApprovedBy: by.ID, CreatedAt: now, UpdatedAt: now,
 	}
@@ -1088,15 +1106,34 @@ func (s *Service) Submit(ctx context.Context, by identity.Actor, ref string, in 
 		(it.AssignedAt != nil && tr.CreatedAt.Before(*it.AssignedAt)) {
 		return Item{}, ErrTestRun
 	}
+	r, err := s.GetRun(ctx, by, p.ID)
+	if err != nil {
+		return Item{}, err
+	}
+	reviewer, hasReviewer, err := s.pickReviewer(ctx, r, it)
+	if err != nil {
+		return Item{}, err
+	}
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		it.State, it.Summary, it.Checklist, it.CommitSHA = StateReview, in.Summary, in.Checklist, strings.ToLower(in.Commit)
 		it.TestRunID, it.UpdatedAt = &tr.ID, s.Clock.Now()
+		it.ReviewerID = nil
+		if hasReviewer {
+			it.ReviewerID = &reviewer.ID
+		}
 		evs, err := s.moved(ctx, by, p, it, StateInProgress, in.Summary, map[string]any{"commit": it.CommitSHA, "test_run_id": tr.ID.String()})
 		if err != nil {
 			return nil, err
 		}
 		ev, err := s.itemEvent(by, EventSubmitted, p, it, StateInProgress)
-		return append(evs, ev), err
+		if err != nil {
+			return nil, err
+		}
+		evs = append(evs, ev)
+		if hasReviewer {
+			return evs, s.requestReview(ctx, by, p, r, it, reviewer)
+		}
+		return evs, nil
 	})
 	return it, err
 }
@@ -1108,6 +1145,10 @@ type Verdict struct {
 	Pass     bool
 	Findings []Finding
 	Note     string
+	// Commit is the commit the reviewer looked at (9.1): the verdict is
+	// refused when the item has a newer one. An agent's review needs it; a
+	// human may leave it empty (the submitted commit).
+	Commit string
 }
 
 func cleanFindings(in []Finding) ([]Finding, bool) {
@@ -1117,6 +1158,7 @@ func cleanFindings(in []Finding) ([]Finding, bool) {
 	out := make([]Finding, 0, len(in))
 	for _, f := range in {
 		f.Severity, f.Reason = strings.ToLower(strings.TrimSpace(f.Severity)), strings.TrimSpace(f.Reason)
+		f.File, f.Ref = strings.TrimSpace(f.File), strings.TrimSpace(f.Ref)
 		if f.Severity == "" {
 			f.Severity = "blocking"
 		}
@@ -1133,10 +1175,16 @@ func blocking(fs []Finding) bool {
 	return slices.ContainsFunc(fs, func(f Finding) bool { return f.Severity == "blocking" })
 }
 
-// Review records a review of the submitted commit: a pass sends the item to
-// testing (or straight to integration when it has no test step), blocking
-// findings send it back to the same worker (4.2). In F2 a human reviews;
-// the reviewer role comes with part 8.
+// sameCommit: a short id the reviewer gives matches the full submitted one.
+func sameCommit(given, have string) bool {
+	given = strings.ToLower(strings.TrimSpace(given))
+	return commitRe.MatchString(given) && have != "" && (strings.HasPrefix(have, given) || strings.HasPrefix(given, have))
+}
+
+// Review records a review of the submitted commit (9.1): a pass sends the
+// item to testing (or straight to integration when it has no test step),
+// blocking findings send it back to the same worker (4.2). The plan's
+// reviewer the item went to, or a human, reviews.
 func (s *Service) Review(ctx context.Context, by identity.Actor, id ids.ID, v Verdict) (Item, error) {
 	return s.verdict(ctx, by, id, StateReview, v, "reviewer")
 }
@@ -1150,12 +1198,10 @@ func (s *Service) verdict(ctx context.Context, by identity.Actor, id ids.ID, fro
 	if err := active(by); err != nil {
 		return Item{}, err
 	}
-	if by.Kind != identity.KindHuman && by.AgentRole != role {
-		return Item{}, ErrForbidden
-	}
 	findings, ok := cleanFindings(v.Findings)
-	v.Note = strings.TrimSpace(v.Note)
-	if !ok || len(v.Note) > MaxNote || (!v.Pass && !blocking(findings)) {
+	v.Note, v.Commit = strings.TrimSpace(v.Note), strings.ToLower(strings.TrimSpace(v.Commit))
+	// Only blocking findings send an item back; a pass carries suggestions only.
+	if !ok || len(v.Note) > MaxNote || v.Pass == blocking(findings) {
 		return Item{}, ErrInvalid
 	}
 	it, p, err := s.Get(ctx, by, id)
@@ -1168,27 +1214,64 @@ func (s *Service) verdict(ctx context.Context, by identity.Actor, id ids.ID, fro
 	if it.AssigneeID != nil && *it.AssigneeID == by.ID {
 		return Item{}, ErrForbidden // the four-eyes rule (3.3)
 	}
+	if by.Kind != identity.KindHuman {
+		switch {
+		case from == StateReview && it.ReviewerID != nil:
+			if *it.ReviewerID != by.ID {
+				return Item{}, ErrNotReviewer
+			}
+		case by.AgentRole != role:
+			return Item{}, ErrForbidden
+		}
+		if from == StateReview && v.Commit == "" {
+			return Item{}, ErrInvalid
+		}
+	}
+	if v.Commit != "" && !sameCommit(v.Commit, it.CommitSHA) {
+		return Item{}, ErrStaleCommit
+	}
 	r, err := s.GetRun(ctx, by, p.ID)
 	if err != nil {
 		return Item{}, err
 	}
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		it.Findings, it.UpdatedAt = findings, s.Clock.Now()
-		details := map[string]any{"pass": v.Pass, "findings": findings}
+		details := map[string]any{"pass": v.Pass, "findings": findings, "commit": it.CommitSHA}
+		if from == StateReview {
+			it.ReviewCommit = it.CommitSHA
+			details["round"] = it.Rounds + 1
+		}
+		var evs []eventlog.Event
 		if v.Pass {
 			it.State = StateIntegration
 			if from == StateReview && !it.SkipTest && it.TestKind != "" {
 				it.State = StateTest
 			}
-			return s.moved(ctx, by, p, it, from, v.Note, details)
+			if evs, err = s.moved(ctx, by, p, it, from, v.Note, details); err != nil {
+				return nil, err
+			}
+		} else {
+			it.State = StateFix
+			it.Rounds++
+			if evs, err = s.moved(ctx, by, p, it, from, v.Note, details); err != nil {
+				return nil, err
+			}
+			if err := s.sendBack(ctx, by, p, r, it); err != nil {
+				return nil, err
+			}
 		}
-		it.State = StateFix
-		it.Rounds++
-		evs, err := s.moved(ctx, by, p, it, from, v.Note, details)
-		if err != nil {
-			return nil, err
+		if from == StateReview {
+			typ := EventReviewFailed
+			if v.Pass {
+				typ = EventReviewPassed
+			}
+			ev, err := s.itemEvent(by, typ, p, it, from)
+			if err != nil {
+				return nil, err
+			}
+			evs = append(evs, ev)
 		}
-		return evs, s.sendBack(ctx, by, p, r, it)
+		return evs, nil
 	})
 	return it, err
 }

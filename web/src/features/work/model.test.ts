@@ -27,6 +27,7 @@ function makeItem(overrides: Partial<WorkItem> = {}): WorkItem {
     branch: "",
     pr_url: "",
     commit_sha: "",
+    review_commit: "",
     rounds: 0,
     open_questions: 0,
     human_touch: false,

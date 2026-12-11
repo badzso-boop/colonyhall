@@ -56,7 +56,8 @@ func toRun(r sqlcgen.WorkPlanRun) work.Run {
 		Parallelism: int(r.Parallelism), BudgetRuns: intp(r.BudgetRuns), RunsUsed: int(r.RunsUsed), BudgetWarned: r.BudgetWarned,
 		TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState,
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
-		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ReviewerIDs: orEmpty(r.ReviewerIds)}
 }
 
 func toItem(r sqlcgen.WorkItem) (work.Item, error) {
@@ -67,7 +68,7 @@ func toItem(r sqlcgen.WorkItem) (work.Item, error) {
 		PRURL: r.PrUrl, CommitSHA: r.CommitSha, Rounds: int(r.Rounds), OpenQuestions: int(r.OpenQuestions), HumanTouch: r.HumanTouch,
 		BlockedReason: r.BlockedReason, Summary: r.Summary, TestRunID: r.TestRunID, ThreadRootID: r.ThreadRootID, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssignedAt: r.AssignedAt, StartedAt: r.StartedAt,
-		Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
+		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
 	if err := json.Unmarshal(r.Checklist, &it.Checklist); err != nil {
 		return work.Item{}, err
 	}
@@ -109,7 +110,7 @@ func (s *Store) InsertRun(ctx context.Context, r work.Run) error {
 		RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned, TargetEnvironment: r.TargetEnvironment,
 		ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}))
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ReviewerIds: orEmpty(r.ReviewerIDs)}))
 }
 
 // UpdateRun implements work.Store.
@@ -163,7 +164,8 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 		RulesVersion: i32p(it.RulesVersion), Branch: it.Branch, PrUrl: it.PRURL, CommitSha: it.CommitSHA, Rounds: int32(it.Rounds),
 		OpenQuestions: int32(it.OpenQuestions), HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary,
 		Checklist: cl, Findings: fs, TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, CreatedBy: it.CreatedBy,
-		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt}))
+		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
+		ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit}))
 }
 
 // UpdateItem implements work.Store.
@@ -183,7 +185,7 @@ func (s *Store) UpdateItem(ctx context.Context, it work.Item) error {
 		PrUrl: it.PRURL, CommitSha: it.CommitSHA, Rounds: int32(it.Rounds), OpenQuestions: int32(it.OpenQuestions),
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, Checklist: cl, Findings: fs,
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,
-		StartedAt: it.StartedAt, WorkspaceID: it.WorkspaceID, ID: it.ID})
+		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, WorkspaceID: it.WorkspaceID, ID: it.ID})
 	if err == nil && n == 0 {
 		return db.ErrNotFound
 	}

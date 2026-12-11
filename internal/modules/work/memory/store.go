@@ -33,6 +33,10 @@ func New() *Store {
 
 func cloneRun(r work.Run) work.Run {
 	r.WorkerIDs = slices.Clone(r.WorkerIDs)
+	r.ReviewerIDs = slices.Clone(r.ReviewerIDs)
+	if r.ReviewerIDs == nil {
+		r.ReviewerIDs = []ids.ID{}
+	}
 	return r
 }
 

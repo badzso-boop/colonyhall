@@ -4631,7 +4631,7 @@ paths:
     post:
       operationId: reviewWorkItem
       tags: [work]
-      description: "Focus (4.2, manual in F2). A human (or a reviewer agent) reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker."
+      description: "Focus (4.2, 9.1). A human, or the plan's reviewer the item went to, reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker. Agents use review_pass / review_fail."
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkVerdict" } } }
@@ -8966,17 +8966,19 @@ components:
       properties:
         orchestrator_id: { type: string, format: uuid, description: "An agent with the orchestrator (or general) role" }
         worker_ids: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the worker (or general) role, in order of preference" }
+        reviewer_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews" }
         parallelism: { type: integer, minimum: 1, maximum: 20, description: "At most this many items keep workers busy; default: the number of workers" }
         budget_runs: { type: integer, minimum: 1, description: "The plan's run budget (14); none when absent" }
         target_environment: { type: string, maxLength: 100 }
         approve_breakdown: { type: boolean, default: true, description: "A human approves the breakdown before assignment (open question 1)" }
     FocusPlanRun:
       type: object
-      required: [plan_id, orchestrator_id, worker_ids, parallelism, runs_used, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, created_at, updated_at]
+      required: [plan_id, orchestrator_id, worker_ids, reviewer_ids, parallelism, runs_used, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, created_at, updated_at]
       properties:
         plan_id: { type: string, format: uuid }
         orchestrator_id: { type: string, format: uuid }
         worker_ids: { type: array, items: { type: string, format: uuid } }
+        reviewer_ids: { type: array, items: { type: string, format: uuid }, description: "The plan's code reviewers; empty: a human reviews" }
         parallelism: { type: integer }
         budget_runs: { type: integer }
         runs_used: { type: integer }
@@ -9018,7 +9020,7 @@ components:
     FocusWorkItem:
       type: object
       required: [id, plan_id, ref, number, title, description, state, size, wave, skip_test, test_kind, environment, refs, areas,
-        rule_sections, depends_on, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary,
+        rule_sections, depends_on, branch, pr_url, commit_sha, review_commit, rounds, open_questions, human_touch, blocked_reason, summary,
         checklist, findings, created_by, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
@@ -9043,6 +9045,8 @@ components:
         branch: { type: string }
         pr_url: { type: string }
         commit_sha: { type: string, description: "The submitted commit" }
+        reviewer_id: { type: string, format: uuid, description: "The plan's reviewer the item went to (9.1); absent: a human reviews" }
+        review_commit: { type: string, description: "The commit of the item's last review; a pass is bound to it" }
         rounds: { type: integer, description: "How many times it came back to fix" }
         open_questions: { type: integer }
         human_touch: { type: boolean, description: "A human wrote in the item's thread" }
@@ -9108,6 +9112,7 @@ components:
         pass: { type: boolean }
         findings: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/FocusWorkFinding" }, description: "A fail needs at least one blocking finding" }
         note: { type: string, maxLength: 4000 }
+        commit: { type: string, pattern: "^[0-9a-f]{7,64}$", description: "The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it" }
     FocusWorkIntegrated:
       type: object
       properties:

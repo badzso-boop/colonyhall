@@ -346,7 +346,7 @@ func TestWorkNeedsTheFocusSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tool := range tools.Tools {
-		if strings.HasPrefix(tool.Name, "work_") || tool.Name == "plan_status_post" {
+		if strings.HasPrefix(tool.Name, "work_") || strings.HasPrefix(tool.Name, "review_") || tool.Name == "plan_status_post" {
 			t.Fatalf("%s is offered with the switch off", tool.Name)
 		}
 	}

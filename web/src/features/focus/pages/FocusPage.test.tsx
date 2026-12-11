@@ -165,7 +165,7 @@ test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and open
             id: "w1", plan_id: "p1", ref: "P-1/1", number: 1, title: "Migráció", description: "",
             state: "review", size: "S", wave: 1, skip_test: false, test_kind: "", environment: "",
             refs: [], areas: [], rule_sections: [], depends_on: [], branch: "colony/c/p1-1", pr_url: "",
-            commit_sha: "", rounds: 0, open_questions: 0, human_touch: false, blocked_reason: "",
+            commit_sha: "", review_commit: "", rounds: 0, open_questions: 0, human_touch: false, blocked_reason: "",
             summary: "", checklist: [], findings: [], created_by: "u1", created_at: "2026-12-10T10:00:00Z", updated_at: "2026-12-10T10:00:00Z",
           },
         ],

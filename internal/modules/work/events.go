@@ -4,7 +4,7 @@
 package work
 
 // Event types of the work module (13.1). The Tasks tab follows them on the
-// event stream; later parts react to them (work.submitted -> reviewer).
+// event stream; later parts react to them (work.review_passed -> tester or integration).
 const (
 	EventGo                = "work.go"
 	EventBreakdownProposed = "work.breakdown_proposed"
@@ -14,6 +14,8 @@ const (
 	EventAssigned          = "work.assigned"
 	EventStateChanged      = "work.state_changed"
 	EventSubmitted         = "work.submitted"
+	EventReviewPassed      = "work.review_passed"
+	EventReviewFailed      = "work.review_failed"
 	EventBudget            = "work.budget"
 	EventBranchSync        = "work.branch_sync"
 )

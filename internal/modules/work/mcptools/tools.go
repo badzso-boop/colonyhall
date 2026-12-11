@@ -4,7 +4,8 @@
 // Package mcptools gives agents the work tools of the Focus plan (docs/27
 // 7.6, 8, 13.4): the orchestrator's work_create, work_update, work_assign,
 // work_cancel, work_list, work_breakdown_submit and plan_status_post; the
-// worker's work_start, work_block and work_submit; and work_get for all.
+// worker's work_start, work_block and work_submit; the reviewer's work_diff,
+// review_pass and review_fail (9.1); and work_get for all.
 package mcptools
 
 import (
@@ -97,6 +98,30 @@ type SubmitInput struct {
 	Checklist []work.CheckItem `json:"checklist" jsonschema:"every Definition of Done point: item, status ok or n.a., note (required for n.a.)"`
 	Commit    string           `json:"commit" jsonschema:"the commit you pushed to your task branch (git rev-parse HEAD)"`
 	TestRun   string           `json:"test_run" jsonschema:"the id of your passed local test run (colony test -level unit with the project's ci_quick)"`
+}
+
+// ReviewPassInput is the input of review_pass.
+type ReviewPassInput struct {
+	Task        string       `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Commit      string       `json:"commit" jsonschema:"the commit you reviewed (from work_diff); refused when the item has a newer one"`
+	Notes       string       `json:"notes,omitempty" jsonschema:"a short note on the review"`
+	Suggestions []Suggestion `json:"suggestions,omitempty" jsonschema:"non-blocking findings: they go into the pull request description"`
+}
+
+// Suggestion is a non-blocking finding of review_pass.
+type Suggestion struct {
+	File   string `json:"file,omitempty" jsonschema:"the file"`
+	Line   int    `json:"line,omitempty" jsonschema:"the line"`
+	Reason string `json:"reason" jsonschema:"what to improve and why"`
+	Ref    string `json:"ref,omitempty" jsonschema:"a project rule or a § of the plan"`
+}
+
+// ReviewFailInput is the input of review_fail.
+type ReviewFailInput struct {
+	Task     string         `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Commit   string         `json:"commit" jsonschema:"the commit you reviewed (from work_diff); refused when the item has a newer one"`
+	Findings []work.Finding `json:"findings" jsonschema:"each: file, line, severity (blocking or suggested), reason, ref (a rule or a § of the plan); at least one blocking"`
+	Notes    string         `json:"notes,omitempty" jsonschema:"a short note on the review"`
 }
 
 func (f ItemFields) input() work.ItemInput {
@@ -385,6 +410,75 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 			return nil, nil, err
 		}
 		return mcpx.Text(fmt.Sprintf("%s is waiting for review.", work.Ref(p.Number, it.Number))), nil, nil
+	})
+
+	registerReview(s, svc, current)
+}
+
+func registerReview(s *mcp.Server, svc *work.Service, current CurrentActor) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "work_diff",
+		Description: "Reviewer: what to review for a submitted work item: the task, the cited plan blocks, the project's review " +
+			"checklist and rules, the worker's summary and local test run, the earlier findings on a re-review, and the git " +
+			"commands that show the diff in the project's checkout on your machine.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in TaskRef) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		text, err := svc.Brief(ctx, by, in.Task)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(text), nil, nil
+	})
+
+	verdict := func(ctx context.Context, task string, v work.Verdict) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		it, _, err := svc.FindItem(ctx, by, task, ids.Nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		it, err = svc.Review(ctx, by, it.ID, v)
+		if err != nil {
+			return nil, nil, err
+		}
+		_, p, err := svc.Get(ctx, by, it.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		ref := work.Ref(p.Number, it.Number)
+		switch it.State {
+		case work.StateFix:
+			return mcpx.Text(fmt.Sprintf("%s went back to its worker (fix round %d).", ref, it.Rounds)), nil, nil
+		case work.StateTest:
+			return mcpx.Text(ref + " passed the review; it waits for testing."), nil, nil
+		default:
+			return mcpx.Text(ref + " passed the review; it waits for integration."), nil, nil
+		}
+	}
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "review_pass",
+		Description: "Reviewer: the item's commit is fine (9.1). Non-blocking suggestions go into the pull request " +
+			"description; the item moves on to testing or integration.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReviewPassInput) (*mcp.CallToolResult, any, error) {
+		fs := make([]work.Finding, 0, len(in.Suggestions))
+		for _, sg := range in.Suggestions {
+			fs = append(fs, work.Finding{File: sg.File, Line: sg.Line, Severity: "suggested", Reason: sg.Reason, Ref: sg.Ref})
+		}
+		return verdict(ctx, in.Task, work.Verdict{Pass: true, Findings: fs, Note: in.Notes, Commit: in.Commit})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "review_fail",
+		Description: "Reviewer: the item's commit needs fixes (9.1). Only blocking findings send it back to its worker; " +
+			"give each with file, line, reason and a reference (a project rule or a § of the plan).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReviewFailInput) (*mcp.CallToolResult, any, error) {
+		return verdict(ctx, in.Task, work.Verdict{Pass: false, Findings: in.Findings, Note: in.Notes, Commit: in.Commit})
 	})
 }
 
