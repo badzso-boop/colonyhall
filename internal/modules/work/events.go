@@ -18,6 +18,7 @@ const (
 	EventReviewFailed      = "work.review_failed"
 	EventBudget            = "work.budget"
 	EventBranchSync        = "work.branch_sync"
+	EventSupervisor        = "work.supervisor"
 	EventBudgetOverride    = "work.budget_override"
 	EventBudgetSettings    = "work.budget_settings"
 	EventBudgetSignal      = "work.budget_signal"

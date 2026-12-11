@@ -156,6 +156,7 @@ test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and open
         items: [
           { id: "work_review:w1", kind: "work_review", priority: 4, plan_id: "p1", plan_ref: "P-1", plan_title: "Első terv", work_item_id: "w1", work_item_ref: "P-1/1", work_item_title: "Migráció", created_at: "2026-12-10T10:00:00Z" },
           { id: "final_pr:p1", kind: "work_final_pr", priority: 7, plan_id: "p1", plan_ref: "P-1", plan_title: "Első terv", reason: "https://git.example.com/acme/quiz/pulls/9", created_at: "2026-12-10T11:00:00Z" },
+          { id: "paused:p2", kind: "plan_paused", priority: 1, plan_id: "p2", plan_ref: "P-2", plan_title: "Második terv", reason: "P-2/1 was integrated without its review", created_at: "2026-12-10T12:00:00Z" },
         ],
       });
     }
@@ -192,6 +193,9 @@ test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and open
   // The final pull request waits for a human merge (docs/27 9.2): its card shows the link.
   expect(screen.getByRole("button", { name: /Záró PR merge-re vár/ })).toBeTruthy();
   expect(screen.getByText("https://git.example.com/acme/quiz/pulls/9")).toBeTruthy();
+  // A paused plan (docs/27 11): its card says only a human resumes it, with the reason.
+  expect(screen.getByRole("button", { name: /A terv szünetel/ })).toBeTruthy();
+  expect(screen.getByText("P-2/1 was integrated without its review")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Review: P-1\/1/ }));
   expect(await screen.findAllByText("Migráció")).toBeTruthy();
 });

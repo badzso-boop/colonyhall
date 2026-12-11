@@ -6959,12 +6959,12 @@ Type: string
 | `created_at` | string (date-time) | yes |  |
 | `delete_request_id` | string (uuid) |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
 | `priority` | integer | yes |  |
-| `reason` | string |  | A block reason; for work_final_pr the pull request's link |
+| `reason` | string |  | A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it |
 | `waiting_count` | integer |  |  |
 | `work_item_id` | string (uuid) |  |  |
 | `work_item_ref` | string |  | P-12/3 |
@@ -7136,6 +7136,7 @@ Type: string
 | `orchestrator_id` | string (uuid) | yes | An agent with the orchestrator (or general) role |
 | `parallelism` | integer |  | At most this many items keep workers busy; default: the number of workers |
 | `reviewer_ids` | string (uuid)[] |  | Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews |
+| `supervisor_id` | string (uuid) |  | An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only |
 | `target_environment` | string |  |  |
 | `worker_ids` | string (uuid)[] | yes | Agents with the worker (or general) role, in order of preference |
 
@@ -7317,6 +7318,7 @@ Type: string
 | `plan_id` | string (uuid) | yes |  |
 | `reviewer_ids` | string (uuid)[] | yes | The plan's code reviewers; empty: a human reviews |
 | `runs_used` | integer | yes |  |
+| `supervisor_id` | string (uuid) |  | The plan's supervisor agent (11); absent: none |
 | `target_environment` | string | yes |  |
 | `updated_at` | string (date-time) | yes |  |
 | `worker_ids` | string (uuid)[] | yes |  |

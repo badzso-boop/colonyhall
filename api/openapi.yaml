@@ -9061,6 +9061,7 @@ components:
         worker_ids: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the worker (or general) role, in order of preference" }
         reviewer_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews" }
         documenter_id: { type: string, format: uuid, description: "An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items" }
+        supervisor_id: { type: string, format: uuid, description: "An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only" }
         parallelism: { type: integer, minimum: 1, maximum: 20, description: "At most this many items keep workers busy; default: the number of workers" }
         budget_runs: { type: integer, minimum: 1, description: "The plan's run budget (14); none when absent" }
         target_environment: { type: string, maxLength: 100 }
@@ -9074,6 +9075,7 @@ components:
         worker_ids: { type: array, items: { type: string, format: uuid } }
         reviewer_ids: { type: array, items: { type: string, format: uuid }, description: "The plan's code reviewers; empty: a human reviews" }
         documenter_id: { type: string, format: uuid, description: "The plan's documenter (9.5); absent: none" }
+        supervisor_id: { type: string, format: uuid, description: "The plan's supervisor agent (11); absent: none" }
         parallelism: { type: integer }
         budget_runs: { type: integer }
         runs_used: { type: integer }
@@ -9257,14 +9259,14 @@ components:
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }
         plan_title: { type: string }
         delete_request_id: { type: string, format: uuid }
         block_ids: { type: array, items: { type: string } }
-        reason: { type: string, description: "A block reason; for work_final_pr the pull request's link" }
+        reason: { type: string, description: "A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it" }
         work_item_id: { type: string, format: uuid }
         work_item_ref: { type: string, description: "P-12/3" }
         work_item_title: { type: string }

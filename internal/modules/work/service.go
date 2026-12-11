@@ -89,6 +89,8 @@ type Service struct {
 	Tx     db.TxRunner
 	IDs    ids.Generator
 	Clock  clock.Clock
+
+	chat chatter // agent messages per item thread (the chatter signal, 11)
 }
 
 func active(by identity.Actor) error {
@@ -129,7 +131,10 @@ type GoInput struct {
 	// reviews, as in F2.
 	ReviewerIDs []ids.ID
 	// DocumenterID is the plan's documenter (9.5); nil: none.
-	DocumenterID      *ids.ID
+	DocumenterID *ids.ID
+	// SupervisorID is the plan's supervisor agent (11); nil: the server's
+	// rule-based signals only.
+	SupervisorID      *ids.ID
 	Parallelism       int // 0: the number of workers
 	BudgetRuns        *int
 	TargetEnvironment string
@@ -219,11 +224,22 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 			return Run{}, errors.Join(ErrNotInChannel, err)
 		}
 	}
+	// The supervisor watches the others: it has no other role in the plan.
+	if in.SupervisorID != nil {
+		a, err := s.Actors.ActorByID(ctx, *in.SupervisorID)
+		if err != nil || a.WorkspaceID != by.WorkspaceID || !roleFits(a, "supervisor") || a.ID == orch.ID || seen[a.ID] ||
+			(in.DocumenterID != nil && *in.DocumenterID == a.ID) {
+			return Run{}, ErrRunInvalid
+		}
+		if ok, err := inChannel(a); err != nil || !ok {
+			return Run{}, errors.Join(ErrNotInChannel, err)
+		}
+	}
 	now := s.Clock.Now()
 	r := Run{
 		PlanID: p.ID, WorkspaceID: by.WorkspaceID, OrchestratorID: orch.ID, WorkerIDs: in.WorkerIDs, ReviewerIDs: in.ReviewerIDs,
-		DocumenterID: in.DocumenterID,
-		Parallelism:  in.Parallelism, BudgetRuns: in.BudgetRuns, TargetEnvironment: strings.TrimSpace(in.TargetEnvironment),
+		DocumenterID: in.DocumenterID, SupervisorID: in.SupervisorID,
+		Parallelism: in.Parallelism, BudgetRuns: in.BudgetRuns, TargetEnvironment: strings.TrimSpace(in.TargetEnvironment),
 		ApproveBreakdown: in.ApproveBreakdown, BreakdownState: BreakdownOpen, ApprovedBy: by.ID, CreatedAt: now, UpdatedAt: now,
 	}
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
@@ -258,6 +274,13 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 			}
 			body += fmt.Sprintf("\nDocumenter: @%s. Add documentation items (work_create kind=docs) that depend on the code items they document: "+
 				"one per wave, or one final item for a small plan; every code item must be documented by one (9.5).", doc.Handle)
+		}
+		if r.SupervisorID != nil {
+			sup, err := s.Actors.ActorByID(ctx, *r.SupervisorID)
+			if err != nil {
+				return nil, err
+			}
+			body += fmt.Sprintf("\nSupervisor: @%s (11): it is woken for each breakdown and submit, flags problems and may pause the plan.", sup.Handle)
 		}
 		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, orch.ID, body); err != nil {
 			return nil, err
@@ -671,6 +694,11 @@ func (s *Service) SubmitBreakdown(ctx context.Context, by identity.Actor, planRe
 			}
 		}
 		body := fmt.Sprintf("Breakdown %s: %d work items, %d waves.", p.Ref(), live, maxWave)
+		sup := fmt.Sprintf("The breakdown of %s was submitted (%d work items): check the items against the plan's goals and its "+
+			"\"Non-goals\" section (work_list %s, plan_read %s). Does an item reach outside the plan?", p.Ref(), live, p.Ref(), p.Ref())
+		if err := s.wakeSupervisor(ctx, r, p, p.ThreadRootID, sup); err != nil {
+			return nil, err
+		}
 		if r.ApproveBreakdown {
 			body += " Waiting for a human's approval."
 			if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, body); err != nil {
@@ -1126,8 +1154,10 @@ type SubmitInput struct {
 	// DocImpact is a code item's documentation impact line (9.5): required
 	// when the plan has a documenter.
 	DocImpact string
-	// Files and Deviations are a documentation item's: the files it changed
-	// (only documentation paths) and where the code deviates from the plan.
+	// Files are the files the item changed: required for a documentation
+	// item (only documentation paths), optional for a code item (the
+	// supervisor checks them against the item's areas, 11). Deviations are a
+	// documentation item's: where the code deviates from the plan.
 	Files      []string
 	Deviations []string
 }
@@ -1170,7 +1200,7 @@ func (s *Service) Submit(ctx context.Context, by identity.Actor, ref string, in 
 		return Item{}, err
 	}
 	var tr testruns.Run
-	var deviations []string
+	var deviations, outside []string
 	if it.Kind == ItemDocs {
 		files, ok := cleanList(in.Files, MaxFiles, func(f string) (string, bool) { return f, len(f) <= 500 })
 		devs, ok2 := cleanList(in.Deviations, MaxDeviations, func(d string) (string, bool) { return d, len(d) <= MaxNote })
@@ -1188,6 +1218,13 @@ func (s *Service) Submit(ctx context.Context, by identity.Actor, ref string, in 
 	} else {
 		if r.DocumenterID != nil && in.DocImpact == "" {
 			return Item{}, ErrDocImpact
+		}
+		files, ok := cleanList(in.Files, MaxFiles, func(f string) (string, bool) { return f, len(f) <= 500 })
+		if !ok {
+			return Item{}, ErrInvalid
+		}
+		if len(it.Areas) > 0 {
+			outside = OutsideDocs(it.Areas, files)
 		}
 		tr, err = s.TestRuns.Get(ctx, by, in.TestRunID)
 		if err != nil || tr.Status != testruns.StatusPassed || tr.Level != testruns.LevelUnit ||
@@ -1232,6 +1269,22 @@ func (s *Service) Submit(ctx context.Context, by identity.Actor, ref string, in 
 			return nil, err
 		}
 		evs = append(evs, ev)
+		ref := Ref(p.Number, it.Number)
+		if len(outside) > 0 {
+			note := fmt.Sprintf("%s changed files outside its areas (%s): %s. Review whether the change belongs to the item.",
+				ref, strings.Join(it.Areas, ", "), strings.Join(limitList(outside, 20), ", "))
+			if _, err := s.signal(ctx, by, p, r, &it, SignalScope, "scope:"+it.ID.String()+":"+it.CommitSHA, TargetReviewer, note); err != nil {
+				return nil, err
+			}
+		}
+		sup := fmt.Sprintf("%s was submitted for review by @%s. Check its summary", ref, by.Handle)
+		if len(deviations) > 0 {
+			sup += " and the documenter's deviations"
+		}
+		sup += " against the plan blocks it cites (work_get " + ref + ", plan_read " + p.Ref() + "): does it deviate from the plan?"
+		if err := s.wakeSupervisor(ctx, r, p, s.thread(p, it), sup); err != nil {
+			return nil, err
+		}
 		if hasReviewer {
 			return evs, s.requestReview(ctx, by, p, r, it, reviewer)
 		}
@@ -1465,6 +1518,20 @@ func (s *Service) integrated(ctx context.Context, by identity.Actor, p plans.Pla
 	it.State, it.UpdatedAt = StateIntegrated, s.Clock.Now()
 	if evs, err = s.moved(ctx, by, p, *it, StateIntegration, note, details); err != nil {
 		return nil, false, err
+	}
+	// A skipped review or test is a fault in the process (11): the plan
+	// stops until a human looks at it.
+	missing, err := s.missingStep(ctx, *it)
+	if err != nil {
+		return nil, false, err
+	}
+	if missing != "" {
+		ref := Ref(p.Number, it.Number)
+		msg := fmt.Sprintf("%s was integrated without %s: %s is paused until a human checks it and resumes the plan.", ref, missing, p.Ref())
+		if err := s.pausePlan(ctx, by, p, r, it, SignalMissingStep, "missing:"+it.ID.String(), msg); err != nil {
+			return nil, false, err
+		}
+		return evs, false, nil
 	}
 	more, err := s.schedule(ctx, p, r, by)
 	if err != nil {

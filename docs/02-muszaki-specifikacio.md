@@ -741,7 +741,7 @@ A kérdés–válasz protokoll célja, hogy az agentek ne találgatásokra hagya
 
 ### Kérdések egy Fókusz-terven belül (megvalósítva, 2026-12-11; `docs/27` 7.4, 7. rész)
 
-A `COLONY_FEATURE_FOCUS` kapcsolóval a `question` modul egy `Plans` porton át (`internal/server/focus_questions.go`, a `work` modulra kötve) ismeri a terveket. Migráció: `00088_question_plan_routing.sql` (a `question` táblán `plan_id`, `work_item_id`, `routed`, `refs`, `from_plan`, `escalation_note`, `merged_into`, `merged_at`; új állapot: `merged`).
+A `COLONY_FEATURE_FOCUS` kapcsolóval a `question` modul egy `Plans` porton át (`internal/server/focus_questions.go`, a `work` modulra kötve) ismeri a terveket. Migráció: `00089_question_plan_routing.sql` (a `question` táblán `plan_id`, `work_item_id`, `routed`, `refs`, `from_plan`, `escalation_note`, `merged_into`, `merged_at`; új állapot: `merged`).
 
 1. **Útválasztás:** ha egy futó terv kódolója a feladata szálában (vagy a terv szálában; szál nélkül, ha egyetlen nyitott feladata van) embereknek (`to: human`) vagy a karmesternek kérdez, a kérdés a terv karmesteréhez megy (`to_actor_id`), a teljes hozzáférésű agentre vonatkozó átirányítás nélkül. `routed: true` jelzi, hogy embereknek szólt; a szálbeli üzenet: `@orch Q-7 (P-1/2): … (asked humans; routed to the plan's orchestrator)`.
 2. **Válasz a tervből:** a karmester válasza (`answer`, `refs: [{block, quote}]`) csak hivatkozással fogadható el: a blokk azonosítója, `K`/`E` azonosítója vagy sorszáma (`4.2`) a terv utolsó érvényes revíziójából, élő (nem felülírt, nem törölt) blokk, és az idézet (legalább 10 karakter) szó szerint benne van a szövegében (a szóközök sorozata egynek számít). Hivatkozás nélkül vagy hibás idézettel a hívás hibát ad, és az eszkalálásra utal. A tárolt `refs` a blokk azonosítóját és sorszámát hordozza, `from_plan: true`. Ember is adhat `refs`-et (REST: `POST /questions/{id}/answer`), ilyenkor is ellenőrzött, de `from_plan` hamis.
@@ -1800,6 +1800,17 @@ A Fókusz-terv 9.5 pontja (F3); a tervtől való eltérések: `docs/27` 13.11. C
 - **Keret:** a dokumentációs feladat keretében a függőségek összefoglalója, PR-linkje és `doc_impact` sora, valamint a projekt „Documentation” szabályfejezete a megengedett útvonalakkal.
 - **`work_submit`:** kódfeladatnál dokumentálóval kötelező a `doc_impact` (`ErrDocImpact`, 400); dokumentációs feladatnál nincs tesztfutás, a `files` lista kötelező, és minden eleme dokumentációs útvonal (`DocPatterns`/`DocPath`, különben `ErrDocsPaths`, 400, a kilógó fájlokkal); a `deviations` a karmesternek megy a feladat szálában.
 - **Integrálás:** dokumentációs feladat PR-jénél merge előtt `GitRepo.PullFiles` (Gitea: `GET /repos/{o}/{r}/pulls/{n}/files`, átnevezésnél mindkét útvonal); kódútvonal esetén `fix` a kilógó fájlokkal.
+
+### Ellenőr (Fókusz 14. rész, `00088_work_supervisor.sql`)
+
+A Fókusz-terv 11. fejezete (F5); a tervtől való eltérések: `docs/27` 13.13. Csak `COLONY_FEATURE_FOCUS=1` mellett.
+
+- **Adat:** `work_signal` (csak hozzáadás, RLS; `kind`: `stall`, `failed_runs`, `rules_changed`, `missing_step`, `scope`, `chatter`, `budget`, `paused`, `flag`; `target`: `orchestrator`, `reviewer`, `human`; egyedi `(workspace_id, plan_id, dedupe_key)`), `work_plan_run.supervisor_id` és `digest_at`, `work_item.failed_runs`.
+- **Hurok:** `work.Service.SupervisionLoop` percenként, rendszermódban (`Store.Watched`, `Store.DigestDue`), tételenként `db.WithWorkspace`: elakadás (méret szerint 3 óra / 1 nap), szabályverzió-váltás, majd az esedékes összevont értesítések (`digest`: egy rendszerüzenet a terv szálában, megemlítés és kézbesítés a „Mehet”-et adó embernek, `digest_at` frissül).
+- **Eseményből:** `runs.run_reported` → keret és hibás futások (`countFailed`); `conversation.message_created` agenttől egy feladat szálában → körbejárás (`chatter`, memóriában); `work_submit` `files` → hatókör (`OutsideDocs` a feladat területeire); integráláskor `MissingStep` a feladat naplójából → `Plans.Advance(…, paused)`.
+- **Kézbesítés:** a `signal` segéd tranzakción belül ír, és a karmesternek (reviewer-jelzésnél a feladat reviewerének is) rendszerüzenetet küld ébresztéssel; az embernek szóló jelzés csak az összevont üzenetben jelenik meg.
+- **Ellenőr agent:** „Mehet” `supervisor_id` (`roleFits("supervisor")`, a terv résztvevője: `Run.Participant`). MCP: `plan_pause` (`PausePlan`, csak futó terv, `ErrNotSupervisor` 403), `supervisor_flag` (`Flag`; `to` = `orchestrator` | `reviewer` (feladattal) | `human`). A szerver a bontás beadásakor és minden `work_submit`-kor ébreszti (`wakeSupervisor`).
+- **Felület:** `GET /focus/attention` `plan_paused` (1-es prioritás, `reason` = a legutóbbi szüneteltető jelzés, `Signal.Pauses`); esemény: `work.supervisor`.
 
 ### A 15.1 mérőszámai lekérdezésként
 
