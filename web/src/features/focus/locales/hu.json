@@ -28,7 +28,13 @@
     "work_integration": "Integrálás: {{ref}}",
     "work_rounds": "Körkorlát: {{ref}}",
     "work_blocked": "Blokkolva: {{ref}}",
-    "work_final_pr": "Záró PR merge-re vár"
+    "work_final_pr": "Záró PR merge-re vár",
+    "work_budget_exhausted": "Napi keret elfogyott",
+    "budgetSummary": "Napi keret elfogyott ({{used}}/{{allow}}%): {{count}} feladat vár.",
+    "budgetAdd10": "+10% ma",
+    "budgetUnlimited": "Ma korlát nélkül",
+    "budgetTomorrow": "Holnap",
+    "budgetUpdatedToast": "Keret frissítve."
   },
   "tabs": {
     "label": "Fókusz panelek",

@@ -47,6 +47,10 @@ func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelI
 	if len(webReads) > 0 {
 		urls = webReads[0]
 	}
+	if res.RateLimit != nil && a.isClaudeClient() && a.ClaudeLimiter != nil {
+		a.ClaudeLimiter.Update(*res.RateLimit)
+	}
+	deltaPtr := a.finishWeeklyRun(model, res.RateLimit)
 	id, err := a.Client.ReportRun(rctx, ReportRunInput{
 		Phase:               phase,
 		Client:              a.Cfg.Client,
@@ -67,11 +71,58 @@ func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelI
 		WebReads:            urls,
 		Steps:               steps,
 		ReplyMessageID:      replyMessageID,
+		AccountKey:          a.BudgetAccountKey,
+		WeeklyDeltaPct:      deltaPtr,
 	})
 	if err != nil && a.Log != nil {
 		a.Log.Warn("guard: could not report run", "phase", phase, "err", err)
 	}
 	return id
+}
+
+func (a *Agent) weeklySnapshot(model string) (float64, time.Time, bool) {
+	if a.isClaudeClient() && a.ClaudeLimiter != nil {
+		return a.ClaudeLimiter.WeeklySnapshot()
+	}
+	if a.Cfg.Client == "antigravity" && a.AgyWeeklySnapshot != nil {
+		return a.AgyWeeklySnapshot(model)
+	}
+	return 0, time.Time{}, false
+}
+
+func (a *Agent) beginWeeklyRun(model string) {
+	pct, resets, ok := a.weeklySnapshot(model)
+	a.workMu.Lock()
+	a.runWeeklyBefore.pct = pct
+	a.runWeeklyBefore.resets = resets
+	a.runWeeklyBefore.ok = ok
+	a.workMu.Unlock()
+}
+
+func (a *Agent) finishWeeklyRun(model string, rl *RateLimit) *float64 {
+	a.workMu.Lock()
+	before := a.runWeeklyBefore
+	a.runWeeklyBefore.ok = false
+	a.workMu.Unlock()
+	if !before.ok {
+		return nil
+	}
+	afterPct, afterResets, ok := a.weeklySnapshot(model)
+	if !ok && rl != nil && rl.SevenDay != nil {
+		afterPct = min(max(rl.SevenDay.Utilization*100, 0), 100)
+		afterResets = rl.SevenDay.ResetsAt
+		ok = true
+	}
+	if !ok {
+		return nil
+	}
+	// If the 7-day window rolled over during this run, avoid false negative/huge jumps.
+	if !before.resets.IsZero() && !afterResets.IsZero() && afterResets.Sub(before.resets) > time.Hour {
+		d := afterPct
+		return &d
+	}
+	d := max(0.0, afterPct-before.pct)
+	return &d
 }
 
 // contextTokens is the session's context size after a run: what the client

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/db"
@@ -19,17 +20,29 @@ import (
 
 // Store keeps the work items in memory.
 type Store struct {
-	mu     sync.RWMutex
-	runs   map[ids.ID]work.Run
-	items  map[ids.ID]work.Item
-	events []work.Event
+	mu           sync.RWMutex
+	runs         map[ids.ID]work.Run
+	items        map[ids.ID]work.Item
+	events       []work.Event
+	wsBudgets    map[ids.ID]work.WorkspaceBudget
+	acctBudgets  map[string]work.AccountBudget
+	agentAccts   map[ids.ID]work.AgentAccount
+	overrides    []work.BudgetOverride
+	dailyMetrics map[string]work.BudgetDaily
 }
 
 var _ work.Store = (*Store)(nil)
 
 // New returns an empty store.
 func New() *Store {
-	return &Store{runs: map[ids.ID]work.Run{}, items: map[ids.ID]work.Item{}}
+	return &Store{
+		runs:         map[ids.ID]work.Run{},
+		items:        map[ids.ID]work.Item{},
+		wsBudgets:    map[ids.ID]work.WorkspaceBudget{},
+		acctBudgets:  map[string]work.AccountBudget{},
+		agentAccts:   map[ids.ID]work.AgentAccount{},
+		dailyMetrics: map[string]work.BudgetDaily{},
+	}
 }
 
 func cloneRun(r work.Run) work.Run {
@@ -266,6 +279,258 @@ func (s *Store) ListEvents(_ context.Context, ws, itemID ids.ID) ([]work.Event, 
 				e.Details = map[string]any{}
 			}
 			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+func clonePtrTime(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	cp := *t
+	return &cp
+}
+
+func clonePtrID(id *ids.ID) *ids.ID {
+	if id == nil {
+		return nil
+	}
+	cp := *id
+	return &cp
+}
+
+func cloneAccountBudget(a work.AccountBudget) work.AccountBudget {
+	a.HostID = clonePtrID(a.HostID)
+	a.FiveHourResetsAt = clonePtrTime(a.FiveHourResetsAt)
+	a.SevenDayResetsAt = clonePtrTime(a.SevenDayResetsAt)
+	return a
+}
+
+func acctMapKey(ws ids.ID, accountKey string) string {
+	return ws.String() + "|" + accountKey
+}
+
+func dailyMapKey(ws ids.ID, day, accountKey string, planKey ids.ID) string {
+	return ws.String() + "|" + day + "|" + accountKey + "|" + planKey.String()
+}
+
+// GetWorkspaceBudget implements work.Store.
+func (s *Store) GetWorkspaceBudget(_ context.Context, ws ids.ID) (work.WorkspaceBudget, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	b, ok := s.wsBudgets[ws]
+	if !ok {
+		return work.WorkspaceBudget{}, db.ErrNotFound
+	}
+	b.UpdatedBy = clonePtrID(b.UpdatedBy)
+	return b, nil
+}
+
+// UpsertWorkspaceBudget implements work.Store.
+func (s *Store) UpsertWorkspaceBudget(_ context.Context, b work.WorkspaceBudget) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b.UpdatedBy = clonePtrID(b.UpdatedBy)
+	s.wsBudgets[b.WorkspaceID] = b
+	return nil
+}
+
+// ListAccountBudgets implements work.Store.
+func (s *Store) ListAccountBudgets(_ context.Context, ws ids.ID) ([]work.AccountBudget, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.AccountBudget{}
+	for _, a := range s.acctBudgets {
+		if a.WorkspaceID == ws {
+			out = append(out, cloneAccountBudget(a))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.AccountBudget) int {
+		return cmp.Or(strings.Compare(a.Label, b.Label), strings.Compare(a.AccountKey, b.AccountKey))
+	})
+	return out, nil
+}
+
+// ListAllAccountBudgets implements work.Store.
+func (s *Store) ListAllAccountBudgets(_ context.Context) ([]work.AccountBudget, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]work.AccountBudget, 0, len(s.acctBudgets))
+	for _, a := range s.acctBudgets {
+		out = append(out, cloneAccountBudget(a))
+	}
+	slices.SortFunc(out, func(a, b work.AccountBudget) int {
+		return cmp.Or(strings.Compare(a.WorkspaceID.String(), b.WorkspaceID.String()), strings.Compare(a.AccountKey, b.AccountKey))
+	})
+	return out, nil
+}
+
+// GetAccountBudget implements work.Store.
+func (s *Store) GetAccountBudget(_ context.Context, ws ids.ID, accountKey string) (work.AccountBudget, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	a, ok := s.acctBudgets[acctMapKey(ws, accountKey)]
+	if !ok {
+		return work.AccountBudget{}, db.ErrNotFound
+	}
+	return cloneAccountBudget(a), nil
+}
+
+// UpsertAccountBudget implements work.Store.
+func (s *Store) UpsertAccountBudget(_ context.Context, a work.AccountBudget) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.acctBudgets[acctMapKey(a.WorkspaceID, a.AccountKey)] = cloneAccountBudget(a)
+	return nil
+}
+
+// ListAgentAccounts implements work.Store.
+func (s *Store) ListAgentAccounts(_ context.Context, ws ids.ID) ([]work.AgentAccount, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.AgentAccount{}
+	for _, a := range s.agentAccts {
+		if a.WorkspaceID == ws {
+			a.UpdatedBy = clonePtrID(a.UpdatedBy)
+			out = append(out, a)
+		}
+	}
+	slices.SortFunc(out, func(a, b work.AgentAccount) int { return strings.Compare(a.AgentID.String(), b.AgentID.String()) })
+	return out, nil
+}
+
+// UpsertAgentAccount implements work.Store.
+func (s *Store) UpsertAgentAccount(_ context.Context, a work.AgentAccount) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a.UpdatedBy = clonePtrID(a.UpdatedBy)
+	s.agentAccts[a.AgentID] = a
+	return nil
+}
+
+// DeleteAgentAccount implements work.Store.
+func (s *Store) DeleteAgentAccount(_ context.Context, ws, agentID ids.ID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if cur, ok := s.agentAccts[agentID]; ok && cur.WorkspaceID == ws {
+		delete(s.agentAccts, agentID)
+	}
+	return nil
+}
+
+// InsertBudgetOverride implements work.Store.
+func (s *Store) InsertBudgetOverride(_ context.Context, o work.BudgetOverride) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, existing := range s.overrides {
+		if existing.ID == o.ID {
+			return db.ErrConflict
+		}
+	}
+	o.PlanID = clonePtrID(o.PlanID)
+	o.Until = clonePtrTime(o.Until)
+	o.DayShares = maps.Clone(o.DayShares)
+	s.overrides = append(s.overrides, o)
+	return nil
+}
+
+// ListBudgetOverrides implements work.Store.
+func (s *Store) ListBudgetOverrides(_ context.Context, ws ids.ID, planID *ids.ID, limit int) ([]work.BudgetOverride, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.BudgetOverride{}
+	for _, o := range s.overrides {
+		if o.WorkspaceID != ws {
+			continue
+		}
+		if planID != nil && o.PlanID != nil && *o.PlanID != *planID {
+			continue
+		}
+		o.PlanID = clonePtrID(o.PlanID)
+		o.Until = clonePtrTime(o.Until)
+		o.DayShares = maps.Clone(o.DayShares)
+		out = append(out, o)
+	}
+	slices.SortFunc(out, func(a, b work.BudgetOverride) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(b.ID.String(), a.ID.String())
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// ListBudgetDaily implements work.Store.
+func (s *Store) ListBudgetDaily(_ context.Context, ws ids.ID, sinceDay string, limit int) ([]work.BudgetDaily, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.BudgetDaily{}
+	for _, d := range s.dailyMetrics {
+		if d.WorkspaceID == ws && d.Day >= sinceDay {
+			d.PlanID = clonePtrID(d.PlanID)
+			out = append(out, d)
+		}
+	}
+	slices.SortFunc(out, func(a, b work.BudgetDaily) int {
+		return cmp.Or(
+			strings.Compare(b.Day, a.Day),
+			strings.Compare(a.AccountKey, b.AccountKey),
+			strings.Compare(a.PlanKey.String(), b.PlanKey.String()),
+		)
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// AddBudgetDaily implements work.Store.
+func (s *Store) AddBudgetDaily(_ context.Context, d work.BudgetDaily) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := dailyMapKey(d.WorkspaceID, d.Day, d.AccountKey, d.PlanKey)
+	if cur, ok := s.dailyMetrics[k]; ok {
+		cur.UsedPct += d.UsedPct
+		cur.OverrunPct += d.OverrunPct
+		cur.WaitedItems += d.WaitedItems
+		cur.OverrideCount += d.OverrideCount
+		cur.UpdatedAt = d.UpdatedAt
+		s.dailyMetrics[k] = cur
+		return nil
+	}
+	d.PlanID = clonePtrID(d.PlanID)
+	s.dailyMetrics[k] = d
+	return nil
+}
+
+// ListActiveRuns implements work.Store.
+func (s *Store) ListActiveRuns(_ context.Context, ws ids.ID) ([]work.Run, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Run{}
+	for _, r := range s.runs {
+		if r.WorkspaceID == ws && r.BreakdownState == work.BreakdownApproved {
+			out = append(out, cloneRun(r))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Run) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return out, nil
+}
+
+// ListAllActiveRunWorkspaces implements work.Store.
+func (s *Store) ListAllActiveRunWorkspaces(_ context.Context) ([]ids.ID, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	seen := map[ids.ID]bool{}
+	var out []ids.ID
+	for _, r := range s.runs {
+		if r.BreakdownState == work.BreakdownApproved && !seen[r.WorkspaceID] {
+			seen[r.WorkspaceID] = true
+			out = append(out, r.WorkspaceID)
 		}
 	}
 	return out, nil

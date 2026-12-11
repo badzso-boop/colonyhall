@@ -54,6 +54,9 @@
     "confirm": "Mehet (Ready)",
     "confirmGo": "Indítás (Mehet ▶)",
     "started": "Terv elindítva: {{ref}} (Bontás)",
+    "f2CostEstimate": "Becsült tervköltség (§7.8): ~{{min}}–{{max}} futás (S ~3–6, M ~6–10 + ~4–8 tervszintű futás).",
+    "f2CostMeasured": "Mért heti fogyásbecslés: ~{{pct}}% ({{s}}S + {{m}}M feladat).",
+    "f2AccountBudget": "{{label}}: mai keret {{used}}/{{allow}}% (maradt {{rem}}%)",
     "cancel": "Mégse",
     "close": "Bezárás"
   },
@@ -113,6 +116,17 @@
     "viewRaw": "Forrás",
     "hideRaw": "Elrejtés",
     "loadingRaw": "Verzió betöltése…",
-    "commit": "commit {{sha}}"
+    "commit": "commit {{sha}}",
+    "budgetOverridesTitle": "Keretfelülírások",
+    "emptyOverrides": "Nincs keretfelülírás ehhez a tervhez.",
+    "overrideExtra": "+{{pct}}% ma",
+    "overrideKinds": {
+      "today_extra": "Napi többlet",
+      "unlimited_today": "Ma korlát nélkül",
+      "weekly_split": "Heti elosztás",
+      "allow_weekend": "Hétvége engedélyezve",
+      "suspend": "Felfüggesztve",
+      "dismiss_today": "Holnapra halasztva"
+    }
   }
 }

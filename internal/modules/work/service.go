@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/conversation"
@@ -81,6 +82,8 @@ type Service struct {
 	Deliveries   Deliveries
 	// Git integrates the reviewed items (9.2); nil: a human does (F2).
 	Git    Git
+	Hosts  HostsProvider
+	Runs   MeasuredRunsReader
 	Events eventlog.Store
 	Bus    bus.Bus
 	Tx     db.TxRunner
@@ -852,21 +855,43 @@ func (s *Service) schedule(ctx context.Context, p plans.Plan, r Run, by identity
 		}
 		return a.Number < b.Number
 	})
+	sPct, mPct := s.estimateSizeCosts(ctx, r.WorkspaceID, items)
 	var evs []eventlog.Event
 	for _, it := range ready {
 		if running >= r.Parallelism {
 			break
 		}
-		if s.areaTaken(it, active) || !s.gate(ctx, r, it) {
+		if s.areaTaken(it, active) {
 			continue
 		}
-		worker, ok, err := s.pickWorker(ctx, r, it, busyIn)
+		worker, ok, waitReason, waitUntil, err := s.pickWorkerWithBudget(ctx, p, r, it, ready, busyIn, sPct, mPct)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
+			if waitReason != it.BudgetWaitReason || !samePtrTime(waitUntil, it.BudgetWaitUntil) {
+				prevReason := it.BudgetWaitReason
+				it.BudgetWaitReason, it.BudgetWaitUntil, it.UpdatedAt = waitReason, waitUntil, s.Clock.Now()
+				if err := s.Store.UpdateItem(ctx, it); err != nil {
+					return nil, err
+				}
+				if waitReason != WaitNone && prevReason == WaitNone {
+					wsB, _ := s.getWorkspaceBudget(ctx, r.WorkspaceID)
+					_ = s.Store.AddBudgetDaily(ctx, BudgetDaily{
+						ID:          s.IDs.New(),
+						WorkspaceID: r.WorkspaceID,
+						Day:         LocalDay(s.Clock.Now(), BudgetLocation(wsB.Timezone)),
+						AccountKey:  "_all",
+						PlanKey:     p.ID,
+						PlanID:      &p.ID,
+						WaitedItems: 1,
+						UpdatedAt:   s.Clock.Now(),
+					})
+				}
+			}
 			continue
 		}
+		it.BudgetWaitReason, it.BudgetWaitUntil = WaitNone, nil
 		ev, err := s.assign(ctx, p, r, it, worker, by)
 		if err != nil {
 			return nil, err
@@ -880,9 +905,12 @@ func (s *Service) schedule(ctx context.Context, p plans.Plan, r Run, by identity
 	return evs, nil
 }
 
-// gate is where budget pacing (part 18, 7.7) will hold back an item; it
-// lets everything through until then.
-func (s *Service) gate(_ context.Context, _ Run, _ Item) bool { return true }
+func samePtrTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Equal(*b)
+}
 
 func sameProject(a, b Item) bool {
 	if a.ProjectID == nil || b.ProjectID == nil {
@@ -898,41 +926,6 @@ func (s *Service) areaTaken(it Item, active []Item) bool {
 		}
 	}
 	return false
-}
-
-// pickWorker: the preferred worker if it is free, else the first free one
-// in the "Mehet" order. A worker is free when it has no busy item.
-func (s *Service) pickWorker(ctx context.Context, r Run, it Item, busy map[ids.ID]int) (identity.Actor, bool, error) {
-	docs := it.Kind == ItemDocs
-	try := func(id ids.ID) (identity.Actor, bool, error) {
-		// A documentation item goes to the documenter, a code item to a worker (9.5).
-		if busy[id] > 0 || (docs && !r.IsDocumenter(id)) || (!docs && !r.HasWorker(id)) {
-			return identity.Actor{}, false, nil
-		}
-		a, err := s.Actors.ActorByID(ctx, id)
-		if errors.Is(err, db.ErrNotFound) {
-			return identity.Actor{}, false, nil
-		}
-		if err != nil {
-			return identity.Actor{}, false, err
-		}
-		return a, a.ArchivedAt == nil, nil
-	}
-	if it.AssigneeID != nil {
-		return try(*it.AssigneeID)
-	}
-	if docs {
-		if r.DocumenterID == nil {
-			return identity.Actor{}, false, nil
-		}
-		return try(*r.DocumenterID)
-	}
-	for _, w := range r.WorkerIDs {
-		if a, ok, err := try(w); err != nil || ok {
-			return a, ok, err
-		}
-	}
-	return identity.Actor{}, false, nil
 }
 
 // assign gives the item to the worker: its branch, the rules version in

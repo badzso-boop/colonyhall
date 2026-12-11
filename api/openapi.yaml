@@ -4677,6 +4677,51 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusWorkItem" } } } }
+  /focus/budget:
+    get:
+      operationId: getFocusBudget
+      tags: [work]
+      description: "Focus (7.7, 7.8). Workspace subscription budget pacing status, daily usage/allowance per account, active overrides, waiting tasks and plan cost estimate."
+      parameters:
+        - { name: plan_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusBudgetOverview" } } } }
+  /focus/budget/settings:
+    patch:
+      operationId: updateFocusBudgetSettings
+      tags: [work]
+      description: "Focus (4.3, 7.7). Admin only. Updates workspace budget pacing defaults (daily_share_cap, five_hour_start_limit, weekly_reserve)."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusBudgetSettingsUpdate" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusBudgetSettings" } } } }
+  /focus/budget/overrides:
+    post:
+      operationId: createFocusBudgetOverride
+      tags: [work]
+      description: "Focus (7.7). Humans only. Records a budget pacing override (today +N%, unlimited today, weekly split, weekend, suspend plan pacing) and reschedules waiting tasks."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusCreateBudgetOverride" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusBudgetOverride" } } } }
+  /focus/budget/agents/{agentId}:
+    parameters:
+      - { name: agentId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setFocusAgentBudgetAccount
+      tags: [work]
+      description: "Focus (7.7). Humans only. Assigns an agent to a shared subscription account key (empty clears the explicit override)."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusAgentBudgetAccountRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: No Content }
 
 components:
   securitySchemes:
@@ -6016,6 +6061,25 @@ components:
           description: The Antigravity quota groups, from `agy -p /usage` (no model call).
           items: { $ref: "#/components/schemas/AgyUsageGroup" }
         usage_checked_at: { type: string, format: date-time, description: "When the guard last asked the clients for their usage (`/usage`)" }
+        budget_accounts:
+          type: array
+          maxItems: 10
+          description: "Focus (7.7): normalized per-subscription account quotas reported by this guard."
+          items: { $ref: "#/components/schemas/HostBudgetAccount" }
+    HostBudgetAccount:
+      type: object
+      required: [account_key, client]
+      properties:
+        account_key: { type: string, minLength: 1, maxLength: 120 }
+        client: { type: string, minLength: 1, maxLength: 40 }
+        label: { type: string, maxLength: 120 }
+        five_hour_utilization: { type: number, format: double, minimum: 0, maximum: 1 }
+        five_hour_resets_at: { type: string, format: date-time }
+        seven_day_utilization: { type: number, format: double, minimum: 0, maximum: 1 }
+        seven_day_resets_at: { type: string, format: date-time }
+        warn_pct: { type: integer, minimum: 1, maximum: 100 }
+        reserve_pct: { type: integer, minimum: 1, maximum: 100 }
+        paused: { type: boolean }
     FolderGrant:
       type: object
       required: [id, path, mode, created_at]
@@ -6289,6 +6353,16 @@ components:
           type: string
           format: uuid
           description: Message ID of the reply posted by the agent.
+        account_key:
+          type: string
+          maxLength: 120
+          description: "Focus (7.7): subscription account key used by this run."
+        weekly_delta_pct:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: "Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard)."
     RunRef:
       type: object
       required: [id]
@@ -6333,6 +6407,8 @@ components:
           description: True when the run reply omitted the §19.10 unified output format.
         estimated_usd: { type: number, format: double, nullable: true, description: "At the price valid at created_at; null when no price matches. Under a subscription: what it would cost on the API" }
         billing: { type: string, enum: [subscription, api] }
+        account_key: { type: string }
+        weekly_delta_pct: { type: number, format: double, nullable: true }
     RunList:
       type: object
       required: [runs]
@@ -9067,6 +9143,8 @@ components:
         updated_at: { type: string, format: date-time }
         assigned_at: { type: string, format: date-time }
         started_at: { type: string, format: date-time }
+        budget_wait_reason: { type: string, enum: [five_hour_wait, daily, weekend, reserve], description: "Focus (7.7): reason a ready new item is waiting for budget" }
+        budget_wait_until: { type: string, format: date-time }
     FocusCreateWorkItem:
       type: object
       required: [plan_id, title, size]
@@ -9162,7 +9240,7 @@ components:
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }
@@ -9173,9 +9251,145 @@ components:
         work_item_id: { type: string, format: uuid }
         work_item_ref: { type: string, description: "P-12/3" }
         work_item_title: { type: string }
+        account_key: { type: string }
+        budget_used_pct: { type: number, format: double }
+        budget_allowance_pct: { type: number, format: double }
+        waiting_count: { type: integer }
         created_at: { type: string, format: date-time }
     FocusAttentionList:
       type: object
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/FocusAttentionItem" } }
+    FocusBudgetSettings:
+      type: object
+      required: [timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_at]
+      properties:
+        timezone: { type: string }
+        daily_share_cap: { type: number, format: double }
+        five_hour_start_limit: { type: integer }
+        weekly_reserve: { type: integer }
+        updated_by: { type: string, format: uuid }
+        updated_at: { type: string, format: date-time }
+    FocusBudgetSettingsUpdate:
+      type: object
+      properties:
+        daily_share_cap: { type: number, format: double, minimum: 1, maximum: 100 }
+        five_hour_start_limit: { type: integer, minimum: 1, maximum: 100 }
+        weekly_reserve: { type: integer, minimum: 1, maximum: 100 }
+    FocusAccountBudget:
+      type: object
+      required: [account_key, client, label, agent_ids, five_hour_pct, seven_day_pct, warn_pct, reserve_pct, paused, snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_remaining_pct, daily_overrun_pct, consecutive_cap_days, status, updated_at]
+      properties:
+        account_key: { type: string }
+        client: { type: string }
+        label: { type: string }
+        host_id: { type: string, format: uuid }
+        agent_ids: { type: array, items: { type: string, format: uuid } }
+        five_hour_pct: { type: number, format: double }
+        five_hour_resets_at: { type: string, format: date-time }
+        seven_day_pct: { type: number, format: double }
+        seven_day_resets_at: { type: string, format: date-time }
+        warn_pct: { type: integer }
+        reserve_pct: { type: integer }
+        paused: { type: boolean }
+        snapshot_day: { type: string }
+        snapshot_seven_day_pct: { type: number, format: double }
+        daily_allowance_pct: { type: number, format: double }
+        daily_used_pct: { type: number, format: double }
+        daily_remaining_pct: { type: number, format: double }
+        daily_overrun_pct: { type: number, format: double }
+        consecutive_cap_days: { type: integer }
+        status: { type: string, enum: [ok, five_hour_wait, daily_exhausted, weekend, reserve_paused] }
+        wait_until: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    FocusBudgetOverrideKind:
+      type: string
+      enum: [today_extra, unlimited_today, weekly_split, allow_weekend, suspend, dismiss_today]
+    FocusBudgetOverride:
+      type: object
+      required: [id, kind, account_key, day, extra_pct, allow_weekend, reason, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        account_key: { type: string }
+        kind: { $ref: "#/components/schemas/FocusBudgetOverrideKind" }
+        day: { type: string }
+        extra_pct: { type: number, format: double }
+        day_shares: { type: object, additionalProperties: { type: number, format: double } }
+        allow_weekend: { type: boolean }
+        until: { type: string, format: date-time }
+        reason: { type: string }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    FocusCreateBudgetOverride:
+      type: object
+      required: [kind]
+      properties:
+        plan_id: { type: string, format: uuid }
+        account_key: { type: string, maxLength: 120 }
+        kind: { $ref: "#/components/schemas/FocusBudgetOverrideKind" }
+        extra_pct: { type: number, format: double, minimum: 0, maximum: 100 }
+        day_shares: { type: object, additionalProperties: { type: number, format: double } }
+        allow_weekend: { type: boolean }
+        until: { type: string, format: date-time }
+        reason: { type: string, maxLength: 500 }
+    FocusBudgetDailyMetric:
+      type: object
+      required: [day, account_key, used_pct, overrun_pct, waited_items, override_count]
+      properties:
+        day: { type: string }
+        account_key: { type: string }
+        plan_id: { type: string, format: uuid }
+        used_pct: { type: number, format: double }
+        overrun_pct: { type: number, format: double }
+        waited_items: { type: integer }
+        override_count: { type: integer }
+    FocusBudgetAlert:
+      type: object
+      required: [kind, account_key, message, day]
+      properties:
+        kind: { type: string, enum: [midweek_weekly_over_60, consecutive_cap_3_days] }
+        account_key: { type: string }
+        message: { type: string }
+        day: { type: string }
+    FocusBudgetWaitingItem:
+      type: object
+      required: [id, plan_id, plan_ref, ref, title, size, wait_reason]
+      properties:
+        id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        plan_ref: { type: string }
+        ref: { type: string }
+        title: { type: string }
+        size: { type: string, enum: [S, M] }
+        wait_reason: { type: string }
+        wait_until: { type: string, format: date-time }
+    FocusPlanCostEstimate:
+      type: object
+      required: [plan_id, s_items, m_items, estimated_runs_min, estimated_runs_max, estimated_weekly_pct, s_item_pct, m_item_pct]
+      properties:
+        plan_id: { type: string, format: uuid }
+        s_items: { type: integer }
+        m_items: { type: integer }
+        estimated_runs_min: { type: integer }
+        estimated_runs_max: { type: integer }
+        estimated_weekly_pct: { type: number, format: double }
+        s_item_pct: { type: number, format: double }
+        m_item_pct: { type: number, format: double }
+    FocusBudgetOverview:
+      type: object
+      required: [settings, accounts, overrides, daily_metrics, alerts, waiting_items]
+      properties:
+        settings: { $ref: "#/components/schemas/FocusBudgetSettings" }
+        accounts: { type: array, items: { $ref: "#/components/schemas/FocusAccountBudget" } }
+        overrides: { type: array, items: { $ref: "#/components/schemas/FocusBudgetOverride" } }
+        daily_metrics: { type: array, items: { $ref: "#/components/schemas/FocusBudgetDailyMetric" } }
+        alerts: { type: array, items: { $ref: "#/components/schemas/FocusBudgetAlert" } }
+        waiting_items: { type: array, items: { $ref: "#/components/schemas/FocusBudgetWaitingItem" } }
+        plan_estimate: { $ref: "#/components/schemas/FocusPlanCostEstimate" }
+    FocusAgentBudgetAccountRequest:
+      type: object
+      required: [account_key]
+      properties:
+        account_key: { type: string, maxLength: 120 }

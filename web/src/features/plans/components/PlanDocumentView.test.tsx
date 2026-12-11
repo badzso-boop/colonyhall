@@ -164,3 +164,56 @@ test("PlanReadyDialog launches F2 breakdown via POST /go when orchestrator and w
   fireEvent.click(goBtn);
   await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/plans/p1/go")).toBe(true));
 });
+
+test("PlanReadyDialog shows budget estimate and PlanLogView renders budget overrides", async () => {
+  const budgetPayload = {
+    settings: { timezone: "Europe/Budapest", daily_share_cap: 20, five_hour_start_limit: 80, weekly_reserve: 90, updated_at: "2026-12-10T10:00:00Z" },
+    accounts: [
+      {
+        id: "acc1",
+        account_key: "host:h1:claude-code",
+        client: "claude-code",
+        label: "Main Claude",
+        five_hour_pct: 15,
+        seven_day_pct: 25,
+        warn_pct: 80,
+        reserve_pct: 90,
+        paused: false,
+        snapshot_day: "2026-12-10",
+        snapshot_seven_day_pct: 20,
+        daily_allowance_pct: 20,
+        daily_used_pct: 5,
+        daily_remaining_pct: 15,
+        daily_overrun_pct: 0,
+        consecutive_cap_days: 0,
+        status: "ok",
+        agent_ids: [],
+        updated_at: "2026-12-10T10:00:00Z",
+      },
+    ],
+    plan_estimate: { plan_id: "p1", s_items: 2, m_items: 1, estimated_runs_min: 16, estimated_runs_max: 30, estimated_weekly_pct: 12.5, s_item_pct: 3.5, m_item_pct: 5.5 },
+    overrides: [
+      { id: "ov1", plan_id: "p1", account_key: "host:h1:claude-code", kind: "today_extra", day: "2026-12-10", extra_pct: 10, allow_weekend: false, reason: "Gyorsítás", created_by: "u1", created_at: "2026-12-10T11:00:00Z" },
+    ],
+    alerts: [],
+    daily_metrics: [],
+    waiting_items: [],
+  };
+  stubApi(({ path }) => {
+    if (path === "/actors") return json({ actors: [] });
+    if (path.startsWith("/focus/budget")) return json(budgetPayload);
+    if (path === "/plans/p1/revisions") return json({ revisions: [] });
+    if (path === "/plans/p1/delete-requests") return json({ delete_requests: [] });
+    return undefined;
+  });
+
+  const ready: PlanDetail = { plan: { ...basePlan, state: "ready" }, not_ready: [], pending_delete_requests: 0 };
+  renderWithProviders(<PlanReadyDialog open onOpenChange={() => {}} detail={ready} />);
+  expect(await screen.findByText(/Becsült tervköltség \(§7\.8\): ~16–30 futás/)).toBeTruthy();
+  expect(screen.getByText(/Mért heti fogyásbecslés: ~12\.5%/)).toBeTruthy();
+
+  renderWithProviders(<PlanLogView planId="p1" />);
+  expect(await screen.findByText("Keretfelülírások")).toBeTruthy();
+  expect(screen.getByText("Napi többlet")).toBeTruthy();
+  expect(screen.getByText("+10% ma")).toBeTruthy();
+});

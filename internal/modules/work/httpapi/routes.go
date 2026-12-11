@@ -296,18 +296,37 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		return svc.Integrated(r.Context(), by, id, deref(in.PrUrl))
 	})
 
-	item("POST /api/v1/work/{workItemId}/cancel", func(r *http.Request, by identity.Actor, id ids.ID) (work.Item, error) {
+	mux.Handle("POST /api/v1/work/{workItemId}/cancel", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "workItemId")
+		if !ok {
+			return
+		}
 		var in apispec.FocusWorkCancel
 		if r.ContentLength != 0 {
 			if err := httpx.Decode(r, &in); err != nil {
-				return work.Item{}, err
+				httpx.Error(w, r, err)
+				return
 			}
 		}
+		by := httpx.Actor(r)
 		if by.Kind != identity.KindHuman {
-			return work.Item{}, work.ErrForbidden
+			httpx.Error(w, r, work.ErrForbidden)
+			return
 		}
-		return svc.Cancel(r.Context(), by, id.String(), ids.Nil, deref(in.Reason))
-	})
+		it, err := svc.Cancel(r.Context(), by, id.String(), ids.Nil, deref(in.Reason))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		_, p, err := svc.Get(r.Context(), by, it.ID)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, ToItem(p, it))
+	}))
+
+	registerBudgetRoutes(mux, svc, wrap)
 }
 
 func deref(s *string) string {
@@ -346,8 +365,12 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		Branch: it.Branch, PrUrl: it.PRURL, CommitSha: it.CommitSHA, ReviewerId: it.ReviewerID, ReviewCommit: it.ReviewCommit, Rounds: it.Rounds, OpenQuestions: it.OpenQuestions,
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, TestRunId: it.TestRunID,
 		ThreadRootId: it.ThreadRootID, CreatedBy: it.CreatedBy, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
-		AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
+		AssignedAt: it.AssignedAt, StartedAt: it.StartedAt, BudgetWaitUntil: it.BudgetWaitUntil,
 		Checklist: make([]apispec.FocusWorkCheckItem, len(it.Checklist)), Findings: make([]apispec.FocusWorkFinding, len(it.Findings))}
+	if it.BudgetWaitReason != "" {
+		wr := apispec.FocusWorkItemBudgetWaitReason(it.BudgetWaitReason)
+		out.BudgetWaitReason = &wr
+	}
 	if it.Kind == work.ItemDocs {
 		k := apispec.FocusWorkItemKind(it.Kind)
 		out.Kind = &k

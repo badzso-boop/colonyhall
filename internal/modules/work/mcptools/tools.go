@@ -41,6 +41,11 @@ type ListInput struct {
 	Plan string `json:"plan,omitempty" jsonschema:"the plan: P-12, 12 or its id; your own open items when empty"`
 }
 
+// BudgetStatusInput is the input of budget_status (7.6, 7.7).
+type BudgetStatusInput struct {
+	Plan string `json:"plan,omitempty" jsonschema:"optional plan: P-12, 12 or its id for plan overrides and cost estimate"`
+}
+
 // ItemFields are the fields of a work item (7.1).
 type ItemFields struct {
 	Title        string   `json:"title" jsonschema:"what the item delivers, in one line"`
@@ -429,6 +434,53 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 	})
 
 	registerReview(s, svc, current)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "budget_status",
+		Description: "Orchestrator/Supervisor: subscription 5-hour and weekly budget pacing status per account (daily used/allowed/remaining, " +
+			"overrun, resets, waiting items, and optional plan cost estimate).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in BudgetStatusInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		var planPtr *ids.ID
+		if strings.TrimSpace(in.Plan) != "" {
+			pid, err := findPlan(ctx, svc, by, in.Plan)
+			if err != nil {
+				return nil, nil, err
+			}
+			planPtr = &pid
+		}
+		ov, err := svc.BudgetOverview(ctx, by, planPtr)
+		if err != nil {
+			return nil, nil, err
+		}
+		var lines []string
+		lines = append(lines, fmt.Sprintf("Settings: daily_cap=%.0f%%, 5h_limit=%d%%, reserve=%d%% (%s)",
+			ov.Settings.DailyShareCap, ov.Settings.FiveHourStartLimit, ov.Settings.WeeklyReserve, ov.Settings.Timezone))
+		for _, a := range ov.Accounts {
+			line := fmt.Sprintf("- %s (%s): today %.1f/%.1f%% (left %.1f%%, overrun %.1f%%), 5h %.0f%%, week %.0f%% [%s]",
+				a.Label, a.AccountKey, a.DailyUsedPct, a.DailyAllowancePct, a.DailyRemainingPct, a.DailyOverrunPct,
+				a.FiveHourPct, a.SevenDayPct, a.Status)
+			if a.WaitUntil != nil {
+				line += " until " + a.WaitUntil.Format("2006-01-02T15:04Z07:00")
+			}
+			lines = append(lines, line)
+		}
+		if len(ov.WaitingItems) > 0 {
+			lines = append(lines, fmt.Sprintf("Waiting items (%d):", len(ov.WaitingItems)))
+			for _, w := range ov.WaitingItems {
+				lines = append(lines, fmt.Sprintf("- %s %s (%s): %s", w.Ref, w.Title, w.Size, w.WaitReason))
+			}
+		}
+		if ov.PlanEstimate != nil {
+			e := ov.PlanEstimate
+			lines = append(lines, fmt.Sprintf("Plan estimate: %dS+%dM items -> %d-%d runs (~%.1f%% weekly)",
+				e.SItems, e.MItems, e.EstimatedRunsMin, e.EstimatedRunsMax, e.EstimatedWeeklyPct))
+		}
+		return mcpx.Text(strings.Join(lines, "\n")), nil, nil
+	})
 }
 
 func registerReview(s *mcp.Server, svc *work.Service, current CurrentActor) {

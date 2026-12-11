@@ -144,7 +144,7 @@ var roleSpecs = []RoleSpec{
 			"antigravity": "gemini-3-flash",
 		},
 		DefaultRule:  "You monitor active plans for semantic issues that deterministic rules miss: plan drift, contradictory answers, or scope creep. Never write code and never assign tasks; raise concise flags (supervisor_flag) or pause a plan (plan_pause) when needed.",
-		AllowedTools: withCommon("work_list", "runs_list", "plan_pause", "supervisor_flag"),
+		AllowedTools: withCommon("work_list", "runs_list", "plan_pause", "supervisor_flag", "budget_status"),
 	},
 	{
 		ID:       AgentRoleDocumenter,

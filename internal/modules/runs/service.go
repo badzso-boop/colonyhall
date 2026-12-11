@@ -152,6 +152,8 @@ type ReportRunInput struct {
 	WebReads            []string
 	Steps               []Step
 	ReplyMessageID      ids.ID
+	AccountKey          string
+	WeeklyDeltaPct      *float64
 }
 
 // ReportRun records a finished run for the calling agent.
@@ -208,6 +210,12 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 	if len(in.Steps) > 200 {
 		in.Steps = in.Steps[:200]
 	}
+	in.AccountKey = textutil.Clip(strings.TrimSpace(in.AccountKey), 120)
+	var deltaPtr *float64
+	if in.WeeklyDeltaPct != nil {
+		v := min(max(*in.WeeklyDeltaPct, 0), 100)
+		deltaPtr = &v
+	}
 
 	nonConforming := false
 	if s.FeatureFocus && in.ReplyMessageID != ids.Nil && s.Conversation != nil {
@@ -242,6 +250,8 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 		Steps:               in.Steps,
 		ReplyMessageID:      in.ReplyMessageID,
 		NonConformingReply:  nonConforming,
+		AccountKey:          in.AccountKey,
+		WeeklyDeltaPct:      deltaPtr,
 	}
 
 	var seq int64
@@ -274,6 +284,8 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 					}
 					return r.ThreadRootID.String()
 				}(),
+				AccountKey:     r.AccountKey,
+				WeeklyDeltaPct: r.WeeklyDeltaPct,
 			},
 			r.CreatedAt,
 		)
@@ -291,6 +303,11 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 	}
 	s.Bus.Notify(seq)
 	return r, nil
+}
+
+// MeasuredRunsSince lists recent runs with a measured weekly quota delta (Focus 7.7).
+func (s *Service) MeasuredRunsSince(ctx context.Context, workspaceID ids.ID, since time.Time) ([]MeasuredRun, error) {
+	return s.Store.MeasuredRunsSince(ctx, workspaceID, since)
 }
 
 // ListRuns returns recent runs for humans of the workspace, newest first.

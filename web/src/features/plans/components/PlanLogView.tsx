@@ -8,15 +8,16 @@ import { useActors } from "@/features/identity";
 import { localeOf } from "@/shared/i18n";
 import { relativeTime } from "@/shared/lib";
 import { Badge, Button, Skeleton } from "@/shared/ui";
-import { useDeleteRequests, usePlanRevision, usePlanRevisions } from "../api";
+import { useDeleteRequests, usePlanBudget, usePlanRevision, usePlanRevisions } from "../api";
 import { DeleteRequestCard } from "./DeleteRequestCard";
 
-/** Rendered Log tab: revision history (with optional raw source expansion) + delete requests history. */
+/** Rendered Log tab: revision history + delete requests + budget overrides history. */
 export function PlanLogView({ planId }: { planId: string }) {
   const { t, i18n } = useTranslation("plans");
   const locale = localeOf(i18n.language);
   const revisions = usePlanRevisions(planId);
   const deletes = useDeleteRequests(planId);
+  const budget = usePlanBudget(planId);
   const actors = useActors();
   const [inspectRev, setInspectRev] = useState<number | null>(null);
   const rawRev = usePlanRevision(planId, inspectRev);
@@ -90,6 +91,32 @@ export function PlanLogView({ planId }: { planId: string }) {
               <DeleteRequestCard key={req.id} planId={planId} request={req} />
             ))}
           </div>
+        )}
+      </section>
+
+      <section>
+        <h3 className="mb-2 text-meta font-semibold tracking-wide text-fg-subtle uppercase">{t("log.budgetOverridesTitle")}</h3>
+        {(budget.data?.overrides?.length ?? 0) === 0 ? (
+          <p className="text-ui text-fg-muted">{t("log.emptyOverrides")}</p>
+        ) : (
+          <ol className="flex flex-col gap-2">
+            {(budget.data?.overrides ?? []).map((ov) => {
+              const author = actors.data?.get(ov.created_by);
+              return (
+                <li key={ov.id} className="rounded-lg border border-border bg-surface p-2.5 text-ui">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="info">{t(`log.overrideKinds.${ov.kind}`)}</Badge>
+                    {ov.extra_pct > 0 ? <Badge tone="neutral">{t("log.overrideExtra", { pct: ov.extra_pct })}</Badge> : null}
+                    {ov.account_key ? <span className="font-mono text-meta text-fg-muted">{ov.account_key}</span> : null}
+                  </div>
+                  <p className="mt-1 text-meta text-fg-subtle">
+                    @{author?.handle ?? ov.created_by.slice(0, 8)} · {relativeTime(ov.created_at, new Date(), locale)}
+                  </p>
+                  {ov.reason ? <p className="mt-1 text-ui text-fg">{ov.reason}</p> : null}
+                </li>
+              );
+            })}
+          </ol>
         )}
       </section>
     </div>

@@ -484,9 +484,10 @@ type HostReport struct {
 	ClaudeLimits    *apispec.ClaudeLimits `json:"claude_limits,omitempty"`
 	AgyLimits       []apispec.AgyLimit    `json:"agy_limits,omitempty"`
 	// StoragePaused: round 54, the agents wait for room in the storage.
-	StoragePaused  bool                    `json:"storage_paused,omitempty"`
-	AgyUsage       []apispec.AgyUsageGroup `json:"agy_usage,omitempty"`
-	UsageCheckedAt *time.Time              `json:"usage_checked_at,omitempty"`
+	StoragePaused  bool                        `json:"storage_paused,omitempty"`
+	AgyUsage       []apispec.AgyUsageGroup     `json:"agy_usage,omitempty"`
+	UsageCheckedAt *time.Time                  `json:"usage_checked_at,omitempty"`
+	BudgetAccounts []apispec.HostBudgetAccount `json:"budget_accounts,omitempty"`
 }
 
 // Worktree is an active git worktree on this machine.
@@ -585,6 +586,8 @@ type ReportRunInput struct {
 	WebReads            []string `json:"web_reads,omitempty"`
 	Steps               []Step   `json:"steps,omitempty"`
 	ReplyMessageID      string   `json:"reply_message_id,omitempty"`
+	AccountKey          string   `json:"account_key,omitempty"`
+	WeeklyDeltaPct      *float64 `json:"weekly_delta_pct,omitempty"`
 }
 
 // ReportRun reports a finished run with token counts and duration to the server.

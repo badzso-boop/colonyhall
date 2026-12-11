@@ -692,16 +692,18 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 			}
 			return ""
 		},
-		Sandbox:        ha.Sandbox,
-		AllowWebRead:   ha.AllowWebRead,
-		WebReadAllow:   s.Cfg.WebReadAllow,
-		WebReadDeny:    s.Cfg.WebReadDeny,
-		Roots:          s.roots,
-		ClaudeLimiter:  s.claudeLimiter,
-		AgyLimiter:     s.agyLimiter,
-		Storage:        s.storage,
-		OnStorageEvent: s.SyncNow,
-		Now:            s.Now,
+		Sandbox:           ha.Sandbox,
+		AllowWebRead:      ha.AllowWebRead,
+		WebReadAllow:      s.Cfg.WebReadAllow,
+		WebReadDeny:       s.Cfg.WebReadDeny,
+		Roots:             s.roots,
+		ClaudeLimiter:     s.claudeLimiter,
+		AgyLimiter:        s.agyLimiter,
+		BudgetAccountKey:  s.Cfg.BudgetAccounts[ha.Client],
+		AgyWeeklySnapshot: s.agyWeeklySnapshot,
+		Storage:           s.storage,
+		OnStorageEvent:    s.SyncNow,
+		Now:               s.Now,
 		GrantsFunc: func() []Grant {
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -1025,6 +1027,7 @@ func (s *Supervisor) report(ctx context.Context) {
 		at := s.usageCheckedAt
 		r.UsageCheckedAt = &at
 	}
+	r.BudgetAccounts = s.buildBudgetAccountsLocked(r.ClaudeLimits)
 	s.mu.Unlock()
 	r.Codegraph = s.codegraph.Report()
 	r.AllowUnsandboxed = s.Cfg.AllowUnsandboxed
@@ -1050,6 +1053,112 @@ func (s *Supervisor) report(ctx context.Context) {
 	s.mu.Lock()
 	s.reported = time.Now()
 	s.mu.Unlock()
+}
+
+func (s *Supervisor) agyWeeklySnapshot(model string) (float64, time.Time, bool) {
+	s.mu.Lock()
+	groups := slices.Clone(s.agyUsage)
+	s.mu.Unlock()
+	if len(groups) == 0 {
+		return 0, time.Time{}, false
+	}
+	m := strings.ToLower(strings.TrimSpace(model))
+	var bestPct float64
+	var bestReset time.Time
+	matched := false
+	for _, g := range groups {
+		if g.Weekly == nil {
+			continue
+		}
+		if m != "" && g.Models != nil && strings.Contains(strings.ToLower(*g.Models), m) {
+			matched = true
+			pct := min(max((1-float64(g.Weekly.Remaining))*100, 0), 100)
+			if pct >= bestPct {
+				bestPct = pct
+				if g.Weekly.ResetsAt != nil {
+					bestReset = *g.Weekly.ResetsAt
+				}
+			}
+		}
+	}
+	if !matched {
+		for _, g := range groups {
+			if g.Weekly == nil {
+				continue
+			}
+			matched = true
+			pct := min(max((1-float64(g.Weekly.Remaining))*100, 0), 100)
+			if pct >= bestPct {
+				bestPct = pct
+				if g.Weekly.ResetsAt != nil {
+					bestReset = *g.Weekly.ResetsAt
+				}
+			}
+		}
+	}
+	return bestPct, bestReset, matched
+}
+
+func (s *Supervisor) buildBudgetAccountsLocked(cl *apispec.ClaudeLimits) []apispec.HostBudgetAccount {
+	var out []apispec.HostBudgetAccount
+	if k := strings.TrimSpace(s.Cfg.BudgetAccounts["claude-code"]); k != "" && cl != nil {
+		label := k
+		ba := apispec.HostBudgetAccount{
+			AccountKey: k,
+			Client:     "claude-code",
+			Label:      &label,
+			WarnPct:    cl.RateLimitWarn,
+			ReservePct: cl.RateLimitReserve,
+			Paused:     cl.Paused,
+		}
+		if cl.FiveHour != nil {
+			u := float64(cl.FiveHour.Utilization)
+			ba.FiveHourUtilization = &u
+			ba.FiveHourResetsAt = cl.FiveHour.ResetsAt
+		}
+		if cl.SevenDay != nil {
+			u := float64(cl.SevenDay.Utilization)
+			ba.SevenDayUtilization = &u
+			ba.SevenDayResetsAt = cl.SevenDay.ResetsAt
+		}
+		out = append(out, ba)
+	}
+	if k := strings.TrimSpace(s.Cfg.BudgetAccounts["antigravity"]); k != "" && len(s.agyUsage) > 0 {
+		label := k
+		ba := apispec.HostBudgetAccount{
+			AccountKey: k,
+			Client:     "antigravity",
+			Label:      &label,
+		}
+		var fhMax, sdMax float64
+		var fhSet, sdSet bool
+		for _, g := range s.agyUsage {
+			if g.FiveHour != nil {
+				fhSet = true
+				u := min(max(1-float64(g.FiveHour.Remaining), 0), 1)
+				if u >= fhMax {
+					fhMax = u
+					ba.FiveHourResetsAt = g.FiveHour.ResetsAt
+				}
+			}
+			if g.Weekly != nil {
+				sdSet = true
+				u := min(max(1-float64(g.Weekly.Remaining), 0), 1)
+				if u >= sdMax {
+					sdMax = u
+					ba.SevenDayResetsAt = g.Weekly.ResetsAt
+				}
+			}
+		}
+		if fhSet {
+			ba.FiveHourUtilization = &fhMax
+		}
+		if sdSet {
+			ba.SevenDayUtilization = &sdMax
+		}
+		out = append(out, ba)
+	}
+	return out
 }
 
 var defaultCommands = map[string]string{"claude-code": "claude", "antigravity": "agy"}
