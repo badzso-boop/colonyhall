@@ -24,6 +24,7 @@
 | Token | Fiók | Jogok | Hol van |
 |---|---|---|---|
 | Olvasási (Colonyhall szerver) | `admin` | `read:repository`, `read:issue` | WSL: `deploy/.env` (`COLONY_GITEA_TOKEN`) |
+| Írási (Colonyhall szerver, Fókusz integrálás, `docs/27` 9.2) | külön fiók (pl. `colony-integrator`) | `write:repository` | `deploy/.env` (`COLONY_GITEA_WRITE_TOKEN`); az ágvédelem a `plan/*` ágakra csak ezt a fiókot engedi merge-elni, a main-re senkit |
 | Írási (agentek) | `colony-agents` | `write:repository`, `write:issue` (**`write:user` nélkül**) | gépenként: `~/.config/colonyhall/gitea/token` és `git-credentials` (600) |
 | Webhook-titok | – | – | WSL: `deploy/.env` (`COLONY_GITEA_WEBHOOK_SECRET`); a Gitea webhookjában ugyanez |
 
@@ -38,6 +39,7 @@ COLONY_BIND=0.0.0.0                          # a webhook Tailscale-en érkezik (
 COLONY_GITEA_URL=http://100.64.0.10:3002   # az API-t mindig itt hívja
 COLONY_GITEA_PUBLIC_URL=https://gitea.example.com  # csak a linkek felismeréséhez; a kártyák erre mutatnak
 COLONY_GITEA_TOKEN=…                         # olvasási token
+COLONY_GITEA_WRITE_TOKEN=…                   # opcionális: a Fókusz integrálása (PR a plan/* ágakra és merge)
 COLONY_GITEA_WEBHOOK_SECRET=…
 ```
 

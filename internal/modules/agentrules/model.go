@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/policy"
 )
 
 // Limits and defaults.
@@ -71,11 +72,29 @@ type RulesMeta struct {
 	CreatedAt time.Time
 }
 
+// RoleRules represents a version of role-specific agent rules for a workspace.
+type RoleRules struct {
+	WorkspaceID ids.ID
+	Role        string
+	Version     int
+	Text        string
+	CreatedBy   ids.ID
+	CreatedAt   time.Time
+}
+
+// RoleInfo describes a Focus agent role along with its active workspace rules.
+type RoleInfo struct {
+	Spec        policy.RoleSpec
+	Rules       RoleRules
+	DefaultText string
+}
+
 // Errors.
 var (
-	ErrRulesTooLong = errors.New("agent rules text exceeds 8000 characters")
-	ErrForbidden    = errors.New("forbidden")
-	ErrNotFound     = errors.New("agent rules version not found")
+	ErrRulesTooLong     = errors.New("agent rules text exceeds 8000 characters")
+	ErrForbidden        = errors.New("forbidden")
+	ErrNotFound         = errors.New("agent rules version not found")
+	ErrInvalidAgentRole = errors.New("unknown Focus agent role")
 )
 
 // Render substitutes placeholders:

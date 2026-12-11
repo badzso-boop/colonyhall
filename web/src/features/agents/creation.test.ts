@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { canBeDocsOnly, emptyDraft, firstInvalidStep, fromAgent, looksSecret, partnerCandidates, stepErrors, stepForError, toRequest } from "./creation";
+import { canBeDocsOnly, emptyDraft, firstInvalidStep, fromAgent, looksSecret, partnerCandidates, roleAssignmentWarnings, stepErrors, stepForError, suggestedModelForRole, toRequest } from "./creation";
 
 const handles = { active: new Set(["backend"]), archived: new Set(["old"]) };
 
@@ -83,4 +83,23 @@ test("partner candidates are the sandboxed agents of every machine", () => {
     { id: "1", handle: "zed", host: "pc" },
   ]);
   expect(partnerCandidates(undefined)).toEqual([]);
+});
+
+test("focus role suggested models, request serialization, and assignment warnings", () => {
+  expect(suggestedModelForRole("architect", "claude-code")).toBe("opus");
+  expect(suggestedModelForRole("worker", "antigravity")).toBe("gemini-3-flash");
+  expect(suggestedModelForRole("general", "claude-code")).toBe("");
+
+  const apiKeyArch = { ...emptyDraft(), handle: "arch", agentRole: "architect" as const, apiKey: true };
+  expect(roleAssignmentWarnings(apiKeyArch)).toEqual(["role_needs_host"]);
+  expect(toRequest(apiKeyArch)).toMatchObject({ handle: "arch", agent_role: "architect", api_key: true });
+
+  const sandboxArch = { ...emptyDraft("h1"), handle: "arch", agentRole: "architect" as const, sandbox: true, docsOnly: true };
+  expect(roleAssignmentWarnings(sandboxArch)).toEqual(["role_needs_full_access", "role_architect_needs_plan_branch_push"]);
+
+  const docsWorker = { ...emptyDraft("h1"), handle: "work", agentRole: "worker" as const, sandbox: true, docsOnly: true };
+  expect(roleAssignmentWarnings(docsWorker)).toEqual(["role_worker_needs_code_write"]);
+
+  const previewSup = { ...emptyDraft("h1"), handle: "sup", agentRole: "supervisor" as const, allowPreview: true };
+  expect(roleAssignmentWarnings(previewSup)).toEqual(["role_readonly_no_preview"]);
 });

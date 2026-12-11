@@ -71,12 +71,12 @@ SET position = $3
 WHERE section_id = $1 AND channel_id = $2;
 
 -- name: GetPreference :one
-SELECT hidden_pages, updated_at
+SELECT hidden_pages, focus_enabled, updated_at
 FROM sidebar_preference
 WHERE workspace_id = $1 AND owner_id = $2;
 
 -- name: UpsertPreference :exec
-INSERT INTO sidebar_preference (workspace_id, owner_id, hidden_pages, updated_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO sidebar_preference (workspace_id, owner_id, hidden_pages, focus_enabled, updated_at)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (workspace_id, owner_id) DO UPDATE
-SET hidden_pages = EXCLUDED.hidden_pages, updated_at = EXCLUDED.updated_at;
+SET hidden_pages = EXCLUDED.hidden_pages, focus_enabled = EXCLUDED.focus_enabled, updated_at = EXCLUDED.updated_at;

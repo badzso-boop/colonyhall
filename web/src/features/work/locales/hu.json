@@ -1,0 +1,150 @@
+{
+  "states": {
+    "new": "Új",
+    "assigned": "Kiosztva",
+    "in_progress": "Folyamatban",
+    "blocked": "Blokkolva",
+    "review": "Reviewra vár",
+    "fix": "Javítandó",
+    "test": "Tesztelésre vár",
+    "integration": "Integrálásra vár",
+    "integrated": "Integrálva",
+    "cancelled": "Megszakítva"
+  },
+  "units": {
+    "min": "p",
+    "hour": "ó",
+    "day": "n"
+  },
+  "summary": {
+    "orchestrator": "Karmester",
+    "parallelism": "Párhuzamosság: {{count}}",
+    "budget": "Keret: {{used}} / {{limit}} futás",
+    "budgetUnlimited": "Futások: {{used}}",
+    "planBranch": "Gyűjtőág",
+    "environment": "Környezet: {{env}}"
+  },
+  "breakdown": {
+    "title": "Bontás jóváhagyásra vár ({{items}} munka, {{waves}} hullám)",
+    "description": "Ellenőrizd a hullámokat és a feladatokat, majd hagyd jóvá a kiosztás indításához, vagy kérj módosítást a karmestertől.",
+    "approve": "Jóváhagyás",
+    "requestChanges": "Módosítás kérése",
+    "noteLabel": "Módosítási kérés a karmesternek",
+    "notePlaceholder": "pl. A 4-es és 5-ös feladatot vond össze, a migráció kerüljön az 1. hullámba.",
+    "sendChanges": "Visszaküldés",
+    "cancelChanges": "Mégse",
+    "approvedToast": "Bontás jóváhagyva, a kiosztás elindult.",
+    "changesSentToast": "Módosítási kérés elküldve a karmesternek.",
+    "lastNote": "Utolsó módosítási kérés: {{note}}"
+  },
+  "table": {
+    "wave": "{{wave}}. hullám",
+    "emptyTitle": "Még nincsenek feladatok",
+    "emptyBody": "A karmester a terv bontásán dolgozik, vagy még nem érkezett felvett munka.",
+    "columns": {
+      "number": "Szám",
+      "title": "Cím",
+      "worker": "Kódoló",
+      "state": "Állapot",
+      "review": "Review",
+      "test": "Teszt",
+      "pr": "PR",
+      "time": "Idő"
+    },
+    "humanTouch": "Emberi beavatkozás",
+    "rounds": "{{count}}. kör",
+    "openQuestions": "{{count}} nyitott kérdés",
+    "reviewStatus": {
+      "none": "—",
+      "pending": "Várakozik",
+      "failed": "Kifogás ({{count}})",
+      "passed": "Rendben"
+    },
+    "testStatus": {
+      "skipped": "Kihagyva",
+      "pending": "{{kind}} (vár)",
+      "failed": "{{kind}} (hiba)",
+      "passed": "{{kind}} (ok)"
+    }
+  },
+  "detail": {
+    "disabled": "A Fókusz felület ezen a szerveren ki van kapcsolva.",
+    "notFound": "A keresett munka nem található.",
+    "backToPlan": "Vissza a tervhez",
+    "openThread": "Szál megnyitása",
+    "size": "Méret: {{size}}",
+    "wave": "{{wave}}. hullám",
+    "branch": "Munkaág",
+    "planBranch": "Gyűjtőág",
+    "commit": "Commit",
+    "pr": "PR",
+    "environment": "Környezet",
+    "testKind": "Teszt",
+    "rulesVersion": "Szabályverzió: v{{version}}",
+    "blockedBanner": "Blokkolva: {{reason}}",
+    "description": "Leírás",
+    "noDescription": "Nincs megadott leírás.",
+    "areas": "Érintett területek",
+    "ruleSections": "Szabályfejezetek",
+    "dependsOn": "Függőségek",
+    "summary": "Összefoglaló",
+    "checklist": "Kész definíciója",
+    "refs": "Tervhivatkozások",
+    "refMissing": "A hivatkozott blokk nem található az aktuális érvényes tervverzióban.",
+    "findings": "Kifogások",
+    "severity": {
+      "blocking": "Blokkoló",
+      "suggested": "Javasolt"
+    },
+    "runs": "Agent-futások",
+    "runsEmpty": "Még nem futott agent ezen a feladaton.",
+    "runTokens": "{{tokens}} token",
+    "testReports": "Tesztjegyzőkönyvek",
+    "testReportsEmpty": "Még nincs tesztfutás ehhez a munkához.",
+    "openTestsPage": "Élő tesztnézet megnyitása",
+    "events": "Eseménynapló",
+    "eventsEmpty": "Még nincs naplóbejegyzés.",
+    "eventKinds": {
+      "created": "Létrehozva",
+      "updated": "Módosítva",
+      "state": "Állapotváltás",
+      "intervention": "Emberi beavatkozás"
+    }
+  },
+  "actions": {
+    "assignLabel": "Kódoló kijelölése",
+    "assignButton": "Kiosztás",
+    "assignedToast": "Kódoló kijelölve.",
+    "reviewPass": "Review rendben",
+    "reviewFail": "Visszaküldés javításra",
+    "testPass": "Teszt rendben",
+    "testFail": "Teszt bukott",
+    "prUrlPlaceholder": "PR URL (opcionális)",
+    "integrate": "Integrálva",
+    "integratedToast": "Munka integráltnak jelölve.",
+    "cancel": "Megszakítás",
+    "cancelledToast": "Munka megszakítva."
+  },
+  "verdict": {
+    "reviewTitle": "Review eredménye: {{ref}}",
+    "testTitle": "Teszteredmény: {{ref}}",
+    "passHint": "A feladat továbblép a következő állapotba.",
+    "failHint": "Legalább egy blokkoló kifogás kötelező; a feladat visszakerül a kódolóhoz.",
+    "note": "Megjegyzés (opcionális)",
+    "findings": "Kifogások",
+    "addFinding": "Kifogás hozzáadása",
+    "file": "Fájl (opcionális)",
+    "line": "Sor",
+    "ref": "Terv / szabály hivatkozás (pl. K1, §4.2)",
+    "reason": "Indoklás",
+    "severity": {
+      "blocking": "Blokkoló",
+      "suggested": "Javasolt"
+    },
+    "submitPass": "Elfogadás",
+    "submitFail": "Visszaküldés",
+    "cancel": "Mégse",
+    "close": "Bezárás",
+    "savedToast": "Értékelés rögzítve."
+  }
+}

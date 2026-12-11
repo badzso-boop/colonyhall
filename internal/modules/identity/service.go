@@ -63,7 +63,8 @@ type NewActorInput struct {
 	Color       string
 	// OwnerID is an agent's owner (round 38); the caller checked it with
 	// ValidOwner.
-	OwnerID ids.ID
+	OwnerID   ids.ID
+	AgentRole string
 }
 
 // Bootstrap creates a workspace and its owner. It returns the owner's token.
@@ -162,6 +163,12 @@ func (s *Service) createActor(ctx context.Context, byID ids.ID, in NewActorInput
 	}
 	if in.Kind == KindAgent {
 		a.OwnerID = in.OwnerID
+		a.AgentRole = in.AgentRole
+		if a.AgentRole == "" {
+			a.AgentRole = "general"
+		}
+	} else {
+		a.AgentRole = "general"
 	}
 	if err := s.Store.CreateActor(ctx, a); err != nil {
 		if errors.Is(err, db.ErrConflict) {

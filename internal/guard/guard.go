@@ -82,6 +82,8 @@ type Agent struct {
 
 	// HostConfigVersion, when set (host mode), returns the host config version.
 	HostConfigVersion func() string
+	// ProjectCheckout, when set (host mode), resolves a project's local checkout path.
+	ProjectCheckout func(projectID string) string
 
 	// File fetch options and scope
 	Sandbox          bool

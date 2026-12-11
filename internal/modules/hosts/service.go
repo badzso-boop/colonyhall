@@ -579,7 +579,7 @@ func (s *Service) CreateAgentConfig(ctx context.Context, by identity.Actor, agen
 		return AgentConfig{}, err
 	}
 	a.AgentID = agent.ID
-	cfg := AgentConfig{Assignment: a, Handle: agent.Handle, Grants: []Grant{}}
+	cfg := AgentConfig{Assignment: a, Handle: agent.Handle, AgentRole: agent.AgentRole, Grants: []Grant{}}
 	if a.PartnerID != ids.Nil {
 		p, err := s.Directory.ActorByID(ctx, a.PartnerID)
 		if err != nil {
@@ -903,8 +903,10 @@ func (s *Service) agentConfigs(ctx context.Context, hostID ids.ID) ([]AgentConfi
 		return nil, err
 	}
 	handles := map[ids.ID]string{}
+	roles := map[ids.ID]string{}
 	for _, a := range actors {
 		handles[a.ID] = a.Handle
+		roles[a.ID] = a.AgentRole
 	}
 	out := make([]AgentConfig, 0, len(as))
 	for _, a := range as {
@@ -912,7 +914,7 @@ func (s *Service) agentConfigs(ctx context.Context, hostID ids.ID) ([]AgentConfi
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, AgentConfig{Assignment: a, Handle: handles[a.AgentID], PartnerHandle: handles[a.PartnerID], Grants: gs})
+		out = append(out, AgentConfig{Assignment: a, Handle: handles[a.AgentID], PartnerHandle: handles[a.PartnerID], AgentRole: roles[a.AgentID], Grants: gs})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Handle < out[j].Handle })
 	return out, nil

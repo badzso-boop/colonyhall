@@ -4,13 +4,16 @@
   "toggleSidebar": "Oldalsáv megjelenítése vagy elrejtése",
   "workspace": "Munkaterület",
   "pages": {
+    "focus": "Fókusz",
     "search": "Keresés",
     "tasks": "Feladatok",
+    "sessions": "Munkamenetek",
     "calendar": "Naptár",
     "notes": "Jegyzetek",
     "schedules": "Ütemezések",
     "wiki": "Wiki",
     "decisions": "Döntések",
+    "projects": "Projektek",
     "leases": "Foglalások",
     "rules": "Szabályok",
     "design": "Design system",
@@ -32,6 +35,7 @@
   "claude": "Claude 5 óra: {{five}} % · újraindul {{reset}} · heti {{week}} %",
   "windows": {
     "tasks": "Feladatok",
+    "sessions": "Munkamenetek",
     "calendar": "Naptár",
     "notes": "Jegyzetek",
     "opacity": {

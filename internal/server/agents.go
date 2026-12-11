@@ -26,7 +26,7 @@ func init() {
 // registerAgents serves the agent lifecycle (round 33): POST /agents,
 // DELETE /agents/{agentId}, GET /agents/{agentId}/instructions. They live
 // here because the responses use the identity and hosts API views.
-func registerAgents(mux *http.ServeMux, idSvc *identity.Service, agSvc *agents.Service) {
+func registerAgents(mux *http.ServeMux, idSvc *identity.Service, agSvc *agents.Service, featureFocus bool) {
 	auth := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(idSvc, h) }
 	agentID := func(w http.ResponseWriter, r *http.Request) (ids.ID, bool) {
 		id, err := ids.Parse(r.PathValue("agentId"))
@@ -50,6 +50,13 @@ func registerAgents(mux *http.ServeMux, idSvc *identity.Service, agSvc *agents.S
 			},
 			APIKey:       httpx.Deref(req.ApiKey, false),
 			Instructions: httpx.Deref(req.Instructions, ""),
+		}
+		if req.AgentRole != nil {
+			if !featureFocus && *req.AgentRole != "" && *req.AgentRole != apispec.General {
+				httpx.Error(w, r, &httpx.BadRequest{Detail: "agent_role requires COLONY_FEATURE_FOCUS"})
+				return
+			}
+			in.Profile.AgentRole = string(*req.AgentRole)
 		}
 		if req.Color != nil {
 			in.Profile.Color = string(*req.Color)
