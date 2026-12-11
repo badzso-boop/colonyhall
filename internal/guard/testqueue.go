@@ -142,8 +142,20 @@ func (s *Supervisor) runQueuedTest(ctx context.Context, r apispec.TestRun) {
 
 	out, closeOut := s.testRunLog(runID, log)
 	defer closeOut()
+	var env []string
+	if needsTestStack(workDir, string(run.Level)) {
+		stack, err := s.startTestStack(runCtx, workDir, runID)
+		if err != nil {
+			_, _ = fmt.Fprintf(out, "colony: %s could not start: %v\n", TestComposeFile, err)
+			fail("test stack ("+TestComposeFile+")", err)
+			return
+		}
+		defer stack.Stop()
+		env = stack.Env
+		log.Info("guard: test stack started", "project", testStackProject(runID))
+	}
 	opt := TestRunOptions{Level: string(run.Level), Format: format, Command: run.Command, Dir: workDir,
-		Ref: run.Ref, Commit: run.Commit, RunID: runID, Stdout: out, Stderr: out,
+		Ref: run.Ref, Commit: run.Commit, RunID: runID, Env: env, Stdout: out, Stderr: out,
 		LockDir: filepath.Join(s.stateDir(), "test-locks")}
 	log.Info("guard: test run started", "dir", workDir, "ref", run.Ref, "commit", run.Commit)
 	res, err := RunTests(runCtx, s.host, opt)
@@ -156,6 +168,16 @@ func (s *Supervisor) runQueuedTest(ctx context.Context, r apispec.TestRun) {
 	}
 	log.Info("guard: test run finished", "status", res.Status, "exit", res.ExitCode,
 		"total", res.Summary.Total, "failed", res.Summary.Failed)
+}
+
+// startTestStack starts the run's compose.test.yaml with this machine's
+// preview settings (host, port range).
+func (s *Supervisor) startTestStack(ctx context.Context, dir, runID string) (*TestStack, error) {
+	if s.previews == nil {
+		return nil, errors.New("previews are off on this machine")
+	}
+	runner, _ := s.previews.Runner.(TestStackRunner)
+	return startTestStack(ctx, runner, s.previews.Ports, s.previews.PreviewHost, dir, s.stateDir(), runID)
 }
 
 // finishTestRunError ends a claimed run that could not run.
