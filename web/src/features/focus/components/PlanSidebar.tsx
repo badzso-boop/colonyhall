@@ -16,7 +16,7 @@ export interface PlanSidebarProps {
   plans: Plan[];
   attention: AttentionItem[];
   selectedPlanId: string | undefined;
-  onSelectPlan: (planId: string, preferredTab?: "plan" | "work" | "tests" | "log") => void;
+  onSelectPlan: (planId: string, preferredTab?: "plan" | "work" | "questions" | "tests" | "log") => void;
   onCreatePlan: () => void;
   onCollapse?: () => void;
   className?: string;
@@ -44,13 +44,16 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
       return t("attention.plan_paused");
     case "work_budget_exhausted":
       return t("attention.work_budget_exhausted");
+    case "question_digest":
+      return t("attention.question_digest");
     case "plan_ready_proposed":
     default:
       return t("attention.plan_ready_proposed");
   }
 }
 
-function attentionTab(item: AttentionItem): "plan" | "work" {
+function attentionTab(item: AttentionItem): "plan" | "work" | "questions" {
+  if (item.kind === "question_digest") return "questions";
   return item.kind === "delete_request" || item.kind === "plan_ready_proposed" || item.kind === "plan_paused" ? "plan" : "work";
 }
 
@@ -138,6 +141,8 @@ export function PlanSidebar({
                           count: item.waiting_count ?? 1,
                         })}
                       </span>
+                    ) : item.kind === "question_digest" ? (
+                      <span className="text-meta text-fg-muted">{t("attention.questionDigestSummary", { count: item.waiting_count ?? 0 })}</span>
                     ) : item.reason ? (
                       <span className="truncate text-meta text-fg-muted">{item.reason}</span>
                     ) : null}

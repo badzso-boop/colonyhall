@@ -6,6 +6,7 @@ import { useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Bell, BookOpen, Compass, Maximize2, MessageSquare, Minimize2, PanelLeftOpen, Plus } from "lucide-react";
 import { ThreadPane } from "@/features/conversation";
+import { PlanQuestionsTab } from "@/features/questions";
 import { useFeature } from "@/features/identity";
 import { TestRunsView } from "@/features/testruns";
 import { WorkItemsTab } from "@/features/work";
@@ -26,7 +27,7 @@ import { useFocusAttention } from "../api";
 import { PlanActionHeader } from "../components/PlanActionHeader";
 import { PlanSidebar } from "../components/PlanSidebar";
 
-type RightTab = "plan" | "work" | "tests" | "log";
+type RightTab = "plan" | "work" | "questions" | "tests" | "log";
 type MobileTab = "chat" | "plan" | "attention";
 
 /** Colonyhall Focus view (F1): 3 columns on desktop, 3 bottom tabs + fullscreen reader on phone. */
@@ -47,6 +48,8 @@ export default function FocusPage() {
 
   const [sidebarOpen, setSidebarOpen] = useState(() => width === "wide");
   const [rightTab, setRightTab] = useState<RightTab>("plan");
+  // Opened from the daily digest card: the Questions tab shows the digest's rows first (docs/27 7.4/8).
+  const [digestFirst, setDigestFirst] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>("plan");
   const [fullscreen, setFullscreen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -56,6 +59,7 @@ export default function FocusPage() {
   const selectPlan = useCallback(
     (id: string, tab?: RightTab) => {
       if (tab) setRightTab(tab);
+      setDigestFirst(tab === "questions");
       if (narrow) setMobileTab("plan");
       navigate(`/focus/${id}`);
     },
@@ -105,20 +109,26 @@ export default function FocusPage() {
   const activeDetail = detail.data;
   const effectiveState = activeDetail?.plan.state === "paused" ? activeDetail.plan.paused_from : activeDetail?.plan.state;
   const showWorkTab = effectiveState === "breakdown" || effectiveState === "in_progress";
-  const effectiveRightTab: RightTab = rightTab === "work" && !showWorkTab ? "plan" : rightTab;
+  const showQuestionsTab = effectiveState === "in_progress";
+  const effectiveRightTab: RightTab =
+    (rightTab === "work" && !showWorkTab) || (rightTab === "questions" && !showQuestionsTab) ? "plan" : rightTab;
 
   const docPane = activeDetail ? (
     <div className="flex h-full min-h-0 flex-col bg-surface">
       <PlanActionHeader detail={activeDetail} onStarted={() => setRightTab("work")} />
       <Tabs
         value={effectiveRightTab}
-        onValueChange={(v) => setRightTab(v === "log" ? "log" : v === "tests" ? "tests" : v === "work" ? "work" : "plan")}
+        onValueChange={(v) => {
+          setDigestFirst(false);
+          setRightTab(v === "log" ? "log" : v === "tests" ? "tests" : v === "work" ? "work" : v === "questions" ? "questions" : "plan");
+        }}
         className="flex min-h-0 flex-1 flex-col"
       >
         <div className="flex items-center justify-between border-b border-border px-3">
           <TabList label={t("tabs.label")}>
             <Tab value="plan">{t("tabs.plan")}</Tab>
             {showWorkTab ? <Tab value="work">{t("tabs.work")}</Tab> : null}
+            {showQuestionsTab ? <Tab value="questions">{t("tabs.questions")}</Tab> : null}
             <Tab value="tests">{t("tabs.tests")}</Tab>
             <Tab value="log">{t("tabs.log")}</Tab>
           </TabList>
@@ -136,6 +146,11 @@ export default function FocusPage() {
         {showWorkTab ? (
           <TabPanel value="work" className="min-h-0 flex-1 overflow-y-auto p-3">
             <WorkItemsTab plan={activeDetail.plan} />
+          </TabPanel>
+        ) : null}
+        {showQuestionsTab ? (
+          <TabPanel value="questions" className="min-h-0 flex-1 overflow-y-auto p-3">
+            <PlanQuestionsTab key={digestFirst ? "digest" : "all"} planId={activeDetail.plan.id} digestFirst={digestFirst} />
           </TabPanel>
         ) : null}
         <TabPanel value="tests" className="min-h-0 flex-1 overflow-y-auto p-3">

@@ -9,6 +9,7 @@ export const questionKeys = {
   all: ["questions"] as const,
   open: ["questions", "open"] as const,
   answered: ["questions", "answered"] as const,
+  plan: (planId: string) => ["questions", "plan", planId] as const,
 };
 
 async function list(state: string): Promise<Question[]> {
@@ -33,7 +34,7 @@ export function useAnsweredQuestions(enabled: boolean) {
 
 export function registerQuestionEvents(qc: QueryClient): () => void {
   const refetch = () => void qc.invalidateQueries({ queryKey: questionKeys.all });
-  const offs = ["question.asked", "question.answered", "question.escalated", "question.expired", "question.withdrawn", "question.merged"].map((t) =>
+  const offs = ["question.asked", "question.answered", "question.escalated", "question.expired", "question.withdrawn", "question.merged", "question.flagged"].map((t) =>
     onUntypedEvent(t, refetch),
   );
   offs.push(onResync(refetch));
@@ -45,6 +46,24 @@ export function useAnswerQuestion() {
   return useMutation({
     mutationFn: async ({ id, answer }: { id: string; answer: string }) =>
       unwrap(await api.POST("/questions/{questionId}/answer", { params: { path: { questionId: id } }, body: { answer } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: questionKeys.all }),
+  });
+}
+
+/** A Focus plan's questions, newest first (the plan's Questions tab, docs/27 12.3). */
+export function usePlanQuestions(planId: string) {
+  return useQuery({
+    queryKey: questionKeys.plan(planId),
+    queryFn: async () => unwrap(await api.GET("/questions", { params: { query: { plan_id: planId } } })).questions,
+  });
+}
+
+/** Marks an orchestrator's answer from the plan wrong (7.4/8); humans only, once. */
+export function useFlagQuestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, note }: { id: string; note: string }) =>
+      unwrap(await api.POST("/questions/{questionId}/flag", { params: { path: { questionId: id } }, body: note ? { note } : {} })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: questionKeys.all }),
   });
 }

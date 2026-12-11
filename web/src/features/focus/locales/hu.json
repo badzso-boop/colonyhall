@@ -36,12 +36,15 @@
     "budgetAdd10": "+10% ma",
     "budgetUnlimited": "Ma korlát nélkül",
     "budgetTomorrow": "Holnap",
-    "budgetUpdatedToast": "Keret frissítve."
+    "budgetUpdatedToast": "Keret frissítve.",
+    "question_digest": "Karmester napi összesítője",
+    "questionDigestSummary": "Az elmúlt napban {{count}} kérdést válaszolt meg a tervből: nézd át, és jelöld, ha valamelyik rossz."
   },
   "tabs": {
     "label": "Fókusz panelek",
     "plan": "Terv",
     "work": "Munkák",
+    "questions": "Kérdések",
     "tests": "Tesztek",
     "log": "Napló",
     "chat": "Beszélgetés",
