@@ -217,3 +217,23 @@ FROM work_plan_run wpr
 JOIN focus_plan fp ON fp.id = wpr.plan_id AND fp.workspace_id = wpr.workspace_id
 WHERE wpr.breakdown_state = 'approved'
   AND fp.state = 'in_progress';
+
+-- name: ListWorkRuns :many
+SELECT * FROM work_plan_run WHERE workspace_id = @workspace_id ORDER BY created_at DESC;
+
+-- name: ListWorkspaceWorkItems :many
+SELECT * FROM work_item WHERE workspace_id = @workspace_id ORDER BY plan_id, number;
+
+-- name: ListWorkPlanEvents :many
+SELECT e.*
+FROM work_item_event e
+JOIN work_item i ON i.id = e.item_id AND i.workspace_id = e.workspace_id
+WHERE e.workspace_id = @workspace_id AND i.plan_id = @plan_id
+ORDER BY e.created_at, e.id;
+
+-- name: InsertABBaseline :exec
+INSERT INTO work_ab_baseline (id, workspace_id, title, size, thread_root_id, human_messages, human_cards, interruptions, runs_count, lead_seconds, repair_prs_14d, cost_usd, note, created_by, created_at)
+VALUES (@id, @workspace_id, @title, @size, sqlc.narg(thread_root_id), @human_messages, @human_cards, @interruptions, @runs_count, @lead_seconds, @repair_prs_14d, @cost_usd, @note, @created_by, @created_at);
+
+-- name: ListABBaselines :many
+SELECT * FROM work_ab_baseline WHERE workspace_id = @workspace_id ORDER BY created_at DESC, id DESC;

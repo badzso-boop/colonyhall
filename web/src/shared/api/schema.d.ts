@@ -5311,6 +5311,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (15.1-15.3, 16.0, 19.13). Humans only. Per-plan execution metrics computed from append-only events, A/B comparison (channels vs Focus), decision gate check, and session effectiveness metrics. */
+        get: operations["getFocusMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/focus/ab-baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (15.2, 15.3). Admin only. Records an immutable channel-based baseline feature measurement for A/B comparison against Focus plans. */
+        post: operations["createFocusABBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5813,6 +5847,11 @@ export interface components {
             hidden_pages: string[];
             /** @description Per-user toggle for the Focus view in the sidebar (default false). */
             focus_enabled?: boolean;
+            /**
+             * @description Per-user default landing view (channels by default until A/B numbers decide, §15.3).
+             * @enum {string}
+             */
+            default_view?: "channels" | "focus";
         };
         SetSidebarItemRequest: {
             position?: number;
@@ -6968,6 +7007,13 @@ export interface components {
              * @description Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard).
              */
             weekly_delta_pct?: number;
+            /** @description Focus (§19.13): true when the guard prepended the <colonyhall_session> state block to the run prompt. */
+            has_session_block?: boolean;
+            /**
+             * Format: int64
+             * @description Focus (§19.13): estimated prompt token count at the start of the run.
+             */
+            start_context_tokens?: number;
         };
         RunRef: {
             /** Format: uuid */
@@ -7030,6 +7076,9 @@ export interface components {
             account_key?: string;
             /** Format: double */
             weekly_delta_pct?: number | null;
+            has_session_block?: boolean;
+            /** Format: int64 */
+            start_context_tokens?: number;
         };
         RunList: {
             next_cursor?: string;
@@ -10088,6 +10137,189 @@ export interface components {
             wait_reason: string;
             /** Format: date-time */
             wait_until?: string;
+        };
+        FocusPlanMetric: {
+            /** Format: uuid */
+            plan_id: string;
+            plan_ref: string;
+            plan_title: string;
+            plan_state: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            completed_at?: string;
+            completed: boolean;
+            /** Format: int64 */
+            lead_time_seconds: number;
+            total_items: number;
+            integrated_items: number;
+            s_items: number;
+            m_items: number;
+            human_messages: number;
+            /** Format: double */
+            human_messages_per_task: number;
+            human_cards_total: number;
+            human_cards_non_f2: number;
+            /** Format: double */
+            human_cards_per_task: number;
+            push_notifications: number;
+            questions_total: number;
+            questions_answered_from_plan: number;
+            questions_escalated: number;
+            questions_bad_count: number;
+            /** Format: double */
+            questions_plan_pct: number;
+            /** Format: double */
+            questions_correct_pct?: number | null;
+            review_sendbacks: number;
+            test_sendbacks: number;
+            acceptance_sendbacks: number;
+            /** Format: double */
+            first_try_accept_pct?: number | null;
+            runs_used: number;
+            /** Format: double */
+            runs_per_task: number;
+            estimated_runs_min: number;
+            estimated_runs_max: number;
+            runs_by_role: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            input_tokens: number;
+            /** Format: int64 */
+            output_tokens: number;
+            /** Format: double */
+            cost_usd: number;
+            /** Format: double */
+            weekly_pct_used: number;
+            weekly_pct_by_account: {
+                [key: string]: number;
+            };
+            repair_prs_14d: number;
+        };
+        FocusCohortSummary: {
+            sample_count: number;
+            completed_count: number;
+            /** Format: double */
+            avg_human_messages_per_task: number;
+            /** Format: double */
+            avg_human_cards: number;
+            /** Format: int64 */
+            avg_lead_time_seconds: number;
+            /** Format: double */
+            avg_runs_per_task: number;
+            /** Format: double */
+            avg_cost_usd: number;
+            /** Format: double */
+            first_try_accept_pct?: number | null;
+            total_repair_prs_14d: number;
+        };
+        FocusABBaseline: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            size: string;
+            /** Format: uuid */
+            thread_root_id?: string;
+            human_messages: number;
+            human_cards: number;
+            interruptions: number;
+            runs_count: number;
+            /** Format: int64 */
+            lead_seconds: number;
+            repair_prs_14d: number;
+            /** Format: double */
+            cost_usd: number;
+            note: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusCreateABBaseline: {
+            title: string;
+            size?: string;
+            /** Format: uuid */
+            thread_root_id?: string;
+            human_messages?: number;
+            human_cards?: number;
+            interruptions?: number;
+            runs_count?: number;
+            /** Format: int64 */
+            lead_seconds?: number;
+            repair_prs_14d?: number;
+            /** Format: double */
+            cost_usd?: number;
+            note?: string;
+        };
+        FocusChannelBaselineThread: {
+            /** Format: uuid */
+            thread_root_id: string;
+            /** Format: uuid */
+            channel_id: string;
+            channel_name: string;
+            title: string;
+            human_messages: number;
+            interruptions: number;
+            runs_count: number;
+            /** Format: int64 */
+            lead_seconds: number;
+            /** Format: double */
+            cost_usd: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            last_run_at: string;
+        };
+        FocusABComparison: {
+            focus: components["schemas"]["FocusCohortSummary"];
+            channels: components["schemas"]["FocusCohortSummary"];
+            baselines: components["schemas"]["FocusABBaseline"][];
+            channel_threads: components["schemas"]["FocusChannelBaselineThread"][];
+        };
+        FocusSessionMetrics: {
+            total_sessions: number;
+            active_sessions: number;
+            stale_sessions: number;
+            stale_events_total: number;
+            /** Format: double */
+            stale_ratio_pct: number;
+            untitled_sessions: number;
+            /** Format: double */
+            untitled_pct: number;
+            /** Format: int64 */
+            avg_start_context_with_session: number;
+            /** Format: int64 */
+            avg_start_context_without_session: number;
+            samples_with_session: number;
+            samples_without_session: number;
+            /** Format: int64 */
+            blocked_to_answer_avg_seconds: number;
+            /** Format: int64 */
+            blocked_to_answer_median_seconds: number;
+            blocked_answer_samples: number;
+        };
+        FocusGateSummary: {
+            completed_plans: number;
+            min_plans_required: number;
+            max_non_f2_cards_per_plan: number;
+            max_cards_allowed: number;
+            /** Format: double */
+            questions_correct_pct?: number | null;
+            min_correct_pct: number;
+            /** Format: double */
+            max_runs_to_estimate_ratio: number;
+            /** Format: double */
+            max_ratio_allowed: number;
+            gate_ready: boolean;
+        };
+        FocusMetricsOverview: {
+            plans: components["schemas"]["FocusPlanMetric"][];
+            ab: components["schemas"]["FocusABComparison"];
+            sessions: components["schemas"]["FocusSessionMetrics"];
+            gate: components["schemas"]["FocusGateSummary"];
+            /** Format: date-time */
+            generated_at: string;
         };
         FocusPlanCostEstimate: {
             /** Format: uuid */
@@ -18860,6 +19092,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFocusMetrics: {
+        parameters: {
+            query?: {
+                plan_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusMetricsOverview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createFocusABBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreateABBaseline"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusABBaseline"];
+                };
             };
             default: components["responses"]["Problem"];
         };

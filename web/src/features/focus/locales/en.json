@@ -6,6 +6,7 @@
     "expand": "Expand sidebar",
     "attention": "Needs your attention",
     "attentionEmpty": "Nothing waiting for your decision.",
+    "metrics": "Metrics & A/B",
     "plans": "Plans",
     "plansEmpty": "No plans yet.",
     "filterLabel": "Plan state filter",
@@ -61,5 +62,76 @@
   "paneTitles": {
     "conversation": "Conversation",
     "document": "Plan document"
+  },
+  "metrics": {
+    "title": "Focus Metrics & A/B",
+    "backToFocus": "Back to Focus",
+    "addBaseline": "Record channel baseline",
+    "gate": {
+      "title": "16.0 Decision Gate (F2 → F3)",
+      "ready": "Criteria met",
+      "pending": "Measuring",
+      "completedPlans": "Completed plans",
+      "humanCards": "Max human cards (non-F2)",
+      "questionAccuracy": "Orchestrator answer accuracy",
+      "runsRatio": "Max runs / §7.8 estimate ratio",
+      "awaitingPart7": "After PR #49"
+    },
+    "ab": {
+      "title": "A/B comparison: Channels vs. Focus (§15.2–15.3)",
+      "focusCohort": "Focus plans",
+      "channelsCohort": "Channel work (baseline + live)",
+      "samples": "{{count}} sample(s) ({{completed}} done)",
+      "msgPerTask": "Human msgs / task",
+      "cardsPerItem": "Cards / interruptions",
+      "leadTime": "Lead time",
+      "runsPerTask": "LLM runs / task",
+      "costUsd": "Cost (est. API)",
+      "firstTry": "First-try accept",
+      "repairs14d": "14d repair PRs",
+      "baselinesTitle": "Recorded channel baselines (§15.2)",
+      "baselinesEmpty": "No channel baselines recorded yet.",
+      "channelThreadsTitle": "Live non-Focus channel threads with agent runs"
+    },
+    "plans": {
+      "title": "Per-plan metrics (§15.1)",
+      "empty": "No Focus plans run yet.",
+      "plan": "Plan",
+      "tasks": "Tasks",
+      "humanMsgs": "Human msgs",
+      "cards": "Cards (non-F2 / total)",
+      "questions": "Plan-answered Qs",
+      "sendbacks": "Send-backs (rev / test)",
+      "runs": "Runs / est.",
+      "quotaCost": "Weekly quota / cost",
+      "repairs": "14d repairs",
+      "lead": "Lead time"
+    },
+    "sessions": {
+      "title": "Session metrics (§19.13)",
+      "staleRatio": "Stale ratio",
+      "staleTarget": "Target: <5% ({{stale}}/{{total}} sessions)",
+      "startContext": "Start context (<colonyhall_session> vs. without)",
+      "startContextDetail": "With: {{withTok}} tok ({{withN}}) · Without: {{withoutTok}} tok ({{withoutN}})",
+      "blockedWait": "Blocked → human answer",
+      "blockedDetail": "Median: {{median}} · Avg: {{avg}} ({{samples}} samples)",
+      "untitled": "Untitled sessions (untitled-…)",
+      "untitledDetail": "{{untitled}} / {{total}} ({{pct}}%)"
+    },
+    "dialog": {
+      "title": "Record channel baseline (§15.2)",
+      "nameLabel": "Feature / thread title",
+      "sizeLabel": "Size",
+      "humanMessages": "Human messages",
+      "interruptions": "Human cards / interruptions",
+      "runsCount": "Agent runs",
+      "leadMinutes": "Lead time (minutes)",
+      "repairPRs": "14-day repair PRs",
+      "costUsd": "Estimated cost ($)",
+      "note": "Note (optional)",
+      "cancel": "Cancel",
+      "save": "Save",
+      "savedToast": "Baseline recorded."
+    }
   }
 }

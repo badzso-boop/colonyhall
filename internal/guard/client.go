@@ -588,6 +588,8 @@ type ReportRunInput struct {
 	ReplyMessageID      string   `json:"reply_message_id,omitempty"`
 	AccountKey          string   `json:"account_key,omitempty"`
 	WeeklyDeltaPct      *float64 `json:"weekly_delta_pct,omitempty"`
+	HasSessionBlock     bool     `json:"has_session_block,omitempty"`
+	StartContextTokens  int64    `json:"start_context_tokens,omitempty"`
 }
 
 // ReportRun reports a finished run with token counts and duration to the server.

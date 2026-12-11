@@ -22,6 +22,7 @@ const (
 	EventBudgetOverride    = "work.budget_override"
 	EventBudgetSettings    = "work.budget_settings"
 	EventBudgetSignal      = "work.budget_signal"
+	EventMetricsBaseline   = "work.ab_baseline_created"
 )
 
 // Changed is the payload of the work item events.

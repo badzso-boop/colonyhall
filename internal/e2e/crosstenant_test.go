@@ -308,6 +308,10 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/focus/budget/overrides", owner, map[string]any{
 		"plan_id": plan.Plan.ID, "kind": "today_extra", "extra_pct": 5, "reason": acmeData + " budget",
 	}, nil), http.StatusCreated, "budget override")
+	// Part 16: A/B benchmark snapshot on acme (must stay invisible to beta).
+	must(a.do("POST", "/api/v1/focus/ab-baselines", owner, map[string]any{
+		"title": acmeData + " baseline", "size": "M", "runs_count": 4,
+	}, nil), http.StatusCreated, "ab baseline")
 
 	for _, id := range s.obj {
 		if _, err := ids.Parse(id); err == nil {
@@ -1068,6 +1072,7 @@ func (s *ctSuite) intact() {
 	check("/api/v1/work/"+s.obj["workItem"]+"/events", `"kind":"created"`)
 	check("/api/v1/agent-rules/roles", acmeData+" architect rule")
 	check("/api/v1/focus/budget", acmeData+" budget")
+	check("/api/v1/focus/metrics", acmeData+" baseline")
 	// Part 1c: beta's guard naming acme's project stores nothing for acme.
 	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
 		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {

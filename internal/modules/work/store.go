@@ -73,4 +73,11 @@ type Store interface {
 	AddBudgetDaily(ctx context.Context, d BudgetDaily) error
 	ListActiveRuns(ctx context.Context, workspaceID ids.ID) ([]Run, error)
 	ListAllActiveRunWorkspaces(ctx context.Context) ([]ids.ID, error)
+
+	// Metrics & A/B comparison (part 16, §15).
+	ListRuns(ctx context.Context, workspaceID ids.ID) ([]Run, error)
+	ListWorkspaceItems(ctx context.Context, workspaceID ids.ID) ([]Item, error)
+	ListPlanEvents(ctx context.Context, workspaceID, planID ids.ID) ([]Event, error)
+	InsertABBaseline(ctx context.Context, b ABBaseline) error
+	ListABBaselines(ctx context.Context, workspaceID ids.ID) ([]ABBaseline, error)
 }

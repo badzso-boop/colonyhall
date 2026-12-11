@@ -765,6 +765,11 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	runhttp.Register(mux, ruSvc, idSvc)
 	wkSvc.Hosts = hoSvc
 	wkSvc.Runs = ruSvc
+	wkSvc.PlanMetrics = pnSvc
+	wkSvc.ActorDirectory = idSvc
+	wkSvc.ConvMetrics = cvSvc
+	wkSvc.QuestionMetrics = qSvc
+	wkSvc.WorkspaceRuns = ruSvc
 	if opt.FeatureFocus {
 		hoSvc.OnReport = func(ctx context.Context, h hosts.Host, r hosts.Report) {
 			_ = wkSvc.SyncHostQuotas(ctx, h, r)
@@ -775,6 +780,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	ssSvc.Runs = ruSvc
 	ssSvc.Decisions = sessionDecisionPromoter{decisions: dcSvc}
 	ssSvc.Links = sessionLinkChecker{conv: cvSvc, questions: qSvc}
+	wkSvc.SessionMetrics = ssSvc
 	sessionshttp.Register(mux, ssSvc, idSvc, opt.FeatureFocus)
 	if opt.FeatureFocus {
 		ntSvc.Sessions = ssSvc

@@ -953,25 +953,27 @@ func testRuns(t *testing.T, b Backend) {
 	// 2026-10-15 21:59:59 UTC = 2026-10-15 23:59:59 CEST (day "2026-10-15")
 	tDay1 := time.Date(2026, 10, 15, 21, 59, 59, 0, time.UTC)
 	r1 := runs.Run{
-		ID:               gen.New(),
-		WorkspaceID:      f.ws.ID,
-		AgentID:          f.agent.ID,
-		Phase:            runs.PhaseWork,
-		Client:           "claude-code",
-		Model:            "claude-3-7-sonnet",
-		SessionID:        "sess-1",
-		ChannelID:        f.channel.ID,
-		Items:            1,
-		InputTokens:      100,
-		OutputTokens:     50,
-		CacheReadTokens:  10,
-		CacheWriteTokens: 5,
-		ContextTokens:    9000,
-		DurationMS:       1200,
-		Status:           runs.StatusOk,
-		CreatedAt:        tDay1,
-		WebReads:         []string{"https://pkg.go.dev/net/http"},
-		Steps:            []runs.Step{{Kind: "read", Label: "main.go", Path: "main.go", State: "done", StartedAt: tDay1, DurationMs: 150}},
+		ID:                 gen.New(),
+		WorkspaceID:        f.ws.ID,
+		AgentID:            f.agent.ID,
+		Phase:              runs.PhaseWork,
+		Client:             "claude-code",
+		Model:              "claude-3-7-sonnet",
+		SessionID:          "sess-1",
+		ChannelID:          f.channel.ID,
+		Items:              1,
+		InputTokens:        100,
+		OutputTokens:       50,
+		CacheReadTokens:    10,
+		CacheWriteTokens:   5,
+		ContextTokens:      9000,
+		HasSessionBlock:    true,
+		StartContextTokens: 4200,
+		DurationMS:         1200,
+		Status:             runs.StatusOk,
+		CreatedAt:          tDay1,
+		WebReads:           []string{"https://pkg.go.dev/net/http"},
+		Steps:              []runs.Step{{Kind: "read", Label: "main.go", Path: "main.go", State: "done", StartedAt: tDay1, DurationMs: 150}},
 	}
 	must(t, b.Runs.InsertRun(ctx, r1))
 
@@ -1036,6 +1038,9 @@ func testRuns(t *testing.T, b Backend) {
 	}
 	if allRuns[2].ContextTokens != 9000 || allRuns[1].ContextTokens != 0 {
 		t.Fatalf("ListRuns context tokens: got %d and %d, want 9000 and 0 (unknown)", allRuns[2].ContextTokens, allRuns[1].ContextTokens)
+	}
+	if !allRuns[2].HasSessionBlock || allRuns[2].StartContextTokens != 4200 || allRuns[1].HasSessionBlock || allRuns[1].StartContextTokens != 0 {
+		t.Fatalf("ListRuns session block telemetry: got r1=(%v,%d) r2=(%v,%d)", allRuns[2].HasSessionBlock, allRuns[2].StartContextTokens, allRuns[1].HasSessionBlock, allRuns[1].StartContextTokens)
 	}
 
 	agentRuns, err := b.Runs.ListRuns(ctx, f.ws.ID, f.agent.ID, 10)
@@ -2981,16 +2986,16 @@ func testSidebar(t *testing.T, b Backend) {
 	if len(p.HiddenPages) != 0 {
 		t.Fatalf("preferences before any set: %+v", p)
 	}
-	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"tasks", "wiki"}, FocusEnabled: true, UpdatedAt: t0}))
+	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"tasks", "wiki"}, FocusEnabled: true, DefaultView: sidebar.ViewFocus, UpdatedAt: t0}))
 	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
 	must(t, err)
-	if !p.FocusEnabled {
-		t.Fatalf("expected FocusEnabled=true, got %+v", p)
+	if !p.FocusEnabled || p.DefaultView != sidebar.ViewFocus {
+		t.Fatalf("expected FocusEnabled=true DefaultView=focus, got %+v", p)
 	}
 	must(t, st.SetPreferences(ctx, f.ws.ID, f.human.ID, sidebar.Preferences{HiddenPages: []string{"adminAudit"}, UpdatedAt: t0.Add(time.Minute)}))
 	p, err = st.GetPreferences(ctx, f.ws.ID, f.human.ID)
 	must(t, err)
-	if !slices.Equal(p.HiddenPages, []string{"adminAudit"}) || p.FocusEnabled || !p.UpdatedAt.Equal(t0.Add(time.Minute)) {
+	if !slices.Equal(p.HiddenPages, []string{"adminAudit"}) || p.FocusEnabled || p.DefaultView != sidebar.ViewChannels || !p.UpdatedAt.Equal(t0.Add(time.Minute)) {
 		t.Fatalf("preferences after replace: %+v", p)
 	}
 	other, err := st.GetPreferences(ctx, f.ws.ID, f.agent.ID)

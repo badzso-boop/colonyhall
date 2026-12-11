@@ -27,11 +27,13 @@ const focusInvalidatingEvents = [
   "work.budget_signal",
   "work.branch_sync",
   "work.supervisor",
+  "work.ab_baseline_created",
 ] as const;
 
 export function registerFocusEvents(qc: QueryClient): () => void {
   const refetch = () => {
     void qc.invalidateQueries({ queryKey: focusKeys.attention });
+    void qc.invalidateQueries({ queryKey: focusKeys.metricsRoot });
     void qc.invalidateQueries({ queryKey: ["work", "budget"] });
   };
   const offs = [...focusInvalidatingEvents.map((ev) => onUntypedEvent(ev, refetch)), onResync(refetch)];

@@ -51,6 +51,7 @@ func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelI
 		a.ClaudeLimiter.Update(*res.RateLimit)
 	}
 	deltaPtr := a.finishWeeklyRun(model, res.RateLimit)
+	hasSess, startCtxTok := a.finishSessionTelemetry()
 	id, err := a.Client.ReportRun(rctx, ReportRunInput{
 		Phase:               phase,
 		Client:              a.Cfg.Client,
@@ -73,6 +74,8 @@ func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelI
 		ReplyMessageID:      replyMessageID,
 		AccountKey:          a.BudgetAccountKey,
 		WeeklyDeltaPct:      deltaPtr,
+		HasSessionBlock:     hasSess,
+		StartContextTokens:  startCtxTok,
 	})
 	if err != nil && a.Log != nil {
 		a.Log.Warn("guard: could not report run", "phase", phase, "err", err)
@@ -97,6 +100,23 @@ func (a *Agent) beginWeeklyRun(model string) {
 	a.runWeeklyBefore.resets = resets
 	a.runWeeklyBefore.ok = ok
 	a.workMu.Unlock()
+}
+
+func (a *Agent) beginSessionTelemetry(hasSession bool, startContextTokens int64) {
+	a.workMu.Lock()
+	a.runStartHasSession = hasSession
+	a.runStartContextTokens = max(startContextTokens, 0)
+	a.workMu.Unlock()
+}
+
+func (a *Agent) finishSessionTelemetry() (bool, int64) {
+	a.workMu.Lock()
+	hasSess := a.runStartHasSession
+	startTok := a.runStartContextTokens
+	a.runStartHasSession = false
+	a.runStartContextTokens = 0
+	a.workMu.Unlock()
+	return hasSess, startTok
 }
 
 func (a *Agent) finishWeeklyRun(model string, rl *RateLimit) *float64 {

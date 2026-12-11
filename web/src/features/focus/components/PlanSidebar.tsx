@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Ujj Norbert
 
 import { useState } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { AlertCircle, PanelLeftClose, Plus } from "lucide-react";
+import { AlertCircle, BarChart3, PanelLeftClose, Plus } from "lucide-react";
 import { planStateTone, type Plan, type PlanState } from "@/features/plans";
 import { useCreateBudgetOverride } from "@/features/work";
 import { cn } from "@/shared/lib";
@@ -86,7 +87,17 @@ export function PlanSidebar({
         <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={onCreatePlan}>
           {tp("create.button")}
         </Button>
-        {onCollapse ? <IconButton label={t("sidebar.collapse")} icon={<PanelLeftClose className="size-4" />} onClick={onCollapse} /> : null}
+        <div className="flex items-center gap-1">
+          <Link
+            to="/focus/metrics"
+            aria-label={t("sidebar.metrics")}
+            title={t("sidebar.metrics")}
+            className="inline-grid size-7 place-items-center rounded-md text-fg-muted transition-colors hover:bg-surface-sunken hover:text-fg"
+          >
+            <BarChart3 className="size-4" aria-hidden />
+          </Link>
+          {onCollapse ? <IconButton label={t("sidebar.collapse")} icon={<PanelLeftClose className="size-4" />} onClick={onCollapse} /> : null}
+        </div>
       </div>
 
       <section aria-label={t("sidebar.attention")}>

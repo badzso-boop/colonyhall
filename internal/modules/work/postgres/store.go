@@ -617,3 +617,89 @@ func (s *Store) ListActiveRuns(ctx context.Context, ws ids.ID) ([]work.Run, erro
 func (s *Store) ListAllActiveRunWorkspaces(ctx context.Context) ([]ids.ID, error) {
 	return s.q(ctx).ListAllActiveRunWorkspaces(ctx)
 }
+
+// ListRuns implements work.Store.
+func (s *Store) ListRuns(ctx context.Context, ws ids.ID) ([]work.Run, error) {
+	rows, err := s.q(ctx).ListWorkRuns(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Run, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRun(r))
+	}
+	return out, nil
+}
+
+// ListWorkspaceItems implements work.Store.
+func (s *Store) ListWorkspaceItems(ctx context.Context, ws ids.ID) ([]work.Item, error) {
+	return toItems(s.q(ctx).ListWorkspaceWorkItems(ctx, ws))
+}
+
+// ListPlanEvents implements work.Store.
+func (s *Store) ListPlanEvents(ctx context.Context, ws, planID ids.ID) ([]work.Event, error) {
+	rows, err := s.q(ctx).ListWorkPlanEvents(ctx, sqlcgen.ListWorkPlanEventsParams{WorkspaceID: ws, PlanID: planID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Event, 0, len(rows))
+	for _, r := range rows {
+		e := work.Event{ID: r.ID, WorkspaceID: r.WorkspaceID, ItemID: r.ItemID, Kind: r.Kind, FromState: r.FromState,
+			ToState: r.ToState, ActorID: r.ActorID, Note: r.Note, CreatedAt: r.CreatedAt, Details: map[string]any{}}
+		if err := json.Unmarshal(r.Details, &e.Details); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// InsertABBaseline implements work.Store.
+func (s *Store) InsertABBaseline(ctx context.Context, b work.ABBaseline) error {
+	return conflict(s.q(ctx).InsertABBaseline(ctx, sqlcgen.InsertABBaselineParams{
+		ID:            b.ID,
+		WorkspaceID:   b.WorkspaceID,
+		Title:         b.Title,
+		Size:          b.Size,
+		ThreadRootID:  b.ThreadRootID,
+		HumanMessages: int32(b.HumanMessages),
+		HumanCards:    int32(b.HumanCards),
+		Interruptions: int32(b.Interruptions),
+		RunsCount:     int32(b.RunsCount),
+		LeadSeconds:   b.LeadSeconds,
+		RepairPrs14d:  int32(b.RepairPRs14d),
+		CostUsd:       b.CostUSD,
+		Note:          b.Note,
+		CreatedBy:     b.CreatedBy,
+		CreatedAt:     b.CreatedAt,
+	}))
+}
+
+// ListABBaselines implements work.Store.
+func (s *Store) ListABBaselines(ctx context.Context, ws ids.ID) ([]work.ABBaseline, error) {
+	rows, err := s.q(ctx).ListABBaselines(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.ABBaseline, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, work.ABBaseline{
+			ID:            r.ID,
+			WorkspaceID:   r.WorkspaceID,
+			Title:         r.Title,
+			Size:          r.Size,
+			ThreadRootID:  r.ThreadRootID,
+			HumanMessages: int(r.HumanMessages),
+			HumanCards:    int(r.HumanCards),
+			Interruptions: int(r.Interruptions),
+			RunsCount:     int(r.RunsCount),
+			LeadSeconds:   r.LeadSeconds,
+			RepairPRs14d:  int(r.RepairPrs14d),
+			CostUSD:       r.CostUsd,
+			Note:          r.Note,
+			CreatedBy:     r.CreatedBy,
+			CreatedAt:     r.CreatedAt,
+		})
+	}
+	return out, nil
+}

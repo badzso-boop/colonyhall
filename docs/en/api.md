@@ -44,7 +44,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (11)
 - [wiki](#wiki) (8)
-- [work](#work) (18)
+- [work](#work) (20)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -4565,6 +4565,18 @@ Any actor. List all revisions of a wiki page.
 
 ## work
 
+### `POST /focus/ab-baselines`
+
+`createFocusABBaseline` · Auth: signed in
+
+Focus (15.2, 15.3). Admin only. Records an immutable channel-based baseline feature measurement for A/B comparison against Focus plans.
+
+Request body (`application/json`, required): [FocusCreateABBaseline](#focuscreateabbaseline)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusABBaseline](#focusabbaseline) (`application/json`) |
+
 ### `GET /focus/budget`
 
 `getFocusBudget` · Auth: signed in
@@ -4618,6 +4630,20 @@ Request body (`application/json`, required): [FocusBudgetSettingsUpdate](#focusb
 | Response | Body |
 | --- | --- |
 | 200 | OK: [FocusBudgetSettings](#focusbudgetsettings) (`application/json`) |
+
+### `GET /focus/metrics`
+
+`getFocusMetrics` · Auth: signed in
+
+Focus (15.1-15.3, 16.0, 19.13). Humans only. Per-plan execution metrics computed from append-only events, A/B comparison (channels vs Focus), decision gate check, and session effectiveness metrics.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `plan_id` | query | string (uuid) |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusMetricsOverview](#focusmetricsoverview) (`application/json`) |
 
 ### `POST /plans/{planId}/branch-sync`
 
@@ -6909,6 +6935,34 @@ Optional features of this server, switched on by its configuration
 | `exit_code` | integer |  |  |
 | `status` | string |  | The runner's verdict; absent: derived from the exit code and the cases One of: `passed`, `failed`, `error`, `cancelled`. |
 
+### FocusABBaseline
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cost_usd` | number (double) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `human_cards` | integer | yes |  |
+| `human_messages` | integer | yes |  |
+| `id` | string (uuid) | yes |  |
+| `interruptions` | integer | yes |  |
+| `lead_seconds` | integer (int64) | yes |  |
+| `note` | string | yes |  |
+| `repair_prs_14d` | integer | yes |  |
+| `runs_count` | integer | yes |  |
+| `size` | string | yes |  |
+| `thread_root_id` | string (uuid) |  |  |
+| `title` | string | yes |  |
+
+### FocusABComparison
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `baselines` | [FocusABBaseline](#focusabbaseline)[] | yes |  |
+| `channel_threads` | [FocusChannelBaselineThread](#focuschannelbaselinethread)[] | yes |  |
+| `channels` | [FocusCohortSummary](#focuscohortsummary) | yes |  |
+| `focus` | [FocusCohortSummary](#focuscohortsummary) | yes |  |
+
 ### FocusAccountBudget
 
 | Field | Type | Required | Description |
@@ -7071,6 +7125,52 @@ Type: string
 | `wait_reason` | string | yes |  |
 | `wait_until` | string (date-time) |  |  |
 
+### FocusChannelBaselineThread
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid) | yes |  |
+| `channel_name` | string | yes |  |
+| `cost_usd` | number (double) | yes |  |
+| `human_messages` | integer | yes |  |
+| `interruptions` | integer | yes |  |
+| `last_run_at` | string (date-time) | yes |  |
+| `lead_seconds` | integer (int64) | yes |  |
+| `runs_count` | integer | yes |  |
+| `started_at` | string (date-time) | yes |  |
+| `thread_root_id` | string (uuid) | yes |  |
+| `title` | string | yes |  |
+
+### FocusCohortSummary
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `avg_cost_usd` | number (double) | yes |  |
+| `avg_human_cards` | number (double) | yes |  |
+| `avg_human_messages_per_task` | number (double) | yes |  |
+| `avg_lead_time_seconds` | integer (int64) | yes |  |
+| `avg_runs_per_task` | number (double) | yes |  |
+| `completed_count` | integer | yes |  |
+| `first_try_accept_pct` | number (double), nullable |  |  |
+| `sample_count` | integer | yes |  |
+| `total_repair_prs_14d` | integer | yes |  |
+
+### FocusCreateABBaseline
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cost_usd` | number (double) |  |  |
+| `human_cards` | integer |  |  |
+| `human_messages` | integer |  |  |
+| `interruptions` | integer |  |  |
+| `lead_seconds` | integer (int64) |  |  |
+| `note` | string |  |  |
+| `repair_prs_14d` | integer |  |  |
+| `runs_count` | integer |  |  |
+| `size` | string |  |  |
+| `thread_root_id` | string (uuid) |  |  |
+| `title` | string | yes |  |
+
 ### FocusCreateBudgetOverride
 
 | Field | Type | Required | Description |
@@ -7126,6 +7226,20 @@ Type: string
 | --- | --- | --- | --- |
 | `decision` | string | yes | One of: `approve`, `reject`. |
 
+### FocusGateSummary
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `completed_plans` | integer | yes |  |
+| `gate_ready` | boolean | yes |  |
+| `max_cards_allowed` | integer | yes |  |
+| `max_non_f2_cards_per_plan` | integer | yes |  |
+| `max_ratio_allowed` | number (double) | yes |  |
+| `max_runs_to_estimate_ratio` | number (double) | yes |  |
+| `min_correct_pct` | integer | yes |  |
+| `min_plans_required` | integer | yes |  |
+| `questions_correct_pct` | number (double), nullable |  |  |
+
 ### FocusGoRequest
 
 | Field | Type | Required | Description |
@@ -7139,6 +7253,16 @@ Type: string
 | `supervisor_id` | string (uuid) |  | An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only |
 | `target_environment` | string |  |  |
 | `worker_ids` | string (uuid)[] | yes | Agents with the worker (or general) role, in order of preference |
+
+### FocusMetricsOverview
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ab` | [FocusABComparison](#focusabcomparison) | yes |  |
+| `gate` | [FocusGateSummary](#focusgatesummary) | yes |  |
+| `generated_at` | string (date-time) | yes |  |
+| `plans` | [FocusPlanMetric](#focusplanmetric)[] | yes |  |
+| `sessions` | [FocusSessionMetrics](#focussessionmetrics) | yes |  |
 
 ### FocusPlan
 
@@ -7271,6 +7395,50 @@ Type: string
 | --- | --- | --- | --- |
 | `plans` | [FocusPlan](#focusplan)[] | yes |  |
 
+### FocusPlanMetric
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `acceptance_sendbacks` | integer | yes |  |
+| `completed` | boolean | yes |  |
+| `completed_at` | string (date-time) |  |  |
+| `cost_usd` | number (double) | yes |  |
+| `estimated_runs_max` | integer | yes |  |
+| `estimated_runs_min` | integer | yes |  |
+| `first_try_accept_pct` | number (double), nullable |  |  |
+| `human_cards_non_f2` | integer | yes |  |
+| `human_cards_per_task` | number (double) | yes |  |
+| `human_cards_total` | integer | yes |  |
+| `human_messages` | integer | yes |  |
+| `human_messages_per_task` | number (double) | yes |  |
+| `input_tokens` | integer (int64) | yes |  |
+| `integrated_items` | integer | yes |  |
+| `lead_time_seconds` | integer (int64) | yes |  |
+| `m_items` | integer | yes |  |
+| `output_tokens` | integer (int64) | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `plan_ref` | string | yes |  |
+| `plan_state` | string | yes |  |
+| `plan_title` | string | yes |  |
+| `push_notifications` | integer | yes |  |
+| `questions_answered_from_plan` | integer | yes |  |
+| `questions_bad_count` | integer | yes |  |
+| `questions_correct_pct` | number (double), nullable |  |  |
+| `questions_escalated` | integer | yes |  |
+| `questions_plan_pct` | number (double) | yes |  |
+| `questions_total` | integer | yes |  |
+| `repair_prs_14d` | integer | yes |  |
+| `review_sendbacks` | integer | yes |  |
+| `runs_by_role` | object | yes |  |
+| `runs_per_task` | number (double) | yes |  |
+| `runs_used` | integer | yes |  |
+| `s_items` | integer | yes |  |
+| `started_at` | string (date-time) | yes |  |
+| `test_sendbacks` | integer | yes |  |
+| `total_items` | integer | yes |  |
+| `weekly_pct_by_account` | object | yes |  |
+| `weekly_pct_used` | number (double) | yes |  |
+
 ### FocusPlanProblem
 
 | Field | Type | Required | Description |
@@ -7343,6 +7511,25 @@ Type: string
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `roles` | [FocusRoleRule](#focusrolerule)[] | yes |  |
+
+### FocusSessionMetrics
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `active_sessions` | integer | yes |  |
+| `avg_start_context_with_session` | integer (int64) | yes |  |
+| `avg_start_context_without_session` | integer (int64) | yes |  |
+| `blocked_answer_samples` | integer | yes |  |
+| `blocked_to_answer_avg_seconds` | integer (int64) | yes |  |
+| `blocked_to_answer_median_seconds` | integer (int64) | yes |  |
+| `samples_with_session` | integer | yes |  |
+| `samples_without_session` | integer | yes |  |
+| `stale_events_total` | integer | yes |  |
+| `stale_ratio_pct` | number (double) | yes |  |
+| `stale_sessions` | integer | yes |  |
+| `total_sessions` | integer | yes |  |
+| `untitled_pct` | number (double) | yes |  |
+| `untitled_sessions` | integer | yes |  |
 
 ### FocusSubmitPlanRevisionRequest
 
@@ -8739,6 +8926,7 @@ Agents only. The server builds the silent rate limit note text.
 | `context_tokens` | integer (int64) |  | Context size of the session after the run, as the client measured it; 0 or absent when unknown. |
 | `duration_ms` | integer | yes |  |
 | `error_id` | string (uuid) |  |  |
+| `has_session_block` | boolean |  | Focus (§19.13): true when the guard prepended the <colonyhall_session> state block to the run prompt. |
 | `host_id` | string (uuid) |  |  |
 | `input_tokens` | integer (int64) | yes |  |
 | `instructions_version` | integer |  | The version of the agent instructions the run got (work and direct runs) |
@@ -8748,6 +8936,7 @@ Agents only. The server builds the silent rate limit note text.
 | `phase` | string | yes | One of: `decide`, `work`, `direct`. |
 | `reply_message_id` | string (uuid) |  | Message ID of the reply posted by the agent. |
 | `session_id` | string | yes |  |
+| `start_context_tokens` | integer (int64) |  | Focus (§19.13): estimated prompt token count at the start of the run. |
 | `status` | string | yes | One of: `ok`, `error`, `halted`, `stopped`. |
 | `steps` | [AgentStep](#agentstep)[] |  | Steps executed during this run, capped at 200. |
 | `thread_root_id` | string (uuid) |  |  |
@@ -8839,6 +9028,7 @@ Type: string
 | `duration_ms` | integer | yes |  |
 | `error_id` | string (uuid) |  |  |
 | `estimated_usd` | number (double), nullable |  | At the price valid at created_at; null when no price matches. Under a subscription: what it would cost on the API |
+| `has_session_block` | boolean |  |  |
 | `host_id` | string (uuid) |  |  |
 | `id` | string (uuid) | yes |  |
 | `input_tokens` | integer (int64) | yes |  |
@@ -8850,6 +9040,7 @@ Type: string
 | `phase` | string | yes | One of: `decide`, `work`, `direct`. |
 | `reply_message_id` | string (uuid) |  |  |
 | `session_id` | string | yes |  |
+| `start_context_tokens` | integer (int64) |  |  |
 | `status` | string | yes | One of: `ok`, `error`, `halted`. |
 | `steps` | [AgentStep](#agentstep)[] |  |  |
 | `thread_root_id` | string (uuid) |  |  |
@@ -9320,6 +9511,7 @@ Round 40: the login and release limits. In multi-tenant mode only the workspace'
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `default_view` | string |  | Per-user default landing view (channels by default until A/B numbers decide, §15.3). One of: `channels`, `focus`. |
 | `focus_enabled` | boolean |  | Per-user toggle for the Focus view in the sidebar (default false). |
 | `hidden_pages` | string[] | yes | The sidebar pages the user switched off (client page identifiers). |
 

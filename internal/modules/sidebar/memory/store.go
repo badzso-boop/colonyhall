@@ -222,6 +222,9 @@ func (s *Store) GetPreferences(_ context.Context, workspaceID, ownerID ids.ID) (
 	defer s.mu.RUnlock()
 	p := s.prefs[[2]ids.ID{workspaceID, ownerID}]
 	p.HiddenPages = slices.Clone(p.HiddenPages)
+	if p.DefaultView == "" {
+		p.DefaultView = sidebar.ViewChannels
+	}
 	return p, nil
 }
 
@@ -230,6 +233,9 @@ func (s *Store) SetPreferences(_ context.Context, workspaceID, ownerID ids.ID, p
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p.HiddenPages = slices.Clone(p.HiddenPages)
+	if p.DefaultView == "" {
+		p.DefaultView = sidebar.ViewChannels
+	}
 	s.prefs[[2]ids.ID{workspaceID, ownerID}] = p
 	return nil
 }

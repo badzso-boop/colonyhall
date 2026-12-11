@@ -6,6 +6,7 @@
     "expand": "Oldalsáv megnyitása",
     "attention": "Figyelmed kell",
     "attentionEmpty": "Nincs függőben lévő döntés.",
+    "metrics": "Mérőszámok és A/B",
     "plans": "Tervek",
     "plansEmpty": "Még nincs terv.",
     "filterLabel": "Tervállapot szűrő",
@@ -61,5 +62,76 @@
   "paneTitles": {
     "conversation": "Beszélgetés",
     "document": "Tervdokumentum"
+  },
+  "metrics": {
+    "title": "Fókusz mérőszámok és A/B",
+    "backToFocus": "Vissza a Fókuszhoz",
+    "addBaseline": "Új csatornás mérőpont",
+    "gate": {
+      "title": "16.0 Döntési kapu (F2 → F3)",
+      "ready": "Feltételek teljesültek",
+      "pending": "Még mérés alatt",
+      "completedPlans": "Befejezett tervek",
+      "humanCards": "Max. emberi kártya (nem-F2)",
+      "questionAccuracy": "Karmester válaszpontosság",
+      "runsRatio": "Max. futás / §7.8 becslés arány",
+      "awaitingPart7": "49-es PR után"
+    },
+    "ab": {
+      "title": "A/B összehasonlítás: Csatornák vs. Fókusz (§15.2–15.3)",
+      "focusCohort": "Fókusz tervek",
+      "channelsCohort": "Csatornás munkák (alap + élő)",
+      "samples": "{{count}} minta ({{completed}} kész)",
+      "msgPerTask": "Emberi üzenet / feladat",
+      "cardsPerItem": "Kártya / megszakítás",
+      "leadTime": "Átfutási idő",
+      "runsPerTask": "LLM-futás / feladat",
+      "costUsd": "Költség (becsült API)",
+      "firstTry": "Elsőre elfogadva",
+      "repairs14d": "14 napos javító PR",
+      "baselinesTitle": "Rögzített csatornás viszonyítási pontok (§15.2)",
+      "baselinesEmpty": "Még nincs rögzített csatornás viszonyítási pont.",
+      "channelThreadsTitle": "Élő nem-terves csatornaszálak agent-futásokkal"
+    },
+    "plans": {
+      "title": "Mérőszámok tervenként (§15.1)",
+      "empty": "Még nincs futtatott Fókusz-terv.",
+      "plan": "Terv",
+      "tasks": "Feladatok",
+      "humanMsgs": "Emberi üzenet",
+      "cards": "Kártyák (nem-F2 / össz)",
+      "questions": "Kérdés tervből",
+      "sendbacks": "Vissza (review / teszt)",
+      "runs": "Futások / becslés",
+      "quotaCost": "Heti keret / költség",
+      "repairs": "14n javító",
+      "lead": "Átfutás"
+    },
+    "sessions": {
+      "title": "Munkamenet-mérőszámok (§19.13)",
+      "staleRatio": "Elavult (stale) arány",
+      "staleTarget": "Cél: 5% alatt ({{stale}}/{{total}} munkamenet)",
+      "startContext": "Futás eleji kontextus (<colonyhall_session> vs. nélküle)",
+      "startContextDetail": "Blokkal: {{withTok}} tok ({{withN}}) · Nélküle: {{withoutTok}} tok ({{withoutN}})",
+      "blockedWait": "Blocked → emberi válaszidő",
+      "blockedDetail": "Medián: {{median}} · Átlag: {{avg}} ({{samples}} mérés)",
+      "untitled": "Névtelen munkamenetek (untitled-…)",
+      "untitledDetail": "{{untitled}} / {{total}} ({{pct}}%)"
+    },
+    "dialog": {
+      "title": "Csatornás viszonyítási pont rögzítése (§15.2)",
+      "nameLabel": "Funkció / szál címe",
+      "sizeLabel": "Méret",
+      "humanMessages": "Emberi üzenetek száma",
+      "interruptions": "Emberi kártyák / megszakítások",
+      "runsCount": "Agent-futások száma",
+      "leadMinutes": "Átfutási idő (perc)",
+      "repairPRs": "14 napos javító PR-ek",
+      "costUsd": "Becsült költség ($)",
+      "note": "Megjegyzés (opcionális)",
+      "cancel": "Mégse",
+      "save": "Rögzítés",
+      "savedToast": "Viszonyítási pont rögzítve."
+    }
   }
 }

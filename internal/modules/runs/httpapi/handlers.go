@@ -116,6 +116,8 @@ func Register(mux *http.ServeMux, svc *runs.Service, auth identity.RequestAuthen
 			ReplyMessageID:      httpx.Deref(in.ReplyMessageId, ids.Nil),
 			AccountKey:          httpx.Deref(in.AccountKey, ""),
 			WeeklyDeltaPct:      in.WeeklyDeltaPct,
+			HasSessionBlock:     httpx.Deref(in.HasSessionBlock, false),
+			StartContextTokens:  httpx.Deref(in.StartContextTokens, 0),
 		})
 		if err != nil {
 			httpx.Error(w, r, err)
@@ -211,6 +213,14 @@ func Register(mux *http.ServeMux, svc *runs.Service, auth identity.RequestAuthen
 			}
 			if item.WeeklyDeltaPct != nil {
 				ar.WeeklyDeltaPct = item.WeeklyDeltaPct
+			}
+			if item.HasSessionBlock {
+				hb := item.HasSessionBlock
+				ar.HasSessionBlock = &hb
+			}
+			if item.StartContextTokens > 0 {
+				st := item.StartContextTokens
+				ar.StartContextTokens = &st
 			}
 			if breakGlass {
 				ar.ChannelId, ar.ThreadRootId, ar.ReplyMessageId, ar.SessionId = nil, nil, nil, ""
