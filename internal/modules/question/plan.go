@@ -127,7 +127,7 @@ func (s *Service) Escalate(ctx context.Context, by identity.Actor, questionRef s
 	if q.State != StateOpen {
 		return Question{}, ErrQuestionNotOpen
 	}
-	if !(by.Kind == identity.KindHuman && by.IsAdmin()) && (q.ToActorID == nil || *q.ToActorID != by.ID) {
+	if !handles(by, q) {
 		return Question{}, ErrForbidden
 	}
 	note := strings.TrimSpace(in.Note)
@@ -223,7 +223,7 @@ func (s *Service) Merge(ctx context.Context, by identity.Actor, questionRef, int
 	if q.PlanID == nil || into.PlanID == nil || *q.PlanID != *into.PlanID || q.ID == into.ID || q.Closed() || into.Closed() {
 		return Question{}, ErrMergeMismatch
 	}
-	if !(by.Kind == identity.KindHuman && by.IsAdmin()) && (q.ToActorID == nil || *q.ToActorID != by.ID) {
+	if !handles(by, q) {
 		return Question{}, ErrForbidden
 	}
 	now := s.Clock.Now()
@@ -256,6 +256,15 @@ func (s *Service) Merge(ctx context.Context, by identity.Actor, questionRef, int
 		NoThreadFollow: true,
 	})
 	return updated, nil
+}
+
+// handles reports whether by may escalate or merge q: the orchestrator the
+// question went to, or a human admin.
+func handles(by identity.Actor, q Question) bool {
+	if by.Kind == identity.KindHuman && by.IsAdmin() {
+		return true
+	}
+	return q.ToActorID != nil && *q.ToActorID == by.ID
 }
 
 func (s *Service) adminMentions(ctx context.Context, workspaceID ids.ID) string {
