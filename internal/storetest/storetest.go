@@ -1752,7 +1752,7 @@ func testQuestion(t *testing.T, b Backend) {
 	}
 	must(t, st.Insert(ctx, q7))
 
-	dueList, err := st.Due(ctx, t0.Add(30*time.Minute), t0.Add(15*time.Minute), 10)
+	dueList, err := st.Due(ctx, t0.Add(30*time.Minute), t0.Add(30*time.Minute), t0.Add(15*time.Minute), 10)
 	must(t, err)
 	if len(dueList) != 2 {
 		t.Fatalf("expected 2 due questions (q5 and q6), got %d: %+v", len(dueList), dueList)
@@ -1781,7 +1781,7 @@ func testQuestion(t *testing.T, b Backend) {
 	}
 	must(t, st.Insert(ctx, q8))
 
-	dueWithHumanDL, err := st.Due(ctx, t0, t0.Add(15*time.Minute), 10)
+	dueWithHumanDL, err := st.Due(ctx, t0, t0, t0.Add(15*time.Minute), 10)
 	must(t, err)
 	foundQ8 := false
 	for _, q := range dueWithHumanDL {
@@ -1800,6 +1800,60 @@ func testQuestion(t *testing.T, b Backend) {
 	}
 	if _, err := st.GetByNumber(ctx, f.ws.ID, 9999); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("GetByNumber non-existent: %v", err)
+	}
+
+	// Focus plan questions (docs/27 7.4): plan fields round-trip, the plan
+	// timeout applies to them, refs, escalation to humans and merging.
+	planID, itemID := gen.New(), gen.New()
+	planQ := func(n int, at time.Time) question.Question {
+		return question.Question{
+			ID: gen.New(), Number: n, WorkspaceID: f.ws.ID, AskedBy: f.agent.ID, ToActorID: &f.human.ID,
+			ChannelID: f.channel.ID, ThreadRootID: rootMsg.ID, Text: "plan question", Options: []string{},
+			State: question.StateOpen, CreatedAt: at, PlanID: &planID, WorkItemID: &itemID, Routed: true,
+		}
+	}
+	p1, p2 := planQ(20, t0.Add(100*time.Minute)), planQ(21, t0.Add(101*time.Minute))
+	must(t, st.Insert(ctx, p1))
+	must(t, st.Insert(ctx, p2))
+	got, err = st.GetByID(ctx, p1.ID)
+	must(t, err)
+	if got.PlanID == nil || *got.PlanID != planID || got.WorkItemID == nil || *got.WorkItemID != itemID || !got.Routed || len(got.Refs) != 0 {
+		t.Fatalf("plan fields: %+v", got)
+	}
+	// Only the plan threshold lets p1 (and not p2) through.
+	due, err := st.Due(ctx, t0.Add(-time.Minute), t0.Add(100*time.Minute+30*time.Second), t0, 50)
+	must(t, err)
+	if len(due) != 1 || due[0].ID != p1.ID {
+		t.Fatalf("plan due: %+v", due)
+	}
+	def := "b"
+	esc, ok, err := st.EscalateToHumans(ctx, p1.ID, "not in the plan", []string{"a", "b"}, &def, t0.Add(116*time.Minute))
+	must(t, err)
+	if !ok || esc.State != question.StateEscalated || !esc.ToHuman || esc.EscalationNote != "not in the plan" || len(esc.Options) != 2 || esc.DefaultOption == nil || *esc.DefaultOption != "b" {
+		t.Fatalf("escalate to humans: ok=%v %+v", ok, esc)
+	}
+	if _, ok, err := st.EscalateToHumans(ctx, p1.ID, "again", nil, nil, t0); err != nil || ok {
+		t.Fatalf("second escalation: ok=%v err=%v", ok, err)
+	}
+	mq, ok, err := st.Merge(ctx, p2.ID, p1.ID, t0.Add(117*time.Minute))
+	must(t, err)
+	if !ok || mq.State != question.StateMerged || mq.MergedInto == nil || *mq.MergedInto != p1.ID || mq.MergedAt == nil {
+		t.Fatalf("merge: ok=%v %+v", ok, mq)
+	}
+	merged, err := st.MergedInto(ctx, p1.ID)
+	must(t, err)
+	if len(merged) != 1 || merged[0].ID != p2.ID {
+		t.Fatalf("merged into: %+v", merged)
+	}
+	refs := []question.Ref{{Block: "0193b7c2-0000-7000-8000-000000000001", Number: "4.2", Quote: "the quote"}}
+	if _, ok, err := st.Answer(ctx, p2.ID, "a", &f.human.ID, t0.Add(118*time.Minute)); err != nil || !ok {
+		t.Fatalf("answer a merged question: ok=%v err=%v", ok, err)
+	}
+	must(t, st.SetRefs(ctx, p2.ID, refs, true))
+	got, err = st.GetByID(ctx, p2.ID)
+	must(t, err)
+	if !got.FromPlan || len(got.Refs) != 1 || got.Refs[0] != refs[0] || got.State != question.StateAnswered {
+		t.Fatalf("refs: %+v", got)
 	}
 }
 

@@ -750,6 +750,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 	if opt.FeatureFocus {
 		dgSvc.PlanGrants = wkSvc
+		qSvc.Plans = questionPlans{wkSvc}
 		workhttp.Register(mux, wkSvc, idSvc)
 		consumers = append(consumers, &eventlog.Consumer{Name: work.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: wkSvc.HandleEvent, Logger: opt.Logger})
 	}
@@ -843,6 +844,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 			projectsmcp.Register(s, pjSvc, current)
 			plansmcp.Register(s, pnSvc, current)
 			workmcp.Register(s, wkSvc, idSvc, current)
+			qmcp.RegisterPlan(s, qSvc, current)
 		}
 		searchmcp.Register(s, seSvc, current)
 		hostsmcp.Register(s, hoSvc, idSvc, current)

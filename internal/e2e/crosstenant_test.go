@@ -891,7 +891,7 @@ func (s *ctSuite) toolArgs(tool *mcp.Tool) map[string]any {
 	refs := map[string]any{
 		"thread": s.obj["message"], "message": s.obj["message"], "message_id": s.obj["message"], "root": s.obj["message"],
 		"channel": "#" + acmeRef + "-room", "channel_id": s.obj["channel"], "to": "@" + acmeRef + "user",
-		"question": s.obj["question"], "resource": acmeRef + "-res", "file": s.obj["file"], "file_id": s.obj["file"],
+		"question": s.obj["question"], "into": s.obj["question"], "resource": acmeRef + "-res", "file": s.obj["file"], "file_id": s.obj["file"],
 		"slug": s.obj["wiki"], "page": s.obj["wiki"], "agent": "@" + acmeRef + "-bot", "handle": acmeRef + "-bot",
 		"id": s.obj["message"], "ids": []string{s.obj["message"]}, "approval": ids.V7{}.New().String(),
 		"session": s.obj["session"],

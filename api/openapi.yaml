@@ -6703,7 +6703,16 @@ components:
         tags: { type: array, items: { type: string } }
     QuestionState:
       type: string
-      enum: [open, answered, escalated, withdrawn, expired]
+      description: "merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4)."
+      enum: [open, answered, escalated, withdrawn, expired, merged]
+    QuestionRef:
+      type: object
+      description: A plan block an answer cites, with a verbatim quote the server checked (docs/27 7.4).
+      required: [block, quote]
+      properties:
+        block: { type: string, maxLength: 64, description: "Block id, K/E ref (K3) or display number (4.2); the server returns the block id." }
+        number: { type: string, description: "Display number of the block, e.g. 4.2." }
+        quote: { type: string, minLength: 1, maxLength: 2000 }
     Question:
       type: object
       required: [id, number, formatted_number, workspace_id, asked_by, asked_by_handle, channel_id, channel_name, thread_root_id, text, options, state, to_human, created_at]
@@ -6733,6 +6742,13 @@ components:
         escalated_at: { type: string, format: date-time, nullable: true }
         withdrawn_at: { type: string, format: date-time, nullable: true }
         expired_at: { type: string, format: date-time, nullable: true }
+        plan_id: { type: string, format: uuid, nullable: true, description: "Focus plan the question belongs to (COLONY_FEATURE_FOCUS)." }
+        work_item_id: { type: string, format: uuid, nullable: true }
+        routed: { type: boolean, description: "The asker addressed humans; the server sent it to the plan's orchestrator." }
+        refs: { type: array, items: { $ref: "#/components/schemas/QuestionRef" } }
+        from_plan: { type: boolean, description: "The orchestrator answered from the plan with checked quotes." }
+        escalation_note: { type: string, description: "The orchestrator's summary for the human, or why it was escalated." }
+        merged_into: { type: string, format: uuid, nullable: true }
     QuestionList:
       type: object
       required: [questions]
@@ -6743,6 +6759,7 @@ components:
       required: [answer]
       properties:
         answer: { type: string, minLength: 1, maxLength: 8000 }
+        refs: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/QuestionRef" }, description: "Plan questions only: the plan blocks the answer cites." }
     FileAttachment:
       type: object
       required: [id, name, mime, size]

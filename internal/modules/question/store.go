@@ -29,6 +29,19 @@ type Store interface {
 	Expire(ctx context.Context, id ids.ID, expiredAt time.Time) (Question, bool, error)
 	// Reopen sets an answered question back to open with nil answer fields.
 	Reopen(ctx context.Context, id ids.ID) error
-	// Due lists open questions to agents that are due for escalation (created_at <= escalateBefore) or deadline (deadline <= deadlineBefore).
-	Due(ctx context.Context, escalateBefore, deadlineBefore time.Time, limit int) ([]Question, error)
+	// Due lists open questions to agents that are due for escalation
+	// (created_at <= escalateBefore, or planEscalateBefore for a question
+	// in a plan) or deadline (deadline <= deadlineBefore).
+	Due(ctx context.Context, escalateBefore, planEscalateBefore, deadlineBefore time.Time, limit int) ([]Question, error)
+	// SetRefs records the plan references of an answer (docs/27 7.4/2).
+	SetRefs(ctx context.Context, id ids.ID, refs []Ref, fromPlan bool) error
+	// EscalateToHumans moves an open question to escalated and to humans,
+	// with the note and the choices of the escalation. Returns
+	// (Question{}, false, nil) if it is not open.
+	EscalateToHumans(ctx context.Context, id ids.ID, note string, options []string, defaultOption *string, at time.Time) (Question, bool, error)
+	// Merge ties an open or escalated question to an earlier one (state
+	// merged). Returns (Question{}, false, nil) if it is closed.
+	Merge(ctx context.Context, id, into ids.ID, at time.Time) (Question, bool, error)
+	// MergedInto lists the questions merged into id, oldest first.
+	MergedInto(ctx context.Context, id ids.ID) ([]Question, error)
 }

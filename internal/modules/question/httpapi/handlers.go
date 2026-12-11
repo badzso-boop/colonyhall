@@ -52,7 +52,13 @@ func Register(mux *http.ServeMux, svc *question.Service, dir identity.Directory,
 			httpx.Error(w, r, err)
 			return
 		}
-		updated, err := svc.Answer(r.Context(), httpx.Actor(r), ref, in.Answer)
+		var refs []question.Ref
+		if in.Refs != nil {
+			for _, rf := range *in.Refs {
+				refs = append(refs, question.Ref{Block: rf.Block, Quote: rf.Quote})
+			}
+		}
+		updated, err := svc.AnswerWithRefs(r.Context(), httpx.Actor(r), ref, in.Answer, refs)
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
@@ -88,7 +94,7 @@ func toSpec(ctx context.Context, q question.Question, dir identity.Directory, co
 	if opts == nil {
 		opts = []string{}
 	}
-	return apispec.Question{
+	out := apispec.Question{
 		Id:               q.ID,
 		Number:           q.Number,
 		FormattedNumber:  q.FormattedNumber(),
@@ -115,4 +121,19 @@ func toSpec(ctx context.Context, q question.Question, dir identity.Directory, co
 		WithdrawnAt:      q.WithdrawnAt,
 		ExpiredAt:        q.ExpiredAt,
 	}
+	// Focus plan fields (docs/27 7.4): only on a plan's questions.
+	if q.PlanID != nil {
+		refs := make([]apispec.QuestionRef, 0, len(q.Refs))
+		for _, r := range q.Refs {
+			n := r.Number
+			refs = append(refs, apispec.QuestionRef{Block: r.Block, Number: &n, Quote: r.Quote})
+		}
+		routed, fromPlan, note := q.Routed, q.FromPlan, q.EscalationNote
+		out.PlanId, out.WorkItemId, out.MergedInto = q.PlanID, q.WorkItemID, q.MergedInto
+		out.Routed, out.FromPlan, out.Refs = &routed, &fromPlan, &refs
+		if note != "" {
+			out.EscalationNote = &note
+		}
+	}
+	return out
 }

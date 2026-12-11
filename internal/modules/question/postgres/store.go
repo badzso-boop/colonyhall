@@ -5,6 +5,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -53,7 +54,24 @@ func toModel(r sqlcgen.Question) question.Question {
 		EscalatedAt:   r.EscalatedAt,
 		WithdrawnAt:   r.WithdrawnAt,
 		ExpiredAt:     r.ExpiredAt,
+
+		PlanID:         r.PlanID,
+		WorkItemID:     r.WorkItemID,
+		Routed:         r.Routed,
+		Refs:           refsFrom(r.Refs),
+		FromPlan:       r.FromPlan,
+		EscalationNote: r.EscalationNote,
+		MergedInto:     r.MergedInto,
+		MergedAt:       r.MergedAt,
 	}
+}
+
+func refsFrom(raw []byte) []question.Ref {
+	out := []question.Ref{}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &out)
+	}
+	return out
 }
 
 func (s *Store) Insert(ctx context.Context, q question.Question) error {
@@ -77,6 +95,9 @@ func (s *Store) Insert(ctx context.Context, q question.Question) error {
 		State:         q.State,
 		CreatedAt:     q.CreatedAt,
 		AllowExpire:   q.AllowExpire,
+		PlanID:        q.PlanID,
+		WorkItemID:    q.WorkItemID,
+		Routed:        q.Routed,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -209,18 +230,68 @@ func (s *Store) Reopen(ctx context.Context, id ids.ID) error {
 	return err
 }
 
-func (s *Store) Due(ctx context.Context, escalateBefore, deadlineBefore time.Time, limit int) ([]question.Question, error) {
+func (s *Store) Due(ctx context.Context, escalateBefore, planEscalateBefore, deadlineBefore time.Time, limit int) ([]question.Question, error) {
 	rows, err := s.q(ctx).ListDueQuestions(ctx, sqlcgen.ListDueQuestionsParams{
-		CreatedAt: escalateBefore,
-		Deadline:  &deadlineBefore,
-		Limit:     int32(limit),
+		EscalateBefore:     escalateBefore,
+		PlanEscalateBefore: planEscalateBefore,
+		DeadlineBefore:     deadlineBefore,
+		MaxRows:            int32(limit),
 	})
 	if err != nil {
 		return nil, err
 	}
+	return toModels(rows), nil
+}
+
+func toModels(rows []sqlcgen.Question) []question.Question {
 	out := make([]question.Question, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toModel(r))
 	}
-	return out, nil
+	return out
+}
+
+func (s *Store) SetRefs(ctx context.Context, id ids.ID, refs []question.Ref, fromPlan bool) error {
+	if refs == nil {
+		refs = []question.Ref{}
+	}
+	raw, err := json.Marshal(refs)
+	if err != nil {
+		return err
+	}
+	return s.q(ctx).SetQuestionRefs(ctx, sqlcgen.SetQuestionRefsParams{ID: id, Refs: raw, FromPlan: fromPlan})
+}
+
+func (s *Store) EscalateToHumans(ctx context.Context, id ids.ID, note string, options []string, defaultOption *string, at time.Time) (question.Question, bool, error) {
+	if options == nil {
+		options = []string{}
+	}
+	r, err := s.q(ctx).EscalateQuestionToHumans(ctx, sqlcgen.EscalateQuestionToHumansParams{
+		ID: id, EscalationNote: note, Options: options, DefaultOption: defaultOption, EscalatedAt: &at,
+	})
+	return one(r, err)
+}
+
+func (s *Store) Merge(ctx context.Context, id, into ids.ID, at time.Time) (question.Question, bool, error) {
+	r, err := s.q(ctx).MergeQuestion(ctx, sqlcgen.MergeQuestionParams{ID: id, MergedInto: &into, MergedAt: &at})
+	return one(r, err)
+}
+
+func (s *Store) MergedInto(ctx context.Context, id ids.ID) ([]question.Question, error) {
+	rows, err := s.q(ctx).ListQuestionsMergedInto(ctx, &id)
+	if err != nil {
+		return nil, err
+	}
+	return toModels(rows), nil
+}
+
+// one maps a conditional update: no row is (Question{}, false, nil).
+func one(r sqlcgen.Question, err error) (question.Question, bool, error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return question.Question{}, false, nil
+	}
+	if err != nil {
+		return question.Question{}, false, err
+	}
+	return toModel(r), true, nil
 }

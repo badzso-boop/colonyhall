@@ -795,6 +795,16 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Integrálás 
 - **A main beolvasztása a gyűjtőágba** továbbra is az őr dolga (13.8, `branch-sync`); a szerver nem frissíti a gyűjtőágat.
 - **Bundle-átadás nincs** (13.5): a kódoló a saját munkaágára pushol.
 
+### 13.11 A 7. rész első fele (7a) megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Kérdések egy Fókusz-terven belül”. A 7. rész két PR-ben készül: a 7a a szerveroldal (útválasztás, `refs`-ellenőrzés, eszkalálás, összevonás, időkorlát, `open_questions`), a 7b a Kérdések fül (12.3), a napi összesítő „rossz” gombbal (7.4/8., 12.4/9.) és az automatikus terv-bejegyzés (7.4/4.). Ahol a 7a eltér a 7.4-től:
+
+- **Nincs `plan_add_qa` és nincs fájlba írás:** a szervernek nincs checkoutja, a terv 9. fejezete ezért egyelőre nem a fájlban bővül, hanem a terv kérdései a `question` táblában vannak (`plan_id`, `refs`, `from_plan`); a 7b ebből mutatja a Kérdések fület, és onnan ajánlja fel a döntésnaplót. A fájlba írás (a gyűjtőágra, a 9.2 git-író portján) későbbi lépés.
+- **Időkorlát:** a 15 perc egyelőre állandó (`question.OrchestratorAnswerTimeout`), nem munkaterületi beállítás.
+- **Szál nélküli kérdés:** ha a kódoló nem a feladata szálában kérdez, a szerver akkor irányítja a karmesterhez, ha a kódolónak egyetlen nyitott feladata van; különben a kérdés a szokásos úton megy.
+- **Az idézet:** legalább 10 karakter, a szóközök sorozata egynek számít; felülírt vagy törölt blokkra nem lehet hivatkozni.
+- **Összevonás visszavonása nincs:** ha a cél-kérdést a kérdezője visszavonja, az összevont kérdés `merged` marad; a kérdezője újra kérdez.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -876,7 +886,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
 | 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz). **Elkészült** (eltérések: 13.7) | 1, 3, 4 |
 | 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3). **Elkészült** (eltérések: 13.8) | 5 |
-| 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4) | 3, 5 |
+| 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4). **7a elkészült** (szerveroldal, eltérések: 13.11); a 7b (`feature/fokusz-07b-questions-tab`) a Kérdések fül, a napi összesítő és a terv-bejegyzés | 3, 5 |
 | 8 | `feature/fokusz-08-reviewer` | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2). **Elkészült** (eltérések: 13.9) | 5 |
 | 9 | `feature/fokusz-09-integrator-handover` | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5). **Elkészült** (eltérések: 13.10) | 5, 8 |
 | 10 | `feature/fokusz-10-testruns-backend` | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |

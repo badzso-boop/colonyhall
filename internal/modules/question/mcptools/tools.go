@@ -36,8 +36,29 @@ type AskInput struct {
 
 // AnswerInput is the input for the answer tool.
 type AnswerInput struct {
-	Question string `json:"question" jsonschema:"question identifier (e.g. Q-12 or UUID)"`
-	Answer   string `json:"answer" jsonschema:"answer text or chosen option"`
+	Question string     `json:"question" jsonschema:"question identifier (e.g. Q-12 or UUID)"`
+	Answer   string     `json:"answer" jsonschema:"answer text or chosen option"`
+	Refs     []RefInput `json:"refs,omitempty" jsonschema:"plan questions only: the plan blocks the answer is based on, each with a verbatim quote; required when the orchestrator answers from the plan"`
+}
+
+// RefInput is one plan block an answer cites.
+type RefInput struct {
+	Block string `json:"block" jsonschema:"the block: its id, its K/E ref (K3) or its number (4.2)"`
+	Quote string `json:"quote" jsonschema:"a verbatim quote of the block's current text"`
+}
+
+// EscalateInput is the input for the question_escalate tool.
+type EscalateInput struct {
+	Question string   `json:"question" jsonschema:"question identifier (e.g. Q-12)"`
+	Summary  string   `json:"summary" jsonschema:"the short question for the human, and which tasks wait for it"`
+	Options  []string `json:"options,omitempty" jsonschema:"2-4 choices"`
+	Default  string   `json:"default,omitempty" jsonschema:"your suggested choice"`
+}
+
+// MergeInput is the input for the question_merge tool.
+type MergeInput struct {
+	Question string `json:"question" jsonschema:"the later question (e.g. Q-14)"`
+	Into     string `json:"into" jsonschema:"the earlier open question of the same plan it repeats (e.g. Q-12)"`
 }
 
 // WithdrawInput is the input for the withdraw tool.
@@ -136,7 +157,11 @@ func Register(s *mcp.Server, svc *question.Service, conv *conversation.Service, 
 		if err != nil {
 			return nil, nil, err
 		}
-		q, err := svc.Answer(ctx, actor, in.Question, in.Answer)
+		var refs []question.Ref
+		for _, r := range in.Refs {
+			refs = append(refs, question.Ref{Block: r.Block, Quote: r.Quote})
+		}
+		q, err := svc.AnswerWithRefs(ctx, actor, in.Question, in.Answer, refs)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -160,5 +185,41 @@ func Register(s *mcp.Server, svc *question.Service, conv *conversation.Service, 
 			return nil, nil, err
 		}
 		return mcpx.Text(fmt.Sprintf("%s withdrawn", q.FormattedNumber())), nil, nil
+	})
+}
+
+// RegisterPlan registers the Focus plan question tools (docs/27 7.4):
+// only with COLONY_FEATURE_FOCUS.
+func RegisterPlan(s *mcp.Server, svc *question.Service, current CurrentActor) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "question_escalate",
+		Description: "Orchestrator: send a worker's question that the plan does not answer to a human, " +
+			"with a short summary, 2-4 options and your suggested default. Never invent a product decision.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in EscalateInput) (*mcp.CallToolResult, any, error) {
+		actor, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		q, err := svc.Escalate(ctx, actor, in.Question, question.EscalateInput{Note: in.Summary, Options: in.Options, DefaultOption: in.Default})
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(fmt.Sprintf("%s escalated to humans", q.FormattedNumber())), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "question_merge",
+		Description: "Orchestrator: tie a question to an earlier open question of the same plan that asks the same; " +
+			"humans see one card and the answer reaches both askers.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in MergeInput) (*mcp.CallToolResult, any, error) {
+		actor, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		q, err := svc.Merge(ctx, actor, in.Question, in.Into)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(fmt.Sprintf("%s merged into %s", q.FormattedNumber(), in.Into)), nil, nil
 	})
 }

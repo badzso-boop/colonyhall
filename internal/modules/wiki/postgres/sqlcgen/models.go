@@ -974,27 +974,35 @@ type ProjectTestSuite struct {
 }
 
 type Question struct {
-	ID            uuid.UUID
-	Number        int32
-	WorkspaceID   uuid.UUID
-	AskedBy       uuid.UUID
-	ToActorID     *uuid.UUID
-	ToHuman       bool
-	ChannelID     uuid.UUID
-	ThreadRootID  uuid.UUID
-	Text          string
-	Options       []string
-	DefaultOption *string
-	Deadline      *time.Time
-	State         string
-	Answer        *string
-	AnsweredBy    *uuid.UUID
-	CreatedAt     time.Time
-	AnsweredAt    *time.Time
-	EscalatedAt   *time.Time
-	WithdrawnAt   *time.Time
-	ExpiredAt     *time.Time
-	AllowExpire   bool
+	ID             uuid.UUID
+	Number         int32
+	WorkspaceID    uuid.UUID
+	AskedBy        uuid.UUID
+	ToActorID      *uuid.UUID
+	ToHuman        bool
+	ChannelID      uuid.UUID
+	ThreadRootID   uuid.UUID
+	Text           string
+	Options        []string
+	DefaultOption  *string
+	Deadline       *time.Time
+	State          string
+	Answer         *string
+	AnsweredBy     *uuid.UUID
+	CreatedAt      time.Time
+	AnsweredAt     *time.Time
+	EscalatedAt    *time.Time
+	WithdrawnAt    *time.Time
+	ExpiredAt      *time.Time
+	AllowExpire    bool
+	PlanID         *uuid.UUID
+	WorkItemID     *uuid.UUID
+	Routed         bool
+	Refs           []byte
+	FromPlan       bool
+	EscalationNote string
+	MergedInto     *uuid.UUID
+	MergedAt       *time.Time
 }
 
 type Reaction struct {

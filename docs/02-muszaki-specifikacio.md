@@ -228,7 +228,9 @@ Az eszközök kimenete alapból tömör szöveg, mert a modellnek ez a legolcsó
 | send                          | target, text, thread?, files?, elaborate?                    | message_id, vagy „reakcióvá alakítva”, vagy „túl hosszú”                  | core   |
 | react                         | message_id, emoji                                            | ok                                                                        | core   |
 | ask (megvalósítva)            | question, to, options?, default?, deadline_minutes?, channel?, thread? | question_id (Q-12)                                                        | core   |
-| answer (megvalósítva)         | question (Q-12), answer (text vagy option)                   | ok                                                                        | core   |
+| answer (megvalósítva)         | question (Q-12), answer (text vagy option), refs? (terv)     | ok                                                                        | core   |
+| question_escalate (Fókusz)    | question, summary, options? (2–4), default?                 | ok (eszkalálva emberhez)                                                  | focus  |
+| question_merge (Fókusz)       | question, into                                               | ok (összevonva)                                                           | focus  |
 | withdraw (megvalósítva)       | question (Q-12)                                              | ok                                                                        | core   |
 | task_update                   | task_id, state?, result?, links?                             | új állapot                                                                | core   |
 | knowledge_get                 | channel, query?                                              | brief, utolsó döntések, találatok                                         | core   |
@@ -736,6 +738,17 @@ A kérdés–válasz protokoll célja, hogy az agentek ne találgatásokra hagya
 5. **Határidő és alapértelmezett válasz:** Ha egy agentnek feltett kérdés rendelkezik `default_option`-nel és `deadline`-nal, a határidő lejáratakor a háttérfolyamat automatikusan lezárja az alapértelmezett válasszal (`answered`), a szálba üzenetet ír, és elküldi az inboxba a választ. Ha nincs alapértelmezés, a kérdés `expired` állapotba kerül.
 6. **Embernek szóló kérdések:** Az embernek címzett kérdések (`to_human: true`) alapesetben **soha nem dőlnek el és nem járnak le maguktól**. Kivételt a delegálási jóváhagyási kérdések képeznek (`allow_expire: true`), amelyek 24 óra válasz nélkül automatikusan lejárnak (`expired`), feloldva a várakozó feladatot.
 7. **Kézbesítés és az őr viselkedése:** A kérdés megválaszolásakor keletkező `question.answered` esemény hatására a kézbesítő modul (`delivery`) egy `kind="answer"` típusú, ébresztő (`FlagWake | FlagUnread`) tételt helyez a kérdező inboxába. A közvetlen módban futó őr (`humanOnly`) kifejezetten engedélyezi az `it.Kind == "answer"` tételeket, így az agent felébred és megkapja a saját kérdésére adott választ.
+
+### Kérdések egy Fókusz-terven belül (megvalósítva, 2026-12-11; `docs/27` 7.4, 7. rész)
+
+A `COLONY_FEATURE_FOCUS` kapcsolóval a `question` modul egy `Plans` porton át (`internal/server/focus_questions.go`, a `work` modulra kötve) ismeri a terveket. Migráció: `00087_question_plan_routing.sql` (a `question` táblán `plan_id`, `work_item_id`, `routed`, `refs`, `from_plan`, `escalation_note`, `merged_into`, `merged_at`; új állapot: `merged`).
+
+1. **Útválasztás:** ha egy futó terv kódolója a feladata szálában (vagy a terv szálában; szál nélkül, ha egyetlen nyitott feladata van) embereknek (`to: human`) vagy a karmesternek kérdez, a kérdés a terv karmesteréhez megy (`to_actor_id`), a teljes hozzáférésű agentre vonatkozó átirányítás nélkül. `routed: true` jelzi, hogy embereknek szólt; a szálbeli üzenet: `@orch Q-7 (P-1/2): … (asked humans; routed to the plan's orchestrator)`.
+2. **Válasz a tervből:** a karmester válasza (`answer`, `refs: [{block, quote}]`) csak hivatkozással fogadható el: a blokk azonosítója, `K`/`E` azonosítója vagy sorszáma (`4.2`) a terv utolsó érvényes revíziójából, élő (nem felülírt, nem törölt) blokk, és az idézet (legalább 10 karakter) szó szerint benne van a szövegében (a szóközök sorozata egynek számít). Hivatkozás nélkül vagy hibás idézettel a hívás hibát ad, és az eszkalálásra utal. A tárolt `refs` a blokk azonosítóját és sorszámát hordozza, `from_plan: true`. Ember is adhat `refs`-et (REST: `POST /questions/{id}/answer`), ilyenkor is ellenőrzött, de `from_plan` hamis.
+3. **Eszkalálás:** `question_escalate(question, summary, options 2–4, default)` (csak a kérdés karmestere vagy admin): `escalated`, `to_human: true`, `escalation_note`; a szálban az adminok megemlítésével. Utána csak ember válaszolhat.
+4. **Összevonás:** `question_merge(question, into)` (karmester vagy admin; ugyanannak a tervnek két nyitott kérdése): a későbbi `merged` állapotú lesz; amikor a cél választ kap, a szerver ugyanazt a választ (a `refs`-szel együtt) a saját szálában az összevont kérdés kérdezőjének is elküldi (`question.answered`, `merged_into`).
+5. **Időkorlát:** a karmesternek szóló tervbeli kérdés 15 perc (`OrchestratorAnswerTimeout`, a 4.3 `orchestrator_answer_timeout` alapértéke) után emberhez kerül (`escalation_note`: „the orchestrator did not answer within 15 minutes”); a többi agentnek szóló kérdésnél marad a 30 perc.
+6. **A feladat `open_questions` mezője** a `question.asked` (+1) és a `question.answered` / `withdrawn` / `expired` (−1) eseményből követi a nyitott kérdéseket (a `work` modul eseményfeldolgozója).
 
 ## Feladat-delegáció és admin jóváhagyás (megvalósítva, 2026-10-26)
 

@@ -42,6 +42,19 @@ type DelegationChecker interface {
 	IsDelegationQuestion(ctx context.Context, questionID ids.ID) (bool, error)
 }
 
+// Plans connects questions to the Focus plans (docs/27 7.4). Nil without
+// COLONY_FEATURE_FOCUS: then no question is routed.
+type Plans interface {
+	// RouteQuestion returns the running plan the asker works on in this
+	// thread (or, without a thread, its only running plan), when the
+	// asker is one of the plan's workers.
+	RouteQuestion(ctx context.Context, asker identity.Actor, channelID, threadRootID ids.ID) (Route, bool, error)
+	// QuoteBlock checks that quote is verbatim in the current text of a
+	// live block of the plan (block: its id, K/E ref or display number)
+	// and returns the block's id and display number.
+	QuoteBlock(ctx context.Context, by identity.Actor, planID ids.ID, block, quote string) (id, number string, err error)
+}
+
 // Service provides question use cases.
 type Service struct {
 	Store        Store
@@ -49,6 +62,7 @@ type Service struct {
 	Directory    Directory
 	Hosts        Hosts
 	Delegation   DelegationChecker
+	Plans        Plans
 	Events       eventlog.Store
 	Bus          bus.Bus
 	Tx           db.TxRunner
@@ -152,6 +166,7 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 	var toActorID *ids.ID
 	var toActorHandle string
 	var redirected bool
+	var targetAgent ids.ID
 
 	trimmedTo := strings.TrimSpace(in.To)
 	if trimmedTo == "" || strings.EqualFold(trimmedTo, "human") {
@@ -175,6 +190,7 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 			toActorID = &target.ID
 			toActorHandle = target.Handle
 		} else {
+			targetAgent = target.ID
 			// Target is an agent: check if full-access agent
 			if by.Kind == identity.KindAgent {
 				isFullAccess, err := s.Hosts.IsFullAccess(ctx, target.ID)
@@ -210,6 +226,31 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 		}
 	}
 
+	// A worker's question inside a running plan goes to the plan's
+	// orchestrator, not to humans (docs/27 7.4/1).
+	var route *Route
+	var routed bool
+	if s.Plans != nil && by.Kind == identity.KindAgent {
+		genericHuman := toHuman && toActorID == nil && !redirected
+		if genericHuman || targetAgent != ids.Nil {
+			r, ok, err := s.Plans.RouteQuestion(ctx, by, in.ChannelID, in.ThreadRootID)
+			if err != nil {
+				return Question{}, err
+			}
+			if ok && r.OrchestratorID != by.ID && (genericHuman || targetAgent == r.OrchestratorID) {
+				orch, err := s.Directory.ActorByID(ctx, r.OrchestratorID)
+				if err != nil {
+					return Question{}, err
+				}
+				route = &r
+				routed = genericHuman
+				toHuman, redirected = false, false
+				toActorID = &orch.ID
+				toActorHandle = orch.Handle
+			}
+		}
+	}
+
 	num, err := s.Store.NextNumber(ctx, by.WorkspaceID)
 	if err != nil {
 		return Question{}, err
@@ -218,7 +259,16 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 
 	// Format message body
 	var msgBody string
-	if !toHuman && toActorHandle != "" {
+	if route != nil {
+		where := route.PlanRef
+		if route.WorkItemRef != "" {
+			where = route.WorkItemRef
+		}
+		msgBody = fmt.Sprintf("@%s %s (%s): %s", toActorHandle, formattedNum, where, text)
+		if routed {
+			msgBody += "\n(asked humans; routed to the plan's orchestrator)"
+		}
+	} else if !toHuman && toActorHandle != "" {
 		msgBody = fmt.Sprintf("@%s %s: %s", toActorHandle, formattedNum, text)
 	} else if toHuman && toActorHandle != "" {
 		msgBody = fmt.Sprintf("@%s %s: %s", toActorHandle, formattedNum, text)
@@ -274,6 +324,13 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 		Deadline:      deadline,
 		State:         StateOpen,
 		CreatedAt:     now,
+		Routed:        routed,
+		Refs:          []Ref{},
+	}
+	if route != nil {
+		pid := route.PlanID
+		q.PlanID = &pid
+		q.WorkItemID = route.WorkItemID
 	}
 
 	var toActorIDStr string
@@ -303,7 +360,7 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 		DefaultOption:   defOptStr,
 		Deadline:        deadlineStr,
 		State:           StateOpen,
-	}
+	}.withPlan(q)
 
 	err = s.record(ctx, by.WorkspaceID, by.ID, EventAsked, q.ID, evPayload, func(ctx context.Context) error {
 		return s.Store.Insert(ctx, q)
@@ -316,6 +373,13 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 
 // Answer answers an open or escalated question.
 func (s *Service) Answer(ctx context.Context, by identity.Actor, questionRef string, answerText string) (Question, error) {
+	return s.AnswerWithRefs(ctx, by, questionRef, answerText, nil)
+}
+
+// AnswerWithRefs answers an open or escalated question citing plan blocks
+// (docs/27 7.4/2). The orchestrator's answer to a plan question needs at
+// least one ref with a verbatim quote; a human's refs are optional.
+func (s *Service) AnswerWithRefs(ctx context.Context, by identity.Actor, questionRef string, answerText string, refs []Ref) (Question, error) {
 	if by.Halted {
 		return Question{}, ErrForbidden
 	}
@@ -354,6 +418,10 @@ func (s *Service) Answer(ctx context.Context, by identity.Actor, questionRef str
 	if ans == "" {
 		return Question{}, ErrEmptyAnswer
 	}
+	checked, fromPlan, err := s.checkRefs(ctx, by, q, refs)
+	if err != nil {
+		return Question{}, err
+	}
 
 	isDel := false
 	if s.Delegation != nil {
@@ -363,7 +431,7 @@ func (s *Service) Answer(ctx context.Context, by identity.Actor, questionRef str
 	var answerMsgID string
 	if !isDel {
 		// Post answer message to thread
-		msgBody := fmt.Sprintf("%s answer: %s", q.FormattedNumber(), ans)
+		msgBody := fmt.Sprintf("%s answer: %s", q.FormattedNumber(), ans) + refLines(checked)
 		sendRes, err := s.Conversation.SendMessage(ctx, by, conversation.SendInput{
 			ChannelID:    q.ChannelID,
 			ThreadRootID: q.ThreadRootID,
@@ -393,7 +461,9 @@ func (s *Service) Answer(ctx context.Context, by identity.Actor, questionRef str
 		Answer:          ans,
 		AnsweredBy:      by.ID.String(),
 		AnswerMessageID: answerMsgID,
-	}
+		Refs:            checked,
+		FromPlan:        fromPlan,
+	}.withPlan(q)
 
 	err = s.record(ctx, by.WorkspaceID, by.ID, EventAnswered, q.ID, evPayload, func(ctx context.Context) error {
 		u, ok, err := s.Store.Answer(ctx, q.ID, ans, &by.ID, now)
@@ -403,12 +473,19 @@ func (s *Service) Answer(ctx context.Context, by identity.Actor, questionRef str
 		if !ok {
 			return ErrQuestionNotOpen
 		}
+		if len(checked) > 0 {
+			if err := s.Store.SetRefs(ctx, q.ID, checked, fromPlan); err != nil {
+				return err
+			}
+			u.Refs, u.FromPlan = checked, fromPlan
+		}
 		updated = u
 		return nil
 	})
 	if err != nil {
 		return Question{}, err
 	}
+	s.answerMerged(ctx, by, updated, ans, checked, fromPlan)
 	return updated, nil
 }
 
@@ -554,8 +631,8 @@ func (s *Service) List(ctx context.Context, by identity.Actor, state *string) ([
 // RunDue processes open questions to agents that reached their deadline or 30-min escalation window.
 func (s *Service) RunDue(ctx context.Context) (int, error) {
 	now := s.Clock.Now()
-	escalateBefore := now.Add(-30 * time.Minute)
-	due, err := s.Store.Due(ctx, escalateBefore, now, 50)
+	escalateBefore := now.Add(-EscalateAfter)
+	due, err := s.Store.Due(ctx, escalateBefore, now.Add(-OrchestratorAnswerTimeout), now, 50)
 	if err != nil {
 		return 0, err
 	}
@@ -656,8 +733,17 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 			continue
 		}
 
+		// A question routed to a plan's orchestrator goes to humans after
+		// OrchestratorAnswerTimeout (docs/27 7.4/6).
+		if q.PlanID != nil && !now.Before(q.CreatedAt.Add(OrchestratorAnswerTimeout)) {
+			if s.escalateTimedOut(ctx, q, now) {
+				processed++
+			}
+			continue
+		}
+
 		// Check 30-min escalation
-		if !now.Before(q.CreatedAt.Add(30 * time.Minute)) {
+		if !now.Before(q.CreatedAt.Add(EscalateAfter)) {
 			var claimed bool
 			err := s.Tx.InTx(ctx, func(ctx context.Context) error {
 				_, ok, err := s.Store.Escalate(ctx, q.ID, now)
