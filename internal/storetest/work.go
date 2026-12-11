@@ -39,7 +39,7 @@ func testWork(t *testing.T, b Backend) {
 	}
 	budget := 40
 	r := work.Run{PlanID: p.ID, WorkspaceID: f.ws.ID, OrchestratorID: f.agent.ID, WorkerIDs: []ids.ID{f.agent.ID},
-		ReviewerIDs: []ids.ID{f.human.ID}, DocumenterID: &f.agent.ID, Parallelism: 1,
+		ReviewerIDs: []ids.ID{f.human.ID}, DocumenterID: &f.agent.ID, SupervisorID: &f.human.ID, Parallelism: 1,
 		BudgetRuns: &budget, ApproveBreakdown: true, BreakdownState: work.BreakdownOpen, ApprovedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0}
 	must(t, st.InsertRun(ctx, r))
 	if err := st.InsertRun(ctx, r); !errors.Is(err, db.ErrConflict) {
@@ -49,13 +49,15 @@ func testWork(t *testing.T, b Backend) {
 	r.BreakdownState, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.RunsUsed, r.BudgetWarned, r.UpdatedAt =
 		work.BreakdownApproved, &f.human.ID, &at, 33, true, at
 	r.FinalPRNumber, r.FinalPRURL = 9, "https://git.example.com/acme/quiz/pulls/9"
+	r.DigestAt = &at
 	r.Parallelism = 9 // not a changing column
 	must(t, st.UpdateRun(ctx, r))
 	got, err := st.GetRun(ctx, f.ws.ID, p.ID)
 	if err != nil || got.BreakdownState != work.BreakdownApproved || got.RunsUsed != 33 || !got.BudgetWarned || got.Parallelism != 1 ||
 		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 ||
 		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID || got.FinalPRNumber != 9 || got.FinalPRURL != r.FinalPRURL ||
-		got.DocumenterID == nil || *got.DocumenterID != f.agent.ID {
+		got.DocumenterID == nil || *got.DocumenterID != f.agent.ID || got.SupervisorID == nil || *got.SupervisorID != f.human.ID ||
+		got.DigestAt == nil || !got.DigestAt.Equal(at) {
 		t.Fatalf("run: %+v %v", got, err)
 	}
 	if runs, err := st.RunsWithAgent(ctx, f.ws.ID, f.agent.ID); err != nil || len(runs) != 1 {
@@ -95,7 +97,7 @@ func testWork(t *testing.T, b Backend) {
 	a.State, a.AssigneeID, a.AssignedAt, a.StartedAt, a.Branch, a.RulesVersion = work.StateReview, &f.agent.ID, &at, &at, "colony/bot/p1-1-migration", &ver
 	a.ThreadRootID, a.CommitSHA, a.Summary, a.Rounds, a.HumanTouch, a.UpdatedAt = &itemRoot.ID, "abc1234", "done", 2, true, at
 	a.ReviewerID, a.ReviewCommit, a.PRNumber, a.PRURL = &f.human.ID, "0123abc", 7, "https://git.example.com/acme/quiz/pulls/7"
-	a.DocImpact, a.Kind = "users see the results", work.ItemDocs // the kind never changes
+	a.DocImpact, a.Kind, a.FailedRuns = "users see the results", work.ItemDocs, 2 // the kind never changes
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
 	must(t, st.UpdateItem(ctx, a))
@@ -105,7 +107,7 @@ func testWork(t *testing.T, b Backend) {
 		!ga.HumanTouch || len(ga.Checklist) != 2 || ga.Checklist[1].Note != "no docs" || len(ga.Findings) != 1 || ga.Findings[0].Line != 3 ||
 		len(ga.Refs) != 2 || ga.Areas[0] != "migrations/" || ga.Description != "Add the table." ||
 		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" || ga.PRNumber != 7 || ga.PRURL != a.PRURL ||
-		ga.DocImpact != "users see the results" || ga.Kind != work.ItemCode {
+		ga.DocImpact != "users see the results" || ga.Kind != work.ItemCode || ga.FailedRuns != 2 {
 		t.Fatalf("item: %+v %v", ga, err)
 	}
 	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil ||
@@ -136,6 +138,11 @@ func testWork(t *testing.T, b Backend) {
 	// The integration loop's read: every workspace's items in integration
 	// (system mode), the longest waiting first, at most limit.
 	sys := b.System(context.Background())
+	// The supervision loop's read: every workspace's items someone has to
+	// move (not new, blocked, in integration or done).
+	if list, err := st.Watched(sys, 10); err != nil || len(list) != 1 || list[0].ID != a.ID {
+		t.Fatalf("watched: %v %v", list, err)
+	}
 	if list, err := st.InIntegration(sys, 10); err != nil || len(list) != 0 {
 		t.Fatalf("nothing in integration yet: %v %v", list, err)
 	}
@@ -168,5 +175,49 @@ func testWork(t *testing.T, b Backend) {
 	evs, err := st.ListEvents(ctx, f.ws.ID, a.ID)
 	if err != nil || len(evs) != 2 || evs[0].ToState != work.StateAssigned || evs[0].Details["x"] != "y" || evs[1].Kind != work.KindIntervention || evs[1].Details == nil {
 		t.Fatalf("events: %+v %v", evs, err)
+	}
+
+	// Supervisor signals (11): one per dedupe key and plan, the oldest first;
+	// a run is due for a combined notice when a human's signal came after
+	// its last notice and that notice is old enough.
+	if due, err := st.DigestDue(sys, at.Add(time.Hour), 10); err != nil || len(due) != 0 {
+		t.Fatalf("no signal, no notice: %v %v", due, err)
+	}
+	s1 := work.Signal{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, ItemID: &a.ID, Kind: work.SignalStall, DedupeKey: "stall:a:1",
+		Target: work.TargetOrchestrator, Note: "P-1/1 has not moved", ActorID: f.human.ID, CreatedAt: at.Add(time.Minute)}
+	if ok, err := st.InsertSignal(ctx, s1); err != nil || !ok {
+		t.Fatalf("signal: %v %v", ok, err)
+	}
+	again := s1
+	again.ID = gen.New()
+	if ok, err := st.InsertSignal(ctx, again); err != nil || ok {
+		t.Fatalf("the same key again: %v %v, want false", ok, err)
+	}
+	if due, _ := st.DigestDue(sys, at.Add(time.Hour), 10); len(due) != 0 {
+		t.Fatalf("an orchestrator's signal needs no notice: %v", due)
+	}
+	s2 := work.Signal{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, Kind: work.SignalPaused, DedupeKey: "paused:1",
+		Target: work.TargetHuman, Note: "paused", ActorID: f.agent.ID, CreatedAt: at.Add(2 * time.Minute)}
+	if ok, err := st.InsertSignal(ctx, s2); err != nil || !ok {
+		t.Fatalf("human signal: %v %v", ok, err)
+	}
+	sigs, err := st.ListSignals(ctx, f.ws.ID, p.ID)
+	if err != nil || len(sigs) != 2 || sigs[0].ID != s1.ID || sigs[0].ItemID == nil || *sigs[0].ItemID != a.ID || sigs[1].ItemID != nil ||
+		sigs[1].Target != work.TargetHuman || sigs[1].Note != "paused" || !sigs[1].CreatedAt.Equal(s2.CreatedAt) {
+		t.Fatalf("signals: %+v %v", sigs, err)
+	}
+	if list, _ := st.ListSignals(ctx, f.ws.ID, gen.New()); len(list) != 0 {
+		t.Fatalf("another plan's signals: %v", list)
+	}
+	if due, _ := st.DigestDue(sys, at, 10); len(due) != 0 {
+		t.Fatalf("the last notice is too recent: %v", due)
+	}
+	if due, err := st.DigestDue(sys, at.Add(time.Second), 10); err != nil || len(due) != 1 || due[0].PlanID != p.ID {
+		t.Fatalf("notice due: %v %v", due, err)
+	}
+	r.DigestAt = &s2.CreatedAt
+	must(t, st.UpdateRun(ctx, r))
+	if due, _ := st.DigestDue(sys, at.Add(time.Hour), 10); len(due) != 0 {
+		t.Fatalf("every signal was in a notice: %v", due)
 	}
 }

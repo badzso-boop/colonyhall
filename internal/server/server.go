@@ -338,8 +338,10 @@ type App struct {
 	// Plans is the Focus plan's plans module (part 3), registered like Projects.
 	Plans *plans.Service
 	// Work is the Focus plan's work module; its integration loop runs
-	// when the server has a git write token (docs/27 9.2).
+	// when the server has a git write token (docs/27 9.2), its supervision
+	// loop with Options.FeatureFocus (11).
 	Work       *work.Service
+	focusOn    bool
 	Sidebar    *sidebar.Service
 	Compaction *compaction.Service
 	Delegation *delegation.Service
@@ -1057,6 +1059,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Projects:       pjSvc,
 		Plans:          pnSvc,
 		Work:           wkSvc,
+		focusOn:        opt.FeatureFocus,
 		Sidebar:        sbSvc,
 		Compaction:     cmSvc,
 		Delegation:     dgSvc,
@@ -1108,6 +1111,14 @@ func (a *App) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			a.Work.IntegrationLoop(ctx, work.IntegrationInterval, a.logger.Info)
+		}()
+	}
+	if a.Work != nil && a.focusOn {
+		// The supervisor's rule-based signals and combined notices (docs/27 11).
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			a.Work.SupervisionLoop(ctx, work.SupervisionInterval, a.logger.Info)
 		}()
 	}
 	wg.Add(1)

@@ -807,6 +807,22 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Dokumentáló
 - **„Dokumentációs hatás”:** dokumentálóval a kódoló `work_submit`-je `doc_impact` nélkül elutasul (`work_item.doc_impact`); a dokumentáló keretében a függőségek összefoglalója, PR-je és ez a sor szerepel.
 - **Eltérésnapló:** a `work_submit` `deviations` listája rendszerüzenetként a karmesterhez megy (a tervhez kötött engedéllyel ébreszti); a karmester dönt a 10. fejezet kiegészítéséről.
 
+### 13.12 A 14. rész megvalósítása: az ellenőr (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Ellenőr”. Ahol eltér a 11. fejezettől és a 4.3-tól:
+
+- **Jelzések tárolása:** minden jelzés egy `work_signal` sor (csak hozzáadás, tervenként és `dedupe_key`-enként egyszer). A karmesternek vagy a reviewernek szóló jelzés a feladat (vagy a terv) szálában rendszerüzenet, ami ébreszti őket; az embernek szólók a terv szálában egy összevont üzenetbe kerülnek (megemlítés a „Mehet”-et adó embernek), tervenként legfeljebb óránként egyszer (`supervisor_digest`).
+- **Paraméterek:** a 4.3 értékei egyelőre állandók (`stall_after_s` 3 óra, `stall_after_m` 1 nap, `failed_runs_signal` 2, `chatter_limit` 20/10 perc, `supervisor_digest` 1 óra), terv- és munkaterület-szintű beállítás még nincs.
+- **Elakadás:** a szerver percenként nézi a kiosztott, folyamatban lévő, javítandó, review-ra és tesztre váró feladatokat; a mozdulatlanság az utolsó módosítástól számít. A hibás futások számlálója a feladat kódolójának a feladat szálában jelentett futásaiból jön (`work_item.failed_runs`; a sikeres futás nullázza, a vészleállítás nem számít).
+- **Körbejárás:** a `chatter_limit` a feladat szálában az agentek üzeneteit számolja (nem agentpáronként), memóriában: újraindítás után a számlálás elölről kezdődik. A karmester megy a jelzés; ha a karmester az egyik beszélő, az emberhez. A `max_fix_rounds`/`human_fix_rounds` a meglévő szabály szerint megy (a 4.2 körkorlátja), külön jelzés nélkül.
+- **Hatókör-kúszás (formai):** a kódoló a `work_submit`-ben megadhatja a változott fájlokat (`files`, kódfeladatnál nem kötelező); a feladat területein kívüliekről a feladat reviewere és a karmester kap jelzést. A szerveren nincs checkout, így a valódi diff nem ellenőrzött; a reviewer a `work_diff`-ben továbbra is látja a területeket.
+- **Hiányzó lépés:** az integrálásnál (kódként és kézzel is) a szerver a feladat naplójából nézi, hogy az „Integrálásra vár” állapotba review-ból (vagy esedékes tesztnél tesztből) jutott-e; ha nem, a tervet „Szünetel”-be teszi, és embernek jelez.
+- **Keret:** a 80%-os és a 100%-os keretjelzés (14) is ellenőr-jelzés; a 100% szüneteltet.
+- **Szabályváltozás:** a futó feladat `rules_version`-je és a projekt érvényes szabályverziója közti eltérés verziónként egyszer jelez a karmesternek.
+- **Ellenőr agent:** a „Mehet” `supervisor_id`-ja (0–1, `supervisor` vagy `general` szerepű, a terv más szerepét nem viseli). A szerver a bontás beadásakor (a „Nem cél” fejezet ellen) és minden `work_submit`-kor (a hivatkozott blokkok és az eltérésnapló ellen) ébreszti; eszközei a `supervisor_flag` (a karmesternek, a feladat reviewerének vagy az embernek) és a `plan_pause`. A `runs_list` eszköz még nincs: a hibás futásokat a szerver számolja. Ellenőr nélkül az LLM-részt igénylő jelzések elmaradnak; a dokumentáló eltérésnaplója ekkor is a karmesterhez megy (13.11).
+- **Nincs még:** „Ellentmondó állapot” (19.5, munkamenet és feladat), elavult munkamenetek és instabil tesztek jelzése; a „Mehet” párbeszéd a felületen még nem kérdezi az ellenőrt (REST-en és API-n adható meg).
+- **Kártya:** a szüneteltetett terv a „Figyelmed kell” lista elején („A terv szünetel”, 1-es prioritás, a legutóbbi szüneteltető jelzés okával); újraindítani csak ember tudja (`POST /plans/{id}/resume`). Push-értesítés még nincs.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -895,7 +911,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 11 | `feature/fokusz-11-live-test-view` | F4 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
 | 12 | `feature/fokusz-12-tester-acceptance` | F4 | Tesztelő szerep (opcionális), tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya az `E` mezőiből (10.1, 10.2, 10.4) | 5, 10 |
 | 13 | `feature/fokusz-13-deploy` | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
-| 14 | `feature/fokusz-14-supervisor` | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
+| 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.12) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
 | 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
 | 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |

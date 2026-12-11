@@ -28,6 +28,7 @@
     "work_integration": "Integrate: {{ref}}",
     "work_rounds": "Fix limit: {{ref}}",
     "work_blocked": "Blocked: {{ref}}",
+    "plan_paused": "Plan paused: only a human resumes it",
     "work_final_pr": "Final PR waiting for merge"
   },
   "tabs": {

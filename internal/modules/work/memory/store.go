@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/db"
@@ -23,6 +24,7 @@ type Store struct {
 	runs   map[ids.ID]work.Run
 	items  map[ids.ID]work.Item
 	events []work.Event
+	sigs   []work.Signal
 }
 
 var _ work.Store = (*Store)(nil)
@@ -85,7 +87,7 @@ func (s *Store) UpdateRun(_ context.Context, r work.Run) error {
 	}
 	o.RunsUsed, o.BudgetWarned, o.BreakdownState, o.BreakdownNote = r.RunsUsed, r.BudgetWarned, r.BreakdownState, r.BreakdownNote
 	o.BreakdownProposedAt, o.BreakdownApprovedBy, o.BreakdownApprovedAt, o.UpdatedAt = r.BreakdownProposedAt, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.UpdatedAt
-	o.FinalPRNumber, o.FinalPRURL = r.FinalPRNumber, r.FinalPRURL
+	o.FinalPRNumber, o.FinalPRURL, o.DigestAt = r.FinalPRNumber, r.FinalPRURL, r.DigestAt
 	s.runs[r.PlanID] = o
 	return nil
 }
@@ -157,6 +159,82 @@ func (s *Store) InIntegration(_ context.Context, limit int) ([]work.Item, error)
 		}
 		return strings.Compare(a.ID.String(), b.ID.String())
 	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// Watched implements work.Store.
+func (s *Store) Watched(_ context.Context, limit int) ([]work.Item, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Item{}
+	for _, it := range s.items {
+		if work.WatchedState(it.State) {
+			out = append(out, cloneItem(it))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Item) int {
+		if c := a.UpdatedAt.Compare(b.UpdatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// InsertSignal implements work.Store.
+func (s *Store) InsertSignal(_ context.Context, sg work.Signal) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, o := range s.sigs {
+		if o.ID == sg.ID {
+			return false, db.ErrConflict
+		}
+		if o.WorkspaceID == sg.WorkspaceID && o.PlanID == sg.PlanID && o.DedupeKey == sg.DedupeKey {
+			return false, nil
+		}
+	}
+	s.sigs = append(s.sigs, sg)
+	return true, nil
+}
+
+// ListSignals implements work.Store.
+func (s *Store) ListSignals(_ context.Context, ws, planID ids.ID) ([]work.Signal, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Signal{}
+	for _, sg := range s.sigs {
+		if sg.WorkspaceID == ws && sg.PlanID == planID {
+			out = append(out, sg)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b work.Signal) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return out, nil
+}
+
+// DigestDue implements work.Store.
+func (s *Store) DigestDue(_ context.Context, before time.Time, limit int) ([]work.Run, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Run{}
+	for _, r := range s.runs {
+		if r.DigestAt != nil && !r.DigestAt.Before(before) {
+			continue
+		}
+		for _, sg := range s.sigs {
+			if sg.WorkspaceID == r.WorkspaceID && sg.PlanID == r.PlanID && sg.Target == work.TargetHuman &&
+				(r.DigestAt == nil || sg.CreatedAt.After(*r.DigestAt)) {
+				out = append(out, cloneRun(r))
+				break
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Run) int { return strings.Compare(a.PlanID.String(), b.PlanID.String()) })
 	if len(out) > limit {
 		out = out[:limit]
 	}

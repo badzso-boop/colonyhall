@@ -310,6 +310,15 @@ Előfeltétel: a szerveren a közös Gitea írási tokenje (`COLONY_GITEA_WRITE_
 - [ ] **K-172** **Bukott CI és ütközés:** Bukott CI-nél a feladat `Javítandó` lesz, a kódoló a feladat szálában megkapja a bukott job linkjét; ütköző PR-nél a rebase teendőjét. Javítás és újra-review után ugyanaz a PR merge-elődik a gyűjtőágra, a feladat `Integrálva`.
 - [ ] **K-173** **Záró PR:** Az utolsó feladat után a terv szálában megjelenik a záró PR linkje (gyűjtőág → alapértelmezett ág), a „Figyelmed kell” listán „Záró PR merge-re vár” kártya a linkkel. A szerver ezt a PR-t nem merge-eli.
 
+
+## 30. Ellenőr (Fókusz 14. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: egy futó terv, a „Mehet” REST-en `supervisor_id`-val (egy `supervisor` szerepű agent).
+
+- [ ] **K-175** **Szüneteltetés és kártya:** Az ellenőr `plan_pause`-zal megállítja a tervet: a terv állapota „Szünetel”, a „Figyelmed kell” lista elején egy „A terv szünetel: csak ember indíthatja újra” kártya az okkal; a kártyára kattintva a terv lapja nyílik. Újraindítás után a kártya eltűnik.
+- [ ] **K-176** **Összevont értesítés:** Az embernek szóló jelzésekről (szüneteltetés, `supervisor_flag to=human`) a terv szálában legfeljebb óránként egy üzenet jön, ami megemlíti a „Mehet”-et adó embert, és felsorolja a jelzéseket.
+- [ ] **K-177** **Elakadás:** Egy S méretű feladat 3 óra mozdulatlanság után a feladat szálában „has not moved” jelzést kap, ami a karmestert ébreszti; ugyanarra az állapotra csak egyszer.
+
 ---
 
 ## Futások

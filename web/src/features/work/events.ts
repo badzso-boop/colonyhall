@@ -17,6 +17,7 @@ const workEvents = [
   "work.submitted",
   "work.budget",
   "work.branch_sync",
+  "work.supervisor",
 ] as const;
 
 export function registerWorkEvents(qc: QueryClient): () => void {

@@ -38,6 +38,8 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
       return t("attention.work_blocked", { ref: item.work_item_ref ?? "" });
     case "work_final_pr":
       return t("attention.work_final_pr");
+    case "plan_paused":
+      return t("attention.plan_paused");
     case "plan_ready_proposed":
     default:
       return t("attention.plan_ready_proposed");
@@ -45,7 +47,7 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
 }
 
 function attentionTab(item: AttentionItem): "plan" | "work" {
-  return item.kind === "delete_request" || item.kind === "plan_ready_proposed" ? "plan" : "work";
+  return item.kind === "delete_request" || item.kind === "plan_ready_proposed" || item.kind === "plan_paused" ? "plan" : "work";
 }
 
 /** Left column (desktop) & Attention tab (mobile): Needs-attention queue + filterable Plans list. */

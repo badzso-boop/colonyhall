@@ -1788,6 +1788,17 @@ A Fókusz-terv 9.5 pontja (F3); a tervtől való eltérések: `docs/27` 13.11. C
 - **`work_submit`:** kódfeladatnál dokumentálóval kötelező a `doc_impact` (`ErrDocImpact`, 400); dokumentációs feladatnál nincs tesztfutás, a `files` lista kötelező, és minden eleme dokumentációs útvonal (`DocPatterns`/`DocPath`, különben `ErrDocsPaths`, 400, a kilógó fájlokkal); a `deviations` a karmesternek megy a feladat szálában.
 - **Integrálás:** dokumentációs feladat PR-jénél merge előtt `GitRepo.PullFiles` (Gitea: `GET /repos/{o}/{r}/pulls/{n}/files`, átnevezésnél mindkét útvonal); kódútvonal esetén `fix` a kilógó fájlokkal.
 
+### Ellenőr (Fókusz 14. rész, `00087_work_supervisor.sql`)
+
+A Fókusz-terv 11. fejezete (F5); a tervtől való eltérések: `docs/27` 13.12. Csak `COLONY_FEATURE_FOCUS=1` mellett.
+
+- **Adat:** `work_signal` (csak hozzáadás, RLS; `kind`: `stall`, `failed_runs`, `rules_changed`, `missing_step`, `scope`, `chatter`, `budget`, `paused`, `flag`; `target`: `orchestrator`, `reviewer`, `human`; egyedi `(workspace_id, plan_id, dedupe_key)`), `work_plan_run.supervisor_id` és `digest_at`, `work_item.failed_runs`.
+- **Hurok:** `work.Service.SupervisionLoop` percenként, rendszermódban (`Store.Watched`, `Store.DigestDue`), tételenként `db.WithWorkspace`: elakadás (méret szerint 3 óra / 1 nap), szabályverzió-váltás, majd az esedékes összevont értesítések (`digest`: egy rendszerüzenet a terv szálában, megemlítés és kézbesítés a „Mehet”-et adó embernek, `digest_at` frissül).
+- **Eseményből:** `runs.run_reported` → keret és hibás futások (`countFailed`); `conversation.message_created` agenttől egy feladat szálában → körbejárás (`chatter`, memóriában); `work_submit` `files` → hatókör (`OutsideDocs` a feladat területeire); integráláskor `MissingStep` a feladat naplójából → `Plans.Advance(…, paused)`.
+- **Kézbesítés:** a `signal` segéd tranzakción belül ír, és a karmesternek (reviewer-jelzésnél a feladat reviewerének is) rendszerüzenetet küld ébresztéssel; az embernek szóló jelzés csak az összevont üzenetben jelenik meg.
+- **Ellenőr agent:** „Mehet” `supervisor_id` (`roleFits("supervisor")`, a terv résztvevője: `Run.Participant`). MCP: `plan_pause` (`PausePlan`, csak futó terv, `ErrNotSupervisor` 403), `supervisor_flag` (`Flag`; `to` = `orchestrator` | `reviewer` (feladattal) | `human`). A szerver a bontás beadásakor és minden `work_submit`-kor ébreszti (`wakeSupervisor`).
+- **Felület:** `GET /focus/attention` `plan_paused` (1-es prioritás, `reason` = a legutóbbi szüneteltető jelzés, `Signal.Pauses`); esemény: `work.supervisor`.
+
 ### A 15.1 mérőszámai lekérdezésként
 
 A 16.0 kapu számai SQL-ből (rendszermódú, csak olvasó kapcsolat; `$1` a terv azonosítója):

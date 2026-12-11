@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"time"
 
 	"colonyhall/internal/platform/ids"
 )
@@ -15,7 +16,8 @@ type Store interface {
 	InsertRun(ctx context.Context, r Run) error
 	UpdateRun(ctx context.Context, r Run) error
 	GetRun(ctx context.Context, workspaceID, planID ids.ID) (Run, error)
-	// RunsWithAgent lists the runs the agent orchestrates or works in.
+	// RunsWithAgent lists the runs the agent orchestrates, works in or
+	// supervises.
 	RunsWithAgent(ctx context.Context, workspaceID, agentID ids.ID) ([]Run, error)
 
 	InsertItem(ctx context.Context, it Item) error
@@ -35,6 +37,22 @@ type Store interface {
 	// every workspace, the longest waiting first (the integration loop;
 	// needs system mode on Postgres).
 	InIntegration(ctx context.Context, limit int) ([]Item, error)
+
+	// Watched lists up to limit items in every workspace the supervisor
+	// watches for stalls and rule changes (assigned, in progress, fix,
+	// review, test), the longest unmoved first (needs system mode on
+	// Postgres).
+	Watched(ctx context.Context, limit int) ([]Item, error)
+
+	// InsertSignal keeps a supervisor signal; false: the plan already has
+	// one with the same dedupe key (nothing is written).
+	InsertSignal(ctx context.Context, sg Signal) (bool, error)
+	// ListSignals lists a plan's signals, the oldest first.
+	ListSignals(ctx context.Context, workspaceID, planID ids.ID) ([]Signal, error)
+	// DigestDue lists up to limit runs in every workspace with a signal for
+	// a human after their last combined notice that is older than before
+	// (needs system mode on Postgres).
+	DigestDue(ctx context.Context, before time.Time, limit int) ([]Run, error)
 
 	InsertEvent(ctx context.Context, e Event) error
 	ListEvents(ctx context.Context, workspaceID, itemID ids.ID) ([]Event, error)

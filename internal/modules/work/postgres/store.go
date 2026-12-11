@@ -7,6 +7,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/modules/work/postgres/sqlcgen"
@@ -58,7 +59,7 @@ func toRun(r sqlcgen.WorkPlanRun) work.Run {
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		ReviewerIDs: orEmpty(r.ReviewerIds), FinalPRNumber: int(r.FinalPrNumber), FinalPRURL: r.FinalPrUrl,
-		DocumenterID: r.DocumenterID}
+		DocumenterID: r.DocumenterID, SupervisorID: r.SupervisorID, DigestAt: r.DigestAt}
 }
 
 func toItem(r sqlcgen.WorkItem) (work.Item, error) {
@@ -69,7 +70,7 @@ func toItem(r sqlcgen.WorkItem) (work.Item, error) {
 		PRURL: r.PrUrl, CommitSHA: r.CommitSha, Rounds: int(r.Rounds), OpenQuestions: int(r.OpenQuestions), HumanTouch: r.HumanTouch,
 		BlockedReason: r.BlockedReason, Summary: r.Summary, TestRunID: r.TestRunID, ThreadRootID: r.ThreadRootID, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssignedAt: r.AssignedAt, StartedAt: r.StartedAt,
-		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact, Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
+		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact, FailedRuns: int(r.FailedRuns), Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
 	if err := json.Unmarshal(r.Checklist, &it.Checklist); err != nil {
 		return work.Item{}, err
 	}
@@ -118,7 +119,8 @@ func (s *Store) InsertRun(ctx context.Context, r work.Run) error {
 		RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned, TargetEnvironment: r.TargetEnvironment,
 		ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ReviewerIds: orEmpty(r.ReviewerIDs), DocumenterID: r.DocumenterID}))
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ReviewerIds: orEmpty(r.ReviewerIDs), DocumenterID: r.DocumenterID,
+		SupervisorID: r.SupervisorID}))
 }
 
 // UpdateRun implements work.Store.
@@ -126,7 +128,7 @@ func (s *Store) UpdateRun(ctx context.Context, r work.Run) error {
 	n, err := s.q(ctx).UpdateWorkRun(ctx, sqlcgen.UpdateWorkRunParams{RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned,
 		BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, UpdatedAt: r.UpdatedAt,
-		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID})
+		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, DigestAt: r.DigestAt, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID})
 	if err == nil && n == 0 {
 		return db.ErrNotFound
 	}
@@ -174,7 +176,7 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 		Checklist: cl, Findings: fs, TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, CreatedBy: it.CreatedBy,
 		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
 		ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
-		Kind: kindOr(it.Kind), DocImpact: it.DocImpact}))
+		Kind: kindOr(it.Kind), DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns)}))
 }
 
 // UpdateItem implements work.Store.
@@ -194,7 +196,7 @@ func (s *Store) UpdateItem(ctx context.Context, it work.Item) error {
 		PrUrl: it.PRURL, CommitSha: it.CommitSHA, Rounds: int32(it.Rounds), OpenQuestions: int32(it.OpenQuestions),
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, Checklist: cl, Findings: fs,
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,
-		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber), DocImpact: it.DocImpact,
+		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber), DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns),
 		WorkspaceID: it.WorkspaceID, ID: it.ID})
 	if err == nil && n == 0 {
 		return db.ErrNotFound
@@ -205,6 +207,49 @@ func (s *Store) UpdateItem(ctx context.Context, it work.Item) error {
 // InIntegration implements work.Store.
 func (s *Store) InIntegration(ctx context.Context, limit int) ([]work.Item, error) {
 	return toItems(s.q(ctx).WorkItemsInIntegration(ctx, int32(limit)))
+}
+
+// Watched implements work.Store.
+func (s *Store) Watched(ctx context.Context, limit int) ([]work.Item, error) {
+	return toItems(s.q(ctx).WatchedWorkItems(ctx, int32(limit)))
+}
+
+// InsertSignal implements work.Store.
+func (s *Store) InsertSignal(ctx context.Context, sg work.Signal) (bool, error) {
+	n, err := s.q(ctx).InsertWorkSignal(ctx, sqlcgen.InsertWorkSignalParams{ID: sg.ID, WorkspaceID: sg.WorkspaceID, PlanID: sg.PlanID,
+		ItemID: sg.ItemID, Kind: sg.Kind, DedupeKey: sg.DedupeKey, Target: sg.Target, Note: sg.Note, ActorID: sg.ActorID,
+		CreatedAt: sg.CreatedAt})
+	if err != nil {
+		return false, conflict(err)
+	}
+	return n > 0, nil
+}
+
+// ListSignals implements work.Store.
+func (s *Store) ListSignals(ctx context.Context, ws, planID ids.ID) ([]work.Signal, error) {
+	rows, err := s.q(ctx).ListWorkSignals(ctx, sqlcgen.ListWorkSignalsParams{WorkspaceID: ws, PlanID: planID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Signal, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, work.Signal{ID: r.ID, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID, ItemID: r.ItemID, Kind: r.Kind,
+			DedupeKey: r.DedupeKey, Target: r.Target, Note: r.Note, ActorID: r.ActorID, CreatedAt: r.CreatedAt})
+	}
+	return out, nil
+}
+
+// DigestDue implements work.Store.
+func (s *Store) DigestDue(ctx context.Context, before time.Time, limit int) ([]work.Run, error) {
+	rows, err := s.q(ctx).WorkDigestDue(ctx, sqlcgen.WorkDigestDueParams{Before: &before, MaxRows: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Run, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRun(r))
+	}
+	return out, nil
 }
 
 // GetItem implements work.Store.

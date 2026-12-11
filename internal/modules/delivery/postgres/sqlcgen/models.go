@@ -1297,6 +1297,7 @@ type WorkItem struct {
 	PrNumber      int32
 	Kind          string
 	DocImpact     string
+	FailedRuns    int32
 }
 
 type WorkItemEvent struct {
@@ -1335,6 +1336,21 @@ type WorkPlanRun struct {
 	FinalPrNumber       int32
 	FinalPrUrl          string
 	DocumenterID        *uuid.UUID
+	SupervisorID        *uuid.UUID
+	DigestAt            *time.Time
+}
+
+type WorkSignal struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+	ItemID      *uuid.UUID
+	Kind        string
+	DedupeKey   string
+	Target      string
+	Note        string
+	ActorID     uuid.UUID
+	CreatedAt   time.Time
 }
 
 type Workspace struct {

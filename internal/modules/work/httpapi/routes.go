@@ -19,7 +19,7 @@ import (
 
 func init() {
 	httpx.RegisterStatus(http.StatusNotFound, work.ErrNotFound, work.ErrRunNotFound)
-	httpx.RegisterForbidden(work.ErrForbidden, work.ErrNotAssignee, work.ErrNotReviewer)
+	httpx.RegisterForbidden(work.ErrForbidden, work.ErrNotAssignee, work.ErrNotReviewer, work.ErrNotSupervisor)
 	httpx.RegisterStatus(http.StatusConflict, work.ErrState, work.ErrPlanState, work.ErrRunExists, work.ErrBreakdownState,
 		work.ErrStaleCommit)
 	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrNotInChannel, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
@@ -48,6 +48,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			gi.ReviewerIDs = *in.ReviewerIds
 		}
 		gi.DocumenterID = in.DocumenterId
+		gi.SupervisorID = in.SupervisorId
 		if in.Parallelism != nil {
 			gi.Parallelism = *in.Parallelism
 		}
@@ -334,7 +335,7 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BudgetRuns: r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		FinalPrUrl: opt(r.FinalPRURL), DocumenterId: r.DocumenterID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		FinalPrUrl: opt(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // ToItem converts a work item.
