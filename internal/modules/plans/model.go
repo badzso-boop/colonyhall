@@ -19,13 +19,16 @@ import (
 	"colonyhall/internal/platform/ids"
 )
 
-// Plan states (4.1). The later states (breakdown, in progress, testing,
-// acceptance, closed) come with the parts that drive them.
+// Plan states (4.1). Breakdown and in progress are driven by the work
+// module (part 5); the later states (testing, acceptance, closed) come
+// with the parts that drive them.
 const (
-	StateDraft     = "draft"
-	StateReady     = "ready"
-	StatePaused    = "paused"
-	StateCancelled = "cancelled"
+	StateDraft      = "draft"
+	StateReady      = "ready"
+	StateBreakdown  = "breakdown"
+	StateInProgress = "in_progress"
+	StatePaused     = "paused"
+	StateCancelled  = "cancelled"
 )
 
 // Delete request states (5.4).
@@ -93,10 +96,17 @@ type Plan struct {
 // Ref is the plan's display number: P-12.
 func (p Plan) Ref() string { return "P-" + strconv.Itoa(p.Number) }
 
-// Frozen: chapters 1-8 take no new blocks (5.5).
+// Frozen: chapters 1-8 take no new blocks (5.5): from Ready on.
 func (p Plan) Frozen() bool {
-	return p.State == StateReady || (p.State == StatePaused && p.PausedFrom == StateReady)
+	st := p.State
+	if st == StatePaused {
+		st = p.PausedFrom
+	}
+	return st == StateReady || st == StateBreakdown || st == StateInProgress
 }
+
+// Running: the plan's work may go on (no pause, no cancel).
+func (p Plan) Running() bool { return p.State == StateBreakdown || p.State == StateInProgress }
 
 // FilePathFor and BranchFor name a plan's file and plan branch (5.1).
 func FilePathFor(number int, slug string) string {

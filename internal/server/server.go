@@ -181,6 +181,11 @@ import (
 	wikimcp "colonyhall/internal/modules/wiki/mcptools"
 	wikimem "colonyhall/internal/modules/wiki/memory"
 	wikipg "colonyhall/internal/modules/wiki/postgres"
+	"colonyhall/internal/modules/work"
+	workhttp "colonyhall/internal/modules/work/httpapi"
+	workmcp "colonyhall/internal/modules/work/mcptools"
+	workmem "colonyhall/internal/modules/work/memory"
+	workpg "colonyhall/internal/modules/work/postgres"
 	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/modules/workshop/compile"
 	workshophttp "colonyhall/internal/modules/workshop/httpapi"
@@ -395,6 +400,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		lsStore        lease.Store
 		pjStore        projects.Store
 		pnStore        plans.Store
+		wkStore        work.Store
 		sbStore        sidebar.Store
 		cmStore        compaction.Store
 		dgStore        delegation.Store
@@ -429,6 +435,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		lsStore = leasesmem.New()
 		pjStore = projectsmem.New()
 		pnStore = plansmem.New()
+		wkStore = workmem.New()
 		sbStore = sidebarmem.New()
 		cmStore = compmem.NewStore()
 		dgStore = delegationmem.New()
@@ -484,6 +491,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		lsStore = &leasespg.Store{DB: pg}
 		pjStore = &projectspg.Store{DB: pg}
 		pnStore = &planspg.Store{DB: pg}
+		wkStore = &workpg.Store{DB: pg}
 		sbStore = &sidebarpg.Store{DB: pg}
 		cmStore = &comppg.Store{DB: pg}
 		dgStore = &delegationpg.Store{DB: pg}
@@ -720,6 +728,13 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	})
 	trSvc.Projects = testRunProjects{pjSvc}
 	trSvc.Waker = testRunWaker{hostGw}
+	wkSvc := &work.Service{Store: wkStore, Plans: pnSvc, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, TestRuns: trSvc,
+		Deliveries: dlStore, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	if opt.FeatureFocus {
+		dgSvc.PlanGrants = wkSvc
+		workhttp.Register(mux, wkSvc, idSvc)
+		consumers = append(consumers, &eventlog.Consumer{Name: work.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: wkSvc.HandleEvent, Logger: opt.Logger})
+	}
 	if opt.FeatureFocus {
 		// Focus plan, docs/27 §10.5 and §16.1: off by default.
 		testrunhttp.Register(mux, trSvc, idSvc)
@@ -758,7 +773,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	if opt.FeatureFocus {
 		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
 		planshttp.Register(mux, pnSvc, idSvc)
-		registerFocus(mux, idSvc, pnSvc)
+		registerFocus(mux, idSvc, pnSvc, wkSvc)
 	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)
@@ -809,6 +824,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		if opt.FeatureFocus {
 			projectsmcp.Register(s, pjSvc, current)
 			plansmcp.Register(s, pnSvc, current)
+			workmcp.Register(s, wkSvc, idSvc, current)
 		}
 		searchmcp.Register(s, seSvc, current)
 		hostsmcp.Register(s, hoSvc, idSvc, current)

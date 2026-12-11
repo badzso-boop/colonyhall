@@ -4997,6 +4997,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{planId}/go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (docs/27 4.1, 7.3). Humans only. "Mehet": the plan becomes Ready (if it is a draft) and moves to breakdown; the orchestrator is woken. Once per plan. */
+        post: operations["goPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The plan's "Mehet": orchestrator, workers, parallelism, budget and the breakdown's state. 404 before "Mehet". */
+        get: operations["getPlanRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/breakdown/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (7.1). Humans only. Approve the proposed breakdown (the assignment starts) or ask the orchestrator for changes (note required). */
+        post: operations["decidePlanBreakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (4.2, 12.3). A plan's work items by number, with its "Mehet" (absent before it). */
+        get: operations["listWorkItems"];
+        put?: never;
+        /** @description Focus (7.1). Humans (the orchestrator uses work_create). Adds a work item to a plan in breakdown or in progress; a change after the breakdown was proposed takes the proposal back. */
+        post: operations["createWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. One work item. */
+        get: operations["getWorkItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The item's log, oldest first: state changes, findings, notes, human interventions. Never changed. */
+        get: operations["listWorkItemEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (7.2). Humans (the orchestrator uses work_assign). Names the worker of a new item; the scheduler assigns it when its dependencies are integrated and its areas are free. */
+        post: operations["assignWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2, manual in F2). A human (or a reviewer agent) reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker. */
+        post: operations["reviewWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2, manual in F2). A human (or a tester agent) records the test of the item: pass goes to integration; blocking findings send it back. */
+        post: operations["testWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/integrated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2, manual in F2). Humans only. The item was merged into the plan branch; items waiting for it can start. */
+        post: operations["integrateWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2). Humans (the orchestrator uses work_cancel). The item is no longer needed. */
+        post: operations["cancelWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9094,12 +9302,12 @@ export interface components {
             title: string;
             slug: string;
             /** @enum {string} */
-            state: "draft" | "ready" | "paused" | "cancelled";
+            state: "draft" | "ready" | "breakdown" | "in_progress" | "paused" | "cancelled";
             /**
              * @description The state a paused plan returns to
              * @enum {string}
              */
-            paused_from?: "draft" | "ready";
+            paused_from?: "draft" | "ready" | "breakdown" | "in_progress";
             /** Format: uuid */
             project_id?: string;
             /** Format: uuid */
@@ -9277,10 +9485,203 @@ export interface components {
         FocusRoleRuleList: {
             roles: components["schemas"]["FocusRoleRule"][];
         };
+        FocusGoRequest: {
+            /**
+             * Format: uuid
+             * @description An agent with the orchestrator (or general) role
+             */
+            orchestrator_id: string;
+            /** @description Agents with the worker (or general) role, in order of preference */
+            worker_ids: string[];
+            /** @description At most this many items keep workers busy; default: the number of workers */
+            parallelism?: number;
+            /** @description The plan's run budget (14); none when absent */
+            budget_runs?: number;
+            target_environment?: string;
+            /**
+             * @description A human approves the breakdown before assignment (open question 1)
+             * @default true
+             */
+            approve_breakdown: boolean;
+        };
+        FocusPlanRun: {
+            /** Format: uuid */
+            plan_id: string;
+            /** Format: uuid */
+            orchestrator_id: string;
+            worker_ids: string[];
+            parallelism: number;
+            budget_runs?: number;
+            runs_used: number;
+            target_environment: string;
+            approve_breakdown: boolean;
+            /** @enum {string} */
+            breakdown_state: "open" | "proposed" | "approved";
+            /** @description The human's last change request to the orchestrator */
+            breakdown_note: string;
+            /**
+             * Format: uuid
+             * @description The human who said "Mehet"
+             */
+            approved_by: string;
+            /** Format: date-time */
+            breakdown_proposed_at?: string;
+            /** Format: uuid */
+            breakdown_approved_by?: string;
+            /** Format: date-time */
+            breakdown_approved_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FocusBreakdownDecision: {
+            /** @enum {string} */
+            decision: "approve" | "changes";
+            /** @description Required for changes: what the orchestrator should change */
+            note?: string;
+        };
+        FocusWorkCheckItem: {
+            item: string;
+            /** @enum {string} */
+            status: "ok" | "n.a.";
+            note?: string;
+        };
+        FocusWorkFinding: {
+            file?: string;
+            line?: number;
+            /** @enum {string} */
+            severity: "blocking" | "suggested";
+            reason: string;
+            /** @description A rule or plan reference (§4.2, K3) */
+            ref?: string;
+        };
+        FocusWorkItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            /** @description P-12/3 */
+            ref: string;
+            number: number;
+            title: string;
+            description: string;
+            /** Format: uuid */
+            project_id?: string;
+            /**
+             * Format: uuid
+             * @description The worker; on a new item the preferred worker
+             */
+            assignee_id?: string;
+            /** @enum {string} */
+            state: "new" | "assigned" | "in_progress" | "blocked" | "review" | "fix" | "test" | "integration" | "integrated" | "cancelled";
+            /** @enum {string} */
+            size: "S" | "M";
+            wave: number;
+            skip_test: boolean;
+            test_kind: string;
+            environment: string;
+            /** @description Cited plan blocks and K/E ids */
+            refs: string[];
+            /** @description Path patterns the item touches */
+            areas: string[];
+            rule_sections: string[];
+            depends_on: string[];
+            /** @description The project rules version in force when it was assigned */
+            rules_version?: number;
+            branch: string;
+            pr_url: string;
+            /** @description The submitted commit */
+            commit_sha: string;
+            /** @description How many times it came back to fix */
+            rounds: number;
+            open_questions: number;
+            /** @description A human wrote in the item's thread */
+            human_touch: boolean;
+            blocked_reason: string;
+            summary: string;
+            checklist: components["schemas"]["FocusWorkCheckItem"][];
+            findings: components["schemas"]["FocusWorkFinding"][];
+            /** Format: uuid */
+            test_run_id?: string;
+            /**
+             * Format: uuid
+             * @description The item's thread, where its worker runs
+             */
+            thread_root_id?: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            assigned_at?: string;
+            /** Format: date-time */
+            started_at?: string;
+        };
+        FocusCreateWorkItem: {
+            /** Format: uuid */
+            plan_id: string;
+            title: string;
+            description?: string;
+            /** @enum {string} */
+            size: "S" | "M";
+            /** @description Plan blocks (4.2 or ids) and K/E ids; at least one E */
+            refs?: string[];
+            areas?: string[];
+            rule_sections?: string[];
+            /** @description Item numbers (3), P-12/3 or ids */
+            depends_on?: string[];
+            /** @description The project's name or id; the plan's project when absent */
+            project?: string;
+            skip_test?: boolean;
+            test_kind?: string;
+            environment?: string;
+        };
+        FocusWorkItemList: {
+            run?: components["schemas"]["FocusPlanRun"];
+            items: components["schemas"]["FocusWorkItem"][];
+        };
+        FocusWorkItemEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "created" | "updated" | "state" | "intervention";
+            from_state: string;
+            to_state: string;
+            /** Format: uuid */
+            actor_id: string;
+            note: string;
+            details: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusWorkItemEventList: {
+            events: components["schemas"]["FocusWorkItemEvent"][];
+        };
+        FocusWorkAssign: {
+            /** Format: uuid */
+            worker_id: string;
+        };
+        FocusWorkVerdict: {
+            pass: boolean;
+            /** @description A fail needs at least one blocking finding */
+            findings?: components["schemas"]["FocusWorkFinding"][];
+            note?: string;
+        };
+        FocusWorkIntegrated: {
+            pr_url?: string;
+        };
+        FocusWorkCancel: {
+            reason?: string;
+        };
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -9290,6 +9691,11 @@ export interface components {
             delete_request_id?: string;
             block_ids?: string[];
             reason?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /** @description P-12/3 */
+            work_item_ref?: string;
+            work_item_title?: string;
             /** Format: date-time */
             created_at: string;
         };
@@ -17207,7 +17613,7 @@ export interface operations {
     listFocusPlans: {
         parameters: {
             query?: {
-                state?: "draft" | "ready" | "paused" | "cancelled";
+                state?: "draft" | "ready" | "breakdown" | "in_progress" | "paused" | "cancelled";
             };
             header?: never;
             path?: never;
@@ -17585,6 +17991,312 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    goPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusGoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    decidePlanBreakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusBreakdownDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWorkItems: {
+        parameters: {
+            query: {
+                plan_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItemList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreateWorkItem"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWorkItemEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItemEventList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    assignWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkAssign"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reviewWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkVerdict"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkVerdict"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    integrateWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkIntegrated"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkCancel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
                 };
             };
             default: components["responses"]["Problem"];

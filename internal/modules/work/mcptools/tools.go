@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Ujj Norbert
+
+// Package mcptools gives agents the work tools of the Focus plan (docs/27
+// 7.6, 8, 13.4): the orchestrator's work_create, work_update, work_assign,
+// work_cancel, work_list, work_breakdown_submit and plan_status_post; the
+// worker's work_start, work_block and work_submit; and work_get for all.
+package mcptools
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"colonyhall/internal/mcpx"
+	"colonyhall/internal/modules/identity"
+	"colonyhall/internal/modules/plans"
+	"colonyhall/internal/modules/work"
+	"colonyhall/internal/platform/ids"
+)
+
+// CurrentActor returns the calling actor with its up-to-date state.
+type CurrentActor func(ctx context.Context) (identity.Actor, error)
+
+// Directory finds a worker by handle.
+type Directory interface {
+	ActorByHandle(ctx context.Context, workspaceID ids.ID, handle string) (identity.Actor, error)
+}
+
+// TaskRef names a work item.
+type TaskRef struct {
+	Task string `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+}
+
+// ListInput is the input of work_list.
+type ListInput struct {
+	Plan string `json:"plan,omitempty" jsonschema:"the plan: P-12, 12 or its id; your own open items when empty"`
+}
+
+// ItemFields are the fields of a work item (7.1).
+type ItemFields struct {
+	Title        string   `json:"title" jsonschema:"what the item delivers, in one line"`
+	Description  string   `json:"description,omitempty" jsonschema:"5-20 lines, enough to understand the item on its own"`
+	Size         string   `json:"size" jsonschema:"S (at most 2 hours) or M (at most a day); split anything larger"`
+	Refs         []string `json:"refs" jsonschema:"the plan blocks it implements (4.2 or block ids) and its K/E ids; at least one E"`
+	Areas        []string `json:"areas,omitempty" jsonschema:"path patterns it touches (backend/src/quiz/**, migrations/); items with overlapping areas never run at once"`
+	RuleSections []string `json:"rule_sections,omitempty" jsonschema:"the project rules sections the worker needs (testing, migrations, ...)"`
+	DependsOn    []string `json:"depends_on,omitempty" jsonschema:"items it waits for: their numbers (3) or P-12/3"`
+	Project      string   `json:"project,omitempty" jsonschema:"the project's name or id; the plan's project when empty"`
+	SkipTest     bool     `json:"skip_test,omitempty" jsonschema:"no test step (documentation only, test refactor); review is never skipped"`
+	TestKind     string   `json:"test_kind,omitempty" jsonschema:"the test step: web, api or cli"`
+	Environment  string   `json:"environment,omitempty" jsonschema:"the environment it is tried in (local-preview, staging)"`
+}
+
+// CreateInput is the input of work_create.
+type CreateInput struct {
+	Plan string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
+	ItemFields
+}
+
+// UpdateInput is the input of work_update.
+type UpdateInput struct {
+	Task string `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	ItemFields
+}
+
+// AssignInput is the input of work_assign.
+type AssignInput struct {
+	Task   string `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Worker string `json:"worker" jsonschema:"the worker's handle (one of the plan's workers)"`
+}
+
+// ReasonInput is the input of work_cancel and work_block.
+type ReasonInput struct {
+	Task   string `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Reason string `json:"reason" jsonschema:"why, in one or two sentences"`
+}
+
+// PlanInput is the input of work_breakdown_submit.
+type PlanInput struct {
+	Plan string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
+}
+
+// StatusInput is the input of plan_status_post.
+type StatusInput struct {
+	Plan string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
+	Text string `json:"text" jsonschema:"the status: done, in review, blocked (and why), what comes next"`
+}
+
+// SubmitInput is the input of work_submit.
+type SubmitInput struct {
+	Task      string           `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Summary   string           `json:"summary" jsonschema:"what you changed and how you checked it"`
+	Checklist []work.CheckItem `json:"checklist" jsonschema:"every Definition of Done point: item, status ok or n.a., note (required for n.a.)"`
+	Commit    string           `json:"commit" jsonschema:"the commit you pushed to your task branch (git rev-parse HEAD)"`
+	TestRun   string           `json:"test_run" jsonschema:"the id of your passed local test run (colony test -level unit with the project's ci_quick)"`
+}
+
+func (f ItemFields) input() work.ItemInput {
+	return work.ItemInput{Title: f.Title, Description: f.Description, Project: f.Project, Size: strings.ToUpper(strings.TrimSpace(f.Size)),
+		Refs: f.Refs, Areas: f.Areas, RuleSections: f.RuleSections, DependsOn: f.DependsOn, SkipTest: f.SkipTest,
+		TestKind: f.TestKind, Environment: f.Environment}
+}
+
+func describe(p plans.Plan, it work.Item) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s [%s] size %s, wave %d", work.Ref(p.Number, it.Number), it.Title, it.State, it.Size, it.Wave)
+	if it.Branch != "" {
+		fmt.Fprintf(&b, ", branch %s", it.Branch)
+	}
+	if it.Rounds > 0 {
+		fmt.Fprintf(&b, ", %d fix round(s)", it.Rounds)
+	}
+	if len(it.Refs) > 0 {
+		fmt.Fprintf(&b, "\n  refs: %s", strings.Join(it.Refs, ", "))
+	}
+	if len(it.Areas) > 0 {
+		fmt.Fprintf(&b, "\n  areas: %s", strings.Join(it.Areas, ", "))
+	}
+	if it.BlockedReason != "" {
+		fmt.Fprintf(&b, "\n  blocked: %s", it.BlockedReason)
+	}
+	return b.String()
+}
+
+func detail(p plans.Plan, it work.Item) string {
+	var b strings.Builder
+	b.WriteString(describe(p, it))
+	if it.Description != "" {
+		fmt.Fprintf(&b, "\n\n%s", it.Description)
+	}
+	if len(it.Findings) > 0 {
+		b.WriteString("\n\nFindings of the last review or test:")
+		for _, f := range it.Findings {
+			loc := f.File
+			if f.Line > 0 {
+				loc = fmt.Sprintf("%s:%d", f.File, f.Line)
+			}
+			fmt.Fprintf(&b, "\n- [%s] %s %s", f.Severity, loc, f.Reason)
+		}
+	}
+	return b.String()
+}
+
+// Register adds the work tools to the MCP server.
+func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentActor) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "work_get",
+		Description: "Read a work item (P-12/3): state, refs, areas, branch, the last findings.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in TaskRef) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		it, p, err := svc.FindItem(ctx, by, in.Task, ids.Nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(detail(p, it)), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "work_list",
+		Description: "List a plan's work items by number with their state, or your own open items.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		var lines []string
+		if strings.TrimSpace(in.Plan) == "" {
+			items, err := svc.Mine(ctx, by)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, it := range items {
+				_, p, err := svc.Get(ctx, by, it.ID)
+				if err != nil {
+					return nil, nil, err
+				}
+				lines = append(lines, describe(p, it))
+			}
+		} else {
+			p, err := findPlan(ctx, svc, by, in.Plan)
+			if err != nil {
+				return nil, nil, err
+			}
+			items, _, err := svc.List(ctx, by, p)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, it := range items {
+				_, pl, _ := svc.Get(ctx, by, it.ID)
+				lines = append(lines, describe(pl, it))
+			}
+		}
+		if len(lines) == 0 {
+			return mcpx.Text("No work items."), nil, nil
+		}
+		return mcpx.Text(strings.Join(lines, "\n")), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "work_create",
+		Description: "Orchestrator: add a work item to a plan in breakdown (or in progress). One item is a vertical slice no larger " +
+			"than a day, citing its § blocks and at least one E; a migration is its own item and comes first; items touching the " +
+			"same shared files depend on each other.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CreateInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		c, err := svc.Create(ctx, by, in.Plan, in.input())
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(fmt.Sprintf("Created %s (wave %d).", c.Ref, c.Item.Wave)), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "work_update",
+		Description: "Orchestrator: replace the fields of a work item that is not assigned yet (send every field).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in UpdateInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		it, err := svc.Update(ctx, by, in.Task, ids.Nil, in.input())
+		if err != nil {
+			return nil, nil, err
+		}
+		_, p, err := svc.Get(ctx, by, it.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text("Updated " + describe(p, it)), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "work_assign",
+		Description: "Orchestrator: name the worker of a new item. The server assigns it as soon as its dependencies are " +
+			"integrated, its areas are free and the worker has room; otherwise it picks a free worker itself.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AssignInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		w, err := dir.ActorByHandle(ctx, by.WorkspaceID, strings.TrimPrefix(strings.TrimSpace(in.Worker), "@"))
+		if err != nil {
+			return nil, nil, work.ErrWorkerInvalid
+		}
+		it, err := svc.Assign(ctx, by, in.Task, ids.Nil, w.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		_, p, err := svc.Get(ctx, by, it.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if it.State == work.StateNew {
+			return mcpx.Text(fmt.Sprintf("%s waits for @%s (dependencies, areas or room).", work.Ref(p.Number, it.Number), w.Handle)), nil, nil
+		}
+		return mcpx.Text(fmt.Sprintf("%s is assigned to @%s.", work.Ref(p.Number, it.Number), w.Handle)), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "work_cancel",
+		Description: "Orchestrator: cancel a work item that is no longer needed.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReasonInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		it, err := svc.Cancel(ctx, by, in.Task, ids.Nil, in.Reason)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(fmt.Sprintf("Cancelled item %d.", it.Number)), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "work_breakdown_submit",
+		Description: "Orchestrator: the breakdown is done. The server checks it (every K and E covered, every item has an E, " +
+			"no L size, no dependency cycle, no overlapping areas within a wave, every reference live); a failing breakdown " +
+			"comes back with the list, a passing one goes to a human for approval (or straight to assignment).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in PlanInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		bd, err := svc.SubmitBreakdown(ctx, by, in.Plan)
+		var be *work.BreakdownError
+		if errors.As(err, &be) {
+			var b strings.Builder
+			b.WriteString("The breakdown does not pass the checks; fix these and submit again:")
+			for _, p := range be.Problems {
+				if p.Item > 0 {
+					fmt.Fprintf(&b, "\n- item %d: %s", p.Item, p.Text)
+				} else {
+					fmt.Fprintf(&b, "\n- %s", p.Text)
+				}
+			}
+			return nil, nil, errors.New(b.String())
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		if bd.Run.BreakdownState == work.BreakdownApproved {
+			return mcpx.Text(fmt.Sprintf("The breakdown passed (%d waves); the assignment started.", bd.Waves)), nil, nil
+		}
+		return mcpx.Text(fmt.Sprintf("The breakdown passed (%d waves) and waits for a human's approval.", bd.Waves)), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "plan_status_post",
+		Description: "Orchestrator: post the plan's status in its thread: after the breakdown, per wave, once a day, or when a " +
+			"human is needed. Everything else shows on the Tasks tab.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in StatusInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := svc.StatusPost(ctx, by, in.Plan, in.Text); err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text("Posted."), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "work_start",
+		Description: "Worker: start (or resume after a fix request or a block) the work item assigned to you.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in TaskRef) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		it, err := svc.Start(ctx, by, in.Task)
+		if err != nil {
+			return nil, nil, err
+		}
+		_, p, err := svc.Get(ctx, by, it.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text("Started " + detail(p, it)), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "work_block",
+		Description: "Worker: you cannot go on with the item at all (an open question alone does not block: keep working on " +
+			"the rest). The orchestrator is told.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReasonInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, err := svc.Block(ctx, by, in.Task, in.Reason); err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text("Blocked; the orchestrator is told. work_start when you can go on."), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "work_submit",
+		Description: "Worker: hand the item over for review: a summary, the Definition of Done checklist (each point ok, or n.a. " +
+			"with a reason), the commit you pushed to your task branch and your passed local test run (ci_quick).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SubmitInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		run, err := ids.Parse(strings.TrimSpace(in.TestRun))
+		if err != nil {
+			return nil, nil, work.ErrTestRun
+		}
+		it, err := svc.Submit(ctx, by, in.Task, work.SubmitInput{Summary: in.Summary, Checklist: in.Checklist, Commit: in.Commit, TestRunID: run})
+		if err != nil {
+			return nil, nil, err
+		}
+		_, p, err := svc.Get(ctx, by, it.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mcpx.Text(fmt.Sprintf("%s is waiting for review.", work.Ref(p.Number, it.Number))), nil, nil
+	})
+}
+
+func findPlan(ctx context.Context, svc *work.Service, by identity.Actor, ref string) (ids.ID, error) {
+	p, err := svc.Plans.Find(ctx, by, ref)
+	if err != nil {
+		return ids.Nil, err
+	}
+	return p.ID, nil
+}

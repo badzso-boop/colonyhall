@@ -280,6 +280,27 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/delete-requests", owner, map[string]any{"blocks": []string{block},
 		"reason": acmeData + " delete", "message_id": s.obj["message"]}, &created), http.StatusCreated, "plan delete request")
 	s.obj["planDelete"] = created.ID
+	// Part 5: a second plan after "Mehet" (acme's agent orchestrates, a
+	// second agent works) with a work item.
+	m2, st := a.send(owner, s.obj["channel"], map[string]any{"body": acmeData + " second plan"})
+	must(st, http.StatusCreated, "second plan message")
+	must(a.do("POST", "/api/v1/plans", owner, map[string]any{"title": acmeData + " plan two", "channel_id": s.obj["channel"],
+		"thread_root_id": m2.ID}, &plan), http.StatusCreated, "plan two")
+	s.obj["workPlan"] = plan.Plan.ID
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/revisions", owner, map[string]any{"commit": "abc1234",
+		"content": fillPlan(t, plan.File)}, nil), http.StatusOK, "plan two revision")
+	must(a.do("POST", "/api/v1/agents", owner, map[string]any{"handle": acmeRef + "-coder", "display_name": acmeData + " coder",
+		"api_key": true}, &created), http.StatusCreated, "worker agent")
+	for _, id := range []string{s.obj["agent"], created.Actor.ID} {
+		if st := a.do("POST", "/api/v1/channels/"+s.obj["channel"]+"/members", owner, map[string]any{"actor_id": id}, nil); st >= 300 {
+			t.Fatalf("seed: add a plan agent to the channel: %d", st)
+		}
+	}
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/go", owner, map[string]any{"orchestrator_id": s.obj["agent"],
+		"worker_ids": []string{created.Actor.ID}}, nil), http.StatusCreated, "Mehet")
+	must(a.do("POST", "/api/v1/work", owner, map[string]any{"plan_id": plan.Plan.ID, "title": acmeData + " item", "size": "S",
+		"refs": []string{"E1"}}, &created), http.StatusCreated, "work item")
+	s.obj["workItem"] = created.ID
 	// Part 4: custom role rules for architect on acme.
 	must(a.do("PUT", "/api/v1/agent-rules/roles/architect", owner, map[string]any{"text": acmeData + " architect rule"}, nil),
 		http.StatusOK, "architect role rules")
@@ -539,6 +560,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return s.obj["focusPlan"], true
 	case "deleteRequestId":
 		return s.obj["planDelete"], true
+	case "workItemId":
+		return s.obj["workItem"], true
 	case "revision":
 		return "1", false
 	case "projectId":
@@ -872,7 +895,7 @@ func (s *ctSuite) toolArgs(tool *mcp.Tool) map[string]any {
 		"slug": s.obj["wiki"], "page": s.obj["wiki"], "agent": "@" + acmeRef + "-bot", "handle": acmeRef + "-bot",
 		"id": s.obj["message"], "ids": []string{s.obj["message"]}, "approval": ids.V7{}.New().String(),
 		"session": s.obj["session"],
-		"project": s.obj["project"], "plan": s.obj["focusPlan"],
+		"project": s.obj["project"], "plan": s.obj["workPlan"], "task": s.obj["workItem"],
 	}
 	args := map[string]any{}
 	for name, p := range sc.Properties {
@@ -1036,6 +1059,9 @@ func (s *ctSuite) intact() {
 	check("/api/v1/plans/"+s.obj["focusPlan"]+"/document", acmeData+" goal")
 	check("/api/v1/plans/"+s.obj["focusPlan"]+"/delete-requests", acmeData+" delete")
 	check("/api/v1/focus/attention", acmeData+" delete")
+	check("/api/v1/work?plan_id="+s.obj["workPlan"], acmeData+" item")
+	check("/api/v1/work/"+s.obj["workItem"], acmeData+" item")
+	check("/api/v1/work/"+s.obj["workItem"]+"/events", `"kind":"created"`)
 	check("/api/v1/agent-rules/roles", acmeData+" architect rule")
 	// Part 1c: beta's guard naming acme's project stores nothing for acme.
 	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,

@@ -46,6 +46,8 @@ import (
 	testrunspg "colonyhall/internal/modules/testruns/postgres"
 	wikimem "colonyhall/internal/modules/wiki/memory"
 	wikipg "colonyhall/internal/modules/wiki/postgres"
+	workmem "colonyhall/internal/modules/work/memory"
+	workpg "colonyhall/internal/modules/work/postgres"
 	workshopmem "colonyhall/internal/modules/workshop/memory"
 	workshoppg "colonyhall/internal/modules/workshop/postgres"
 	"context"
@@ -90,7 +92,7 @@ func TestMemory(t *testing.T) {
 			Runs: runmem.New(), Schedule: schedmem.New(), Approval: appmem.New(), Wiki: wikimem.New(),
 			Question: qmem.New(), Files: filesmem.NewStore(), Git: gitmem.New(), Preview: previewmem.New(),
 			AgentRules: rulesmem.New(), Notes: notesmem.New(), Sessions: sessionsmem.New(), Agents: agentsmem.New(), Planner: plannermem.New(), Decisions: decisionsmem.New(), Leases: leasesmem.New(),
-			Sidebar: sidebarmem.New(), Compaction: compmem.NewStore(), Delegation: delegationmem.New(), Search: searchmem.New(), DBStats: dbstatsmem.New(), Drafts: draftmem.New(), Saved: savedmem.New(), Activity: activitymem.New(), Operator: opmem.New(), Secrets: secretsmem.New(), Workshop: workshopmem.New(), Projects: projectsmem.New(), Plans: plansmem.New(), TestRuns: testrunsmem.New(), System: system.Context}
+			Sidebar: sidebarmem.New(), Compaction: compmem.NewStore(), Delegation: delegationmem.New(), Search: searchmem.New(), DBStats: dbstatsmem.New(), Drafts: draftmem.New(), Saved: savedmem.New(), Activity: activitymem.New(), Operator: opmem.New(), Secrets: secretsmem.New(), Workshop: workshopmem.New(), Projects: projectsmem.New(), Plans: plansmem.New(), Work: workmem.New(), TestRuns: testrunsmem.New(), System: system.Context}
 	})
 }
 
@@ -124,6 +126,6 @@ func TestPostgres(t *testing.T) {
 			Hosts: &hostpg.Store{DB: pg}, Runs: &runpg.Store{DB: pg}, Schedule: &schedpg.Store{DB: pg},
 			Approval: &apppg.Store{DB: pg}, Wiki: &wikipg.Store{DB: pg}, Question: &qpg.Store{DB: pg}, Files: &filespg.Store{DB: pg}, Git: &gitpg.Store{DB: pg}, Preview: &previewpg.Store{DB: pg},
 			AgentRules: &rulespg.Store{DB: pg}, Notes: &notespg.Store{DB: pg}, Sessions: &sessionspg.Store{DB: pg}, Agents: &agentspg.Store{DB: pg}, Planner: &plannerpg.Store{DB: pg}, Decisions: &decisionspg.Store{DB: pg}, Leases: &leasespg.Store{DB: pg},
-			Sidebar: &sidebarpg.Store{DB: pg}, Compaction: &comppg.Store{DB: pg}, Delegation: &delegationpg.Store{DB: pg}, Search: &searchpg.Store{DB: pg}, DBStats: &dbstatspg.Store{DB: pg}, Drafts: &draftpg.Store{DB: pg}, Saved: &savedpg.Store{DB: pg}, Activity: &activitypg.Store{DB: pg}, Operator: &oppg.Store{DB: pg}, Secrets: &secretspg.Store{DB: pg}, Workshop: &workshoppg.Store{DB: pg}, Projects: &projectspg.Store{DB: pg}, Plans: &planspg.Store{DB: pg}, TestRuns: &testrunspg.Store{DB: pg}, System: system.Context}
+			Sidebar: &sidebarpg.Store{DB: pg}, Compaction: &comppg.Store{DB: pg}, Delegation: &delegationpg.Store{DB: pg}, Search: &searchpg.Store{DB: pg}, DBStats: &dbstatspg.Store{DB: pg}, Drafts: &draftpg.Store{DB: pg}, Saved: &savedpg.Store{DB: pg}, Activity: &activitypg.Store{DB: pg}, Operator: &oppg.Store{DB: pg}, Secrets: &secretspg.Store{DB: pg}, Workshop: &workshoppg.Store{DB: pg}, Projects: &projectspg.Store{DB: pg}, Plans: &planspg.Store{DB: pg}, Work: &workpg.Store{DB: pg}, TestRuns: &testrunspg.Store{DB: pg}, System: system.Context}
 	})
 }

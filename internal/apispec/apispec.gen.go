@@ -884,16 +884,70 @@ func (e FocusAgentRole) Valid() bool {
 
 // Defines values for FocusAttentionItemKind.
 const (
+	BreakdownProposed FocusAttentionItemKind = "breakdown_proposed"
 	DeleteRequest     FocusAttentionItemKind = "delete_request"
 	PlanReadyProposed FocusAttentionItemKind = "plan_ready_proposed"
+	WorkBlocked       FocusAttentionItemKind = "work_blocked"
+	WorkIntegration   FocusAttentionItemKind = "work_integration"
+	WorkReview        FocusAttentionItemKind = "work_review"
+	WorkRounds        FocusAttentionItemKind = "work_rounds"
+	WorkTest          FocusAttentionItemKind = "work_test"
 )
 
 // Valid indicates whether the value is a known member of the FocusAttentionItemKind enum.
 func (e FocusAttentionItemKind) Valid() bool {
 	switch e {
+	case BreakdownProposed:
+		return true
 	case DeleteRequest:
 		return true
 	case PlanReadyProposed:
+		return true
+	case WorkBlocked:
+		return true
+	case WorkIntegration:
+		return true
+	case WorkReview:
+		return true
+	case WorkRounds:
+		return true
+	case WorkTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBreakdownDecisionDecision.
+const (
+	FocusBreakdownDecisionDecisionApprove FocusBreakdownDecisionDecision = "approve"
+	FocusBreakdownDecisionDecisionChanges FocusBreakdownDecisionDecision = "changes"
+)
+
+// Valid indicates whether the value is a known member of the FocusBreakdownDecisionDecision enum.
+func (e FocusBreakdownDecisionDecision) Valid() bool {
+	switch e {
+	case FocusBreakdownDecisionDecisionApprove:
+		return true
+	case FocusBreakdownDecisionDecisionChanges:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusCreateWorkItemSize.
+const (
+	FocusCreateWorkItemSizeM FocusCreateWorkItemSize = "M"
+	FocusCreateWorkItemSizeS FocusCreateWorkItemSize = "S"
+)
+
+// Valid indicates whether the value is a known member of the FocusCreateWorkItemSize enum.
+func (e FocusCreateWorkItemSize) Valid() bool {
+	switch e {
+	case FocusCreateWorkItemSizeM:
+		return true
+	case FocusCreateWorkItemSizeS:
 		return true
 	default:
 		return false
@@ -902,16 +956,16 @@ func (e FocusAttentionItemKind) Valid() bool {
 
 // Defines values for FocusDecidePlanDeleteRequestDecision.
 const (
-	Approve FocusDecidePlanDeleteRequestDecision = "approve"
-	Reject  FocusDecidePlanDeleteRequestDecision = "reject"
+	FocusDecidePlanDeleteRequestDecisionApprove FocusDecidePlanDeleteRequestDecision = "approve"
+	FocusDecidePlanDeleteRequestDecisionReject  FocusDecidePlanDeleteRequestDecision = "reject"
 )
 
 // Valid indicates whether the value is a known member of the FocusDecidePlanDeleteRequestDecision enum.
 func (e FocusDecidePlanDeleteRequestDecision) Valid() bool {
 	switch e {
-	case Approve:
+	case FocusDecidePlanDeleteRequestDecisionApprove:
 		return true
-	case Reject:
+	case FocusDecidePlanDeleteRequestDecisionReject:
 		return true
 	default:
 		return false
@@ -920,14 +974,20 @@ func (e FocusDecidePlanDeleteRequestDecision) Valid() bool {
 
 // Defines values for FocusPlanPausedFrom.
 const (
-	FocusPlanPausedFromDraft FocusPlanPausedFrom = "draft"
-	FocusPlanPausedFromReady FocusPlanPausedFrom = "ready"
+	FocusPlanPausedFromBreakdown  FocusPlanPausedFrom = "breakdown"
+	FocusPlanPausedFromDraft      FocusPlanPausedFrom = "draft"
+	FocusPlanPausedFromInProgress FocusPlanPausedFrom = "in_progress"
+	FocusPlanPausedFromReady      FocusPlanPausedFrom = "ready"
 )
 
 // Valid indicates whether the value is a known member of the FocusPlanPausedFrom enum.
 func (e FocusPlanPausedFrom) Valid() bool {
 	switch e {
+	case FocusPlanPausedFromBreakdown:
+		return true
 	case FocusPlanPausedFromDraft:
+		return true
+	case FocusPlanPausedFromInProgress:
 		return true
 	case FocusPlanPausedFromReady:
 		return true
@@ -938,18 +998,24 @@ func (e FocusPlanPausedFrom) Valid() bool {
 
 // Defines values for FocusPlanState.
 const (
-	FocusPlanStateCancelled FocusPlanState = "cancelled"
-	FocusPlanStateDraft     FocusPlanState = "draft"
-	FocusPlanStatePaused    FocusPlanState = "paused"
-	FocusPlanStateReady     FocusPlanState = "ready"
+	FocusPlanStateBreakdown  FocusPlanState = "breakdown"
+	FocusPlanStateCancelled  FocusPlanState = "cancelled"
+	FocusPlanStateDraft      FocusPlanState = "draft"
+	FocusPlanStateInProgress FocusPlanState = "in_progress"
+	FocusPlanStatePaused     FocusPlanState = "paused"
+	FocusPlanStateReady      FocusPlanState = "ready"
 )
 
 // Valid indicates whether the value is a known member of the FocusPlanState enum.
 func (e FocusPlanState) Valid() bool {
 	switch e {
+	case FocusPlanStateBreakdown:
+		return true
 	case FocusPlanStateCancelled:
 		return true
 	case FocusPlanStateDraft:
+		return true
+	case FocusPlanStateInProgress:
 		return true
 	case FocusPlanStatePaused:
 		return true
@@ -1038,6 +1104,147 @@ func (e FocusPlanDeleteRequestState) Valid() bool {
 	case FocusPlanDeleteRequestStatePending:
 		return true
 	case FocusPlanDeleteRequestStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanRunBreakdownState.
+const (
+	FocusPlanRunBreakdownStateApproved FocusPlanRunBreakdownState = "approved"
+	FocusPlanRunBreakdownStateOpen     FocusPlanRunBreakdownState = "open"
+	FocusPlanRunBreakdownStateProposed FocusPlanRunBreakdownState = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanRunBreakdownState enum.
+func (e FocusPlanRunBreakdownState) Valid() bool {
+	switch e {
+	case FocusPlanRunBreakdownStateApproved:
+		return true
+	case FocusPlanRunBreakdownStateOpen:
+		return true
+	case FocusPlanRunBreakdownStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkCheckItemStatus.
+const (
+	FocusWorkCheckItemStatusNA FocusWorkCheckItemStatus = "n.a."
+	FocusWorkCheckItemStatusOk FocusWorkCheckItemStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkCheckItemStatus enum.
+func (e FocusWorkCheckItemStatus) Valid() bool {
+	switch e {
+	case FocusWorkCheckItemStatusNA:
+		return true
+	case FocusWorkCheckItemStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkFindingSeverity.
+const (
+	Blocking  FocusWorkFindingSeverity = "blocking"
+	Suggested FocusWorkFindingSeverity = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkFindingSeverity enum.
+func (e FocusWorkFindingSeverity) Valid() bool {
+	switch e {
+	case Blocking:
+		return true
+	case Suggested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemSize.
+const (
+	FocusWorkItemSizeM FocusWorkItemSize = "M"
+	FocusWorkItemSizeS FocusWorkItemSize = "S"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemSize enum.
+func (e FocusWorkItemSize) Valid() bool {
+	switch e {
+	case FocusWorkItemSizeM:
+		return true
+	case FocusWorkItemSizeS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemState.
+const (
+	FocusWorkItemStateAssigned    FocusWorkItemState = "assigned"
+	FocusWorkItemStateBlocked     FocusWorkItemState = "blocked"
+	FocusWorkItemStateCancelled   FocusWorkItemState = "cancelled"
+	FocusWorkItemStateFix         FocusWorkItemState = "fix"
+	FocusWorkItemStateInProgress  FocusWorkItemState = "in_progress"
+	FocusWorkItemStateIntegrated  FocusWorkItemState = "integrated"
+	FocusWorkItemStateIntegration FocusWorkItemState = "integration"
+	FocusWorkItemStateNew         FocusWorkItemState = "new"
+	FocusWorkItemStateReview      FocusWorkItemState = "review"
+	FocusWorkItemStateTest        FocusWorkItemState = "test"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemState enum.
+func (e FocusWorkItemState) Valid() bool {
+	switch e {
+	case FocusWorkItemStateAssigned:
+		return true
+	case FocusWorkItemStateBlocked:
+		return true
+	case FocusWorkItemStateCancelled:
+		return true
+	case FocusWorkItemStateFix:
+		return true
+	case FocusWorkItemStateInProgress:
+		return true
+	case FocusWorkItemStateIntegrated:
+		return true
+	case FocusWorkItemStateIntegration:
+		return true
+	case FocusWorkItemStateNew:
+		return true
+	case FocusWorkItemStateReview:
+		return true
+	case FocusWorkItemStateTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemEventKind.
+const (
+	Created      FocusWorkItemEventKind = "created"
+	Intervention FocusWorkItemEventKind = "intervention"
+	State        FocusWorkItemEventKind = "state"
+	Updated      FocusWorkItemEventKind = "updated"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemEventKind enum.
+func (e FocusWorkItemEventKind) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Intervention:
+		return true
+	case State:
+		return true
+	case Updated:
 		return true
 	default:
 		return false
@@ -2810,18 +3017,24 @@ func (e ListSavedParamsFilter) Valid() bool {
 
 // Defines values for ListFocusPlansParamsState.
 const (
-	ListFocusPlansParamsStateCancelled ListFocusPlansParamsState = "cancelled"
-	ListFocusPlansParamsStateDraft     ListFocusPlansParamsState = "draft"
-	ListFocusPlansParamsStatePaused    ListFocusPlansParamsState = "paused"
-	ListFocusPlansParamsStateReady     ListFocusPlansParamsState = "ready"
+	ListFocusPlansParamsStateBreakdown  ListFocusPlansParamsState = "breakdown"
+	ListFocusPlansParamsStateCancelled  ListFocusPlansParamsState = "cancelled"
+	ListFocusPlansParamsStateDraft      ListFocusPlansParamsState = "draft"
+	ListFocusPlansParamsStateInProgress ListFocusPlansParamsState = "in_progress"
+	ListFocusPlansParamsStatePaused     ListFocusPlansParamsState = "paused"
+	ListFocusPlansParamsStateReady      ListFocusPlansParamsState = "ready"
 )
 
 // Valid indicates whether the value is a known member of the ListFocusPlansParamsState enum.
 func (e ListFocusPlansParamsState) Valid() bool {
 	switch e {
+	case ListFocusPlansParamsStateBreakdown:
+		return true
 	case ListFocusPlansParamsStateCancelled:
 		return true
 	case ListFocusPlansParamsStateDraft:
+		return true
+	case ListFocusPlansParamsStateInProgress:
 		return true
 	case ListFocusPlansParamsStatePaused:
 		return true
@@ -4456,6 +4669,11 @@ type FocusAttentionItem struct {
 	PlanTitle       string                 `json:"plan_title"`
 	Priority        int                    `json:"priority"`
 	Reason          *string                `json:"reason,omitempty"`
+	WorkItemId      *openapi_types.UUID    `json:"work_item_id,omitempty"`
+
+	// WorkItemRef P-12/3
+	WorkItemRef   *string `json:"work_item_ref,omitempty"`
+	WorkItemTitle *string `json:"work_item_title,omitempty"`
 }
 
 // FocusAttentionItemKind defines model for FocusAttentionItem.Kind.
@@ -4465,6 +4683,17 @@ type FocusAttentionItemKind string
 type FocusAttentionList struct {
 	Items []FocusAttentionItem `json:"items"`
 }
+
+// FocusBreakdownDecision defines model for FocusBreakdownDecision.
+type FocusBreakdownDecision struct {
+	Decision FocusBreakdownDecisionDecision `json:"decision"`
+
+	// Note Required for changes: what the orchestrator should change
+	Note *string `json:"note,omitempty"`
+}
+
+// FocusBreakdownDecisionDecision defines model for FocusBreakdownDecision.Decision.
+type FocusBreakdownDecisionDecision string
 
 // FocusCreatePlanDeleteRequest defines model for FocusCreatePlanDeleteRequest.
 type FocusCreatePlanDeleteRequest struct {
@@ -4488,6 +4717,31 @@ type FocusCreatePlanRequest struct {
 	Title        string              `json:"title"`
 }
 
+// FocusCreateWorkItem defines model for FocusCreateWorkItem.
+type FocusCreateWorkItem struct {
+	Areas *[]string `json:"areas,omitempty"`
+
+	// DependsOn Item numbers (3), P-12/3 or ids
+	DependsOn   *[]string          `json:"depends_on,omitempty"`
+	Description *string            `json:"description,omitempty"`
+	Environment *string            `json:"environment,omitempty"`
+	PlanId      openapi_types.UUID `json:"plan_id"`
+
+	// Project The project's name or id; the plan's project when absent
+	Project *string `json:"project,omitempty"`
+
+	// Refs Plan blocks (4.2 or ids) and K/E ids; at least one E
+	Refs         *[]string               `json:"refs,omitempty"`
+	RuleSections *[]string               `json:"rule_sections,omitempty"`
+	Size         FocusCreateWorkItemSize `json:"size"`
+	SkipTest     *bool                   `json:"skip_test,omitempty"`
+	TestKind     *string                 `json:"test_kind,omitempty"`
+	Title        string                  `json:"title"`
+}
+
+// FocusCreateWorkItemSize defines model for FocusCreateWorkItem.Size.
+type FocusCreateWorkItemSize string
+
 // FocusDecidePlanDeleteRequest defines model for FocusDecidePlanDeleteRequest.
 type FocusDecidePlanDeleteRequest struct {
 	Decision FocusDecidePlanDeleteRequestDecision `json:"decision"`
@@ -4495,6 +4749,25 @@ type FocusDecidePlanDeleteRequest struct {
 
 // FocusDecidePlanDeleteRequestDecision defines model for FocusDecidePlanDeleteRequest.Decision.
 type FocusDecidePlanDeleteRequestDecision string
+
+// FocusGoRequest defines model for FocusGoRequest.
+type FocusGoRequest struct {
+	// ApproveBreakdown A human approves the breakdown before assignment (open question 1)
+	ApproveBreakdown *bool `json:"approve_breakdown,omitempty"`
+
+	// BudgetRuns The plan's run budget (14); none when absent
+	BudgetRuns *int `json:"budget_runs,omitempty"`
+
+	// OrchestratorId An agent with the orchestrator (or general) role
+	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
+
+	// Parallelism At most this many items keep workers busy; default: the number of workers
+	Parallelism       *int    `json:"parallelism,omitempty"`
+	TargetEnvironment *string `json:"target_environment,omitempty"`
+
+	// WorkerIds Agents with the worker (or general) role, in order of preference
+	WorkerIds []openapi_types.UUID `json:"worker_ids"`
+}
 
 // FocusPlan defines model for FocusPlan.
 type FocusPlan struct {
@@ -4648,6 +4921,33 @@ type FocusPlanRevisionList struct {
 	Revisions []FocusPlanRevision `json:"revisions"`
 }
 
+// FocusPlanRun defines model for FocusPlanRun.
+type FocusPlanRun struct {
+	ApproveBreakdown bool `json:"approve_breakdown"`
+
+	// ApprovedBy The human who said "Mehet"
+	ApprovedBy          openapi_types.UUID  `json:"approved_by"`
+	BreakdownApprovedAt *time.Time          `json:"breakdown_approved_at,omitempty"`
+	BreakdownApprovedBy *openapi_types.UUID `json:"breakdown_approved_by,omitempty"`
+
+	// BreakdownNote The human's last change request to the orchestrator
+	BreakdownNote       string                     `json:"breakdown_note"`
+	BreakdownProposedAt *time.Time                 `json:"breakdown_proposed_at,omitempty"`
+	BreakdownState      FocusPlanRunBreakdownState `json:"breakdown_state"`
+	BudgetRuns          *int                       `json:"budget_runs,omitempty"`
+	CreatedAt           time.Time                  `json:"created_at"`
+	OrchestratorId      openapi_types.UUID         `json:"orchestrator_id"`
+	Parallelism         int                        `json:"parallelism"`
+	PlanId              openapi_types.UUID         `json:"plan_id"`
+	RunsUsed            int                        `json:"runs_used"`
+	TargetEnvironment   string                     `json:"target_environment"`
+	UpdatedAt           time.Time                  `json:"updated_at"`
+	WorkerIds           []openapi_types.UUID       `json:"worker_ids"`
+}
+
+// FocusPlanRunBreakdownState defines model for FocusPlanRun.BreakdownState.
+type FocusPlanRunBreakdownState string
+
 // FocusRoleRule defines model for FocusRoleRule.
 type FocusRoleRule struct {
 	AllowedTools    []string            `json:"allowed_tools"`
@@ -4679,6 +4979,142 @@ type FocusSubmitPlanRevisionResult struct {
 	// Duplicate The same commit and content as the last revision; nothing new was stored
 	Duplicate bool              `json:"duplicate"`
 	Revision  FocusPlanRevision `json:"revision"`
+}
+
+// FocusWorkAssign defines model for FocusWorkAssign.
+type FocusWorkAssign struct {
+	WorkerId openapi_types.UUID `json:"worker_id"`
+}
+
+// FocusWorkCancel defines model for FocusWorkCancel.
+type FocusWorkCancel struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
+// FocusWorkCheckItem defines model for FocusWorkCheckItem.
+type FocusWorkCheckItem struct {
+	Item   string                   `json:"item"`
+	Note   *string                  `json:"note,omitempty"`
+	Status FocusWorkCheckItemStatus `json:"status"`
+}
+
+// FocusWorkCheckItemStatus defines model for FocusWorkCheckItem.Status.
+type FocusWorkCheckItemStatus string
+
+// FocusWorkFinding defines model for FocusWorkFinding.
+type FocusWorkFinding struct {
+	File   *string `json:"file,omitempty"`
+	Line   *int    `json:"line,omitempty"`
+	Reason string  `json:"reason"`
+
+	// Ref A rule or plan reference (§4.2, K3)
+	Ref      *string                  `json:"ref,omitempty"`
+	Severity FocusWorkFindingSeverity `json:"severity"`
+}
+
+// FocusWorkFindingSeverity defines model for FocusWorkFinding.Severity.
+type FocusWorkFindingSeverity string
+
+// FocusWorkIntegrated defines model for FocusWorkIntegrated.
+type FocusWorkIntegrated struct {
+	PrUrl *string `json:"pr_url,omitempty"`
+}
+
+// FocusWorkItem defines model for FocusWorkItem.
+type FocusWorkItem struct {
+	// Areas Path patterns the item touches
+	Areas      []string   `json:"areas"`
+	AssignedAt *time.Time `json:"assigned_at,omitempty"`
+
+	// AssigneeId The worker; on a new item the preferred worker
+	AssigneeId    *openapi_types.UUID  `json:"assignee_id,omitempty"`
+	BlockedReason string               `json:"blocked_reason"`
+	Branch        string               `json:"branch"`
+	Checklist     []FocusWorkCheckItem `json:"checklist"`
+
+	// CommitSha The submitted commit
+	CommitSha   string               `json:"commit_sha"`
+	CreatedAt   time.Time            `json:"created_at"`
+	CreatedBy   openapi_types.UUID   `json:"created_by"`
+	DependsOn   []openapi_types.UUID `json:"depends_on"`
+	Description string               `json:"description"`
+	Environment string               `json:"environment"`
+	Findings    []FocusWorkFinding   `json:"findings"`
+
+	// HumanTouch A human wrote in the item's thread
+	HumanTouch    bool                `json:"human_touch"`
+	Id            openapi_types.UUID  `json:"id"`
+	Number        int                 `json:"number"`
+	OpenQuestions int                 `json:"open_questions"`
+	PlanId        openapi_types.UUID  `json:"plan_id"`
+	PrUrl         string              `json:"pr_url"`
+	ProjectId     *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// Ref P-12/3
+	Ref string `json:"ref"`
+
+	// Refs Cited plan blocks and K/E ids
+	Refs []string `json:"refs"`
+
+	// Rounds How many times it came back to fix
+	Rounds       int      `json:"rounds"`
+	RuleSections []string `json:"rule_sections"`
+
+	// RulesVersion The project rules version in force when it was assigned
+	RulesVersion *int                `json:"rules_version,omitempty"`
+	Size         FocusWorkItemSize   `json:"size"`
+	SkipTest     bool                `json:"skip_test"`
+	StartedAt    *time.Time          `json:"started_at,omitempty"`
+	State        FocusWorkItemState  `json:"state"`
+	Summary      string              `json:"summary"`
+	TestKind     string              `json:"test_kind"`
+	TestRunId    *openapi_types.UUID `json:"test_run_id,omitempty"`
+
+	// ThreadRootId The item's thread, where its worker runs
+	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title        string              `json:"title"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+	Wave         int                 `json:"wave"`
+}
+
+// FocusWorkItemSize defines model for FocusWorkItem.Size.
+type FocusWorkItemSize string
+
+// FocusWorkItemState defines model for FocusWorkItem.State.
+type FocusWorkItemState string
+
+// FocusWorkItemEvent defines model for FocusWorkItemEvent.
+type FocusWorkItemEvent struct {
+	ActorId   openapi_types.UUID     `json:"actor_id"`
+	CreatedAt time.Time              `json:"created_at"`
+	Details   map[string]interface{} `json:"details"`
+	FromState string                 `json:"from_state"`
+	Id        openapi_types.UUID     `json:"id"`
+	Kind      FocusWorkItemEventKind `json:"kind"`
+	Note      string                 `json:"note"`
+	ToState   string                 `json:"to_state"`
+}
+
+// FocusWorkItemEventKind defines model for FocusWorkItemEvent.Kind.
+type FocusWorkItemEventKind string
+
+// FocusWorkItemEventList defines model for FocusWorkItemEventList.
+type FocusWorkItemEventList struct {
+	Events []FocusWorkItemEvent `json:"events"`
+}
+
+// FocusWorkItemList defines model for FocusWorkItemList.
+type FocusWorkItemList struct {
+	Items []FocusWorkItem `json:"items"`
+	Run   *FocusPlanRun   `json:"run,omitempty"`
+}
+
+// FocusWorkVerdict defines model for FocusWorkVerdict.
+type FocusWorkVerdict struct {
+	// Findings A fail needs at least one blocking finding
+	Findings *[]FocusWorkFinding `json:"findings,omitempty"`
+	Note     *string             `json:"note,omitempty"`
+	Pass     bool                `json:"pass"`
 }
 
 // FolderGrant defines model for FolderGrant.
@@ -7696,6 +8132,11 @@ type ListWikiPagesParams struct {
 // ListWikiPagesParamsDeleted defines parameters for ListWikiPages.
 type ListWikiPagesParamsDeleted int
 
+// ListWorkItemsParams defines parameters for ListWorkItems.
+type ListWorkItemsParams struct {
+	PlanId openapi_types.UUID `form:"plan_id" json:"plan_id"`
+}
+
 // ListToolCallsParams defines parameters for ListToolCalls.
 type ListToolCallsParams struct {
 	// TargetId Only this connector's calls
@@ -7967,11 +8408,17 @@ type UpdatePlannerTaskJSONRequestBody = UpdatePlannerTaskRequest
 // CreateFocusPlanJSONRequestBody defines body for CreateFocusPlan for application/json ContentType.
 type CreateFocusPlanJSONRequestBody = FocusCreatePlanRequest
 
+// DecidePlanBreakdownJSONRequestBody defines body for DecidePlanBreakdown for application/json ContentType.
+type DecidePlanBreakdownJSONRequestBody = FocusBreakdownDecision
+
 // RequestPlanDeleteJSONRequestBody defines body for RequestPlanDelete for application/json ContentType.
 type RequestPlanDeleteJSONRequestBody = FocusCreatePlanDeleteRequest
 
 // DecidePlanDeleteJSONRequestBody defines body for DecidePlanDelete for application/json ContentType.
 type DecidePlanDeleteJSONRequestBody = FocusDecidePlanDeleteRequest
+
+// GoPlanJSONRequestBody defines body for GoPlan for application/json ContentType.
+type GoPlanJSONRequestBody = FocusGoRequest
 
 // SubmitPlanRevisionJSONRequestBody defines body for SubmitPlanRevision for application/json ContentType.
 type SubmitPlanRevisionJSONRequestBody = FocusSubmitPlanRevisionRequest
@@ -8071,6 +8518,24 @@ type EditWikiPageJSONRequestBody = EditWikiPageRequest
 
 // AppendWikiPageJSONRequestBody defines body for AppendWikiPage for application/json ContentType.
 type AppendWikiPageJSONRequestBody = AppendWikiPageRequest
+
+// CreateWorkItemJSONRequestBody defines body for CreateWorkItem for application/json ContentType.
+type CreateWorkItemJSONRequestBody = FocusCreateWorkItem
+
+// AssignWorkItemJSONRequestBody defines body for AssignWorkItem for application/json ContentType.
+type AssignWorkItemJSONRequestBody = FocusWorkAssign
+
+// CancelWorkItemJSONRequestBody defines body for CancelWorkItem for application/json ContentType.
+type CancelWorkItemJSONRequestBody = FocusWorkCancel
+
+// IntegrateWorkItemJSONRequestBody defines body for IntegrateWorkItem for application/json ContentType.
+type IntegrateWorkItemJSONRequestBody = FocusWorkIntegrated
+
+// ReviewWorkItemJSONRequestBody defines body for ReviewWorkItem for application/json ContentType.
+type ReviewWorkItemJSONRequestBody = FocusWorkVerdict
+
+// TestWorkItemJSONRequestBody defines body for TestWorkItem for application/json ContentType.
+type TestWorkItemJSONRequestBody = FocusWorkVerdict
 
 // CreateConnectorJSONRequestBody defines body for CreateConnector for application/json ContentType.
 type CreateConnectorJSONRequestBody = CreateConnectorRequest

@@ -750,6 +750,20 @@ A kódoló a saját munkaágára pusholja a munkát (9.3); a `work_submit` a pus
 
 A meglévő `secrets` modul (lepecsételt értékek, amiket csak a szerver olvas vissza kimenő kéréshez) **ide nem jó**, mert az értéke soha nem hagyja el a szervert, az őrnek viszont futáskor kell. Ezért a környezetek és tesztkészletek titkai (tesztfiók jelszava, staging adatbázis-cím) **nem** a szerver szövegmezőiben és nem a `secrets` modulban vannak: a gépen (az őr konfigurációja mellett, 0600) vagy a hosztolt ajánlat titkosított titoktárában (`24-hosztolt-ajanlat.md`). A szerver csak a nevüket tárolja; az őr futáskor környezeti változóként adja át. Chatbe, tervbe, `.bru` fájlba, jegyzőkönyvbe soha nem kerülnek; a jegyzőkönyv-író a kimenetből kitakarja őket. Kivétel a szerver saját git-írási tokenje (9.2): az a szerveré, a `secrets` modulban vagy a `deploy/.env`-ben, a mai `COLONY_GITEA_TOKEN` mintájára.
 
+
+### 13.7 Az 5. rész megvalósítása: eltérések (2026-12-10)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Munkák és karmester”. Ahol eltér a fentiektől:
+
+- **Adatmodell:** a `work_item_dep`, `work_item_ref` és `work_item_area` helyett tömb típusú oszlopok a `work_item`-en (`depends_on`, `refs`, `areas`, `rule_sections`); a review és a teszt eredménye a `work_item.findings`-ben és a `work_item_event`-ben, nincs külön `work_review`/`work_test_report`. A „Mehet” adatai a `work_plan_run` táblában (a `plan` helyett), a `plan_worker` helyett a `worker_ids` tömbben.
+- **Terület-foglalás:** a `work` ütemező maga ellenőrzi (előtag-egyezés, ugyanazon projekten belül, tervek között is), nem a `lease` modul (annak 240 perces lejárata egy feladatra nem illik).
+- **Bontás:** új MCP-eszköz `work_breakdown_submit` (a 7.1 ellenőrzés futtatása és a javaslat); emberi `POST /work` is van (feladat kézi felvétele).
+- **Review, teszt, integrálás F2-ben** kézi REST-lépések (`/work/{id}/review`, `/test`, `/integrated`), a 8. és 9. rész cseréli kódra és szerepre.
+- **A feladat kerete** rendszerüzenet a feladat saját szálában (a terv csatornájában), a „Mehet”-et mondó ember nevében; a kódoló kézbesítési tétellel ébred. Ezért a „Mehet” csak olyan agentet fogad el, amely olvassa a terv csatornáját.
+- **Tervhez kötött engedély:** nem új `plan_id` hatókörű grant, hanem a `delegation` modul horga (`PlanGrants`): a terv résztvevő agentjei között, a terv csatornájában, a terv vagy egy feladata szálában, amíg a terv `breakdown` vagy `in_progress`.
+- **Keret:** csak futásszám (`budget_runs`), a terv szálaiban jelentett futásokból; a becsült költség és a keret emelése későbbi feladat. 100%-nál a terv szünetel; folytatás után a következő futás újra szünetelteti.
+- **„Terv leállítása”:** a meglévő szüneteltetés (új kiosztás nincs, az engedély felfüggesztve) és megszakítás (a nyitott feladatok is megszakadnak). A már futó agentfutásokat nem szakítja meg; az a 14. rész (ellenőr) vagy a vészleállító dolga.
+- **Későbbre maradt:** offline kódoló újraosztása (most csak archiválásnál), feladatonkénti munkamenet-név (19.3), a 15.1 mérőszámai egyelőre SQL-lekérdezésként a `docs/02`-ben, felület nélkül.
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -829,7 +843,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 2 | `feature/fokusz-02-sessions` | F0 | `sessions` modul: név, strukturált állapot, döntésnapló, átadás, MCP, őr-blokk, munkamenet-tábla, a `note_set` átvezetése (19); tükörfájl nincs (19.7) | — |
 | 3 | `feature/fokusz-03-plans-backend` | F1 | `plans` modul F1a szerint: metaadatok, a fájl beolvasása blokkokra, csak-hozzáadás ellenőrzése (CI-szkript és szerver), törlési kérés, állapotgép a „Kész”-ig, terv-ág és gyűjtőág létrehozása (5, 4.1) | 1 |
 | 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
-| 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz) | 1, 3, 4 |
+| 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz). **Elkészült** (eltérések: 13.7) | 1, 3, 4 |
 | 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3) | 5 |
 | 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4) | 3, 5 |
 | 8 | `feature/fokusz-08-reviewer` | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2) | 5 |

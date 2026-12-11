@@ -586,7 +586,7 @@ func (s *Service) Ready(ctx context.Context, by identity.Actor, planID ids.ID) (
 // Pause, Resume, Cancel and BackToDraft are the human's state changes.
 func (s *Service) Pause(ctx context.Context, by identity.Actor, planID ids.ID) (Plan, error) {
 	return s.move(ctx, by, planID, func(p *Plan) bool {
-		if p.State != StateDraft && p.State != StateReady {
+		if p.State == StatePaused || p.State == StateCancelled {
 			return false
 		}
 		p.PausedFrom, p.State = p.State, StatePaused
@@ -625,6 +625,29 @@ func (s *Service) BackToDraft(ctx context.Context, by identity.Actor, planID ids
 		p.State, p.PausedFrom, p.ReadyAt, p.ReadyBy, p.ReadyProposedAt = StateDraft, "", nil, nil, nil
 		return true
 	})
+}
+
+// Advance moves a plan from one state to another for the work module
+// (Ready -> breakdown -> in progress, 4.1) and for the budget's pause; the
+// caller has checked who may do it. A paused plan moves only its
+// PausedFrom state, so it resumes where the work got to.
+func (s *Service) Advance(ctx context.Context, by identity.Actor, planID ids.ID, from, to string) (Plan, error) {
+	p, err := s.Get(ctx, by, planID)
+	if err != nil {
+		return Plan{}, err
+	}
+	switch {
+	case p.State == from && to == StatePaused:
+		p.PausedFrom, p.State = p.State, StatePaused
+	case p.State == from:
+		p.State = to
+	case p.State == StatePaused && p.PausedFrom == from && to != StatePaused:
+		p.PausedFrom = to
+	default:
+		return Plan{}, ErrState
+	}
+	p.UpdatedAt = s.Clock.Now()
+	return p, s.save(ctx, by, EventStateChanged, p)
 }
 
 func (s *Service) move(ctx context.Context, by identity.Actor, planID ids.ID, f func(p *Plan) bool) (Plan, error) {
