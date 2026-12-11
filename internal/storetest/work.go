@@ -281,6 +281,8 @@ func testWork(t *testing.T, b Backend) {
 		t.Fatalf("budget daily aggregation: %+v %v", daily, err)
 	}
 
+	p.State, p.UpdatedAt = plans.StateInProgress, at
+	must(t, b.Plans.UpdateState(ctx, p))
 	if activeRuns, err := st.ListActiveRuns(ctx, f.ws.ID); err != nil || len(activeRuns) != 1 {
 		t.Fatalf("list active runs: %+v %v", activeRuns, err)
 	}
