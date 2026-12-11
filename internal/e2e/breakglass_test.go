@@ -51,7 +51,13 @@ type idOnly struct {
 }
 
 func runBreakGlass(t *testing.T, change func(*server.Options)) {
-	acme, beta, secret := opEnv(t, change)
+	// The Focus switch is on so its routes are checked too.
+	acme, beta, secret := opEnv(t, func(o *server.Options) {
+		o.FeatureFocus = true
+		if change != nil {
+			change(o)
+		}
+	})
 	op := acme.on("admin." + baseDomain).client()
 	op.operatorLogin(secret)
 	owner := server.DevAdminToken

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites><testsuite name="pytest" errors="1" failures="1" skipped="1" tests="4" time="0.12" hostname="ci">
+<testcase classname="tests.test_quiz" name="test_ok" time="0.001" />
+<testcase classname="tests.test_quiz" name="test_score_limit" file="tests/test_quiz.py" line="14" time="0.003"><failure message="assert 201 == 400">def test_score_limit():
+&gt;       assert post_result(101) == 400
+E       assert 201 == 400
+
+tests/test_quiz.py:16: AssertionError</failure></testcase>
+<testcase classname="tests.test_quiz" name="test_later" time="0.000"><skipped type="pytest.skip" message="not ready">tests/test_quiz.py:20: not ready</skipped></testcase>
+<testcase classname="tests.test_db" name="test_connect" time="0.010"><error message="failed on setup with &quot;ConnectionError&quot;">ConnectionError: refused</error></testcase>
+</testsuite></testsuites>

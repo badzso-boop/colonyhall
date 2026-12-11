@@ -35,8 +35,9 @@ type Item struct {
 // Preferences is how a person set up their sidebar, the same on every device.
 type Preferences struct {
 	// HiddenPages are the client's page identifiers the person switched off.
-	HiddenPages []string
-	UpdatedAt   time.Time
+	HiddenPages  []string
+	FocusEnabled bool
+	UpdatedAt    time.Time
 }
 
 // Limits of the preferences.

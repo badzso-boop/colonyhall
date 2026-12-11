@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="3" failures="1" errors="0" time="0.034055317">
+    <testsuite name="demo.test.ts" timestamp="2026-12-08T11:57:35.972Z" hostname="ci" tests="3" failures="1" errors="0" skipped="1" time="0.034055317">
+        <testcase classname="demo.test.ts" name="quiz result &gt; accepts a valid score" time="0.008088923">
+        </testcase>
+        <testcase classname="demo.test.ts" name="quiz result &gt; rejects score above 100" time="0.02018939">
+            <failure message="expected 201 to be 400 // Object.is equality" type="AssertionError">
+AssertionError: expected 201 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 201
+
+ ❯ demo.test.ts:4:53
+            </failure>
+        </testcase>
+        <testcase classname="demo.test.ts" name="quiz result &gt; later" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+</testsuites>

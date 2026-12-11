@@ -804,3 +804,183 @@ func TestSandboxedWorktree_AttributesFilterNotRun(t *testing.T) {
 		t.Fatal("the filter from .gitattributes ran during the guard's git add")
 	}
 }
+
+func TestEnsurePlanWorktree_CreatesPlanAndTaskBranchFromDefault(t *testing.T) {
+	ctx := context.Background()
+	repoDir := initTestRepo(t)
+
+	// Record main's initial commit SHA.
+	mainSHA, err := gitExec(ctx, repoDir, "rev-parse", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wt1, err := EnsurePlanWorktree(ctx, repoDir, "coder-1", "plan/p12-quiz", "colony/coder-1/p12-1-api", "main")
+	if err != nil {
+		t.Fatalf("EnsurePlanWorktree: %v", err)
+	}
+	head, err := gitExec(ctx, wt1, "symbolic-ref", "--short", "HEAD")
+	if err != nil || head != "colony/coder-1/p12-1-api" {
+		t.Fatalf("worktree HEAD = %q (%v), want colony/coder-1/p12-1-api", head, err)
+	}
+	planSHA, err := gitExec(ctx, repoDir, "rev-parse", "plan/p12-quiz")
+	if err != nil || planSHA != mainSHA {
+		t.Fatalf("plan branch sha = %q (%v), want %q", planSHA, err, mainSHA)
+	}
+	taskSHA, err := gitExec(ctx, repoDir, "rev-parse", "colony/coder-1/p12-1-api")
+	if err != nil || taskSHA != planSHA {
+		t.Fatalf("task branch sha = %q (%v), want %q", taskSHA, err, planSHA)
+	}
+
+	// Dirty worktree refuses switching to another task branch.
+	_ = os.WriteFile(filepath.Join(wt1, "wip.txt"), []byte("dirty"), 0o644)
+	if _, err := EnsurePlanWorktree(ctx, repoDir, "coder-1", "plan/p12-quiz", "colony/coder-1/p12-2-ui", "main"); err == nil {
+		t.Fatal("expected error switching dirty worktree to another branch")
+	}
+
+	// Clean worktree switches cleanly to the next task branch off plan/p12-quiz.
+	_ = os.Remove(filepath.Join(wt1, "wip.txt"))
+	wt2, err := EnsurePlanWorktree(ctx, repoDir, "coder-1", "plan/p12-quiz", "colony/coder-1/p12-2-ui", "main")
+	if err != nil {
+		t.Fatalf("EnsurePlanWorktree second task: %v", err)
+	}
+	if wt2 != wt1 {
+		t.Fatalf("worktree dir = %q, want %q", wt2, wt1)
+	}
+	head2, _ := gitExec(ctx, wt2, "symbolic-ref", "--short", "HEAD")
+	if head2 != "colony/coder-1/p12-2-ui" {
+		t.Fatalf("switched HEAD = %q, want colony/coder-1/p12-2-ui", head2)
+	}
+}
+
+func TestSyncPlanBranch_CleanAndConflict(t *testing.T) {
+	ctx := context.Background()
+	repoDir := initTestRepo(t)
+
+	// Create plan/p1-demo at initial main commit.
+	if _, err := EnsurePlanWorktree(ctx, repoDir, "coder-1", "plan/p1-demo", "colony/coder-1/p1-1-init", "main"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Add a new file on main and sync cleanly into plan/p1-demo.
+	_ = os.WriteFile(filepath.Join(repoDir, "from-main.txt"), []byte("hello main\n"), 0o644)
+	if _, err := gitExec(ctx, repoDir, "add", "from-main.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, repoDir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "main change"); err != nil {
+		t.Fatal(err)
+	}
+	merged, conflicts, err := SyncPlanBranch(ctx, repoDir, "plan/p1-demo", "main")
+	if err != nil || !merged || len(conflicts) != 0 {
+		t.Fatalf("SyncPlanBranch clean: merged=%v conflicts=%v err=%v", merged, conflicts, err)
+	}
+
+	// Now create diverging edits on README.md in plan/p1-demo vs main to trigger a conflict.
+	if _, err := gitExec(ctx, repoDir, "checkout", "plan/p1-demo"); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(repoDir, "README.md"), []byte("plan version\n"), 0o644)
+	if _, err := gitExec(ctx, repoDir, "add", "README.md"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, repoDir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "plan readme"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, repoDir, "checkout", "main"); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(repoDir, "README.md"), []byte("main version\n"), 0o644)
+	if _, err := gitExec(ctx, repoDir, "add", "README.md"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, repoDir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "main readme"); err != nil {
+		t.Fatal(err)
+	}
+
+	merged, conflicts, err = SyncPlanBranch(ctx, repoDir, "plan/p1-demo", "main")
+	if err != nil {
+		t.Fatalf("SyncPlanBranch conflict err: %v", err)
+	}
+	if merged || len(conflicts) != 1 || conflicts[0] != "README.md" {
+		t.Fatalf("SyncPlanBranch conflict: merged=%v conflicts=%v, want [README.md]", merged, conflicts)
+	}
+}
+
+func TestDirect_WorkContextUsesPlanWorktree(t *testing.T) {
+	ctx := context.Background()
+	repoDir := initTestRepo(t)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/version":
+			_ = json.NewEncoder(w).Encode(map[string]any{"features": map[string]any{"focus": true}})
+		case "/api/v1/work/context":
+			_ = json.NewEncoder(w).Encode(GuardWorkContext{
+				WorkItemID:    "wi-1",
+				Ref:           "P-12/1",
+				State:         "assigned",
+				Branch:        "colony/coder-1/p12-1-api",
+				PlanID:        "p-12",
+				PlanRef:       "P-12",
+				PlanBranch:    "plan/p12-quiz",
+				ProjectID:     "proj-1",
+				DefaultBranch: "main",
+			})
+		case "/api/v1/inbox/ack":
+			_ = json.NewEncoder(w).Encode(map[string]any{"acked": 1})
+		case "/api/v1/agent/runs":
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "run-1"})
+		default:
+			if strings.Contains(r.URL.Path, "/messages") {
+				_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]any{"id": "msg-rep"}})
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("{}"))
+		}
+	}))
+	defer ts.Close()
+
+	var gotReqs []DirectRequest
+	ad := &directTestAdapter{impl: func(_ context.Context, req DirectRequest) (RunResult, error) {
+		gotReqs = append(gotReqs, req)
+		return RunResult{Text: "done", SessionID: "s1"}, nil
+	}}
+	ag := &Agent{
+		me:       Me{ID: "coder-1-id", Handle: "coder-1"},
+		Cfg:      AgentConfig{Name: "coder-1", Client: "claude-code", Approvals: "none", HaltCheck: time.Hour},
+		Client:   &Client{BaseURL: ts.URL, Token: "tok", HTTP: ts.Client()},
+		Adapter:  ad,
+		StateDir: t.TempDir(),
+		RootDir:  t.TempDir(),
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		ProjectCheckout: func(projectID string) string {
+			if projectID == "proj-1" {
+				return repoDir
+			}
+			return ""
+		},
+		attempts: map[string]int{},
+	}
+	err := ag.handleDirect(ctx, []Item{{
+		ID: "i1", ItemID: "m1", Author: "norbi", AuthorKind: "human", Kind: "message",
+		ChannelID: "c1", Channel: "general", ThreadRootID: "th-1", Body: "P-12/1 is yours",
+	}})
+	if err != nil {
+		t.Fatalf("handleDirect: %v", err)
+	}
+	if len(gotReqs) == 0 {
+		t.Fatal("adapter was not called")
+	}
+	gotReq := gotReqs[0]
+	wantDir := filepath.Join(repoDir+"-worktrees", "coder-1")
+	if gotReq.Dir != wantDir {
+		t.Fatalf("DirectRequest.Dir = %q, want %q", gotReq.Dir, wantDir)
+	}
+	if !strings.Contains(gotReq.Prompt, "colony/coder-1/p12-1-api") {
+		t.Fatalf("DirectRequest.Prompt missing task branch: %s", gotReq.Prompt)
+	}
+	head, err := gitExec(ctx, wantDir, "symbolic-ref", "--short", "HEAD")
+	if err != nil || head != "colony/coder-1/p12-1-api" {
+		t.Fatalf("worktree HEAD = %q (%v), want colony/coder-1/p12-1-api", head, err)
+	}
+}

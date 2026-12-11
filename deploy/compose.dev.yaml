@@ -56,6 +56,7 @@ services:
       # deploy/.env.example. Empty URL = the git module stays off.
       COLONY_GITEA_URL: ${COLONY_GITEA_URL:-}
       COLONY_GITEA_TOKEN: ${COLONY_GITEA_TOKEN:-}
+      COLONY_GITEA_WRITE_TOKEN: ${COLONY_GITEA_WRITE_TOKEN:-}
       COLONY_GITEA_PUBLIC_URL: ${COLONY_GITEA_PUBLIC_URL:-}
       # Round 57: the preview reverse proxy on its own port (its own origin).
       COLONY_PREVIEW_ADDR: ":${COLONY_PREVIEW_PORT:-8081}"

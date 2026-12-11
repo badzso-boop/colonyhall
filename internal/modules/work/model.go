@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Ujj Norbert
+
+// Package work is the Focus plan's work items (docs/27 4.2, 7.1-7.3, 8):
+// a human's "Mehet" names a plan's orchestrator and workers, the
+// orchestrator breaks the plan into items no larger than a day, the server
+// checks the breakdown, schedules the items to the workers and keeps every
+// state change.
+package work
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"colonyhall/internal/platform/ids"
+)
+
+// Work item states (4.2).
+const (
+	StateNew         = "new"
+	StateAssigned    = "assigned"
+	StateInProgress  = "in_progress"
+	StateBlocked     = "blocked"
+	StateReview      = "review"
+	StateFix         = "fix"
+	StateTest        = "test"
+	StateIntegration = "integration"
+	StateIntegrated  = "integrated"
+	StateCancelled   = "cancelled"
+)
+
+// States lists every state in the order of the flow.
+var States = []string{StateNew, StateAssigned, StateInProgress, StateBlocked, StateReview, StateFix,
+	StateTest, StateIntegration, StateIntegrated, StateCancelled}
+
+// Sizes (7.1): S is at most 2 hours, M at most a day; L must be split.
+const (
+	SizeS = "S"
+	SizeM = "M"
+)
+
+// Breakdown states of a plan's run.
+const (
+	BreakdownOpen     = "open"
+	BreakdownProposed = "proposed"
+	BreakdownApproved = "approved"
+)
+
+// Event kinds of a work item's log.
+const (
+	KindCreated      = "created"
+	KindUpdated      = "updated"
+	KindState        = "state"
+	KindIntervention = "intervention"
+)
+
+// Parameters (4.3). Per plan settings come later; these are the defaults.
+const (
+	MaxFixRounds   = 3   // after this many "fix" rounds the orchestrator decides
+	HumanFixRounds = 6   // after this many a human must look at it
+	BudgetWarnPct  = 80  // the plan's run budget notice
+	BudgetPausePct = 100 // the plan pauses
+)
+
+// Limits.
+const (
+	MaxTitle        = 200
+	MaxDescription  = 8000
+	MaxList         = 30
+	MaxRefs         = 50
+	MaxNote         = 4000
+	MaxSummary      = 8000
+	MaxFindings     = 100
+	MaxChecklist    = 50
+	MaxWorkers      = 20
+	MaxItemsPerPlan = 200
+	MaxPattern      = 200
+)
+
+// Errors.
+var (
+	ErrNotFound          = errors.New("work item not found")
+	ErrRunNotFound       = errors.New("the plan has no \"Mehet\" yet")
+	ErrForbidden         = errors.New("not allowed")
+	ErrInvalid           = errors.New("invalid work item")
+	ErrState             = errors.New("the work item is not in a state that allows this")
+	ErrPlanState         = errors.New("the plan is not in a state that allows this")
+	ErrRunInvalid        = errors.New("\"Mehet\" needs an orchestrator agent, 1-20 worker agents, a parallelism of 1-20 and a positive budget")
+	ErrNotInChannel      = errors.New("an agent of the plan cannot read the plan's channel: add it to the channel first")
+	ErrRunExists         = errors.New("the plan already has a \"Mehet\"")
+	ErrNotAssignee       = errors.New("only the item's assignee may do this")
+	ErrWorkerInvalid     = errors.New("the worker must be one of the plan's workers")
+	ErrTestRun           = errors.New("work_submit needs a passed local test run (ci_quick) of the item, after it was assigned")
+	ErrChecklist         = errors.New("the checklist needs every Definition of Done point as ok or n.a. with a reason")
+	ErrBreakdownProblems = errors.New("the breakdown does not pass the checks")
+	ErrBreakdownState    = errors.New("the breakdown is not waiting for this")
+	ErrStaleCommit       = errors.New("the item has a newer commit than the one you reviewed: call work_diff again")
+	ErrNotReviewer       = errors.New("the item went to another reviewer")
+)
+
+// Run is a plan's "Mehet" (4.1, 7.3).
+type Run struct {
+	PlanID              ids.ID
+	WorkspaceID         ids.ID
+	OrchestratorID      ids.ID
+	WorkerIDs           []ids.ID
+	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
+	FinalPRNumber       int      // the plan's final pull request to the default branch (9.2); 0: none yet
+	FinalPRURL          string
+	Parallelism         int
+	BudgetRuns          *int
+	RunsUsed            int
+	BudgetWarned        bool
+	TargetEnvironment   string
+	ApproveBreakdown    bool
+	BreakdownState      string
+	BreakdownNote       string
+	ApprovedBy          ids.ID // the human who said "Mehet"
+	BreakdownProposedAt *time.Time
+	BreakdownApprovedBy *ids.ID
+	BreakdownApprovedAt *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+// HasWorker reports whether id is one of the plan's workers.
+func (r Run) HasWorker(id ids.ID) bool { return slices.Contains(r.WorkerIDs, id) }
+
+// HasReviewer reports whether id is one of the plan's reviewers.
+func (r Run) HasReviewer(id ids.ID) bool { return slices.Contains(r.ReviewerIDs, id) }
+
+// Participant reports whether id is the orchestrator, a worker or a reviewer.
+func (r Run) Participant(id ids.ID) bool {
+	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id)
+}
+
+// Item is a work item.
+type Item struct {
+	ID            ids.ID
+	WorkspaceID   ids.ID
+	PlanID        ids.ID
+	Number        int
+	Title         string
+	Description   string
+	ProjectID     *ids.ID
+	AssigneeID    *ids.ID
+	State         string
+	Size          string
+	Wave          int
+	SkipTest      bool
+	TestKind      string
+	Environment   string
+	Refs          []string
+	Areas         []string
+	RuleSections  []string
+	DependsOn     []ids.ID
+	RulesVersion  *int
+	Branch        string
+	PRURL         string
+	CommitSHA     string
+	ReviewerID    *ids.ID // the reviewer the item went to; a re-review goes to the same one
+	ReviewCommit  string  // the commit of the last review (9.1): a pass is bound to it
+	PRNumber      int     // the pull request to the plan branch (9.2); 0: none yet
+	Rounds        int
+	OpenQuestions int
+	HumanTouch    bool
+	BlockedReason string
+	Summary       string
+	Checklist     []CheckItem
+	Findings      []Finding
+	TestRunID     *ids.ID
+	ThreadRootID  *ids.ID
+	CreatedBy     ids.ID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	AssignedAt    *time.Time
+	StartedAt     *time.Time
+}
+
+// Ref is the item's display number: P-12/3.
+func Ref(planNumber, number int) string { return fmt.Sprintf("P-%d/%d", planNumber, number) }
+
+// Done reports whether the item needs nothing more.
+func (it Item) Done() bool { return it.State == StateIntegrated || it.State == StateCancelled }
+
+// Busy: the assignee works on it now (it counts toward the parallelism).
+func (it Item) Busy() bool {
+	return it.State == StateAssigned || it.State == StateInProgress || it.State == StateBlocked || it.State == StateFix
+}
+
+// HoldsAreas: the item's areas are taken from assignment until it is integrated.
+func (it Item) HoldsAreas() bool { return it.State != StateNew && !it.Done() }
+
+// CheckItem is a Definition of Done point in work_submit (8).
+type CheckItem struct {
+	Item   string `json:"item"`
+	Status string `json:"status"` // ok | n.a.
+	Note   string `json:"note,omitempty"`
+}
+
+// Finding is a review or test objection (9.1). Only blocking ones send the
+// item back; suggestions go into the PR description.
+type Finding struct {
+	File     string `json:"file,omitempty"`
+	Line     int    `json:"line,omitempty"`
+	Severity string `json:"severity"` // blocking | suggested
+	Reason   string `json:"reason"`
+	Ref      string `json:"ref,omitempty"`
+}
+
+// Event is one entry of a work item's log; never changed.
+type Event struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
+	ItemID      ids.ID
+	Kind        string
+	FromState   string
+	ToState     string
+	ActorID     ids.ID
+	Note        string
+	Details     map[string]any
+	CreatedAt   time.Time
+}
+
+// transitions are the moves of 4.2; who may make them the service decides.
+var transitions = map[string][]string{
+	StateNew:         {StateAssigned, StateCancelled},
+	StateAssigned:    {StateInProgress, StateNew, StateCancelled},
+	StateInProgress:  {StateBlocked, StateReview, StateNew, StateCancelled},
+	StateBlocked:     {StateInProgress, StateNew, StateCancelled},
+	StateReview:      {StateTest, StateIntegration, StateFix, StateCancelled},
+	StateFix:         {StateInProgress, StateNew, StateCancelled},
+	StateTest:        {StateIntegration, StateFix, StateCancelled},
+	StateIntegration: {StateIntegrated, StateFix, StateCancelled},
+}
+
+// CanMove reports whether 4.2 allows from -> to.
+func CanMove(from, to string) bool { return slices.Contains(transitions[from], to) }
+
+// ValidSize reports whether s is S or M.
+func ValidSize(s string) bool { return s == SizeS || s == SizeM }
+
+// NormalizePattern cleans an area pattern: no leading "./" or "/", no
+// "..", forward slashes, at most MaxPattern characters.
+func NormalizePattern(p string) (string, bool) {
+	p = strings.TrimSpace(strings.ReplaceAll(p, "\\", "/"))
+	p = strings.TrimPrefix(strings.TrimPrefix(p, "./"), "/")
+	if p == "" || len(p) > MaxPattern || strings.Contains(p, "..") {
+		return "", false
+	}
+	return p, true
+}
+
+// prefix is the literal part of a pattern before its first wildcard, cut
+// back to a whole path segment: "backend/src/quiz/**" -> "backend/src/quiz/",
+// "web/src/*.ts" -> "web/src/", "migrations/" -> "migrations/".
+func prefix(p string) string {
+	if i := strings.IndexAny(p, "*?["); i >= 0 {
+		p = p[:i]
+		if j := strings.LastIndex(p, "/"); j >= 0 {
+			return p[:j+1]
+		}
+		return ""
+	}
+	return p
+}
+
+// patternsOverlap is conservative: two patterns overlap when the literal
+// prefix of one is a path prefix of the other's (a file and a folder that
+// holds it, or two wildcards in the same folder).
+func patternsOverlap(a, b string) bool {
+	pa, pb := prefix(a), prefix(b)
+	if pa == "" || pb == "" {
+		return true
+	}
+	under := func(x, dir string) bool {
+		return x == dir || strings.HasPrefix(x, strings.TrimSuffix(dir, "/")+"/")
+	}
+	return under(pa, pb) || under(pb, pa)
+}
+
+// AreasOverlap reports whether any pattern of a overlaps any of b. An item
+// with no areas overlaps nothing.
+func AreasOverlap(a, b []string) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if patternsOverlap(x, y) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// TaskBranch names a worker's branch for an item (8, 9.3):
+// colony/<agent>/p12-3-<slug>.
+func TaskBranch(handle string, planNumber, number int, title string) string {
+	slug := slugify(title, 40)
+	b := fmt.Sprintf("colony/%s/p%d-%d", handle, planNumber, number)
+	if slug != "" {
+		b += "-" + slug
+	}
+	return b
+}
+
+func slugify(s string, max int) string {
+	var sb strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			sb.WriteRune(r)
+			dash = false
+		case sb.Len() > 0 && !dash:
+			sb.WriteByte('-')
+			dash = true
+		}
+		if sb.Len() >= max {
+			break
+		}
+	}
+	return strings.Trim(sb.String(), "-")
+}

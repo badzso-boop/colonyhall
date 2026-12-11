@@ -10,12 +10,12 @@ INSERT INTO agent_run (
     id, workspace_id, agent_id, host_id, phase, client, model, session_id,
     channel_id, thread_root_id, items, input_tokens, output_tokens,
     cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at,
-    web_reads, steps, reply_message_id, context_tokens, instructions_version
+    web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply
 ) VALUES (
     $1, $2, $3, sqlc.narg(host_id), $4, $5, $6, $7,
     sqlc.narg(channel_id), sqlc.narg(thread_root_id), $8, $9, $10,
     $11, $12, $13, $14, sqlc.narg(error_id), $15,
-    $16, $17, sqlc.narg(reply_message_id), $18, sqlc.narg(instructions_version)
+    $16, $17, sqlc.narg(reply_message_id), $18, sqlc.narg(instructions_version), $19
 );
 
 -- name: ListRuns :many
@@ -55,6 +55,7 @@ WHERE workspace_id = $1
   AND (sqlc.narg(agent_id)::uuid IS NULL OR agent_id = sqlc.narg(agent_id)::uuid)
   AND (sqlc.narg(host_id)::uuid IS NULL OR host_id = sqlc.narg(host_id)::uuid)
   AND (sqlc.narg(channel_id)::uuid IS NULL OR channel_id = sqlc.narg(channel_id)::uuid)
+  AND (sqlc.narg(thread_root_id)::uuid IS NULL OR thread_root_id = sqlc.narg(thread_root_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (NOT sqlc.arg(restrict_agents)::boolean OR agent_id = ANY(sqlc.arg(agent_ids)::uuid[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR created_at >= sqlc.narg(from_at)::timestamptz)

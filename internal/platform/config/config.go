@@ -42,10 +42,19 @@ type Config struct {
 	GiteaURL string
 	// GiteaToken is a read-only API token for fetching git metadata.
 	GiteaToken string
+	// GiteaWriteToken lets the Focus integration (docs/27 9.2) open pull
+	// requests to plan branches and merge them on the shared Gitea; empty: a
+	// human integrates. Branch protection narrows it (plan/* and pull requests).
+	GiteaWriteToken string
 	// SourceURL is where this server's source code can be downloaded (AGPL
 	// section 13): the web app links there and GET /api/v1/version returns
 	// it. Someone running a modified version points it at their own source.
 	SourceURL string
+	// FeatureFocus switches on the Focus view and its agent hierarchy
+	// (COLONY_FEATURE_FOCUS=1, docs/27-fokusz-agent-hierarchia-terv.md 16.1).
+	// Off by default: no Focus route, MCP tool or screen is registered, but
+	// the Focus migrations still run (they only add tables).
+	FeatureFocus bool
 	// GiteaPublicURL is the address people use in links, when it differs from
 	// GiteaURL (e.g. GiteaURL on Tailscale, the public name for links).
 	GiteaPublicURL string
@@ -283,10 +292,12 @@ func FromEnv() (Config, error) {
 		MaxUploadMB:        maxUpload,
 		GiteaURL:           os.Getenv("COLONY_GITEA_URL"),
 		GiteaToken:         os.Getenv("COLONY_GITEA_TOKEN"),
+		GiteaWriteToken:    os.Getenv("COLONY_GITEA_WRITE_TOKEN"),
 		GiteaPublicURL:     os.Getenv("COLONY_GITEA_PUBLIC_URL"),
 		PreviewAddr:        os.Getenv("COLONY_PREVIEW_ADDR"),
 		PreviewOrigin:      os.Getenv("COLONY_PREVIEW_ORIGIN"),
 		SourceURL:          getenv("COLONY_SOURCE_URL", DefaultSourceURL),
+		FeatureFocus:       os.Getenv("COLONY_FEATURE_FOCUS") == "1",
 		GiteaWebhookSecret: os.Getenv("COLONY_GITEA_WEBHOOK_SECRET"),
 		Multitenant:        os.Getenv("COLONY_MULTITENANT") == "1",
 		BaseDomain:         strings.ToLower(strings.Trim(os.Getenv("COLONY_BASE_DOMAIN"), ". ")),

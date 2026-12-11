@@ -9,6 +9,7 @@ import { cn, hueVar } from "@/shared/lib";
 import { usePanes } from "@/shared/panes";
 import { Avatar, Badge, Button, Dialog, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
 import { useOpenDm, useSetAgentState } from "../api";
+import { useVersion } from "@/features/identity";
 import type { AgentOverview, DisplayState } from "../model";
 import { useOpenSettings } from "../settingsLink";
 
@@ -27,6 +28,7 @@ export function OverviewHeader({ overview, state, hostColor, admin }: { overview
   const dm = useOpenDm();
   const setState = useSetAgentState(actor.id);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const focusOn = useVersion().data?.features?.focus === true;
   const archived = state === "archived";
 
   const change = (next: "active" | "paused" | "stopped") =>
@@ -48,6 +50,7 @@ export function OverviewHeader({ overview, state, hostColor, admin }: { overview
             {state === "working" ? <span aria-hidden className="size-1.5 rounded-full bg-accent-fg motion-safe:animate-pulse" /> : null}
             {t(`overview.states.${state}`)}
           </Badge>
+          {focusOn && actor.agent_role && actor.agent_role !== "general" ? <Badge tone="info">{t(`roles.${actor.agent_role}`)}</Badge> : null}
           {assignment ? (
             <Badge>
               <span aria-hidden className={cn("size-2 rounded-full", !hostColor && "bg-fg-subtle")} style={hostColor ? { backgroundColor: hostColor } : undefined} />

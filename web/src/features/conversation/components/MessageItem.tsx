@@ -15,6 +15,7 @@ import { DecisionChip } from "@/features/decisions";
 import { MessageFileSheet } from "@/features/files";
 import { QuestionChip } from "@/features/questions";
 import { useSaveActions } from "@/features/saved";
+import { parseStructuredReply, StructuredReplyCard, useFocusEnabled } from "@/features/sessions";
 import type { Actor } from "../model";
 import { useRetract, useSetPin, useToggleReaction, type Message } from "../api";
 import { isRateLimitNote, REACTIONS, terminalNotice } from "../messageParts";
@@ -86,6 +87,8 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
   const react = useToggleReaction();
   const setPin = useSetPin();
   const saveActions = useSaveActions(m.id, viewer.human && !m.deleted_at);
+  const focusEnabled = useFocusEnabled();
+  const structuredReply = focusEnabled && !m.deleted_at ? parseStructuredReply(m.body) : null;
   const author = actors.get(m.author_id);
   const fromAgent = author?.kind === "agent";
   const now = new Date();
@@ -225,6 +228,8 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
         </header>
         {retracted ? (
           <p className="text-fg-subtle italic">🗑 {t("message.retracted")}</p>
+        ) : structuredReply && fromAgent ? (
+          <StructuredReplyCard body={m.body} />
         ) : (
           <div className={cn("relative", long && !expanded && "max-h-80 overflow-hidden")}>
             <Markdown
