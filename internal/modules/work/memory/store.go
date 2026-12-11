@@ -55,6 +55,9 @@ func cloneRun(r work.Run) work.Run {
 }
 
 func cloneItem(it work.Item) work.Item {
+	if it.Kind == "" {
+		it.Kind = work.ItemCode
+	}
 	it.Refs, it.Areas, it.RuleSections = slices.Clone(it.Refs), slices.Clone(it.Areas), slices.Clone(it.RuleSections)
 	it.DependsOn, it.Checklist, it.Findings = slices.Clone(it.DependsOn), slices.Clone(it.Checklist), slices.Clone(it.Findings)
 	for _, l := range []*[]string{&it.Refs, &it.Areas, &it.RuleSections} {
@@ -146,7 +149,7 @@ func (s *Store) UpdateItem(_ context.Context, it work.Item) error {
 	if !ok || o.WorkspaceID != it.WorkspaceID {
 		return db.ErrNotFound
 	}
-	it.PlanID, it.Number, it.CreatedBy, it.CreatedAt = o.PlanID, o.Number, o.CreatedBy, o.CreatedAt
+	it.PlanID, it.Number, it.CreatedBy, it.CreatedAt, it.Kind = o.PlanID, o.Number, o.CreatedBy, o.CreatedAt, o.Kind
 	s.items[it.ID] = cloneItem(it)
 	return nil
 }

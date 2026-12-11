@@ -74,6 +74,8 @@ type Writer interface {
 	OpenPull(ctx context.Context, owner, repo, head, base, title, body string) (Pull, error)
 	GetPull(ctx context.Context, owner, repo string, number int) (Pull, error)
 	Checks(ctx context.Context, owner, repo, sha string) (Checks, error)
+	// PullFiles lists the paths a pull request changes.
+	PullFiles(ctx context.Context, owner, repo string, number int) ([]string, error)
 	Merge(ctx context.Context, owner, repo string, number int, o MergeOptions) error
 }
 
@@ -276,4 +278,29 @@ func (g *GiteaProvider) Merge(ctx context.Context, owner, repo string, number in
 		return ErrHeadChanged
 	}
 	return nil
+}
+
+// PullFiles implements Writer (at most 1000 files).
+func (g *GiteaProvider) PullFiles(ctx context.Context, owner, repo string, number int) ([]string, error) {
+	var out []string
+	for page := 1; page <= 20; page++ {
+		var files []struct {
+			Filename         string `json:"filename"`
+			PreviousFilename string `json:"previous_filename"`
+		}
+		q := fmt.Sprintf("/pulls/%d/files?limit=50&page=%d", number, page)
+		if _, err := g.call(ctx, http.MethodGet, g.api(owner, repo, q), nil, &files); err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			out = append(out, f.Filename)
+			if f.PreviousFilename != "" && f.PreviousFilename != f.Filename {
+				out = append(out, f.PreviousFilename) // a rename touches both paths
+			}
+		}
+		if len(files) < 50 {
+			break
+		}
+	}
+	return out, nil
 }

@@ -58,7 +58,8 @@ func toRun(r sqlcgen.WorkPlanRun) work.Run {
 		TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState,
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		ReviewerIDs: orEmpty(r.ReviewerIds), FinalPRNumber: int(r.FinalPrNumber), FinalPRURL: r.FinalPrUrl}
+		ReviewerIDs: orEmpty(r.ReviewerIds), FinalPRNumber: int(r.FinalPrNumber), FinalPRURL: r.FinalPrUrl,
+		DocumenterID: r.DocumenterID}
 }
 
 func toItem(r sqlcgen.WorkItem) (work.Item, error) {
@@ -69,7 +70,7 @@ func toItem(r sqlcgen.WorkItem) (work.Item, error) {
 		PRURL: r.PrUrl, CommitSHA: r.CommitSha, Rounds: int(r.Rounds), OpenQuestions: int(r.OpenQuestions), HumanTouch: r.HumanTouch,
 		BlockedReason: r.BlockedReason, Summary: r.Summary, TestRunID: r.TestRunID, ThreadRootID: r.ThreadRootID, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssignedAt: r.AssignedAt, StartedAt: r.StartedAt,
-		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber),
+		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact,
 		BudgetWaitReason: r.BudgetWaitReason, BudgetWaitUntil: r.BudgetWaitUntil, Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
 	if err := json.Unmarshal(r.Checklist, &it.Checklist); err != nil {
 		return work.Item{}, err
@@ -103,6 +104,13 @@ func oneItem(r sqlcgen.WorkItem, err error) (work.Item, error) {
 	return toItem(r)
 }
 
+func kindOr(k string) string {
+	if k == "" {
+		return work.ItemCode
+	}
+	return k
+}
+
 func jsonOf(v any) ([]byte, error) { return json.Marshal(v) }
 
 // InsertRun implements work.Store.
@@ -112,7 +120,7 @@ func (s *Store) InsertRun(ctx context.Context, r work.Run) error {
 		RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned, TargetEnvironment: r.TargetEnvironment,
 		ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ReviewerIds: orEmpty(r.ReviewerIDs)}))
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ReviewerIds: orEmpty(r.ReviewerIDs), DocumenterID: r.DocumenterID}))
 }
 
 // UpdateRun implements work.Store.
@@ -168,7 +176,7 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 		Checklist: cl, Findings: fs, TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, CreatedBy: it.CreatedBy,
 		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
 		ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
-		BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil}))
+		Kind: kindOr(it.Kind), DocImpact: it.DocImpact, BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil}))
 }
 
 // UpdateItem implements work.Store.
@@ -189,7 +197,7 @@ func (s *Store) UpdateItem(ctx context.Context, it work.Item) error {
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, Checklist: cl, Findings: fs,
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,
 		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
-		BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
+		DocImpact: it.DocImpact, BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
 		WorkspaceID: it.WorkspaceID, ID: it.ID})
 	if err == nil && n == 0 {
 		return db.ErrNotFound

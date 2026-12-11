@@ -23,7 +23,7 @@ func init() {
 	httpx.RegisterStatus(http.StatusConflict, work.ErrState, work.ErrPlanState, work.ErrRunExists, work.ErrBreakdownState,
 		work.ErrStaleCommit)
 	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrNotInChannel, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
-		work.ErrBreakdownProblems)
+		work.ErrBreakdownProblems, work.ErrNoDocumenter, work.ErrDocImpact, work.ErrDocsPaths)
 }
 
 // Register mounts the work endpoints on mux (only with the Focus switch on).
@@ -47,6 +47,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		if in.ReviewerIds != nil {
 			gi.ReviewerIDs = *in.ReviewerIds
 		}
+		gi.DocumenterID = in.DocumenterId
 		if in.Parallelism != nil {
 			gi.Parallelism = *in.Parallelism
 		}
@@ -169,6 +170,9 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		}
 		if in.SkipTest != nil {
 			ii.SkipTest = *in.SkipTest
+		}
+		if in.Kind != nil {
+			ii.Kind = string(*in.Kind)
 		}
 		c, err := svc.Create(r.Context(), by, in.PlanId.String(), ii)
 		if err != nil {
@@ -349,7 +353,7 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BudgetRuns: r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		FinalPrUrl: opt(r.FinalPRURL), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		FinalPrUrl: opt(r.FinalPRURL), DocumenterId: r.DocumenterID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // ToItem converts a work item.
@@ -367,6 +371,11 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		wr := apispec.FocusWorkItemBudgetWaitReason(it.BudgetWaitReason)
 		out.BudgetWaitReason = &wr
 	}
+	if it.Kind == work.ItemDocs {
+		k := apispec.FocusWorkItemKind(it.Kind)
+		out.Kind = &k
+	}
+	out.DocImpact = opt(it.DocImpact)
 	if it.PRNumber > 0 {
 		n := it.PRNumber
 		out.PrNumber = &n

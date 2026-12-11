@@ -127,7 +127,9 @@ type GoInput struct {
 	WorkerIDs      []ids.ID
 	// ReviewerIDs are the plan's code reviewers (9.1); none: a human
 	// reviews, as in F2.
-	ReviewerIDs       []ids.ID
+	ReviewerIDs []ids.ID
+	// DocumenterID is the plan's documenter (9.5); nil: none.
+	DocumenterID      *ids.ID
 	Parallelism       int // 0: the number of workers
 	BudgetRuns        *int
 	TargetEnvironment string
@@ -135,6 +137,8 @@ type GoInput struct {
 	// (open question 1: on by default).
 	ApproveBreakdown bool
 }
+
+func r0HasWorker(workers []ids.ID, id ids.ID) bool { return slices.Contains(workers, id) }
 
 func roleFits(a identity.Actor, role string) bool {
 	return a.Kind == identity.KindAgent && a.ArchivedAt == nil &&
@@ -204,10 +208,22 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 		}
 		seen[rv] = true
 	}
+	// The documenter may also be a reviewer (3.5), never the orchestrator
+	// or a worker; nobody reviews their own item (pickReviewer).
+	if in.DocumenterID != nil {
+		a, err := s.Actors.ActorByID(ctx, *in.DocumenterID)
+		if err != nil || a.WorkspaceID != by.WorkspaceID || !roleFits(a, "documenter") || a.ID == orch.ID || r0HasWorker(in.WorkerIDs, a.ID) {
+			return Run{}, ErrRunInvalid
+		}
+		if ok, err := inChannel(a); err != nil || !ok {
+			return Run{}, errors.Join(ErrNotInChannel, err)
+		}
+	}
 	now := s.Clock.Now()
 	r := Run{
 		PlanID: p.ID, WorkspaceID: by.WorkspaceID, OrchestratorID: orch.ID, WorkerIDs: in.WorkerIDs, ReviewerIDs: in.ReviewerIDs,
-		Parallelism: in.Parallelism, BudgetRuns: in.BudgetRuns, TargetEnvironment: strings.TrimSpace(in.TargetEnvironment),
+		DocumenterID: in.DocumenterID,
+		Parallelism:  in.Parallelism, BudgetRuns: in.BudgetRuns, TargetEnvironment: strings.TrimSpace(in.TargetEnvironment),
 		ApproveBreakdown: in.ApproveBreakdown, BreakdownState: BreakdownOpen, ApprovedBy: by.ID, CreatedAt: now, UpdatedAt: now,
 	}
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
@@ -235,6 +251,14 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 			"Read the plan with plan_read, create each item with work_create (cite its § blocks and at least one E, its areas and dependencies), "+
 			"then call work_breakdown_submit. Section 8 of the plan is the breakdown hint.",
 			orch.Handle, p.Ref(), by.Handle, strings.Join(names, ", "), r.Parallelism, budget)
+		if r.DocumenterID != nil {
+			doc, err := s.Actors.ActorByID(ctx, *r.DocumenterID)
+			if err != nil {
+				return nil, err
+			}
+			body += fmt.Sprintf("\nDocumenter: @%s. Add documentation items (work_create kind=docs) that depend on the code items they document: "+
+				"one per wave, or one final item for a small plan; every code item must be documented by one (9.5).", doc.Handle)
+		}
 		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, orch.ID, body); err != nil {
 			return nil, err
 		}
@@ -280,6 +304,8 @@ type ItemInput struct {
 	SkipTest     bool
 	TestKind     string
 	Environment  string
+	// Kind is ItemCode (default) or ItemDocs; it is set on create only.
+	Kind string
 }
 
 // Created is a new item with its display reference.
@@ -419,6 +445,9 @@ func (s *Service) apply(ctx context.Context, by identity.Actor, p plans.Plan, it
 	it.Title, it.Description, it.Size = in.Title, in.Description, in.Size
 	it.Refs, it.Areas, it.RuleSections, it.DependsOn = refs, areas, rules, deps
 	it.SkipTest, it.TestKind, it.Environment = in.SkipTest, strings.TrimSpace(in.TestKind), strings.TrimSpace(in.Environment)
+	if it.Kind == ItemDocs { // documentation only: no test step (9.5); review is never skipped
+		it.SkipTest, it.TestKind = true, ""
+	}
 	return nil
 }
 
@@ -449,7 +478,18 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, planRef string,
 		return Created{}, ErrPlanState
 	}
 	now := s.Clock.Now()
-	it := Item{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, PlanID: p.ID, State: StateNew, Wave: 1,
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	switch kind {
+	case "", ItemCode:
+		kind = ItemCode
+	case ItemDocs:
+		if r.DocumenterID == nil {
+			return Created{}, ErrNoDocumenter
+		}
+	default:
+		return Created{}, ErrInvalid
+	}
+	it := Item{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, PlanID: p.ID, State: StateNew, Wave: 1, Kind: kind,
 		CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
 	if err := s.apply(ctx, by, p, &it, in); err != nil {
 		return Created{}, err
@@ -596,7 +636,7 @@ func (s *Service) SubmitBreakdown(ctx context.Context, by identity.Actor, planRe
 	if err != nil {
 		return Breakdown{}, err
 	}
-	if probs := CheckBreakdown(doc.Doc, items); len(probs) > 0 {
+	if probs := append(CheckBreakdown(doc.Doc, items), CheckDocs(items, r.DocumenterID != nil)...); len(probs) > 0 {
 		return Breakdown{}, &BreakdownError{Problems: probs}
 	}
 	waves, _ := Waves(items)
@@ -962,6 +1002,11 @@ func (s *Service) frame(ctx context.Context, by identity.Actor, p plans.Plan, r 
 			fmt.Fprintf(&sb, "### %s\n%s\n", label, b.Text)
 		}
 	}
+	if it.Kind == ItemDocs {
+		if err := s.docsFrame(ctx, by, p, it, &sb); err != nil {
+			return "", nil, err
+		}
+	}
 	var version *int
 	if it.ProjectID != nil {
 		keys := append([]string(nil), it.RuleSections...)
@@ -980,10 +1025,17 @@ func (s *Service) frame(ctx context.Context, by identity.Actor, p plans.Plan, r 
 			return "", nil, err
 		}
 	}
+	finish := "Finish with work_submit: a summary, the Definition of Done checklist, " +
+		"the pushed commit and a passed local test run (`colony test` with the project's ci_quick)"
+	switch {
+	case it.Kind == ItemDocs:
+		finish = "Finish with work_submit: a summary, the Definition of Done checklist, the pushed commit, " +
+			"the files you changed (files) and where the code deviates from the plan (deviations)"
+	case r.DocumenterID != nil:
+		finish += ", and doc_impact: one line on what changed for users, the API or operations (or \"none\")"
+	}
 	fmt.Fprintf(&sb, "\nStart with work_start(task=%q). Ask @%s (not a human) when the plan does not answer you; "+
-		"if you cannot go on, work_block. Finish with work_submit: a summary, the Definition of Done checklist, "+
-		"the pushed commit and a passed local test run (`colony test` with the project's ci_quick).",
-		Ref(p.Number, it.Number), orch.Handle)
+		"if you cannot go on, work_block. %s.", Ref(p.Number, it.Number), orch.Handle, finish)
 	out := sb.String()
 	if len(out) > maxFrame {
 		out = out[:maxFrame-60] + "\n…(cut; read the rest with plan_read and project_rules)"
@@ -1070,7 +1122,14 @@ type SubmitInput struct {
 	Summary   string
 	Checklist []CheckItem
 	Commit    string
-	TestRunID ids.ID
+	TestRunID ids.ID // not needed for a documentation item
+	// DocImpact is a code item's documentation impact line (9.5): required
+	// when the plan has a documenter.
+	DocImpact string
+	// Files and Deviations are a documentation item's: the files it changed
+	// (only documentation paths) and where the code deviates from the plan.
+	Files      []string
+	Deviations []string
 }
 
 var commitRe = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
@@ -1095,6 +1154,10 @@ func (s *Service) Submit(ctx context.Context, by identity.Actor, ref string, in 
 		}
 		in.Checklist[i] = c
 	}
+	in.DocImpact = strings.TrimSpace(in.DocImpact)
+	if len(in.DocImpact) > MaxDocImpact {
+		return Item{}, ErrInvalid
+	}
 	it, p, _, err := s.assigneeItem(ctx, by, ref)
 	if err != nil {
 		return Item{}, err
@@ -1102,16 +1165,37 @@ func (s *Service) Submit(ctx context.Context, by identity.Actor, ref string, in 
 	if it.State != StateInProgress {
 		return Item{}, ErrState
 	}
-	tr, err := s.TestRuns.Get(ctx, by, in.TestRunID)
-	if err != nil || tr.Status != testruns.StatusPassed || tr.Level != testruns.LevelUnit ||
-		(tr.WorkItemID != ids.Nil && tr.WorkItemID != it.ID) ||
-		(tr.ProjectID != ids.Nil && it.ProjectID != nil && tr.ProjectID != *it.ProjectID) ||
-		(it.AssignedAt != nil && tr.CreatedAt.Before(*it.AssignedAt)) {
-		return Item{}, ErrTestRun
-	}
 	r, err := s.GetRun(ctx, by, p.ID)
 	if err != nil {
 		return Item{}, err
+	}
+	var tr testruns.Run
+	var deviations []string
+	if it.Kind == ItemDocs {
+		files, ok := cleanList(in.Files, MaxFiles, func(f string) (string, bool) { return f, len(f) <= 500 })
+		devs, ok2 := cleanList(in.Deviations, MaxDeviations, func(d string) (string, bool) { return d, len(d) <= MaxNote })
+		if !ok || !ok2 || len(files) == 0 {
+			return Item{}, ErrInvalid
+		}
+		_, patterns, err := s.docsRules(ctx, by, p, it)
+		if err != nil {
+			return Item{}, err
+		}
+		if outside := OutsideDocs(patterns, files); len(outside) > 0 || len(patterns) == 0 {
+			return Item{}, docsPathsError(outside, patterns)
+		}
+		deviations = devs
+	} else {
+		if r.DocumenterID != nil && in.DocImpact == "" {
+			return Item{}, ErrDocImpact
+		}
+		tr, err = s.TestRuns.Get(ctx, by, in.TestRunID)
+		if err != nil || tr.Status != testruns.StatusPassed || tr.Level != testruns.LevelUnit ||
+			(tr.WorkItemID != ids.Nil && tr.WorkItemID != it.ID) ||
+			(tr.ProjectID != ids.Nil && it.ProjectID != nil && tr.ProjectID != *it.ProjectID) ||
+			(it.AssignedAt != nil && tr.CreatedAt.Before(*it.AssignedAt)) {
+			return Item{}, ErrTestRun
+		}
 	}
 	reviewer, hasReviewer, err := s.pickReviewer(ctx, r, it)
 	if err != nil {
@@ -1119,14 +1203,29 @@ func (s *Service) Submit(ctx context.Context, by identity.Actor, ref string, in 
 	}
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		it.State, it.Summary, it.Checklist, it.CommitSHA = StateReview, in.Summary, in.Checklist, strings.ToLower(in.Commit)
-		it.TestRunID, it.UpdatedAt = &tr.ID, s.Clock.Now()
+		it.TestRunID, it.UpdatedAt, it.DocImpact = nil, s.Clock.Now(), in.DocImpact
+		details := map[string]any{"commit": it.CommitSHA}
+		if it.Kind == ItemDocs {
+			details["files"], details["deviations"] = in.Files, deviations
+		} else {
+			it.TestRunID = &tr.ID
+			details["test_run_id"] = tr.ID.String()
+			if in.DocImpact != "" {
+				details["doc_impact"] = in.DocImpact
+			}
+		}
 		it.ReviewerID = nil
 		if hasReviewer {
 			it.ReviewerID = &reviewer.ID
 		}
-		evs, err := s.moved(ctx, by, p, it, StateInProgress, in.Summary, map[string]any{"commit": it.CommitSHA, "test_run_id": tr.ID.String()})
+		evs, err := s.moved(ctx, by, p, it, StateInProgress, in.Summary, details)
 		if err != nil {
 			return nil, err
+		}
+		if len(deviations) > 0 {
+			if err := s.reportDeviations(ctx, by, p, r, it, deviations); err != nil {
+				return nil, err
+			}
 		}
 		ev, err := s.itemEvent(by, EventSubmitted, p, it, StateInProgress)
 		if err != nil {

@@ -13,7 +13,7 @@ import (
 )
 
 const activeWorkItems = `-- name: ActiveWorkItems :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, budget_wait_reason, budget_wait_until FROM work_item
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until FROM work_item
 WHERE workspace_id = $1 AND state NOT IN ('new', 'integrated', 'cancelled')
 ORDER BY created_at, number
 `
@@ -67,6 +67,8 @@ func (q *Queries) ActiveWorkItems(ctx context.Context, workspaceID uuid.UUID) ([
 			&i.ReviewerID,
 			&i.ReviewCommit,
 			&i.PrNumber,
+			&i.Kind,
+			&i.DocImpact,
 			&i.BudgetWaitReason,
 			&i.BudgetWaitUntil,
 		); err != nil {
@@ -135,7 +137,7 @@ func (q *Queries) GetAccountBudget(ctx context.Context, arg GetAccountBudgetPara
 }
 
 const getWorkItem = `-- name: GetWorkItem :one
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND id = $2
 `
 
 type GetWorkItemParams struct {
@@ -186,6 +188,8 @@ func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (WorkI
 		&i.ReviewerID,
 		&i.ReviewCommit,
 		&i.PrNumber,
+		&i.Kind,
+		&i.DocImpact,
 		&i.BudgetWaitReason,
 		&i.BudgetWaitUntil,
 	)
@@ -193,7 +197,7 @@ func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (WorkI
 }
 
 const getWorkItemByNumber = `-- name: GetWorkItemByNumber :one
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND plan_id = $2 AND number = $3
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND plan_id = $2 AND number = $3
 `
 
 type GetWorkItemByNumberParams struct {
@@ -245,6 +249,8 @@ func (q *Queries) GetWorkItemByNumber(ctx context.Context, arg GetWorkItemByNumb
 		&i.ReviewerID,
 		&i.ReviewCommit,
 		&i.PrNumber,
+		&i.Kind,
+		&i.DocImpact,
 		&i.BudgetWaitReason,
 		&i.BudgetWaitUntil,
 	)
@@ -252,7 +258,7 @@ func (q *Queries) GetWorkItemByNumber(ctx context.Context, arg GetWorkItemByNumb
 }
 
 const getWorkItemByThread = `-- name: GetWorkItemByThread :one
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND thread_root_id = $2 LIMIT 1
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND thread_root_id = $2 LIMIT 1
 `
 
 type GetWorkItemByThreadParams struct {
@@ -303,6 +309,8 @@ func (q *Queries) GetWorkItemByThread(ctx context.Context, arg GetWorkItemByThre
 		&i.ReviewerID,
 		&i.ReviewCommit,
 		&i.PrNumber,
+		&i.Kind,
+		&i.DocImpact,
 		&i.BudgetWaitReason,
 		&i.BudgetWaitUntil,
 	)
@@ -310,7 +318,7 @@ func (q *Queries) GetWorkItemByThread(ctx context.Context, arg GetWorkItemByThre
 }
 
 const getWorkRun = `-- name: GetWorkRun :one
-SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url FROM work_plan_run WHERE workspace_id = $1 AND plan_id = $2
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id FROM work_plan_run WHERE workspace_id = $1 AND plan_id = $2
 `
 
 type GetWorkRunParams struct {
@@ -343,6 +351,7 @@ func (q *Queries) GetWorkRun(ctx context.Context, arg GetWorkRunParams) (WorkPla
 		&i.ReviewerIds,
 		&i.FinalPrNumber,
 		&i.FinalPrUrl,
+		&i.DocumenterID,
 	)
 	return i, err
 }
@@ -411,12 +420,12 @@ INSERT INTO work_item (id, workspace_id, plan_id, number, title, description, pr
     skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha,
     rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id,
     created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number,
-    budget_wait_reason, budget_wait_until)
+    kind, doc_impact, budget_wait_reason, budget_wait_until)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
     $23, $24, $25, $26, $27, $28, $29, $30, $31,
     $32, $33, $34, $35, $36, $37, $38, $39,
-    $40, $41)
+    $40, $41, $42, $43)
 `
 
 type InsertWorkItemParams struct {
@@ -459,6 +468,8 @@ type InsertWorkItemParams struct {
 	ReviewerID       *uuid.UUID
 	ReviewCommit     string
 	PrNumber         int32
+	Kind             string
+	DocImpact        string
 	BudgetWaitReason string
 	BudgetWaitUntil  *time.Time
 }
@@ -504,6 +515,8 @@ func (q *Queries) InsertWorkItem(ctx context.Context, arg InsertWorkItemParams) 
 		arg.ReviewerID,
 		arg.ReviewCommit,
 		arg.PrNumber,
+		arg.Kind,
+		arg.DocImpact,
 		arg.BudgetWaitReason,
 		arg.BudgetWaitUntil,
 	)
@@ -547,10 +560,10 @@ func (q *Queries) InsertWorkItemEvent(ctx context.Context, arg InsertWorkItemEve
 const insertWorkRun = `-- name: InsertWorkRun :exec
 INSERT INTO work_plan_run (plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned,
     target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at,
-    breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids)
+    breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, documenter_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18, $19)
+    $15, $16, $17, $18, $19, $20)
 `
 
 type InsertWorkRunParams struct {
@@ -573,6 +586,7 @@ type InsertWorkRunParams struct {
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	ReviewerIds         []uuid.UUID
+	DocumenterID        *uuid.UUID
 }
 
 func (q *Queries) InsertWorkRun(ctx context.Context, arg InsertWorkRunParams) error {
@@ -596,6 +610,7 @@ func (q *Queries) InsertWorkRun(ctx context.Context, arg InsertWorkRunParams) er
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.ReviewerIds,
+		arg.DocumenterID,
 	)
 	return err
 }
@@ -649,7 +664,7 @@ func (q *Queries) ListAccountBudgets(ctx context.Context, workspaceID uuid.UUID)
 }
 
 const listActiveRunsForSchedule = `-- name: ListActiveRunsForSchedule :many
-SELECT wpr.plan_id, wpr.workspace_id, wpr.orchestrator_id, wpr.worker_ids, wpr.parallelism, wpr.budget_runs, wpr.runs_used, wpr.budget_warned, wpr.target_environment, wpr.approve_breakdown, wpr.breakdown_state, wpr.breakdown_note, wpr.approved_by, wpr.breakdown_proposed_at, wpr.breakdown_approved_by, wpr.breakdown_approved_at, wpr.created_at, wpr.updated_at, wpr.reviewer_ids, wpr.final_pr_number, wpr.final_pr_url
+SELECT wpr.plan_id, wpr.workspace_id, wpr.orchestrator_id, wpr.worker_ids, wpr.parallelism, wpr.budget_runs, wpr.runs_used, wpr.budget_warned, wpr.target_environment, wpr.approve_breakdown, wpr.breakdown_state, wpr.breakdown_note, wpr.approved_by, wpr.breakdown_proposed_at, wpr.breakdown_approved_by, wpr.breakdown_approved_at, wpr.created_at, wpr.updated_at, wpr.reviewer_ids, wpr.final_pr_number, wpr.final_pr_url, wpr.documenter_id
 FROM work_plan_run wpr
 JOIN focus_plan fp ON fp.id = wpr.plan_id AND fp.workspace_id = wpr.workspace_id
 WHERE wpr.workspace_id = $1
@@ -689,6 +704,7 @@ func (q *Queries) ListActiveRunsForSchedule(ctx context.Context, workspaceID uui
 			&i.ReviewerIds,
 			&i.FinalPrNumber,
 			&i.FinalPrUrl,
+			&i.DocumenterID,
 		); err != nil {
 			return nil, err
 		}
@@ -978,7 +994,7 @@ func (q *Queries) ListWorkItemEvents(ctx context.Context, arg ListWorkItemEvents
 }
 
 const listWorkItems = `-- name: ListWorkItems :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND plan_id = $2 ORDER BY number
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until FROM work_item WHERE workspace_id = $1 AND plan_id = $2 ORDER BY number
 `
 
 type ListWorkItemsParams struct {
@@ -1035,6 +1051,8 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 			&i.ReviewerID,
 			&i.ReviewCommit,
 			&i.PrNumber,
+			&i.Kind,
+			&i.DocImpact,
 			&i.BudgetWaitReason,
 			&i.BudgetWaitUntil,
 		); err != nil {
@@ -1072,9 +1090,9 @@ UPDATE work_item SET title = $1, description = $2, project_id = $3, assignee_id 
     human_touch = $21, blocked_reason = $22, summary = $23, checklist = $24, findings = $25,
     test_run_id = $26, thread_root_id = $27, updated_at = $28,
     assigned_at = $29, started_at = $30, reviewer_id = $31,
-    review_commit = $32, pr_number = $33, budget_wait_reason = $34,
-    budget_wait_until = $35
-WHERE workspace_id = $36 AND id = $37
+    review_commit = $32, pr_number = $33, doc_impact = $34,
+    budget_wait_reason = $35, budget_wait_until = $36
+WHERE workspace_id = $37 AND id = $38
 `
 
 type UpdateWorkItemParams struct {
@@ -1111,6 +1129,7 @@ type UpdateWorkItemParams struct {
 	ReviewerID       *uuid.UUID
 	ReviewCommit     string
 	PrNumber         int32
+	DocImpact        string
 	BudgetWaitReason string
 	BudgetWaitUntil  *time.Time
 	WorkspaceID      uuid.UUID
@@ -1152,6 +1171,7 @@ func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) 
 		arg.ReviewerID,
 		arg.ReviewCommit,
 		arg.PrNumber,
+		arg.DocImpact,
 		arg.BudgetWaitReason,
 		arg.BudgetWaitUntil,
 		arg.WorkspaceID,
@@ -1404,7 +1424,7 @@ func (q *Queries) UpsertWorkspaceBudget(ctx context.Context, arg UpsertWorkspace
 }
 
 const workItemsInIntegration = `-- name: WorkItemsInIntegration :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, budget_wait_reason, budget_wait_until FROM work_item WHERE state = 'integration' ORDER BY updated_at, id LIMIT $1
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until FROM work_item WHERE state = 'integration' ORDER BY updated_at, id LIMIT $1
 `
 
 // Every workspace's items waiting for integration (the server's loop, system mode).
@@ -1457,6 +1477,8 @@ func (q *Queries) WorkItemsInIntegration(ctx context.Context, maxRows int32) ([]
 			&i.ReviewerID,
 			&i.ReviewCommit,
 			&i.PrNumber,
+			&i.Kind,
+			&i.DocImpact,
 			&i.BudgetWaitReason,
 			&i.BudgetWaitUntil,
 		); err != nil {
@@ -1471,7 +1493,7 @@ func (q *Queries) WorkItemsInIntegration(ctx context.Context, maxRows int32) ([]
 }
 
 const workItemsOf = `-- name: WorkItemsOf :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, budget_wait_reason, budget_wait_until FROM work_item
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until FROM work_item
 WHERE workspace_id = $1 AND assignee_id = $2 AND state NOT IN ('new', 'integrated', 'cancelled')
 ORDER BY created_at, number
 `
@@ -1530,6 +1552,8 @@ func (q *Queries) WorkItemsOf(ctx context.Context, arg WorkItemsOfParams) ([]Wor
 			&i.ReviewerID,
 			&i.ReviewCommit,
 			&i.PrNumber,
+			&i.Kind,
+			&i.DocImpact,
 			&i.BudgetWaitReason,
 			&i.BudgetWaitUntil,
 		); err != nil {
@@ -1544,9 +1568,10 @@ func (q *Queries) WorkItemsOf(ctx context.Context, arg WorkItemsOfParams) ([]Wor
 }
 
 const workRunsWithAgent = `-- name: WorkRunsWithAgent :many
-SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url FROM work_plan_run
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id FROM work_plan_run
 WHERE workspace_id = $1
-  AND (orchestrator_id = $2 OR $2::uuid = ANY (worker_ids) OR $2::uuid = ANY (reviewer_ids))
+  AND (orchestrator_id = $2 OR $2::uuid = ANY (worker_ids) OR $2::uuid = ANY (reviewer_ids)
+       OR documenter_id = $2)
 ORDER BY created_at
 `
 
@@ -1586,6 +1611,7 @@ func (q *Queries) WorkRunsWithAgent(ctx context.Context, arg WorkRunsWithAgentPa
 			&i.ReviewerIds,
 			&i.FinalPrNumber,
 			&i.FinalPrUrl,
+			&i.DocumenterID,
 		); err != nil {
 			return nil, err
 		}

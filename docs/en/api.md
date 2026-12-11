@@ -7109,6 +7109,7 @@ Type: string
 | `depends_on` | string[] |  | Item numbers (3), P-12/3 or ids |
 | `description` | string |  |  |
 | `environment` | string |  |  |
+| `kind` | string |  | docs: a documentation item for the plan's documenter (9.5) One of: `code`, `docs`. |
 | `plan_id` | string (uuid) | yes |  |
 | `project` | string |  | The project's name or id; the plan's project when absent |
 | `refs` | string[] |  | Plan blocks (4.2 or ids) and K/E ids; at least one E |
@@ -7130,6 +7131,7 @@ Type: string
 | --- | --- | --- | --- |
 | `approve_breakdown` | boolean |  | A human approves the breakdown before assignment (open question 1) |
 | `budget_runs` | integer |  | The plan's run budget (14); none when absent |
+| `documenter_id` | string (uuid) |  | An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items |
 | `orchestrator_id` | string (uuid) | yes | An agent with the orchestrator (or general) role |
 | `parallelism` | integer |  | At most this many items keep workers busy; default: the number of workers |
 | `reviewer_ids` | string (uuid)[] |  | Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews |
@@ -7307,6 +7309,7 @@ Type: string
 | `breakdown_state` | string | yes | One of: `open`, `proposed`, `approved`. |
 | `budget_runs` | integer |  |  |
 | `created_at` | string (date-time) | yes |  |
+| `documenter_id` | string (uuid) |  | The plan's documenter (9.5); absent: none |
 | `final_pr_url` | string |  | The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it |
 | `orchestrator_id` | string (uuid) | yes |  |
 | `parallelism` | integer | yes |  |
@@ -7419,10 +7422,12 @@ Type: string
 | `created_by` | string (uuid) | yes |  |
 | `depends_on` | string (uuid)[] | yes |  |
 | `description` | string | yes |  |
+| `doc_impact` | string |  | The worker's documentation impact line (9.5) |
 | `environment` | string | yes |  |
 | `findings` | [FocusWorkFinding](#focusworkfinding)[] | yes |  |
 | `human_touch` | boolean | yes | A human wrote in the item's thread |
 | `id` | string (uuid) | yes |  |
+| `kind` | string |  | docs: a documentation item for the plan's documenter (9.5); absent: code One of: `code`, `docs`. |
 | `number` | integer | yes |  |
 | `open_questions` | integer | yes |  |
 | `plan_id` | string (uuid) | yes |  |

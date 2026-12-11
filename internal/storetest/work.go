@@ -39,7 +39,7 @@ func testWork(t *testing.T, b Backend) {
 	}
 	budget := 40
 	r := work.Run{PlanID: p.ID, WorkspaceID: f.ws.ID, OrchestratorID: f.agent.ID, WorkerIDs: []ids.ID{f.agent.ID},
-		ReviewerIDs: []ids.ID{f.human.ID}, Parallelism: 1,
+		ReviewerIDs: []ids.ID{f.human.ID}, DocumenterID: &f.agent.ID, Parallelism: 1,
 		BudgetRuns: &budget, ApproveBreakdown: true, BreakdownState: work.BreakdownOpen, ApprovedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0}
 	must(t, st.InsertRun(ctx, r))
 	if err := st.InsertRun(ctx, r); !errors.Is(err, db.ErrConflict) {
@@ -54,7 +54,8 @@ func testWork(t *testing.T, b Backend) {
 	got, err := st.GetRun(ctx, f.ws.ID, p.ID)
 	if err != nil || got.BreakdownState != work.BreakdownApproved || got.RunsUsed != 33 || !got.BudgetWarned || got.Parallelism != 1 ||
 		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 ||
-		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID || got.FinalPRNumber != 9 || got.FinalPRURL != r.FinalPRURL {
+		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID || got.FinalPRNumber != 9 || got.FinalPRURL != r.FinalPRURL ||
+		got.DocumenterID == nil || *got.DocumenterID != f.agent.ID {
 		t.Fatalf("run: %+v %v", got, err)
 	}
 	if runs, err := st.RunsWithAgent(ctx, f.ws.ID, f.agent.ID); err != nil || len(runs) != 1 {
@@ -73,7 +74,7 @@ func testWork(t *testing.T, b Backend) {
 	a := work.Item{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, Number: 1, Title: "Migration", Description: "Add the table.",
 		State: work.StateNew, Size: work.SizeS, Wave: 1, Refs: []string{"E1", "§4.2"}, Areas: []string{"migrations/"},
 		RuleSections: []string{"migrations"}, CreatedBy: f.agent.ID, CreatedAt: t0, UpdatedAt: t0}
-	bb := work.Item{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, Number: 2, Title: "API", State: work.StateNew, Size: work.SizeM,
+	bb := work.Item{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, Number: 2, Title: "API", Kind: work.ItemDocs, State: work.StateNew, Size: work.SizeM,
 		Wave: 2, DependsOn: []ids.ID{a.ID}, CreatedBy: f.agent.ID, CreatedAt: t0, UpdatedAt: t0}
 	must(t, st.InsertItem(ctx, a))
 	must(t, st.InsertItem(ctx, bb))
@@ -95,6 +96,7 @@ func testWork(t *testing.T, b Backend) {
 	a.State, a.AssigneeID, a.AssignedAt, a.StartedAt, a.Branch, a.RulesVersion = work.StateReview, &f.agent.ID, &at, &at, "colony/bot/p1-1-migration", &ver
 	a.ThreadRootID, a.CommitSHA, a.Summary, a.Rounds, a.HumanTouch, a.UpdatedAt = &itemRoot.ID, "abc1234", "done", 2, true, at
 	a.ReviewerID, a.ReviewCommit, a.PRNumber, a.PRURL = &f.human.ID, "0123abc", 7, "https://git.example.com/acme/quiz/pulls/7"
+	a.DocImpact, a.Kind = "users see the results", work.ItemDocs // the kind never changes
 	a.BudgetWaitReason, a.BudgetWaitUntil = work.WaitDaily, &waitUntil
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
@@ -105,10 +107,12 @@ func testWork(t *testing.T, b Backend) {
 		!ga.HumanTouch || len(ga.Checklist) != 2 || ga.Checklist[1].Note != "no docs" || len(ga.Findings) != 1 || ga.Findings[0].Line != 3 ||
 		len(ga.Refs) != 2 || ga.Areas[0] != "migrations/" || ga.Description != "Add the table." ||
 		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" || ga.PRNumber != 7 || ga.PRURL != a.PRURL ||
+		ga.DocImpact != "users see the results" || ga.Kind != work.ItemCode ||
 		ga.BudgetWaitReason != work.WaitDaily || ga.BudgetWaitUntil == nil || !ga.BudgetWaitUntil.Equal(waitUntil) {
 		t.Fatalf("item: %+v %v", ga, err)
 	}
-	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil {
+	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil ||
+		gb.Kind != work.ItemDocs {
 		t.Fatalf("dependencies and empty lists: %+v", gb)
 	}
 	if byNum, err := st.GetItemByNumber(ctx, f.ws.ID, p.ID, 2); err != nil || byNum.ID != bb.ID {

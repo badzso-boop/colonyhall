@@ -9629,6 +9629,11 @@ export interface components {
             worker_ids: string[];
             /** @description Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews */
             reviewer_ids?: string[];
+            /**
+             * Format: uuid
+             * @description An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items
+             */
+            documenter_id?: string;
             /** @description At most this many items keep workers busy; default: the number of workers */
             parallelism?: number;
             /** @description The plan's run budget (14); none when absent */
@@ -9648,6 +9653,11 @@ export interface components {
             worker_ids: string[];
             /** @description The plan's code reviewers; empty: a human reviews */
             reviewer_ids: string[];
+            /**
+             * Format: uuid
+             * @description The plan's documenter (9.5); absent: none
+             */
+            documenter_id?: string;
             parallelism: number;
             budget_runs?: number;
             runs_used: number;
@@ -9708,6 +9718,11 @@ export interface components {
             number: number;
             title: string;
             description: string;
+            /**
+             * @description docs: a documentation item for the plan's documenter (9.5); absent: code
+             * @enum {string}
+             */
+            kind?: "code" | "docs";
             /** Format: uuid */
             project_id?: string;
             /**
@@ -9737,6 +9752,8 @@ export interface components {
             pr_number?: number;
             /** @description The submitted commit */
             commit_sha: string;
+            /** @description The worker's documentation impact line (9.5) */
+            doc_impact?: string;
             /**
              * Format: uuid
              * @description The plan's reviewer the item went to (9.1); absent: a human reviews
@@ -9796,6 +9813,12 @@ export interface components {
             skip_test?: boolean;
             test_kind?: string;
             environment?: string;
+            /**
+             * @description docs: a documentation item for the plan's documenter (9.5)
+             * @default code
+             * @enum {string}
+             */
+            kind: "code" | "docs";
         };
         FocusWorkItemList: {
             run?: components["schemas"]["FocusPlanRun"];

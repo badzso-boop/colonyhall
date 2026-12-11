@@ -27,11 +27,12 @@ type fakeWriter struct {
 	conflicts map[int]bool               // pull number -> not mergeable
 	merged    map[int]string             // pull number -> the head the merge was bound to
 	created   []string                   // branches the server created
+	files     map[int][]string           // pull number -> changed paths
 }
 
 func newFakeWriter() *fakeWriter {
 	return &fakeWriter{branches: map[string]string{"main": "0000000aaa"}, checks: map[string]provider.Checks{},
-		conflicts: map[int]bool{}, merged: map[int]string{}}
+		conflicts: map[int]bool{}, merged: map[int]string{}, files: map[int][]string{}}
 }
 
 func (f *fakeWriter) RepoOf(raw string) (string, string, bool) {
@@ -110,6 +111,12 @@ func (f *fakeWriter) Checks(_ context.Context, _, _, sha string) (provider.Check
 		return c, nil
 	}
 	return provider.Checks{State: provider.ChecksNone}, nil
+}
+
+func (f *fakeWriter) PullFiles(_ context.Context, _, _ string, number int) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.files[number]), nil
 }
 
 func (f *fakeWriter) Merge(_ context.Context, _, _ string, number int, o provider.MergeOptions) error {

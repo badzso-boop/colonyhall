@@ -1312,12 +1312,19 @@ func (s *Service) PlanBudgetAttention(ctx context.Context, by identity.Actor, p 
 
 // pickWorkerWithBudget evaluates budget gates for free candidates and returns the best worker or wait state.
 func (s *Service) pickWorkerWithBudget(ctx context.Context, p plans.Plan, r Run, it Item, allItems []Item, busy map[ids.ID]int, sPct, mPct float64) (identity.Actor, bool, string, *time.Time, error) {
-	candidates := r.WorkerIDs
+	docs := it.Kind == ItemDocs
+	var candidates []ids.ID
 	if it.AssigneeID != nil {
-		if !r.HasWorker(*it.AssigneeID) {
+		if (docs && !r.IsDocumenter(*it.AssigneeID)) || (!docs && !r.HasWorker(*it.AssigneeID)) {
 			return identity.Actor{}, false, WaitNone, nil, nil
 		}
 		candidates = []ids.ID{*it.AssigneeID}
+	} else if docs {
+		if r.DocumenterID != nil {
+			candidates = []ids.ID{*r.DocumenterID}
+		}
+	} else {
+		candidates = r.WorkerIDs
 	}
 
 	var free []identity.Actor

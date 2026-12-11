@@ -1,10 +1,10 @@
 -- name: InsertWorkRun :exec
 INSERT INTO work_plan_run (plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned,
     target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at,
-    breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids)
+    breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, documenter_id)
 VALUES (@plan_id, @workspace_id, @orchestrator_id, @worker_ids, @parallelism, sqlc.narg(budget_runs), @runs_used, @budget_warned,
     @target_environment, @approve_breakdown, @breakdown_state, @breakdown_note, @approved_by, sqlc.narg(breakdown_proposed_at),
-    sqlc.narg(breakdown_approved_by), sqlc.narg(breakdown_approved_at), @created_at, @updated_at, @reviewer_ids);
+    sqlc.narg(breakdown_approved_by), sqlc.narg(breakdown_approved_at), @created_at, @updated_at, @reviewer_ids, sqlc.narg(documenter_id));
 
 -- name: UpdateWorkRun :execrows
 UPDATE work_plan_run SET runs_used = @runs_used, budget_warned = @budget_warned, breakdown_state = @breakdown_state,
@@ -19,7 +19,8 @@ SELECT * FROM work_plan_run WHERE workspace_id = @workspace_id AND plan_id = @pl
 -- name: WorkRunsWithAgent :many
 SELECT * FROM work_plan_run
 WHERE workspace_id = @workspace_id
-  AND (orchestrator_id = @agent_id OR @agent_id::uuid = ANY (worker_ids) OR @agent_id::uuid = ANY (reviewer_ids))
+  AND (orchestrator_id = @agent_id OR @agent_id::uuid = ANY (worker_ids) OR @agent_id::uuid = ANY (reviewer_ids)
+       OR documenter_id = @agent_id)
 ORDER BY created_at;
 
 -- name: InsertWorkItem :exec
@@ -27,12 +28,12 @@ INSERT INTO work_item (id, workspace_id, plan_id, number, title, description, pr
     skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha,
     rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id,
     created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number,
-    budget_wait_reason, budget_wait_until)
+    kind, doc_impact, budget_wait_reason, budget_wait_until)
 VALUES (@id, @workspace_id, @plan_id, @number, @title, @description, sqlc.narg(project_id), sqlc.narg(assignee_id), @state, @size, @wave,
     @skip_test, @test_kind, @environment, @refs, @areas, @rule_sections, @depends_on, sqlc.narg(rules_version), @branch, @pr_url, @commit_sha,
     @rounds, @open_questions, @human_touch, @blocked_reason, @summary, @checklist, @findings, sqlc.narg(test_run_id), sqlc.narg(thread_root_id),
     @created_by, @created_at, @updated_at, sqlc.narg(assigned_at), sqlc.narg(started_at), sqlc.narg(reviewer_id), @review_commit, @pr_number,
-    @budget_wait_reason, sqlc.narg(budget_wait_until));
+    @kind, @doc_impact, @budget_wait_reason, sqlc.narg(budget_wait_until));
 
 -- name: UpdateWorkItem :execrows
 UPDATE work_item SET title = @title, description = @description, project_id = sqlc.narg(project_id), assignee_id = sqlc.narg(assignee_id),
@@ -42,8 +43,8 @@ UPDATE work_item SET title = @title, description = @description, project_id = sq
     human_touch = @human_touch, blocked_reason = @blocked_reason, summary = @summary, checklist = @checklist, findings = @findings,
     test_run_id = sqlc.narg(test_run_id), thread_root_id = sqlc.narg(thread_root_id), updated_at = @updated_at,
     assigned_at = sqlc.narg(assigned_at), started_at = sqlc.narg(started_at), reviewer_id = sqlc.narg(reviewer_id),
-    review_commit = @review_commit, pr_number = @pr_number, budget_wait_reason = @budget_wait_reason,
-    budget_wait_until = sqlc.narg(budget_wait_until)
+    review_commit = @review_commit, pr_number = @pr_number, doc_impact = @doc_impact,
+    budget_wait_reason = @budget_wait_reason, budget_wait_until = sqlc.narg(budget_wait_until)
 WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: GetWorkItem :one

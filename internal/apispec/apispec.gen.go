@@ -1035,6 +1035,24 @@ func (e FocusBudgetWaitingItemSize) Valid() bool {
 	}
 }
 
+// Defines values for FocusCreateWorkItemKind.
+const (
+	FocusCreateWorkItemKindCode FocusCreateWorkItemKind = "code"
+	FocusCreateWorkItemKindDocs FocusCreateWorkItemKind = "docs"
+)
+
+// Valid indicates whether the value is a known member of the FocusCreateWorkItemKind enum.
+func (e FocusCreateWorkItemKind) Valid() bool {
+	switch e {
+	case FocusCreateWorkItemKindCode:
+		return true
+	case FocusCreateWorkItemKindDocs:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusCreateWorkItemSize.
 const (
 	FocusCreateWorkItemSizeM FocusCreateWorkItemSize = "M"
@@ -1320,6 +1338,24 @@ func (e FocusWorkItemBudgetWaitReason) Valid() bool {
 	case FocusWorkItemBudgetWaitReasonReserve:
 		return true
 	case FocusWorkItemBudgetWaitReasonWeekend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemKind.
+const (
+	FocusWorkItemKindCode FocusWorkItemKind = "code"
+	FocusWorkItemKindDocs FocusWorkItemKind = "docs"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemKind enum.
+func (e FocusWorkItemKind) Valid() bool {
+	switch e {
+	case FocusWorkItemKindCode:
+		return true
+	case FocusWorkItemKindDocs:
 		return true
 	default:
 		return false
@@ -5017,10 +5053,13 @@ type FocusCreateWorkItem struct {
 	Areas *[]string `json:"areas,omitempty"`
 
 	// DependsOn Item numbers (3), P-12/3 or ids
-	DependsOn   *[]string          `json:"depends_on,omitempty"`
-	Description *string            `json:"description,omitempty"`
-	Environment *string            `json:"environment,omitempty"`
-	PlanId      openapi_types.UUID `json:"plan_id"`
+	DependsOn   *[]string `json:"depends_on,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	Environment *string   `json:"environment,omitempty"`
+
+	// Kind docs: a documentation item for the plan's documenter (9.5)
+	Kind   *FocusCreateWorkItemKind `json:"kind,omitempty"`
+	PlanId openapi_types.UUID       `json:"plan_id"`
 
 	// Project The project's name or id; the plan's project when absent
 	Project *string `json:"project,omitempty"`
@@ -5033,6 +5072,9 @@ type FocusCreateWorkItem struct {
 	TestKind     *string                 `json:"test_kind,omitempty"`
 	Title        string                  `json:"title"`
 }
+
+// FocusCreateWorkItemKind docs: a documentation item for the plan's documenter (9.5)
+type FocusCreateWorkItemKind string
 
 // FocusCreateWorkItemSize defines model for FocusCreateWorkItem.Size.
 type FocusCreateWorkItemSize string
@@ -5052,6 +5094,9 @@ type FocusGoRequest struct {
 
 	// BudgetRuns The plan's run budget (14); none when absent
 	BudgetRuns *int `json:"budget_runs,omitempty"`
+
+	// DocumenterId An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items
+	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
 
 	// OrchestratorId An agent with the orchestrator (or general) role
 	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
@@ -5269,6 +5314,9 @@ type FocusPlanRun struct {
 	BudgetRuns          *int                       `json:"budget_runs,omitempty"`
 	CreatedAt           time.Time                  `json:"created_at"`
 
+	// DocumenterId The plan's documenter (9.5); absent: none
+	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
+
 	// FinalPrUrl The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it
 	FinalPrUrl     *string            `json:"final_pr_url,omitempty"`
 	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
@@ -5399,12 +5447,18 @@ type FocusWorkItem struct {
 	CreatedBy   openapi_types.UUID   `json:"created_by"`
 	DependsOn   []openapi_types.UUID `json:"depends_on"`
 	Description string               `json:"description"`
-	Environment string               `json:"environment"`
-	Findings    []FocusWorkFinding   `json:"findings"`
+
+	// DocImpact The worker's documentation impact line (9.5)
+	DocImpact   *string            `json:"doc_impact,omitempty"`
+	Environment string             `json:"environment"`
+	Findings    []FocusWorkFinding `json:"findings"`
 
 	// HumanTouch A human wrote in the item's thread
-	HumanTouch    bool               `json:"human_touch"`
-	Id            openapi_types.UUID `json:"id"`
+	HumanTouch bool               `json:"human_touch"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Kind docs: a documentation item for the plan's documenter (9.5); absent: code
+	Kind          *FocusWorkItemKind `json:"kind,omitempty"`
 	Number        int                `json:"number"`
 	OpenQuestions int                `json:"open_questions"`
 	PlanId        openapi_types.UUID `json:"plan_id"`
@@ -5451,6 +5505,9 @@ type FocusWorkItem struct {
 
 // FocusWorkItemBudgetWaitReason Focus (7.7): reason a ready new item is waiting for budget
 type FocusWorkItemBudgetWaitReason string
+
+// FocusWorkItemKind docs: a documentation item for the plan's documenter (9.5); absent: code
+type FocusWorkItemKind string
 
 // FocusWorkItemSize defines model for FocusWorkItem.Size.
 type FocusWorkItemSize string

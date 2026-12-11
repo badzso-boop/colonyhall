@@ -25,6 +25,8 @@ const (
 	CodeAreaOverlap          = "area_overlap"
 	CodeRef                  = "ref"
 	CodeEmpty                = "empty"
+	CodeDocsUncovered        = "docs_uncovered"
+	CodeDocsNoDocumenter     = "docs_no_documenter"
 )
 
 // Problem is one failed check of a breakdown; Item is the item's number
@@ -153,7 +155,7 @@ func CheckBreakdown(doc planfile.Doc, items []Item) []Problem {
 				}
 			}
 		}
-		if !hasE {
+		if !hasE && it.Kind != ItemDocs { // a documentation item documents code items, not an E
 			probs = append(probs, Problem{Item: it.Number, Code: CodeNoAcceptance, Text: "the item cites no acceptance criterion (E)"})
 		}
 		if !ValidSize(it.Size) {
@@ -188,5 +190,54 @@ func CheckBreakdown(doc planfile.Doc, items []Item) []Problem {
 			}
 		}
 	}
+	return probs
+}
+
+// CheckDocs is the documentation check of a breakdown (9.5): with a
+// documenter every live code item is documented by a documentation item
+// that depends on it, directly or through other items (one per wave, or
+// one final item); without one there is no documentation item.
+func CheckDocs(items []Item, hasDocumenter bool) []Problem {
+	byID := map[ids.ID]Item{}
+	var docs, code []Item
+	for _, it := range items {
+		if it.State == StateCancelled {
+			continue
+		}
+		byID[it.ID] = it
+		if it.Kind == ItemDocs {
+			docs = append(docs, it)
+		} else {
+			code = append(code, it)
+		}
+	}
+	if !hasDocumenter {
+		var probs []Problem
+		for _, d := range docs {
+			probs = append(probs, Problem{Item: d.Number, Code: CodeDocsNoDocumenter, Text: "a documentation item needs the plan's documenter"})
+		}
+		return probs
+	}
+	covered := map[ids.ID]bool{}
+	var walk func(id ids.ID, seen map[ids.ID]bool)
+	walk = func(id ids.ID, seen map[ids.ID]bool) {
+		for _, d := range byID[id].DependsOn {
+			if _, ok := byID[d]; ok && !seen[d] {
+				seen[d], covered[d] = true, true
+				walk(d, seen)
+			}
+		}
+	}
+	for _, d := range docs {
+		walk(d.ID, map[ids.ID]bool{d.ID: true})
+	}
+	var probs []Problem
+	for _, c := range code {
+		if !covered[c.ID] {
+			probs = append(probs, Problem{Item: c.Number, Code: CodeDocsUncovered,
+				Text: "no documentation item depends on it: add one (kind docs) for its wave, or a final one"})
+		}
+	}
+	sort.Slice(probs, func(i, j int) bool { return probs[i].Item < probs[j].Item })
 	return probs
 }

@@ -36,6 +36,13 @@ const (
 var States = []string{StateNew, StateAssigned, StateInProgress, StateBlocked, StateReview, StateFix,
 	StateTest, StateIntegration, StateIntegrated, StateCancelled}
 
+// Item kinds (9.5): a documentation item goes to the plan's documenter,
+// has no test step and may only touch the project's documentation paths.
+const (
+	ItemCode = "code"
+	ItemDocs = "docs"
+)
+
 // Sizes (7.1): S is at most 2 hours, M at most a day; L must be split.
 const (
 	SizeS = "S"
@@ -108,6 +115,9 @@ const (
 	MaxWorkers      = 20
 	MaxItemsPerPlan = 200
 	MaxPattern      = 200
+	MaxDocImpact    = 2000
+	MaxFiles        = 500
+	MaxDeviations   = 50
 )
 
 // Errors.
@@ -129,6 +139,9 @@ var (
 	ErrBreakdownState    = errors.New("the breakdown is not waiting for this")
 	ErrStaleCommit       = errors.New("the item has a newer commit than the one you reviewed: call work_diff again")
 	ErrNotReviewer       = errors.New("the item went to another reviewer")
+	ErrNoDocumenter      = errors.New("the plan has no documenter: a documentation item needs one in \"Mehet\"")
+	ErrDocImpact         = errors.New("work_submit needs a documentation impact line (doc_impact): what changed for users, the API or operations, or \"none\"")
+	ErrDocsPaths         = errors.New("a documentation item may only change the paths of the project's Documentation rules")
 )
 
 // Run is a plan's "Mehet" (4.1, 7.3).
@@ -138,6 +151,7 @@ type Run struct {
 	OrchestratorID      ids.ID
 	WorkerIDs           []ids.ID
 	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
+	DocumenterID        *ids.ID  // the plan's documenter (9.5); nil: none
 	FinalPRNumber       int      // the plan's final pull request to the default branch (9.2); 0: none yet
 	FinalPRURL          string
 	Parallelism         int
@@ -162,9 +176,13 @@ func (r Run) HasWorker(id ids.ID) bool { return slices.Contains(r.WorkerIDs, id)
 // HasReviewer reports whether id is one of the plan's reviewers.
 func (r Run) HasReviewer(id ids.ID) bool { return slices.Contains(r.ReviewerIDs, id) }
 
-// Participant reports whether id is the orchestrator, a worker or a reviewer.
+// IsDocumenter reports whether id is the plan's documenter.
+func (r Run) IsDocumenter(id ids.ID) bool { return r.DocumenterID != nil && *r.DocumenterID == id }
+
+// Participant reports whether id is the orchestrator, a worker, a reviewer
+// or the documenter.
 func (r Run) Participant(id ids.ID) bool {
-	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id)
+	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id) || r.IsDocumenter(id)
 }
 
 // Item is a work item.
@@ -175,6 +193,7 @@ type Item struct {
 	Number           int
 	Title            string
 	Description      string
+	Kind             string // ItemCode or ItemDocs (9.5)
 	ProjectID        *ids.ID
 	AssigneeID       *ids.ID
 	State            string
@@ -194,6 +213,7 @@ type Item struct {
 	ReviewerID       *ids.ID // the reviewer the item went to; a re-review goes to the same one
 	ReviewCommit     string  // the commit of the last review (9.1): a pass is bound to it
 	PRNumber         int     // the pull request to the plan branch (9.2); 0: none yet
+	DocImpact        string  // the worker's documentation impact line (9.5)
 	Rounds           int
 	OpenQuestions    int
 	HumanTouch       bool
