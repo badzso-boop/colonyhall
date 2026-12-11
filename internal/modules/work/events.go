@@ -19,6 +19,9 @@ const (
 	EventBudget            = "work.budget"
 	EventBranchSync        = "work.branch_sync"
 	EventSupervisor        = "work.supervisor"
+	EventBudgetOverride    = "work.budget_override"
+	EventBudgetSettings    = "work.budget_settings"
+	EventBudgetSignal      = "work.budget_signal"
 )
 
 // Changed is the payload of the work item events.
@@ -40,4 +43,12 @@ type RunChanged struct {
 	RunsUsed       int    `json:"runs_used"`
 	BudgetRuns     int    `json:"budget_runs,omitempty"`
 	Note           string `json:"note,omitempty"`
+}
+
+// BudgetEvent is the payload of budget pacing audit/realtime events (7.7).
+type BudgetEvent struct {
+	PlanID     string `json:"plan_id,omitempty"`
+	AccountKey string `json:"account_key,omitempty"`
+	Kind       string `json:"kind"`
+	Note       string `json:"note,omitempty"`
 }

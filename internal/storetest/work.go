@@ -94,10 +94,12 @@ func testWork(t *testing.T, b Backend) {
 
 	// Assigned, then submitted: every changing column round-trips.
 	ver := 4
+	waitUntil := at.Add(2 * time.Hour)
 	a.State, a.AssigneeID, a.AssignedAt, a.StartedAt, a.Branch, a.RulesVersion = work.StateReview, &f.agent.ID, &at, &at, "colony/bot/p1-1-migration", &ver
 	a.ThreadRootID, a.CommitSHA, a.Summary, a.Rounds, a.HumanTouch, a.UpdatedAt = &itemRoot.ID, "abc1234", "done", 2, true, at
 	a.ReviewerID, a.ReviewCommit, a.PRNumber, a.PRURL = &f.human.ID, "0123abc", 7, "https://git.example.com/acme/quiz/pulls/7"
 	a.DocImpact, a.Kind, a.FailedRuns = "users see the results", work.ItemDocs, 2 // the kind never changes
+	a.BudgetWaitReason, a.BudgetWaitUntil = work.WaitDaily, &waitUntil
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
 	must(t, st.UpdateItem(ctx, a))
@@ -107,7 +109,8 @@ func testWork(t *testing.T, b Backend) {
 		!ga.HumanTouch || len(ga.Checklist) != 2 || ga.Checklist[1].Note != "no docs" || len(ga.Findings) != 1 || ga.Findings[0].Line != 3 ||
 		len(ga.Refs) != 2 || ga.Areas[0] != "migrations/" || ga.Description != "Add the table." ||
 		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" || ga.PRNumber != 7 || ga.PRURL != a.PRURL ||
-		ga.DocImpact != "users see the results" || ga.Kind != work.ItemCode || ga.FailedRuns != 2 {
+		ga.DocImpact != "users see the results" || ga.Kind != work.ItemCode || ga.FailedRuns != 2 ||
+		ga.BudgetWaitReason != work.WaitDaily || ga.BudgetWaitUntil == nil || !ga.BudgetWaitUntil.Equal(waitUntil) {
 		t.Fatalf("item: %+v %v", ga, err)
 	}
 	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil ||
@@ -219,5 +222,126 @@ func testWork(t *testing.T, b Backend) {
 	must(t, st.UpdateRun(ctx, r))
 	if due, _ := st.DigestDue(sys, at.Add(time.Hour), 10); len(due) != 0 {
 		t.Fatalf("every signal was in a notice: %v", due)
+	}
+
+	// Budget pacing tables & active run queries.
+	wb := work.WorkspaceBudget{
+		WorkspaceID:        f.ws.ID,
+		Timezone:           "Europe/Budapest",
+		DailyShareCap:      22.5,
+		FiveHourStartLimit: 75,
+		WeeklyReserve:      88,
+		UpdatedBy:          &f.human.ID,
+		UpdatedAt:          at,
+	}
+	must(t, st.UpsertWorkspaceBudget(ctx, wb))
+	gotWB, err := st.GetWorkspaceBudget(ctx, f.ws.ID)
+	if err != nil || gotWB.DailyShareCap != 22.5 || gotWB.FiveHourStartLimit != 75 || gotWB.WeeklyReserve != 88 ||
+		gotWB.UpdatedBy == nil || *gotWB.UpdatedBy != f.human.ID {
+		t.Fatalf("workspace budget: %+v %v", gotWB, err)
+	}
+
+	reset5 := at.Add(3 * time.Hour)
+	reset7 := at.Add(72 * time.Hour)
+	ab := work.AccountBudget{
+		ID:                  gen.New(),
+		WorkspaceID:         f.ws.ID,
+		AccountKey:          "claude-main",
+		Client:              "claude-code",
+		Label:               "Main Claude",
+		FiveHourPct:         42.5,
+		FiveHourResetsAt:    &reset5,
+		SevenDayPct:         31.25,
+		SevenDayResetsAt:    &reset7,
+		WarnPct:             80,
+		ReservePct:          90,
+		Paused:              false,
+		SnapshotDay:         "2026-12-11",
+		SnapshotSevenDayPct: 28,
+		DailyAllowancePct:   15.5,
+		DailyUsedPct:        3.25,
+		DailyOverrunPct:     0.5,
+		ConsecutiveCapDays:  1,
+		LastCapDay:          "2026-12-10",
+		MidweekSignalDay:    "2026-12-09",
+		CapStreakSignalDay:  "",
+		UpdatedAt:           at,
+	}
+	must(t, st.UpsertAccountBudget(ctx, ab))
+	gotAB, err := st.GetAccountBudget(ctx, f.ws.ID, "claude-main")
+	if err != nil || gotAB.FiveHourPct != 42.5 || gotAB.SevenDayPct != 31.25 || gotAB.DailyUsedPct != 3.25 || gotAB.SnapshotDay != "2026-12-11" {
+		t.Fatalf("account budget: %+v %v", gotAB, err)
+	}
+	if list, err := st.ListAccountBudgets(ctx, f.ws.ID); err != nil || len(list) != 1 {
+		t.Fatalf("list account budgets: %v %v", list, err)
+	}
+	if all, err := st.ListAllAccountBudgets(sys); err != nil || len(all) != 1 {
+		t.Fatalf("list all account budgets: %v %v", all, err)
+	}
+
+	must(t, st.UpsertAgentAccount(ctx, work.AgentAccount{AgentID: f.agent.ID, WorkspaceID: f.ws.ID, AccountKey: "claude-main", UpdatedBy: &f.human.ID, UpdatedAt: at}))
+	if mappings, err := st.ListAgentAccounts(ctx, f.ws.ID); err != nil || len(mappings) != 1 || mappings[0].AccountKey != "claude-main" {
+		t.Fatalf("agent accounts: %v %v", mappings, err)
+	}
+	must(t, st.DeleteAgentAccount(ctx, f.ws.ID, f.agent.ID))
+	if mappings, _ := st.ListAgentAccounts(ctx, f.ws.ID); len(mappings) != 0 {
+		t.Fatalf("deleted agent account still present: %v", mappings)
+	}
+
+	bo := work.BudgetOverride{
+		ID:           gen.New(),
+		WorkspaceID:  f.ws.ID,
+		PlanID:       &p.ID,
+		AccountKey:   "claude-main",
+		Kind:         work.OverrideTodayExtra,
+		Day:          "2026-12-11",
+		ExtraPct:     10,
+		DayShares:    map[string]float64{"mon": 20},
+		AllowWeekend: true,
+		Until:        &reset5,
+		Reason:       "finish p1",
+		CreatedBy:    f.human.ID,
+		CreatedAt:    at,
+	}
+	must(t, st.InsertBudgetOverride(ctx, bo))
+	if ovs, err := st.ListBudgetOverrides(ctx, f.ws.ID, &p.ID, 10); err != nil || len(ovs) != 1 || ovs[0].ExtraPct != 10 || ovs[0].DayShares["mon"] != 20 || !ovs[0].AllowWeekend {
+		t.Fatalf("budget overrides: %+v %v", ovs, err)
+	}
+
+	must(t, st.AddBudgetDaily(ctx, work.BudgetDaily{
+		ID:            gen.New(),
+		WorkspaceID:   f.ws.ID,
+		Day:           "2026-12-11",
+		AccountKey:    "claude-main",
+		PlanKey:       p.ID,
+		PlanID:        &p.ID,
+		UsedPct:       4,
+		OverrunPct:    1,
+		WaitedItems:   2,
+		OverrideCount: 1,
+		UpdatedAt:     at,
+	}))
+	must(t, st.AddBudgetDaily(ctx, work.BudgetDaily{
+		ID:          gen.New(),
+		WorkspaceID: f.ws.ID,
+		Day:         "2026-12-11",
+		AccountKey:  "claude-main",
+		PlanKey:     p.ID,
+		PlanID:      &p.ID,
+		UsedPct:     2.5,
+		WaitedItems: 1,
+		UpdatedAt:   at.Add(time.Minute),
+	}))
+	if daily, err := st.ListBudgetDaily(ctx, f.ws.ID, "2026-12-01", 10); err != nil || len(daily) != 1 || daily[0].UsedPct != 6.5 || daily[0].WaitedItems != 3 {
+		t.Fatalf("budget daily aggregation: %+v %v", daily, err)
+	}
+
+	p.State, p.UpdatedAt = plans.StateInProgress, at
+	must(t, b.Plans.UpdateState(ctx, p))
+	if activeRuns, err := st.ListActiveRuns(ctx, f.ws.ID); err != nil || len(activeRuns) != 1 {
+		t.Fatalf("list active runs: %+v %v", activeRuns, err)
+	}
+	if wss, err := st.ListAllActiveRunWorkspaces(sys); err != nil || len(wss) != 1 || wss[0] != f.ws.ID {
+		t.Fatalf("list active run workspaces: %+v %v", wss, err)
 	}
 }

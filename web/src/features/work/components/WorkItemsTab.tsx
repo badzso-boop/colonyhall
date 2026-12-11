@@ -3,13 +3,14 @@
 
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ExternalLink, GitBranch, Layers, UserCheck } from "lucide-react";
+import { Clock, ExternalLink, GitBranch, Layers, UserCheck } from "lucide-react";
 import { useActors } from "@/features/identity";
 import type { Plan } from "@/features/plans";
 import { Badge, EmptyState, Skeleton } from "@/shared/ui";
 import { useWorkItems, type WorkItem } from "../api";
 import { actorLabel, formatElapsed, groupByWave, reviewSummary, testSummary, workStateTone } from "../model";
 import { BreakdownApprovalCard } from "./BreakdownApprovalCard";
+import { BudgetPacingPanel } from "./BudgetPacingPanel";
 
 /** Focus "Munkák" tab (§12.3): wave-grouped table/cards + breakdown approval + plan run summary. */
 export function WorkItemsTab({ plan }: { plan: Plan }) {
@@ -52,6 +53,8 @@ export function WorkItemsTab({ plan }: { plan: Plan }) {
       ) : null}
 
       {run ? <BreakdownApprovalCard planId={plan.id} run={run} items={items} /> : null}
+
+      <BudgetPacingPanel planId={plan.id} />
 
       {items.length === 0 ? (
         <EmptyState icon={<Layers className="size-8" />} title={t("table.emptyTitle")} body={t("table.emptyBody")} />
@@ -124,6 +127,14 @@ function ItemMarkers({ item }: { item: WorkItem }) {
   const { t } = useTranslation("work");
   return (
     <div className="flex flex-wrap items-center gap-1">
+      {item.budget_wait_reason ? (
+        <span title={item.budget_wait_until ?? undefined}>
+          <Badge tone="warning">
+            <Clock className="mr-1 inline size-3" aria-hidden />
+            {t(`pacing.waitLabel.${item.budget_wait_reason}`)}
+          </Badge>
+        </span>
+      ) : null}
       {item.human_touch ? (
         <Badge tone="warning">
           <UserCheck className="mr-1 inline size-3" aria-hidden />

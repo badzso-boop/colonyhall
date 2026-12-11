@@ -132,6 +132,8 @@ type AgentRun struct {
 	ContextTokens       int64
 	InstructionsVersion *int32
 	NonConformingReply  bool
+	AccountKey          *string
+	WeeklyDeltaPct      *float64
 }
 
 type AgentSession struct {
@@ -1255,49 +1257,115 @@ type WikiRevision struct {
 	WorkspaceID uuid.UUID
 }
 
-type WorkItem struct {
+type WorkAccountBudget struct {
+	ID                  uuid.UUID
+	WorkspaceID         uuid.UUID
+	AccountKey          string
+	Client              string
+	Label               string
+	HostID              *uuid.UUID
+	FiveHourPct         float64
+	FiveHourResetsAt    *time.Time
+	SevenDayPct         float64
+	SevenDayResetsAt    *time.Time
+	WarnPct             int32
+	ReservePct          int32
+	Paused              bool
+	SnapshotDay         string
+	SnapshotSevenDayPct float64
+	DailyAllowancePct   float64
+	DailyUsedPct        float64
+	DailyOverrunPct     float64
+	ConsecutiveCapDays  int32
+	LastCapDay          string
+	MidweekSignalDay    string
+	CapStreakSignalDay  string
+	UpdatedAt           time.Time
+}
+
+type WorkAgentAccount struct {
+	AgentID     uuid.UUID
+	WorkspaceID uuid.UUID
+	AccountKey  string
+	UpdatedBy   *uuid.UUID
+	UpdatedAt   time.Time
+}
+
+type WorkBudgetDaily struct {
 	ID            uuid.UUID
 	WorkspaceID   uuid.UUID
-	PlanID        uuid.UUID
-	Number        int32
-	Title         string
-	Description   string
-	ProjectID     *uuid.UUID
-	AssigneeID    *uuid.UUID
-	State         string
-	Size          string
-	Wave          int32
-	SkipTest      bool
-	TestKind      string
-	Environment   string
-	Refs          []string
-	Areas         []string
-	RuleSections  []string
-	DependsOn     []uuid.UUID
-	RulesVersion  *int32
-	Branch        string
-	PrUrl         string
-	CommitSha     string
-	Rounds        int32
-	OpenQuestions int32
-	HumanTouch    bool
-	BlockedReason string
-	Summary       string
-	Checklist     []byte
-	Findings      []byte
-	TestRunID     *uuid.UUID
-	ThreadRootID  *uuid.UUID
-	CreatedBy     uuid.UUID
-	CreatedAt     time.Time
+	Day           string
+	AccountKey    string
+	PlanKey       uuid.UUID
+	PlanID        *uuid.UUID
+	UsedPct       float64
+	OverrunPct    float64
+	WaitedItems   int32
+	OverrideCount int32
 	UpdatedAt     time.Time
-	AssignedAt    *time.Time
-	StartedAt     *time.Time
-	ReviewerID    *uuid.UUID
-	ReviewCommit  string
-	PrNumber      int32
-	Kind          string
-	DocImpact     string
-	FailedRuns    int32
+}
+
+type WorkBudgetOverride struct {
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	PlanID       *uuid.UUID
+	AccountKey   string
+	Kind         string
+	Day          string
+	ExtraPct     float64
+	DayShares    []byte
+	AllowWeekend bool
+	Until        *time.Time
+	Reason       string
+	CreatedBy    uuid.UUID
+	CreatedAt    time.Time
+}
+
+type WorkItem struct {
+	ID               uuid.UUID
+	WorkspaceID      uuid.UUID
+	PlanID           uuid.UUID
+	Number           int32
+	Title            string
+	Description      string
+	ProjectID        *uuid.UUID
+	AssigneeID       *uuid.UUID
+	State            string
+	Size             string
+	Wave             int32
+	SkipTest         bool
+	TestKind         string
+	Environment      string
+	Refs             []string
+	Areas            []string
+	RuleSections     []string
+	DependsOn        []uuid.UUID
+	RulesVersion     *int32
+	Branch           string
+	PrUrl            string
+	CommitSha        string
+	Rounds           int32
+	OpenQuestions    int32
+	HumanTouch       bool
+	BlockedReason    string
+	Summary          string
+	Checklist        []byte
+	Findings         []byte
+	TestRunID        *uuid.UUID
+	ThreadRootID     *uuid.UUID
+	CreatedBy        uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	AssignedAt       *time.Time
+	StartedAt        *time.Time
+	ReviewerID       *uuid.UUID
+	ReviewCommit     string
+	PrNumber         int32
+	Kind             string
+	DocImpact        string
+	BudgetWaitReason string
+	BudgetWaitUntil  *time.Time
+	FailedRuns       int32
 }
 
 type WorkItemEvent struct {
@@ -1351,6 +1419,16 @@ type WorkSignal struct {
 	Note        string
 	ActorID     uuid.UUID
 	CreatedAt   time.Time
+}
+
+type WorkWorkspaceBudget struct {
+	WorkspaceID        uuid.UUID
+	Timezone           string
+	DailyShareCap      float64
+	FiveHourStartLimit int32
+	WeeklyReserve      int32
+	UpdatedBy          *uuid.UUID
+	UpdatedAt          time.Time
 }
 
 type Workspace struct {

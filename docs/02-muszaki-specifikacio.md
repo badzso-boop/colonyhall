@@ -1788,9 +1788,9 @@ A Fókusz-terv 9.5 pontja (F3); a tervtől való eltérések: `docs/27` 13.11. C
 - **`work_submit`:** kódfeladatnál dokumentálóval kötelező a `doc_impact` (`ErrDocImpact`, 400); dokumentációs feladatnál nincs tesztfutás, a `files` lista kötelező, és minden eleme dokumentációs útvonal (`DocPatterns`/`DocPath`, különben `ErrDocsPaths`, 400, a kilógó fájlokkal); a `deviations` a karmesternek megy a feladat szálában.
 - **Integrálás:** dokumentációs feladat PR-jénél merge előtt `GitRepo.PullFiles` (Gitea: `GET /repos/{o}/{r}/pulls/{n}/files`, átnevezésnél mindkét útvonal); kódútvonal esetén `fix` a kilógó fájlokkal.
 
-### Ellenőr (Fókusz 14. rész, `00087_work_supervisor.sql`)
+### Ellenőr (Fókusz 14. rész, `00088_work_supervisor.sql`)
 
-A Fókusz-terv 11. fejezete (F5); a tervtől való eltérések: `docs/27` 13.12. Csak `COLONY_FEATURE_FOCUS=1` mellett.
+A Fókusz-terv 11. fejezete (F5); a tervtől való eltérések: `docs/27` 13.13. Csak `COLONY_FEATURE_FOCUS=1` mellett.
 
 - **Adat:** `work_signal` (csak hozzáadás, RLS; `kind`: `stall`, `failed_runs`, `rules_changed`, `missing_step`, `scope`, `chatter`, `budget`, `paused`, `flag`; `target`: `orchestrator`, `reviewer`, `human`; egyedi `(workspace_id, plan_id, dedupe_key)`), `work_plan_run.supervisor_id` és `digest_at`, `work_item.failed_runs`.
 - **Hurok:** `work.Service.SupervisionLoop` percenként, rendszermódban (`Store.Watched`, `Store.DigestDue`), tételenként `db.WithWorkspace`: elakadás (méret szerint 3 óra / 1 nap), szabályverzió-váltás, majd az esedékes összevont értesítések (`digest`: egy rendszerüzenet a terv szálában, megemlítés és kézbesítés a „Mehet”-et adó embernek, `digest_at` frissül).
@@ -1836,3 +1836,11 @@ A Fókusz-terv 8., 12.3, 12.5 és 14. pontja (`COLONY_FEATURE_FOCUS=1`):
 
 - **Gyűjtőág és kódoló-worktree:** `plans.GatherBranchFor` (`plan/pNN-<slug>`) a „Mehet” (`POST /plans/{id}/go`) után aktív; `GET /api/v1/work/context?thread_root_id=…` adja az őrnek a gyűjtőágat, a feladat ágát (`colony/<agent>/pNN-N-<slug>`) és a projekt alapértelmezett ágát (`EnsurePlanWorktree`, `SyncPlanBranch`). Ütközésnél `POST /api/v1/plans/{id}/branch-sync` ébreszti a karmestert.
 - **PWA (`web/src/features/work`):** a Fókusz „Munkák” füle (`Bontás` állapottól; hullámonkénti tábla és telefonos kártyák, bontás-jóváhagyó kártya, „Emberi beavatkozás” jelvény), F2 `Mehet ▶` mezők (`PlanReadyDialog`), valós idejű `work.*` frissítés és a `/app/focus/:planId/work/:workItemId` feladatlap (tervblokkok szövege, `GET /api/v1/runs?thread_root_id=…` futások, `/test-runs` jegyzőkönyvek, `work_item_event` napló, kézi F2 review/teszt/integrálás műveletek).
+
+## Előfizetéses keretütemezés (Fókusz 18. rész, `00087_budget_pacing.sql`)
+
+A Fókusz-terv 4.3, 7.7 és 7.8 pontja (`COLONY_FEATURE_FOCUS=1`; eltérések: `docs/27` 13.12):
+
+- **Szerveroldali kvótakövetés (`hosts` + `runs` + `work`):** az őr `HostReport.budget_accounts` / `claude_limits` / `agy_usage` jelentései szinkronba frissítik a `work_account_budget` táblát (`SyncHostQuotas`), az `agent_run.account_key` és `weekly_delta_pct` mezők (az őr előtte/utána heti kihasználtság-különbségéből) pedig a `run.reported` eseményen át növelik a napi fogyást (`work_account_budget.daily_used_pct` + `daily_overrun_pct`) terves és nem-terves futásoknál is.
+- **Önkiegyenlítő napi keret és kapuzott kiosztás (`work.EvaluateGate`, `work.BudgetLoop`):** `Europe/Budapest` éjfélkor (`RollAccountSnapshot`) a napi alapkeret `min(daily_share_cap, (reserve - seven_day_now) / remaining_workdays)` (hétvégén 0, 90%-os kemény határ alatt). A `pickWorkerWithBudget` sorba rendezésnél előnyben részesíti a több szabad kerettel rendelkező munkást, megbecsüli az `S`/`M` feladatok heti költségét a mért futásokból, és ha nincs szabad keret, beállítja a `work_item.budget_wait_reason` (`five_hour_wait` / `daily` / `weekend` / `reserve`) és `budget_wait_until` mezőt. A 30 mp-enként futó `BudgetLoop` munkanap-váltáskor és az 5 órás ablak resetjénél automatikusan újrakioszt.
+- **Végpontok, figyelem-kártya, MCP és PWA:** `GET /api/v1/focus/budget`, `PATCH /focus/budget/settings`, `POST /focus/budget/overrides` (`today_extra`, `unlimited_today`, `weekly_split`, `allow_weekend`, `suspend`, `dismiss_today`), `PUT/DELETE /focus/budget/agents/{agentId}`; prioritás 8-as `work_budget_exhausted` figyelem-kártya (nem ébreszti fel 5 órás várakozásnál); `budget_status` MCP-eszköz (`orchestrator`, `supervisor`); valamint `BudgetPacingPanel`, várakozási jelvények, tervköltség-becslés a `PlanReadyDialog`-ban és felülírás-történet a `PlanLogView`-ban.

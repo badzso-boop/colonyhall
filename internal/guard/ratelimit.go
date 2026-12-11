@@ -392,6 +392,16 @@ func (l *ClaudeLimiter) ReportLimits() *apispec.ClaudeLimits {
 	return res
 }
 
+// WeeklySnapshot returns the latest known 7-day utilization (percentage 0..100) and reset time.
+func (l *ClaudeLimiter) WeeklySnapshot() (pct float64, resetsAt time.Time, ok bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.state.SevenDay == nil {
+		return 0, time.Time{}, false
+	}
+	return min(max(l.state.SevenDay.Utilization*100, 0), 100), l.state.SevenDay.ResetsAt, true
+}
+
 func (l *ClaudeLimiter) formatWindow(w *RateLimitWindow) string {
 	if w == nil {
 		return "none"

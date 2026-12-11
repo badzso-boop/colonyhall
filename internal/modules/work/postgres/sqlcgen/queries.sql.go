@@ -13,7 +13,7 @@ import (
 )
 
 const activeWorkItems = `-- name: ActiveWorkItems :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item
 WHERE workspace_id = $1 AND state NOT IN ('new', 'integrated', 'cancelled')
 ORDER BY created_at, number
 `
@@ -69,6 +69,8 @@ func (q *Queries) ActiveWorkItems(ctx context.Context, workspaceID uuid.UUID) ([
 			&i.PrNumber,
 			&i.Kind,
 			&i.DocImpact,
+			&i.BudgetWaitReason,
+			&i.BudgetWaitUntil,
 			&i.FailedRuns,
 		); err != nil {
 			return nil, err
@@ -81,8 +83,62 @@ func (q *Queries) ActiveWorkItems(ctx context.Context, workspaceID uuid.UUID) ([
 	return items, nil
 }
 
+const deleteAgentAccount = `-- name: DeleteAgentAccount :exec
+DELETE FROM work_agent_account WHERE workspace_id = $1 AND agent_id = $2
+`
+
+type DeleteAgentAccountParams struct {
+	WorkspaceID uuid.UUID
+	AgentID     uuid.UUID
+}
+
+func (q *Queries) DeleteAgentAccount(ctx context.Context, arg DeleteAgentAccountParams) error {
+	_, err := q.db.Exec(ctx, deleteAgentAccount, arg.WorkspaceID, arg.AgentID)
+	return err
+}
+
+const getAccountBudget = `-- name: GetAccountBudget :one
+SELECT id, workspace_id, account_key, client, label, host_id, five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at, warn_pct, reserve_pct, paused, snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_overrun_pct, consecutive_cap_days, last_cap_day, midweek_signal_day, cap_streak_signal_day, updated_at FROM work_account_budget WHERE workspace_id = $1 AND account_key = $2
+`
+
+type GetAccountBudgetParams struct {
+	WorkspaceID uuid.UUID
+	AccountKey  string
+}
+
+func (q *Queries) GetAccountBudget(ctx context.Context, arg GetAccountBudgetParams) (WorkAccountBudget, error) {
+	row := q.db.QueryRow(ctx, getAccountBudget, arg.WorkspaceID, arg.AccountKey)
+	var i WorkAccountBudget
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.AccountKey,
+		&i.Client,
+		&i.Label,
+		&i.HostID,
+		&i.FiveHourPct,
+		&i.FiveHourResetsAt,
+		&i.SevenDayPct,
+		&i.SevenDayResetsAt,
+		&i.WarnPct,
+		&i.ReservePct,
+		&i.Paused,
+		&i.SnapshotDay,
+		&i.SnapshotSevenDayPct,
+		&i.DailyAllowancePct,
+		&i.DailyUsedPct,
+		&i.DailyOverrunPct,
+		&i.ConsecutiveCapDays,
+		&i.LastCapDay,
+		&i.MidweekSignalDay,
+		&i.CapStreakSignalDay,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getWorkItem = `-- name: GetWorkItem :one
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item WHERE workspace_id = $1 AND id = $2
 `
 
 type GetWorkItemParams struct {
@@ -135,13 +191,15 @@ func (q *Queries) GetWorkItem(ctx context.Context, arg GetWorkItemParams) (WorkI
 		&i.PrNumber,
 		&i.Kind,
 		&i.DocImpact,
+		&i.BudgetWaitReason,
+		&i.BudgetWaitUntil,
 		&i.FailedRuns,
 	)
 	return i, err
 }
 
 const getWorkItemByNumber = `-- name: GetWorkItemByNumber :one
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item WHERE workspace_id = $1 AND plan_id = $2 AND number = $3
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item WHERE workspace_id = $1 AND plan_id = $2 AND number = $3
 `
 
 type GetWorkItemByNumberParams struct {
@@ -195,13 +253,15 @@ func (q *Queries) GetWorkItemByNumber(ctx context.Context, arg GetWorkItemByNumb
 		&i.PrNumber,
 		&i.Kind,
 		&i.DocImpact,
+		&i.BudgetWaitReason,
+		&i.BudgetWaitUntil,
 		&i.FailedRuns,
 	)
 	return i, err
 }
 
 const getWorkItemByThread = `-- name: GetWorkItemByThread :one
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item WHERE workspace_id = $1 AND thread_root_id = $2 LIMIT 1
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item WHERE workspace_id = $1 AND thread_root_id = $2 LIMIT 1
 `
 
 type GetWorkItemByThreadParams struct {
@@ -254,6 +314,8 @@ func (q *Queries) GetWorkItemByThread(ctx context.Context, arg GetWorkItemByThre
 		&i.PrNumber,
 		&i.Kind,
 		&i.DocImpact,
+		&i.BudgetWaitReason,
+		&i.BudgetWaitUntil,
 		&i.FailedRuns,
 	)
 	return i, err
@@ -300,60 +362,123 @@ func (q *Queries) GetWorkRun(ctx context.Context, arg GetWorkRunParams) (WorkPla
 	return i, err
 }
 
+const getWorkspaceBudget = `-- name: GetWorkspaceBudget :one
+SELECT workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at FROM work_workspace_budget WHERE workspace_id = $1
+`
+
+func (q *Queries) GetWorkspaceBudget(ctx context.Context, workspaceID uuid.UUID) (WorkWorkspaceBudget, error) {
+	row := q.db.QueryRow(ctx, getWorkspaceBudget, workspaceID)
+	var i WorkWorkspaceBudget
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.Timezone,
+		&i.DailyShareCap,
+		&i.FiveHourStartLimit,
+		&i.WeeklyReserve,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertBudgetOverride = `-- name: InsertBudgetOverride :exec
+INSERT INTO work_budget_override (id, workspace_id, plan_id, account_key, kind, day, extra_pct, day_shares, allow_weekend, until, reason, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+`
+
+type InsertBudgetOverrideParams struct {
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	PlanID       *uuid.UUID
+	AccountKey   string
+	Kind         string
+	Day          string
+	ExtraPct     float64
+	DayShares    []byte
+	AllowWeekend bool
+	Until        *time.Time
+	Reason       string
+	CreatedBy    uuid.UUID
+	CreatedAt    time.Time
+}
+
+func (q *Queries) InsertBudgetOverride(ctx context.Context, arg InsertBudgetOverrideParams) error {
+	_, err := q.db.Exec(ctx, insertBudgetOverride,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.PlanID,
+		arg.AccountKey,
+		arg.Kind,
+		arg.Day,
+		arg.ExtraPct,
+		arg.DayShares,
+		arg.AllowWeekend,
+		arg.Until,
+		arg.Reason,
+		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const insertWorkItem = `-- name: InsertWorkItem :exec
 INSERT INTO work_item (id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave,
     skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha,
     rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id,
-    created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs)
+    created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number,
+    kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
     $23, $24, $25, $26, $27, $28, $29, $30, $31,
-    $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42)
+    $32, $33, $34, $35, $36, $37, $38, $39,
+    $40, $41, $42, $43, $44)
 `
 
 type InsertWorkItemParams struct {
-	ID            uuid.UUID
-	WorkspaceID   uuid.UUID
-	PlanID        uuid.UUID
-	Number        int32
-	Title         string
-	Description   string
-	ProjectID     *uuid.UUID
-	AssigneeID    *uuid.UUID
-	State         string
-	Size          string
-	Wave          int32
-	SkipTest      bool
-	TestKind      string
-	Environment   string
-	Refs          []string
-	Areas         []string
-	RuleSections  []string
-	DependsOn     []uuid.UUID
-	RulesVersion  *int32
-	Branch        string
-	PrUrl         string
-	CommitSha     string
-	Rounds        int32
-	OpenQuestions int32
-	HumanTouch    bool
-	BlockedReason string
-	Summary       string
-	Checklist     []byte
-	Findings      []byte
-	TestRunID     *uuid.UUID
-	ThreadRootID  *uuid.UUID
-	CreatedBy     uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	AssignedAt    *time.Time
-	StartedAt     *time.Time
-	ReviewerID    *uuid.UUID
-	ReviewCommit  string
-	PrNumber      int32
-	Kind          string
-	DocImpact     string
-	FailedRuns    int32
+	ID               uuid.UUID
+	WorkspaceID      uuid.UUID
+	PlanID           uuid.UUID
+	Number           int32
+	Title            string
+	Description      string
+	ProjectID        *uuid.UUID
+	AssigneeID       *uuid.UUID
+	State            string
+	Size             string
+	Wave             int32
+	SkipTest         bool
+	TestKind         string
+	Environment      string
+	Refs             []string
+	Areas            []string
+	RuleSections     []string
+	DependsOn        []uuid.UUID
+	RulesVersion     *int32
+	Branch           string
+	PrUrl            string
+	CommitSha        string
+	Rounds           int32
+	OpenQuestions    int32
+	HumanTouch       bool
+	BlockedReason    string
+	Summary          string
+	Checklist        []byte
+	Findings         []byte
+	TestRunID        *uuid.UUID
+	ThreadRootID     *uuid.UUID
+	CreatedBy        uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	AssignedAt       *time.Time
+	StartedAt        *time.Time
+	ReviewerID       *uuid.UUID
+	ReviewCommit     string
+	PrNumber         int32
+	Kind             string
+	DocImpact        string
+	BudgetWaitReason string
+	BudgetWaitUntil  *time.Time
+	FailedRuns       int32
 }
 
 func (q *Queries) InsertWorkItem(ctx context.Context, arg InsertWorkItemParams) error {
@@ -399,6 +524,8 @@ func (q *Queries) InsertWorkItem(ctx context.Context, arg InsertWorkItemParams) 
 		arg.PrNumber,
 		arg.Kind,
 		arg.DocImpact,
+		arg.BudgetWaitReason,
+		arg.BudgetWaitUntil,
 		arg.FailedRuns,
 	)
 	return err
@@ -536,6 +663,346 @@ func (q *Queries) InsertWorkSignal(ctx context.Context, arg InsertWorkSignalPara
 	return result.RowsAffected(), nil
 }
 
+const listAccountBudgets = `-- name: ListAccountBudgets :many
+SELECT id, workspace_id, account_key, client, label, host_id, five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at, warn_pct, reserve_pct, paused, snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_overrun_pct, consecutive_cap_days, last_cap_day, midweek_signal_day, cap_streak_signal_day, updated_at FROM work_account_budget WHERE workspace_id = $1 ORDER BY label, account_key
+`
+
+func (q *Queries) ListAccountBudgets(ctx context.Context, workspaceID uuid.UUID) ([]WorkAccountBudget, error) {
+	rows, err := q.db.Query(ctx, listAccountBudgets, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkAccountBudget
+	for rows.Next() {
+		var i WorkAccountBudget
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.AccountKey,
+			&i.Client,
+			&i.Label,
+			&i.HostID,
+			&i.FiveHourPct,
+			&i.FiveHourResetsAt,
+			&i.SevenDayPct,
+			&i.SevenDayResetsAt,
+			&i.WarnPct,
+			&i.ReservePct,
+			&i.Paused,
+			&i.SnapshotDay,
+			&i.SnapshotSevenDayPct,
+			&i.DailyAllowancePct,
+			&i.DailyUsedPct,
+			&i.DailyOverrunPct,
+			&i.ConsecutiveCapDays,
+			&i.LastCapDay,
+			&i.MidweekSignalDay,
+			&i.CapStreakSignalDay,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveRunsForSchedule = `-- name: ListActiveRunsForSchedule :many
+SELECT wpr.plan_id, wpr.workspace_id, wpr.orchestrator_id, wpr.worker_ids, wpr.parallelism, wpr.budget_runs, wpr.runs_used, wpr.budget_warned, wpr.target_environment, wpr.approve_breakdown, wpr.breakdown_state, wpr.breakdown_note, wpr.approved_by, wpr.breakdown_proposed_at, wpr.breakdown_approved_by, wpr.breakdown_approved_at, wpr.created_at, wpr.updated_at, wpr.reviewer_ids, wpr.final_pr_number, wpr.final_pr_url, wpr.documenter_id, wpr.supervisor_id, wpr.digest_at
+FROM work_plan_run wpr
+JOIN focus_plan fp ON fp.id = wpr.plan_id AND fp.workspace_id = wpr.workspace_id
+WHERE wpr.workspace_id = $1
+  AND wpr.breakdown_state = 'approved'
+  AND fp.state = 'in_progress'
+ORDER BY wpr.created_at
+`
+
+func (q *Queries) ListActiveRunsForSchedule(ctx context.Context, workspaceID uuid.UUID) ([]WorkPlanRun, error) {
+	rows, err := q.db.Query(ctx, listActiveRunsForSchedule, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkPlanRun
+	for rows.Next() {
+		var i WorkPlanRun
+		if err := rows.Scan(
+			&i.PlanID,
+			&i.WorkspaceID,
+			&i.OrchestratorID,
+			&i.WorkerIds,
+			&i.Parallelism,
+			&i.BudgetRuns,
+			&i.RunsUsed,
+			&i.BudgetWarned,
+			&i.TargetEnvironment,
+			&i.ApproveBreakdown,
+			&i.BreakdownState,
+			&i.BreakdownNote,
+			&i.ApprovedBy,
+			&i.BreakdownProposedAt,
+			&i.BreakdownApprovedBy,
+			&i.BreakdownApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ReviewerIds,
+			&i.FinalPrNumber,
+			&i.FinalPrUrl,
+			&i.DocumenterID,
+			&i.SupervisorID,
+			&i.DigestAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAgentAccounts = `-- name: ListAgentAccounts :many
+SELECT agent_id, workspace_id, account_key, updated_by, updated_at FROM work_agent_account WHERE workspace_id = $1 ORDER BY agent_id
+`
+
+func (q *Queries) ListAgentAccounts(ctx context.Context, workspaceID uuid.UUID) ([]WorkAgentAccount, error) {
+	rows, err := q.db.Query(ctx, listAgentAccounts, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkAgentAccount
+	for rows.Next() {
+		var i WorkAgentAccount
+		if err := rows.Scan(
+			&i.AgentID,
+			&i.WorkspaceID,
+			&i.AccountKey,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllAccountBudgets = `-- name: ListAllAccountBudgets :many
+SELECT id, workspace_id, account_key, client, label, host_id, five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at, warn_pct, reserve_pct, paused, snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_overrun_pct, consecutive_cap_days, last_cap_day, midweek_signal_day, cap_streak_signal_day, updated_at FROM work_account_budget ORDER BY workspace_id, account_key
+`
+
+// System mode: reads every workspace's account budgets for the background tick.
+func (q *Queries) ListAllAccountBudgets(ctx context.Context) ([]WorkAccountBudget, error) {
+	rows, err := q.db.Query(ctx, listAllAccountBudgets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkAccountBudget
+	for rows.Next() {
+		var i WorkAccountBudget
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.AccountKey,
+			&i.Client,
+			&i.Label,
+			&i.HostID,
+			&i.FiveHourPct,
+			&i.FiveHourResetsAt,
+			&i.SevenDayPct,
+			&i.SevenDayResetsAt,
+			&i.WarnPct,
+			&i.ReservePct,
+			&i.Paused,
+			&i.SnapshotDay,
+			&i.SnapshotSevenDayPct,
+			&i.DailyAllowancePct,
+			&i.DailyUsedPct,
+			&i.DailyOverrunPct,
+			&i.ConsecutiveCapDays,
+			&i.LastCapDay,
+			&i.MidweekSignalDay,
+			&i.CapStreakSignalDay,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllActiveRunWorkspaces = `-- name: ListAllActiveRunWorkspaces :many
+SELECT DISTINCT wpr.workspace_id
+FROM work_plan_run wpr
+JOIN focus_plan fp ON fp.id = wpr.plan_id AND fp.workspace_id = wpr.workspace_id
+WHERE wpr.breakdown_state = 'approved'
+  AND fp.state = 'in_progress'
+`
+
+// System mode: finds workspaces that have approved in-progress plans so BudgetLoop can tick them.
+func (q *Queries) ListAllActiveRunWorkspaces(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listAllActiveRunWorkspaces)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var workspace_id uuid.UUID
+		if err := rows.Scan(&workspace_id); err != nil {
+			return nil, err
+		}
+		items = append(items, workspace_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBudgetDaily = `-- name: ListBudgetDaily :many
+SELECT id, workspace_id, day, account_key, plan_key, plan_id, used_pct, overrun_pct, waited_items, override_count, updated_at FROM work_budget_daily WHERE workspace_id = $1 AND day >= $2 ORDER BY day DESC, account_key, plan_key LIMIT $3
+`
+
+type ListBudgetDailyParams struct {
+	WorkspaceID uuid.UUID
+	SinceDay    string
+	MaxRows     int32
+}
+
+func (q *Queries) ListBudgetDaily(ctx context.Context, arg ListBudgetDailyParams) ([]WorkBudgetDaily, error) {
+	rows, err := q.db.Query(ctx, listBudgetDaily, arg.WorkspaceID, arg.SinceDay, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkBudgetDaily
+	for rows.Next() {
+		var i WorkBudgetDaily
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Day,
+			&i.AccountKey,
+			&i.PlanKey,
+			&i.PlanID,
+			&i.UsedPct,
+			&i.OverrunPct,
+			&i.WaitedItems,
+			&i.OverrideCount,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBudgetOverrides = `-- name: ListBudgetOverrides :many
+SELECT id, workspace_id, plan_id, account_key, kind, day, extra_pct, day_shares, allow_weekend, until, reason, created_by, created_at FROM work_budget_override WHERE workspace_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2
+`
+
+type ListBudgetOverridesParams struct {
+	WorkspaceID uuid.UUID
+	MaxRows     int32
+}
+
+func (q *Queries) ListBudgetOverrides(ctx context.Context, arg ListBudgetOverridesParams) ([]WorkBudgetOverride, error) {
+	rows, err := q.db.Query(ctx, listBudgetOverrides, arg.WorkspaceID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkBudgetOverride
+	for rows.Next() {
+		var i WorkBudgetOverride
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.PlanID,
+			&i.AccountKey,
+			&i.Kind,
+			&i.Day,
+			&i.ExtraPct,
+			&i.DayShares,
+			&i.AllowWeekend,
+			&i.Until,
+			&i.Reason,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBudgetOverridesByPlan = `-- name: ListBudgetOverridesByPlan :many
+SELECT id, workspace_id, plan_id, account_key, kind, day, extra_pct, day_shares, allow_weekend, until, reason, created_by, created_at FROM work_budget_override WHERE workspace_id = $1 AND (plan_id = $2 OR plan_id IS NULL) ORDER BY created_at DESC, id DESC LIMIT $3
+`
+
+type ListBudgetOverridesByPlanParams struct {
+	WorkspaceID uuid.UUID
+	PlanID      *uuid.UUID
+	MaxRows     int32
+}
+
+func (q *Queries) ListBudgetOverridesByPlan(ctx context.Context, arg ListBudgetOverridesByPlanParams) ([]WorkBudgetOverride, error) {
+	rows, err := q.db.Query(ctx, listBudgetOverridesByPlan, arg.WorkspaceID, arg.PlanID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkBudgetOverride
+	for rows.Next() {
+		var i WorkBudgetOverride
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.PlanID,
+			&i.AccountKey,
+			&i.Kind,
+			&i.Day,
+			&i.ExtraPct,
+			&i.DayShares,
+			&i.AllowWeekend,
+			&i.Until,
+			&i.Reason,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkItemEvents = `-- name: ListWorkItemEvents :many
 SELECT id, workspace_id, item_id, kind, from_state, to_state, actor_id, note, details, created_at FROM work_item_event WHERE workspace_id = $1 AND item_id = $2 ORDER BY created_at, id
 `
@@ -577,7 +1044,7 @@ func (q *Queries) ListWorkItemEvents(ctx context.Context, arg ListWorkItemEvents
 }
 
 const listWorkItems = `-- name: ListWorkItems :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item WHERE workspace_id = $1 AND plan_id = $2 ORDER BY number
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item WHERE workspace_id = $1 AND plan_id = $2 ORDER BY number
 `
 
 type ListWorkItemsParams struct {
@@ -636,6 +1103,8 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 			&i.PrNumber,
 			&i.Kind,
 			&i.DocImpact,
+			&i.BudgetWaitReason,
+			&i.BudgetWaitUntil,
 			&i.FailedRuns,
 		); err != nil {
 			return nil, err
@@ -712,48 +1181,51 @@ UPDATE work_item SET title = $1, description = $2, project_id = $3, assignee_id 
     human_touch = $21, blocked_reason = $22, summary = $23, checklist = $24, findings = $25,
     test_run_id = $26, thread_root_id = $27, updated_at = $28,
     assigned_at = $29, started_at = $30, reviewer_id = $31,
-    review_commit = $32, pr_number = $33, doc_impact = $34, failed_runs = $35
-WHERE workspace_id = $36 AND id = $37
+    review_commit = $32, pr_number = $33, doc_impact = $34,
+    budget_wait_reason = $35, budget_wait_until = $36, failed_runs = $37
+WHERE workspace_id = $38 AND id = $39
 `
 
 type UpdateWorkItemParams struct {
-	Title         string
-	Description   string
-	ProjectID     *uuid.UUID
-	AssigneeID    *uuid.UUID
-	State         string
-	Size          string
-	Wave          int32
-	SkipTest      bool
-	TestKind      string
-	Environment   string
-	Refs          []string
-	Areas         []string
-	RuleSections  []string
-	DependsOn     []uuid.UUID
-	RulesVersion  *int32
-	Branch        string
-	PrUrl         string
-	CommitSha     string
-	Rounds        int32
-	OpenQuestions int32
-	HumanTouch    bool
-	BlockedReason string
-	Summary       string
-	Checklist     []byte
-	Findings      []byte
-	TestRunID     *uuid.UUID
-	ThreadRootID  *uuid.UUID
-	UpdatedAt     time.Time
-	AssignedAt    *time.Time
-	StartedAt     *time.Time
-	ReviewerID    *uuid.UUID
-	ReviewCommit  string
-	PrNumber      int32
-	DocImpact     string
-	FailedRuns    int32
-	WorkspaceID   uuid.UUID
-	ID            uuid.UUID
+	Title            string
+	Description      string
+	ProjectID        *uuid.UUID
+	AssigneeID       *uuid.UUID
+	State            string
+	Size             string
+	Wave             int32
+	SkipTest         bool
+	TestKind         string
+	Environment      string
+	Refs             []string
+	Areas            []string
+	RuleSections     []string
+	DependsOn        []uuid.UUID
+	RulesVersion     *int32
+	Branch           string
+	PrUrl            string
+	CommitSha        string
+	Rounds           int32
+	OpenQuestions    int32
+	HumanTouch       bool
+	BlockedReason    string
+	Summary          string
+	Checklist        []byte
+	Findings         []byte
+	TestRunID        *uuid.UUID
+	ThreadRootID     *uuid.UUID
+	UpdatedAt        time.Time
+	AssignedAt       *time.Time
+	StartedAt        *time.Time
+	ReviewerID       *uuid.UUID
+	ReviewCommit     string
+	PrNumber         int32
+	DocImpact        string
+	BudgetWaitReason string
+	BudgetWaitUntil  *time.Time
+	FailedRuns       int32
+	WorkspaceID      uuid.UUID
+	ID               uuid.UUID
 }
 
 func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) (int64, error) {
@@ -792,6 +1264,8 @@ func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) 
 		arg.ReviewCommit,
 		arg.PrNumber,
 		arg.DocImpact,
+		arg.BudgetWaitReason,
+		arg.BudgetWaitUntil,
 		arg.FailedRuns,
 		arg.WorkspaceID,
 		arg.ID,
@@ -848,8 +1322,204 @@ func (q *Queries) UpdateWorkRun(ctx context.Context, arg UpdateWorkRunParams) (i
 	return result.RowsAffected(), nil
 }
 
+const upsertAccountBudget = `-- name: UpsertAccountBudget :exec
+INSERT INTO work_account_budget (
+    id, workspace_id, account_key, client, label, host_id,
+    five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at,
+    warn_pct, reserve_pct, paused,
+    snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_overrun_pct,
+    consecutive_cap_days, last_cap_day, midweek_signal_day, cap_streak_signal_day, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6,
+    $7, $8, $9, $10,
+    $11, $12, $13,
+    $14, $15, $16, $17, $18,
+    $19, $20, $21, $22, $23
+) ON CONFLICT (workspace_id, account_key) DO UPDATE SET
+    client = EXCLUDED.client,
+    label = EXCLUDED.label,
+    host_id = COALESCE(EXCLUDED.host_id, work_account_budget.host_id),
+    five_hour_pct = EXCLUDED.five_hour_pct,
+    five_hour_resets_at = EXCLUDED.five_hour_resets_at,
+    seven_day_pct = EXCLUDED.seven_day_pct,
+    seven_day_resets_at = EXCLUDED.seven_day_resets_at,
+    warn_pct = EXCLUDED.warn_pct,
+    reserve_pct = EXCLUDED.reserve_pct,
+    paused = EXCLUDED.paused,
+    snapshot_day = EXCLUDED.snapshot_day,
+    snapshot_seven_day_pct = EXCLUDED.snapshot_seven_day_pct,
+    daily_allowance_pct = EXCLUDED.daily_allowance_pct,
+    daily_used_pct = EXCLUDED.daily_used_pct,
+    daily_overrun_pct = EXCLUDED.daily_overrun_pct,
+    consecutive_cap_days = EXCLUDED.consecutive_cap_days,
+    last_cap_day = EXCLUDED.last_cap_day,
+    midweek_signal_day = EXCLUDED.midweek_signal_day,
+    cap_streak_signal_day = EXCLUDED.cap_streak_signal_day,
+    updated_at = EXCLUDED.updated_at
+`
+
+type UpsertAccountBudgetParams struct {
+	ID                  uuid.UUID
+	WorkspaceID         uuid.UUID
+	AccountKey          string
+	Client              string
+	Label               string
+	HostID              *uuid.UUID
+	FiveHourPct         float64
+	FiveHourResetsAt    *time.Time
+	SevenDayPct         float64
+	SevenDayResetsAt    *time.Time
+	WarnPct             int32
+	ReservePct          int32
+	Paused              bool
+	SnapshotDay         string
+	SnapshotSevenDayPct float64
+	DailyAllowancePct   float64
+	DailyUsedPct        float64
+	DailyOverrunPct     float64
+	ConsecutiveCapDays  int32
+	LastCapDay          string
+	MidweekSignalDay    string
+	CapStreakSignalDay  string
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) UpsertAccountBudget(ctx context.Context, arg UpsertAccountBudgetParams) error {
+	_, err := q.db.Exec(ctx, upsertAccountBudget,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.AccountKey,
+		arg.Client,
+		arg.Label,
+		arg.HostID,
+		arg.FiveHourPct,
+		arg.FiveHourResetsAt,
+		arg.SevenDayPct,
+		arg.SevenDayResetsAt,
+		arg.WarnPct,
+		arg.ReservePct,
+		arg.Paused,
+		arg.SnapshotDay,
+		arg.SnapshotSevenDayPct,
+		arg.DailyAllowancePct,
+		arg.DailyUsedPct,
+		arg.DailyOverrunPct,
+		arg.ConsecutiveCapDays,
+		arg.LastCapDay,
+		arg.MidweekSignalDay,
+		arg.CapStreakSignalDay,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const upsertAgentAccount = `-- name: UpsertAgentAccount :exec
+INSERT INTO work_agent_account (agent_id, workspace_id, account_key, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (agent_id) DO UPDATE SET
+    account_key = EXCLUDED.account_key,
+    updated_by = EXCLUDED.updated_by,
+    updated_at = EXCLUDED.updated_at
+`
+
+type UpsertAgentAccountParams struct {
+	AgentID     uuid.UUID
+	WorkspaceID uuid.UUID
+	AccountKey  string
+	UpdatedBy   *uuid.UUID
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) UpsertAgentAccount(ctx context.Context, arg UpsertAgentAccountParams) error {
+	_, err := q.db.Exec(ctx, upsertAgentAccount,
+		arg.AgentID,
+		arg.WorkspaceID,
+		arg.AccountKey,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const upsertBudgetDaily = `-- name: UpsertBudgetDaily :exec
+INSERT INTO work_budget_daily (id, workspace_id, day, account_key, plan_key, plan_id, used_pct, overrun_pct, waited_items, override_count, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (workspace_id, day, account_key, plan_key) DO UPDATE SET
+    used_pct = work_budget_daily.used_pct + EXCLUDED.used_pct,
+    overrun_pct = work_budget_daily.overrun_pct + EXCLUDED.overrun_pct,
+    waited_items = work_budget_daily.waited_items + EXCLUDED.waited_items,
+    override_count = work_budget_daily.override_count + EXCLUDED.override_count,
+    updated_at = EXCLUDED.updated_at
+`
+
+type UpsertBudgetDailyParams struct {
+	ID            uuid.UUID
+	WorkspaceID   uuid.UUID
+	Day           string
+	AccountKey    string
+	PlanKey       uuid.UUID
+	PlanID        *uuid.UUID
+	UsedPct       float64
+	OverrunPct    float64
+	WaitedItems   int32
+	OverrideCount int32
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) UpsertBudgetDaily(ctx context.Context, arg UpsertBudgetDailyParams) error {
+	_, err := q.db.Exec(ctx, upsertBudgetDaily,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.Day,
+		arg.AccountKey,
+		arg.PlanKey,
+		arg.PlanID,
+		arg.UsedPct,
+		arg.OverrunPct,
+		arg.WaitedItems,
+		arg.OverrideCount,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const upsertWorkspaceBudget = `-- name: UpsertWorkspaceBudget :exec
+INSERT INTO work_workspace_budget (workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (workspace_id) DO UPDATE SET
+    timezone = EXCLUDED.timezone,
+    daily_share_cap = EXCLUDED.daily_share_cap,
+    five_hour_start_limit = EXCLUDED.five_hour_start_limit,
+    weekly_reserve = EXCLUDED.weekly_reserve,
+    updated_by = EXCLUDED.updated_by,
+    updated_at = EXCLUDED.updated_at
+`
+
+type UpsertWorkspaceBudgetParams struct {
+	WorkspaceID        uuid.UUID
+	Timezone           string
+	DailyShareCap      float64
+	FiveHourStartLimit int32
+	WeeklyReserve      int32
+	UpdatedBy          *uuid.UUID
+	UpdatedAt          time.Time
+}
+
+func (q *Queries) UpsertWorkspaceBudget(ctx context.Context, arg UpsertWorkspaceBudgetParams) error {
+	_, err := q.db.Exec(ctx, upsertWorkspaceBudget,
+		arg.WorkspaceID,
+		arg.Timezone,
+		arg.DailyShareCap,
+		arg.FiveHourStartLimit,
+		arg.WeeklyReserve,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const watchedWorkItems = `-- name: WatchedWorkItems :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item WHERE state IN ('assigned', 'in_progress', 'fix', 'review', 'test')
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item WHERE state IN ('assigned', 'in_progress', 'fix', 'review', 'test')
 ORDER BY updated_at, id LIMIT $1
 `
 
@@ -905,6 +1575,8 @@ func (q *Queries) WatchedWorkItems(ctx context.Context, maxRows int32) ([]WorkIt
 			&i.PrNumber,
 			&i.Kind,
 			&i.DocImpact,
+			&i.BudgetWaitReason,
+			&i.BudgetWaitUntil,
 			&i.FailedRuns,
 		); err != nil {
 			return nil, err
@@ -978,7 +1650,7 @@ func (q *Queries) WorkDigestDue(ctx context.Context, arg WorkDigestDueParams) ([
 }
 
 const workItemsInIntegration = `-- name: WorkItemsInIntegration :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item WHERE state = 'integration' ORDER BY updated_at, id LIMIT $1
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item WHERE state = 'integration' ORDER BY updated_at, id LIMIT $1
 `
 
 // Every workspace's items waiting for integration (the server's loop, system mode).
@@ -1033,6 +1705,8 @@ func (q *Queries) WorkItemsInIntegration(ctx context.Context, maxRows int32) ([]
 			&i.PrNumber,
 			&i.Kind,
 			&i.DocImpact,
+			&i.BudgetWaitReason,
+			&i.BudgetWaitUntil,
 			&i.FailedRuns,
 		); err != nil {
 			return nil, err
@@ -1046,7 +1720,7 @@ func (q *Queries) WorkItemsInIntegration(ctx context.Context, maxRows int32) ([]
 }
 
 const workItemsOf = `-- name: WorkItemsOf :many
-SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs FROM work_item
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item
 WHERE workspace_id = $1 AND assignee_id = $2 AND state NOT IN ('new', 'integrated', 'cancelled')
 ORDER BY created_at, number
 `
@@ -1107,6 +1781,8 @@ func (q *Queries) WorkItemsOf(ctx context.Context, arg WorkItemsOfParams) ([]Wor
 			&i.PrNumber,
 			&i.Kind,
 			&i.DocImpact,
+			&i.BudgetWaitReason,
+			&i.BudgetWaitUntil,
 			&i.FailedRuns,
 		); err != nil {
 			return nil, err

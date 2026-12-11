@@ -6,8 +6,9 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AlertCircle, PanelLeftClose, Plus } from "lucide-react";
 import { planStateTone, type Plan, type PlanState } from "@/features/plans";
+import { useCreateBudgetOverride } from "@/features/work";
 import { cn } from "@/shared/lib";
-import { Badge, Button, IconButton, Select } from "@/shared/ui";
+import { Badge, Button, IconButton, Select, toast } from "@/shared/ui";
 import type { AttentionItem } from "../api";
 
 export interface PlanSidebarProps {
@@ -40,6 +41,8 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
       return t("attention.work_final_pr");
     case "plan_paused":
       return t("attention.plan_paused");
+    case "work_budget_exhausted":
+      return t("attention.work_budget_exhausted");
     case "plan_ready_proposed":
     default:
       return t("attention.plan_ready_proposed");
@@ -62,7 +65,18 @@ export function PlanSidebar({
 }: PlanSidebarProps) {
   const { t } = useTranslation("focus");
   const { t: tp } = useTranslation("plans");
+  const overrideMut = useCreateBudgetOverride();
   const [stateFilter, setStateFilter] = useState<"all" | PlanState>("all");
+
+  function budgetAction(item: AttentionItem, kind: "today_extra" | "unlimited_today" | "dismiss_today", extraPct?: number) {
+    overrideMut.mutate(
+      { plan_id: item.plan_id, account_key: item.account_key, kind, extra_pct: extraPct },
+      {
+        onSuccess: () => toast(t("attention.budgetUpdatedToast")),
+        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+      },
+    );
+  }
 
   const filteredPlans = stateFilter === "all" ? plans : plans.filter((p) => p.state === stateFilter);
 
@@ -86,24 +100,66 @@ export function PlanSidebar({
           <ul className="flex flex-col gap-1.5">
             {attention.map((item) => (
               <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelectPlan(item.plan_id, attentionTab(item))}
+                <div
                   className={cn(
-                    "flex w-full flex-col gap-0.5 rounded-md border px-2.5 py-2 text-left text-ui transition-colors",
+                    "flex w-full flex-col gap-1.5 rounded-md border px-2.5 py-2 text-left text-ui transition-colors",
                     selectedPlanId === item.plan_id ? "border-warning bg-warning-soft" : "border-border bg-surface hover:bg-surface-sunken",
                   )}
                 >
-                  <div className="flex items-center justify-between gap-1 text-meta font-medium">
-                    <span className="flex items-center gap-1 text-warning">
-                      <AlertCircle className="size-3.5 shrink-0" aria-hidden />
-                      {item.plan_ref}
-                    </span>
-                    <span>{attentionLabel(t, item)}</span>
-                  </div>
-                  <span className="truncate font-medium text-fg">{item.work_item_title || item.plan_title}</span>
-                  {item.reason ? <span className="truncate text-meta text-fg-muted">{item.reason}</span> : null}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectPlan(item.plan_id, attentionTab(item))}
+                    className="flex w-full flex-col gap-0.5 text-left"
+                  >
+                    <div className="flex items-center justify-between gap-1 text-meta font-medium">
+                      <span className="flex items-center gap-1 text-warning">
+                        <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+                        {item.plan_ref}
+                      </span>
+                      <span>{attentionLabel(t, item)}</span>
+                    </div>
+                    <span className="truncate font-medium text-fg">{item.work_item_title || item.plan_title}</span>
+                    {item.kind === "work_budget_exhausted" ? (
+                      <span className="text-meta text-fg-muted">
+                        {t("attention.budgetSummary", {
+                          used: (item.budget_used_pct ?? 0).toFixed(0),
+                          allow: (item.budget_allowance_pct ?? 0).toFixed(0),
+                          count: item.waiting_count ?? 1,
+                        })}
+                      </span>
+                    ) : item.reason ? (
+                      <span className="truncate text-meta text-fg-muted">{item.reason}</span>
+                    ) : null}
+                  </button>
+                  {item.kind === "work_budget_exhausted" ? (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={overrideMut.isPending}
+                        onClick={() => budgetAction(item, "today_extra", 10)}
+                      >
+                        {t("attention.budgetAdd10")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={overrideMut.isPending}
+                        onClick={() => budgetAction(item, "unlimited_today")}
+                      >
+                        {t("attention.budgetUnlimited")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={overrideMut.isPending}
+                        onClick={() => budgetAction(item, "dismiss_today")}
+                      >
+                        {t("attention.budgetTomorrow")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>

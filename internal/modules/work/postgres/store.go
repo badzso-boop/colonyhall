@@ -7,6 +7,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"time"
 
 	"colonyhall/internal/modules/work"
@@ -70,7 +71,9 @@ func toItem(r sqlcgen.WorkItem) (work.Item, error) {
 		PRURL: r.PrUrl, CommitSHA: r.CommitSha, Rounds: int(r.Rounds), OpenQuestions: int(r.OpenQuestions), HumanTouch: r.HumanTouch,
 		BlockedReason: r.BlockedReason, Summary: r.Summary, TestRunID: r.TestRunID, ThreadRootID: r.ThreadRootID, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssignedAt: r.AssignedAt, StartedAt: r.StartedAt,
-		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact, FailedRuns: int(r.FailedRuns), Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
+		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact,
+		BudgetWaitReason: r.BudgetWaitReason, BudgetWaitUntil: r.BudgetWaitUntil, FailedRuns: int(r.FailedRuns),
+		Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
 	if err := json.Unmarshal(r.Checklist, &it.Checklist); err != nil {
 		return work.Item{}, err
 	}
@@ -176,7 +179,8 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 		Checklist: cl, Findings: fs, TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, CreatedBy: it.CreatedBy,
 		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
 		ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
-		Kind: kindOr(it.Kind), DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns)}))
+		Kind: kindOr(it.Kind), DocImpact: it.DocImpact, BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
+		FailedRuns: int32(it.FailedRuns)}))
 }
 
 // UpdateItem implements work.Store.
@@ -196,7 +200,8 @@ func (s *Store) UpdateItem(ctx context.Context, it work.Item) error {
 		PrUrl: it.PRURL, CommitSha: it.CommitSHA, Rounds: int32(it.Rounds), OpenQuestions: int32(it.OpenQuestions),
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, Checklist: cl, Findings: fs,
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,
-		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber), DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns),
+		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
+		DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns), BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
 		WorkspaceID: it.WorkspaceID, ID: it.ID})
 	if err == nil && n == 0 {
 		return db.ErrNotFound
@@ -318,4 +323,297 @@ func (s *Store) ListEvents(ctx context.Context, ws, itemID ids.ID) ([]work.Event
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// GetWorkspaceBudget implements work.Store.
+func (s *Store) GetWorkspaceBudget(ctx context.Context, ws ids.ID) (work.WorkspaceBudget, error) {
+	r, err := s.q(ctx).GetWorkspaceBudget(ctx, ws)
+	if err != nil {
+		return work.WorkspaceBudget{}, db.NotFound(err)
+	}
+	return work.WorkspaceBudget{
+		WorkspaceID:        r.WorkspaceID,
+		Timezone:           r.Timezone,
+		DailyShareCap:      r.DailyShareCap,
+		FiveHourStartLimit: int(r.FiveHourStartLimit),
+		WeeklyReserve:      int(r.WeeklyReserve),
+		UpdatedBy:          r.UpdatedBy,
+		UpdatedAt:          r.UpdatedAt,
+	}, nil
+}
+
+// UpsertWorkspaceBudget implements work.Store.
+func (s *Store) UpsertWorkspaceBudget(ctx context.Context, b work.WorkspaceBudget) error {
+	return s.q(ctx).UpsertWorkspaceBudget(ctx, sqlcgen.UpsertWorkspaceBudgetParams{
+		WorkspaceID:        b.WorkspaceID,
+		Timezone:           b.Timezone,
+		DailyShareCap:      b.DailyShareCap,
+		FiveHourStartLimit: int32(b.FiveHourStartLimit),
+		WeeklyReserve:      int32(b.WeeklyReserve),
+		UpdatedBy:          b.UpdatedBy,
+		UpdatedAt:          b.UpdatedAt,
+	})
+}
+
+func toAccountBudget(r sqlcgen.WorkAccountBudget) work.AccountBudget {
+	return work.AccountBudget{
+		ID:                  r.ID,
+		WorkspaceID:         r.WorkspaceID,
+		AccountKey:          r.AccountKey,
+		Client:              r.Client,
+		Label:               r.Label,
+		HostID:              r.HostID,
+		FiveHourPct:         r.FiveHourPct,
+		FiveHourResetsAt:    r.FiveHourResetsAt,
+		SevenDayPct:         r.SevenDayPct,
+		SevenDayResetsAt:    r.SevenDayResetsAt,
+		WarnPct:             int(r.WarnPct),
+		ReservePct:          int(r.ReservePct),
+		Paused:              r.Paused,
+		SnapshotDay:         r.SnapshotDay,
+		SnapshotSevenDayPct: r.SnapshotSevenDayPct,
+		DailyAllowancePct:   r.DailyAllowancePct,
+		DailyUsedPct:        r.DailyUsedPct,
+		DailyOverrunPct:     r.DailyOverrunPct,
+		ConsecutiveCapDays:  int(r.ConsecutiveCapDays),
+		LastCapDay:          r.LastCapDay,
+		MidweekSignalDay:    r.MidweekSignalDay,
+		CapStreakSignalDay:  r.CapStreakSignalDay,
+		UpdatedAt:           r.UpdatedAt,
+	}
+}
+
+// ListAccountBudgets implements work.Store.
+func (s *Store) ListAccountBudgets(ctx context.Context, ws ids.ID) ([]work.AccountBudget, error) {
+	rows, err := s.q(ctx).ListAccountBudgets(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.AccountBudget, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toAccountBudget(r))
+	}
+	return out, nil
+}
+
+// ListAllAccountBudgets implements work.Store.
+func (s *Store) ListAllAccountBudgets(ctx context.Context) ([]work.AccountBudget, error) {
+	rows, err := s.q(ctx).ListAllAccountBudgets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.AccountBudget, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toAccountBudget(r))
+	}
+	return out, nil
+}
+
+// GetAccountBudget implements work.Store.
+func (s *Store) GetAccountBudget(ctx context.Context, ws ids.ID, accountKey string) (work.AccountBudget, error) {
+	r, err := s.q(ctx).GetAccountBudget(ctx, sqlcgen.GetAccountBudgetParams{WorkspaceID: ws, AccountKey: accountKey})
+	if err != nil {
+		return work.AccountBudget{}, db.NotFound(err)
+	}
+	return toAccountBudget(r), nil
+}
+
+// UpsertAccountBudget implements work.Store.
+func (s *Store) UpsertAccountBudget(ctx context.Context, a work.AccountBudget) error {
+	return s.q(ctx).UpsertAccountBudget(ctx, sqlcgen.UpsertAccountBudgetParams{
+		ID:                  a.ID,
+		WorkspaceID:         a.WorkspaceID,
+		AccountKey:          a.AccountKey,
+		Client:              a.Client,
+		Label:               a.Label,
+		HostID:              a.HostID,
+		FiveHourPct:         a.FiveHourPct,
+		FiveHourResetsAt:    a.FiveHourResetsAt,
+		SevenDayPct:         a.SevenDayPct,
+		SevenDayResetsAt:    a.SevenDayResetsAt,
+		WarnPct:             int32(a.WarnPct),
+		ReservePct:          int32(a.ReservePct),
+		Paused:              a.Paused,
+		SnapshotDay:         a.SnapshotDay,
+		SnapshotSevenDayPct: a.SnapshotSevenDayPct,
+		DailyAllowancePct:   a.DailyAllowancePct,
+		DailyUsedPct:        a.DailyUsedPct,
+		DailyOverrunPct:     a.DailyOverrunPct,
+		ConsecutiveCapDays:  int32(a.ConsecutiveCapDays),
+		LastCapDay:          a.LastCapDay,
+		MidweekSignalDay:    a.MidweekSignalDay,
+		CapStreakSignalDay:  a.CapStreakSignalDay,
+		UpdatedAt:           a.UpdatedAt,
+	})
+}
+
+// ListAgentAccounts implements work.Store.
+func (s *Store) ListAgentAccounts(ctx context.Context, ws ids.ID) ([]work.AgentAccount, error) {
+	rows, err := s.q(ctx).ListAgentAccounts(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.AgentAccount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, work.AgentAccount{
+			AgentID:     r.AgentID,
+			WorkspaceID: r.WorkspaceID,
+			AccountKey:  r.AccountKey,
+			UpdatedBy:   r.UpdatedBy,
+			UpdatedAt:   r.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+// UpsertAgentAccount implements work.Store.
+func (s *Store) UpsertAgentAccount(ctx context.Context, a work.AgentAccount) error {
+	return s.q(ctx).UpsertAgentAccount(ctx, sqlcgen.UpsertAgentAccountParams{
+		AgentID:     a.AgentID,
+		WorkspaceID: a.WorkspaceID,
+		AccountKey:  a.AccountKey,
+		UpdatedBy:   a.UpdatedBy,
+		UpdatedAt:   a.UpdatedAt,
+	})
+}
+
+// DeleteAgentAccount implements work.Store.
+func (s *Store) DeleteAgentAccount(ctx context.Context, ws, agentID ids.ID) error {
+	return s.q(ctx).DeleteAgentAccount(ctx, sqlcgen.DeleteAgentAccountParams{WorkspaceID: ws, AgentID: agentID})
+}
+
+// InsertBudgetOverride implements work.Store.
+func (s *Store) InsertBudgetOverride(ctx context.Context, o work.BudgetOverride) error {
+	shares := o.DayShares
+	if shares == nil {
+		shares = map[string]float64{}
+	}
+	b, err := jsonOf(shares)
+	if err != nil {
+		return err
+	}
+	return conflict(s.q(ctx).InsertBudgetOverride(ctx, sqlcgen.InsertBudgetOverrideParams{
+		ID:           o.ID,
+		WorkspaceID:  o.WorkspaceID,
+		PlanID:       o.PlanID,
+		AccountKey:   o.AccountKey,
+		Kind:         o.Kind,
+		Day:          o.Day,
+		ExtraPct:     o.ExtraPct,
+		DayShares:    b,
+		AllowWeekend: o.AllowWeekend,
+		Until:        o.Until,
+		Reason:       o.Reason,
+		CreatedBy:    o.CreatedBy,
+		CreatedAt:    o.CreatedAt,
+	}))
+}
+
+// ListBudgetOverrides implements work.Store.
+func (s *Store) ListBudgetOverrides(ctx context.Context, ws ids.ID, planID *ids.ID, limit int) ([]work.BudgetOverride, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	var rows []sqlcgen.WorkBudgetOverride
+	var err error
+	if planID != nil {
+		rows, err = s.q(ctx).ListBudgetOverridesByPlan(ctx, sqlcgen.ListBudgetOverridesByPlanParams{
+			WorkspaceID: ws, PlanID: planID, MaxRows: int32(limit),
+		})
+	} else {
+		rows, err = s.q(ctx).ListBudgetOverrides(ctx, sqlcgen.ListBudgetOverridesParams{
+			WorkspaceID: ws, MaxRows: int32(limit),
+		})
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.BudgetOverride, 0, len(rows))
+	for _, r := range rows {
+		shares := map[string]float64{}
+		if len(r.DayShares) > 0 {
+			_ = json.Unmarshal(r.DayShares, &shares)
+		}
+		out = append(out, work.BudgetOverride{
+			ID:           r.ID,
+			WorkspaceID:  r.WorkspaceID,
+			PlanID:       r.PlanID,
+			AccountKey:   r.AccountKey,
+			Kind:         r.Kind,
+			Day:          r.Day,
+			ExtraPct:     r.ExtraPct,
+			DayShares:    maps.Clone(shares),
+			AllowWeekend: r.AllowWeekend,
+			Until:        r.Until,
+			Reason:       r.Reason,
+			CreatedBy:    r.CreatedBy,
+			CreatedAt:    r.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
+// ListBudgetDaily implements work.Store.
+func (s *Store) ListBudgetDaily(ctx context.Context, ws ids.ID, sinceDay string, limit int) ([]work.BudgetDaily, error) {
+	if limit <= 0 {
+		limit = 200
+	}
+	rows, err := s.q(ctx).ListBudgetDaily(ctx, sqlcgen.ListBudgetDailyParams{
+		WorkspaceID: ws, SinceDay: sinceDay, MaxRows: int32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.BudgetDaily, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, work.BudgetDaily{
+			ID:            r.ID,
+			WorkspaceID:   r.WorkspaceID,
+			Day:           r.Day,
+			AccountKey:    r.AccountKey,
+			PlanKey:       r.PlanKey,
+			PlanID:        r.PlanID,
+			UsedPct:       r.UsedPct,
+			OverrunPct:    r.OverrunPct,
+			WaitedItems:   int(r.WaitedItems),
+			OverrideCount: int(r.OverrideCount),
+			UpdatedAt:     r.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+// AddBudgetDaily implements work.Store.
+func (s *Store) AddBudgetDaily(ctx context.Context, d work.BudgetDaily) error {
+	return s.q(ctx).UpsertBudgetDaily(ctx, sqlcgen.UpsertBudgetDailyParams{
+		ID:            d.ID,
+		WorkspaceID:   d.WorkspaceID,
+		Day:           d.Day,
+		AccountKey:    d.AccountKey,
+		PlanKey:       d.PlanKey,
+		PlanID:        d.PlanID,
+		UsedPct:       d.UsedPct,
+		OverrunPct:    d.OverrunPct,
+		WaitedItems:   int32(d.WaitedItems),
+		OverrideCount: int32(d.OverrideCount),
+		UpdatedAt:     d.UpdatedAt,
+	})
+}
+
+// ListActiveRuns implements work.Store.
+func (s *Store) ListActiveRuns(ctx context.Context, ws ids.ID) ([]work.Run, error) {
+	rows, err := s.q(ctx).ListActiveRunsForSchedule(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Run, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRun(r))
+	}
+	return out, nil
+}
+
+// ListAllActiveRunWorkspaces implements work.Store.
+func (s *Store) ListAllActiveRunWorkspaces(ctx context.Context) ([]ids.ID, error) {
+	return s.q(ctx).ListAllActiveRunWorkspaces(ctx)
 }

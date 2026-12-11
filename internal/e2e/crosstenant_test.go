@@ -304,6 +304,10 @@ func (s *ctSuite) seed() {
 	// Part 4: custom role rules for architect on acme.
 	must(a.do("PUT", "/api/v1/agent-rules/roles/architect", owner, map[string]any{"text": acmeData + " architect rule"}, nil),
 		http.StatusOK, "architect role rules")
+	// Part 18: budget pacing override on acme (must stay invisible to beta).
+	must(a.do("POST", "/api/v1/focus/budget/overrides", owner, map[string]any{
+		"plan_id": plan.Plan.ID, "kind": "today_extra", "extra_pct": 5, "reason": acmeData + " budget",
+	}, nil), http.StatusCreated, "budget override")
 
 	for _, id := range s.obj {
 		if _, err := ids.Parse(id); err == nil {
@@ -1063,6 +1067,7 @@ func (s *ctSuite) intact() {
 	check("/api/v1/work/"+s.obj["workItem"], acmeData+" item")
 	check("/api/v1/work/"+s.obj["workItem"]+"/events", `"kind":"created"`)
 	check("/api/v1/agent-rules/roles", acmeData+" architect rule")
+	check("/api/v1/focus/budget", acmeData+" budget")
 	// Part 1c: beta's guard naming acme's project stores nothing for acme.
 	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
 		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {

@@ -72,15 +72,22 @@ func (s *Service) HandleEvent(ctx context.Context, ev eventlog.Event) error {
 		return s.onMessage(ctx, ev, p)
 	case runs.EventRunReported:
 		var p runs.RunReported
-		if err := json.Unmarshal(ev.Payload, &p); err != nil || p.ThreadRootID == "" {
+		if err := json.Unmarshal(ev.Payload, &p); err != nil {
 			return nil
 		}
-		agent, err1 := ids.Parse(p.AgentID)
-		root, err2 := ids.Parse(p.ThreadRootID)
-		if err1 != nil || err2 != nil {
+		agent, err := ids.Parse(p.AgentID)
+		if err != nil {
 			return nil
 		}
-		return s.onRun(ctx, ev, agent, root, p)
+		var root ids.ID
+		if p.ThreadRootID != "" {
+			r, err := ids.Parse(p.ThreadRootID)
+			if err != nil {
+				return nil
+			}
+			root = r
+		}
+		return s.onRunReported(ctx, ev, agent, root, p)
 	case plans.EventStateChanged:
 		var p plans.Changed
 		if err := json.Unmarshal(ev.Payload, &p); err != nil {
@@ -274,37 +281,52 @@ func (s *Service) PlanGrant(ctx context.Context, workspaceID, fromID, toID, chan
 	return ids.Nil, false, nil
 }
 
-// onRun counts an agent run in a plan's threads against the plan's run
-// budget (14): at 80% a notice in the plan's thread, at 100% the plan
-// pauses (no new assignment; the plan's grant is suspended).
-func (s *Service) onRun(ctx context.Context, ev eventlog.Event, agentID, root ids.ID, run runs.RunReported) error {
-	planID := ids.Nil
+// onRunReported tracks weekly quota delta across all runs (even non-plan chats, 7.7)
+// and advances plan-scoped run counting when the run belongs to a plan thread.
+func (s *Service) onRunReported(ctx context.Context, ev eventlog.Event, agentID, root ids.ID, p runs.RunReported) error {
+	var planID ids.ID
 	var item *Item
-	if it, err := s.Store.GetItemByThread(ctx, ev.WorkspaceID, root); err == nil {
-		planID, item = it.PlanID, &it
-	} else if !errors.Is(err, db.ErrNotFound) {
-		return err
-	}
-	by := identity.Actor{ID: agentID, WorkspaceID: ev.WorkspaceID, Kind: identity.KindAgent}
-	if planID == ids.Nil {
-		list, err := s.Store.RunsWithAgent(ctx, ev.WorkspaceID, agentID)
-		if err != nil {
+	if root != ids.Nil {
+		if it, err := s.Store.GetItemByThread(ctx, ev.WorkspaceID, root); err == nil {
+			planID, item = it.PlanID, &it
+		} else if !errors.Is(err, db.ErrNotFound) {
 			return err
 		}
-		for _, r := range list {
-			p, err := s.Plans.Get(ctx, by, r.PlanID)
+		if planID == ids.Nil {
+			by := identity.Actor{ID: agentID, WorkspaceID: ev.WorkspaceID, Kind: identity.KindAgent}
+			list, err := s.Store.RunsWithAgent(ctx, ev.WorkspaceID, agentID)
 			if err != nil {
 				return err
 			}
-			if p.ThreadRootID == root {
-				planID = p.ID
-				break
+			for _, r := range list {
+				pl, err := s.Plans.Get(ctx, by, r.PlanID)
+				if err != nil {
+					return err
+				}
+				if pl.ThreadRootID == root {
+					planID = pl.ID
+					break
+				}
 			}
+		}
+	}
+	if p.WeeklyDeltaPct != nil && *p.WeeklyDeltaPct > 0 {
+		if err := s.recordRunDelta(ctx, ev.WorkspaceID, agentID, p.AccountKey, planID, *p.WeeklyDeltaPct); err != nil {
+			return err
 		}
 	}
 	if planID == ids.Nil {
 		return nil
 	}
+	return s.onRunForPlan(ctx, ev, agentID, planID, item, p)
+}
+
+// onRunForPlan counts an agent run in a plan's threads against the plan's
+// run budget (14): at 80% a notice in the plan's thread, at 100% the plan
+// pauses (no new assignment; the plan's grant is suspended). A run of the
+// item's assignee in its thread counts toward the failed runs in a row (11).
+func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, planID ids.ID, item *Item, run runs.RunReported) error {
+	by := identity.Actor{ID: agentID, WorkspaceID: ev.WorkspaceID, Kind: identity.KindAgent}
 	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		r, err := s.Store.GetRun(ctx, ev.WorkspaceID, planID)
 		if err != nil {

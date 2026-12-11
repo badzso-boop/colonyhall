@@ -27,11 +27,13 @@ ORDER BY created_at;
 INSERT INTO work_item (id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave,
     skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha,
     rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id,
-    created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, failed_runs)
+    created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number,
+    kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs)
 VALUES (@id, @workspace_id, @plan_id, @number, @title, @description, sqlc.narg(project_id), sqlc.narg(assignee_id), @state, @size, @wave,
     @skip_test, @test_kind, @environment, @refs, @areas, @rule_sections, @depends_on, sqlc.narg(rules_version), @branch, @pr_url, @commit_sha,
     @rounds, @open_questions, @human_touch, @blocked_reason, @summary, @checklist, @findings, sqlc.narg(test_run_id), sqlc.narg(thread_root_id),
-    @created_by, @created_at, @updated_at, sqlc.narg(assigned_at), sqlc.narg(started_at), sqlc.narg(reviewer_id), @review_commit, @pr_number, @kind, @doc_impact, @failed_runs);
+    @created_by, @created_at, @updated_at, sqlc.narg(assigned_at), sqlc.narg(started_at), sqlc.narg(reviewer_id), @review_commit, @pr_number,
+    @kind, @doc_impact, @budget_wait_reason, sqlc.narg(budget_wait_until), @failed_runs);
 
 -- name: UpdateWorkItem :execrows
 UPDATE work_item SET title = @title, description = @description, project_id = sqlc.narg(project_id), assignee_id = sqlc.narg(assignee_id),
@@ -41,7 +43,8 @@ UPDATE work_item SET title = @title, description = @description, project_id = sq
     human_touch = @human_touch, blocked_reason = @blocked_reason, summary = @summary, checklist = @checklist, findings = @findings,
     test_run_id = sqlc.narg(test_run_id), thread_root_id = sqlc.narg(thread_root_id), updated_at = @updated_at,
     assigned_at = sqlc.narg(assigned_at), started_at = sqlc.narg(started_at), reviewer_id = sqlc.narg(reviewer_id),
-    review_commit = @review_commit, pr_number = @pr_number, doc_impact = @doc_impact, failed_runs = @failed_runs
+    review_commit = @review_commit, pr_number = @pr_number, doc_impact = @doc_impact,
+    budget_wait_reason = @budget_wait_reason, budget_wait_until = sqlc.narg(budget_wait_until), failed_runs = @failed_runs
 WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: GetWorkItem :one
@@ -101,3 +104,116 @@ WHERE (r.digest_at IS NULL OR r.digest_at < @before)
               WHERE s.workspace_id = r.workspace_id AND s.plan_id = r.plan_id AND s.target = 'human'
                 AND (r.digest_at IS NULL OR s.created_at > r.digest_at))
 ORDER BY r.plan_id LIMIT @max_rows;
+
+-- name: GetWorkspaceBudget :one
+SELECT * FROM work_workspace_budget WHERE workspace_id = @workspace_id;
+
+-- name: UpsertWorkspaceBudget :exec
+INSERT INTO work_workspace_budget (workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at)
+VALUES (@workspace_id, @timezone, @daily_share_cap, @five_hour_start_limit, @weekly_reserve, sqlc.narg(updated_by), @updated_at)
+ON CONFLICT (workspace_id) DO UPDATE SET
+    timezone = EXCLUDED.timezone,
+    daily_share_cap = EXCLUDED.daily_share_cap,
+    five_hour_start_limit = EXCLUDED.five_hour_start_limit,
+    weekly_reserve = EXCLUDED.weekly_reserve,
+    updated_by = EXCLUDED.updated_by,
+    updated_at = EXCLUDED.updated_at;
+
+-- name: ListAccountBudgets :many
+SELECT * FROM work_account_budget WHERE workspace_id = @workspace_id ORDER BY label, account_key;
+
+-- name: ListAllAccountBudgets :many
+-- System mode: reads every workspace's account budgets for the background tick.
+SELECT * FROM work_account_budget ORDER BY workspace_id, account_key;
+
+-- name: GetAccountBudget :one
+SELECT * FROM work_account_budget WHERE workspace_id = @workspace_id AND account_key = @account_key;
+
+-- name: UpsertAccountBudget :exec
+INSERT INTO work_account_budget (
+    id, workspace_id, account_key, client, label, host_id,
+    five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at,
+    warn_pct, reserve_pct, paused,
+    snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_overrun_pct,
+    consecutive_cap_days, last_cap_day, midweek_signal_day, cap_streak_signal_day, updated_at
+) VALUES (
+    @id, @workspace_id, @account_key, @client, @label, sqlc.narg(host_id),
+    @five_hour_pct, sqlc.narg(five_hour_resets_at), @seven_day_pct, sqlc.narg(seven_day_resets_at),
+    @warn_pct, @reserve_pct, @paused,
+    @snapshot_day, @snapshot_seven_day_pct, @daily_allowance_pct, @daily_used_pct, @daily_overrun_pct,
+    @consecutive_cap_days, @last_cap_day, @midweek_signal_day, @cap_streak_signal_day, @updated_at
+) ON CONFLICT (workspace_id, account_key) DO UPDATE SET
+    client = EXCLUDED.client,
+    label = EXCLUDED.label,
+    host_id = COALESCE(EXCLUDED.host_id, work_account_budget.host_id),
+    five_hour_pct = EXCLUDED.five_hour_pct,
+    five_hour_resets_at = EXCLUDED.five_hour_resets_at,
+    seven_day_pct = EXCLUDED.seven_day_pct,
+    seven_day_resets_at = EXCLUDED.seven_day_resets_at,
+    warn_pct = EXCLUDED.warn_pct,
+    reserve_pct = EXCLUDED.reserve_pct,
+    paused = EXCLUDED.paused,
+    snapshot_day = EXCLUDED.snapshot_day,
+    snapshot_seven_day_pct = EXCLUDED.snapshot_seven_day_pct,
+    daily_allowance_pct = EXCLUDED.daily_allowance_pct,
+    daily_used_pct = EXCLUDED.daily_used_pct,
+    daily_overrun_pct = EXCLUDED.daily_overrun_pct,
+    consecutive_cap_days = EXCLUDED.consecutive_cap_days,
+    last_cap_day = EXCLUDED.last_cap_day,
+    midweek_signal_day = EXCLUDED.midweek_signal_day,
+    cap_streak_signal_day = EXCLUDED.cap_streak_signal_day,
+    updated_at = EXCLUDED.updated_at;
+
+-- name: ListAgentAccounts :many
+SELECT * FROM work_agent_account WHERE workspace_id = @workspace_id ORDER BY agent_id;
+
+-- name: UpsertAgentAccount :exec
+INSERT INTO work_agent_account (agent_id, workspace_id, account_key, updated_by, updated_at)
+VALUES (@agent_id, @workspace_id, @account_key, sqlc.narg(updated_by), @updated_at)
+ON CONFLICT (agent_id) DO UPDATE SET
+    account_key = EXCLUDED.account_key,
+    updated_by = EXCLUDED.updated_by,
+    updated_at = EXCLUDED.updated_at;
+
+-- name: DeleteAgentAccount :exec
+DELETE FROM work_agent_account WHERE workspace_id = @workspace_id AND agent_id = @agent_id;
+
+-- name: InsertBudgetOverride :exec
+INSERT INTO work_budget_override (id, workspace_id, plan_id, account_key, kind, day, extra_pct, day_shares, allow_weekend, until, reason, created_by, created_at)
+VALUES (@id, @workspace_id, sqlc.narg(plan_id), @account_key, @kind, @day, @extra_pct, @day_shares, @allow_weekend, sqlc.narg(until), @reason, @created_by, @created_at);
+
+-- name: ListBudgetOverrides :many
+SELECT * FROM work_budget_override WHERE workspace_id = @workspace_id ORDER BY created_at DESC, id DESC LIMIT @max_rows;
+
+-- name: ListBudgetOverridesByPlan :many
+SELECT * FROM work_budget_override WHERE workspace_id = @workspace_id AND (plan_id = @plan_id OR plan_id IS NULL) ORDER BY created_at DESC, id DESC LIMIT @max_rows;
+
+-- name: ListBudgetDaily :many
+SELECT * FROM work_budget_daily WHERE workspace_id = @workspace_id AND day >= @since_day ORDER BY day DESC, account_key, plan_key LIMIT @max_rows;
+
+-- name: UpsertBudgetDaily :exec
+INSERT INTO work_budget_daily (id, workspace_id, day, account_key, plan_key, plan_id, used_pct, overrun_pct, waited_items, override_count, updated_at)
+VALUES (@id, @workspace_id, @day, @account_key, @plan_key, sqlc.narg(plan_id), @used_pct, @overrun_pct, @waited_items, @override_count, @updated_at)
+ON CONFLICT (workspace_id, day, account_key, plan_key) DO UPDATE SET
+    used_pct = work_budget_daily.used_pct + EXCLUDED.used_pct,
+    overrun_pct = work_budget_daily.overrun_pct + EXCLUDED.overrun_pct,
+    waited_items = work_budget_daily.waited_items + EXCLUDED.waited_items,
+    override_count = work_budget_daily.override_count + EXCLUDED.override_count,
+    updated_at = EXCLUDED.updated_at;
+
+-- name: ListActiveRunsForSchedule :many
+SELECT wpr.*
+FROM work_plan_run wpr
+JOIN focus_plan fp ON fp.id = wpr.plan_id AND fp.workspace_id = wpr.workspace_id
+WHERE wpr.workspace_id = @workspace_id
+  AND wpr.breakdown_state = 'approved'
+  AND fp.state = 'in_progress'
+ORDER BY wpr.created_at;
+
+-- name: ListAllActiveRunWorkspaces :many
+-- System mode: finds workspaces that have approved in-progress plans so BudgetLoop can tick them.
+SELECT DISTINCT wpr.workspace_id
+FROM work_plan_run wpr
+JOIN focus_plan fp ON fp.id = wpr.plan_id AND fp.workspace_id = wpr.workspace_id
+WHERE wpr.breakdown_state = 'approved'
+  AND fp.state = 'in_progress';

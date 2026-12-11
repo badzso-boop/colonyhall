@@ -56,4 +56,21 @@ type Store interface {
 
 	InsertEvent(ctx context.Context, e Event) error
 	ListEvents(ctx context.Context, workspaceID, itemID ids.ID) ([]Event, error)
+
+	// Budget pacing (part 18, 7.7).
+	GetWorkspaceBudget(ctx context.Context, workspaceID ids.ID) (WorkspaceBudget, error)
+	UpsertWorkspaceBudget(ctx context.Context, b WorkspaceBudget) error
+	ListAccountBudgets(ctx context.Context, workspaceID ids.ID) ([]AccountBudget, error)
+	ListAllAccountBudgets(ctx context.Context) ([]AccountBudget, error)
+	GetAccountBudget(ctx context.Context, workspaceID ids.ID, accountKey string) (AccountBudget, error)
+	UpsertAccountBudget(ctx context.Context, a AccountBudget) error
+	ListAgentAccounts(ctx context.Context, workspaceID ids.ID) ([]AgentAccount, error)
+	UpsertAgentAccount(ctx context.Context, a AgentAccount) error
+	DeleteAgentAccount(ctx context.Context, workspaceID, agentID ids.ID) error
+	InsertBudgetOverride(ctx context.Context, o BudgetOverride) error
+	ListBudgetOverrides(ctx context.Context, workspaceID ids.ID, planID *ids.ID, limit int) ([]BudgetOverride, error)
+	ListBudgetDaily(ctx context.Context, workspaceID ids.ID, sinceDay string, limit int) ([]BudgetDaily, error)
+	AddBudgetDaily(ctx context.Context, d BudgetDaily) error
+	ListActiveRuns(ctx context.Context, workspaceID ids.ID) ([]Run, error)
+	ListAllActiveRunWorkspaces(ctx context.Context) ([]ids.ID, error)
 }

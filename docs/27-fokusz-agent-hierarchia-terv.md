@@ -807,7 +807,16 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Dokumentáló
 - **„Dokumentációs hatás”:** dokumentálóval a kódoló `work_submit`-je `doc_impact` nélkül elutasul (`work_item.doc_impact`); a dokumentáló keretében a függőségek összefoglalója, PR-je és ez a sor szerepel.
 - **Eltérésnapló:** a `work_submit` `deviations` listája rendszerüzenetként a karmesterhez megy (a tervhez kötött engedéllyel ébreszti); a karmester dönt a 10. fejezet kiegészítéséről.
 
-### 13.12 A 14. rész megvalósítása: az ellenőr (2026-12-11)
+### 13.12 A 18. rész megvalósítása: előfizetéses keretütemezés (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Előfizetéses keretütemezés”. Ahol eltér a 7.7–7.8-tól és a 12.4 8.-tól:
+
+- **Fiókkulcsok és terhelésmérés:** a fiókok alapból `host:<hostID>:<client>` kulcson futnak az őr `HostReport.budget_accounts` (illetve visszafelé kompatibilisen a `claude_limits` és `agy_usage`) adataiból, és a munkaterület adminja `PUT /api/v1/focus/budget/agents/{agentId}` végponttal köthet át agenteket más fiókkulcsra. A napi fogyás minden `agent_run.weekly_delta_pct` méréséből (`POST /api/v1/agent/runs` utáni `run.reported` eseményből) adódik össze — így a nem-terves chat-futások is beleszámítanak.
+- **Éves helyett napi futás-becslő:** a §7.8 táblázat (S ~3–6, M ~6–10 + 4–8 tervszintű futás) mellett az elmúlt 30 nap `agent_run.weekly_delta_pct` méréseiből (`MeasuredRunsSince`) tanuló átlagbecslés dönt a kapuzott kiosztásban.
+- **5 órás jelzés és `WorkItem.budget_wait_reason`:** az OpenAPI `oapi-codegen` névtér-ütközés (`five_hour` a meglévő `RateLimitNoteRequestWindow`-ban) miatt az öt órás várakozás drótváz-azonosítója `five_hour_wait` (`work_item.budget_wait_reason` ∈ `{'', 'five_hour_wait', 'daily', 'weekend', 'reserve'}`).
+- **Felülírások és napló (`00087`):** `work_budget_override` append-only tábla (`colony_append_only`), a terv „Napló” fülén jelenik meg; a `budget_status` MCP-eszköz a karmester és az `orchestrator`/`supervisor` szerepű ellenőr számára nyitott. A `work_budget_daily` tábla gyűjti a napi metrikákat (#58 mérésekig és a #56 strukturált ellenőr-üzeneteket `TODO(#56)` eseménnyel készítjük elő).
+
+### 13.13 A 14. rész megvalósítása: az ellenőr (2026-12-11)
 
 A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Ellenőr”. Ahol eltér a 11. fejezettől és a 4.3-tól:
 
@@ -911,11 +920,11 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 11 | `feature/fokusz-11-live-test-view` | F4 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
 | 12 | `feature/fokusz-12-tester-acceptance` | F4 | Tesztelő szerep (opcionális), tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya az `E` mezőiből (10.1, 10.2, 10.4) | 5, 10 |
 | 13 | `feature/fokusz-13-deploy` | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
-| 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.12) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
+| 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.13) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
 | 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
 | 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |
-| 18 | `feature/fokusz-18-budget-pacing` | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
+| 18 | `feature/fokusz-18-budget-pacing` **Elkészült** (eltérések: 13.12) | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
 
 Később, külön döntéssel (nem része a 18 PR-nek): ideiglenes kódolók sablonból (7.3, 17. pont 7.), mobil- és asztali GUI-tesztkészletek (10.2), F1b (5.1).
 

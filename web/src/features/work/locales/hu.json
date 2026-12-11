@@ -146,5 +146,33 @@
     "cancel": "Mégse",
     "close": "Bezárás",
     "savedToast": "Értékelés rögzítve."
+  },
+  "pacing": {
+    "title": "Előfizetéses keretütemezés",
+    "manage": "Kezelés",
+    "hide": "Elrejtés",
+    "todayLine": "Ma: {{used}}/{{allow}}% (maradt {{rem}}%)",
+    "overrunLine": "Túllépés megkezdett munkákkal: +{{overrun}}%",
+    "reasonPlaceholder": "Indoklás (opcionális)",
+    "add10": "+10% ma",
+    "unlimitedToday": "Ma korlát nélkül",
+    "allowWeekend": "Hétvége engedélyezése",
+    "suspendPlan": "Felfüggesztés 24 órára",
+    "weeklySplit": "Heti elosztás",
+    "saveSplit": "Elosztás mentése",
+    "overrideSavedToast": "Keretfelülírás rögzítve.",
+    "status": {
+      "ok": "Rendben",
+      "five_hour_wait": "5 órás ablak vár",
+      "daily_exhausted": "Napi keret elfogyott",
+      "weekend": "Hétvége (szünet)",
+      "reserve_paused": "Kemény határ (90%)"
+    },
+    "waitLabel": {
+      "five_hour_wait": "Keretre vár (5ó)",
+      "daily": "Keretre vár (napi)",
+      "weekend": "Keretre vár (hétvége)",
+      "reserve": "Keretre vár (90%)"
+    }
   }
 }
