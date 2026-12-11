@@ -102,6 +102,12 @@ func workAttention(r *http.Request, actor identity.Actor, wkSvc *work.Service, p
 		out = append(out, apispec.FocusAttentionItem{Id: "breakdown:" + p.ID.String(), Kind: apispec.BreakdownProposed, Priority: 2,
 			PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title, CreatedAt: *run.BreakdownProposedAt})
 	}
+	if run.FinalPRURL != "" && p.State == plans.StateInProgress {
+		// The final pull request waits for a human merge (9.2, D-27).
+		url := run.FinalPRURL
+		out = append(out, apispec.FocusAttentionItem{Id: "final_pr:" + p.ID.String(), Kind: apispec.WorkFinalPr, Priority: 7,
+			PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title, Reason: &url, CreatedAt: run.UpdatedAt})
+	}
 	items, _, err := wkSvc.List(r.Context(), actor, p.ID)
 	if err != nil {
 		return nil, err
@@ -118,6 +124,8 @@ func workAttention(r *http.Request, actor identity.Actor, wkSvc *work.Service, p
 			kind = apispec.WorkReview
 		case it.State == work.StateTest:
 			kind = apispec.WorkTest
+		case it.State == work.StateIntegration && it.PRNumber > 0:
+			continue // the server integrates it (9.2): its pull request is open
 		case it.State == work.StateIntegration:
 			kind = apispec.WorkIntegration
 		case it.State == work.StateBlocked:

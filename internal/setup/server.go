@@ -140,6 +140,7 @@ services:
       COLONY_SOURCE_URL: ${COLONY_SOURCE_URL:-}
       COLONY_FEATURE_FOCUS: ${COLONY_FEATURE_FOCUS:-0}
       COLONY_GITEA_TOKEN: ${COLONY_GITEA_TOKEN:-}
+      COLONY_GITEA_WRITE_TOKEN: ${COLONY_GITEA_WRITE_TOKEN:-}
       COLONY_GITEA_WEBHOOK_SECRET: ${COLONY_GITEA_WEBHOOK_SECRET:-}
       # Round 40: reverse proxies whose X-Forwarded-For is believed, and the
       # addresses never locked out by the login limits (IPs or CIDRs).

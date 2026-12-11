@@ -1294,6 +1294,7 @@ type WorkItem struct {
 	StartedAt     *time.Time
 	ReviewerID    *uuid.UUID
 	ReviewCommit  string
+	PrNumber      int32
 }
 
 type WorkItemEvent struct {
@@ -1329,6 +1330,8 @@ type WorkPlanRun struct {
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	ReviewerIds         []uuid.UUID
+	FinalPrNumber       int32
+	FinalPrUrl          string
 }
 
 type Workspace struct {

@@ -153,7 +153,10 @@ test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and open
     if (path === "/plans") return json({ plans: [inProg] });
     if (path === "/focus/attention") {
       return json({
-        items: [{ id: "work_review:w1", kind: "work_review", priority: 4, plan_id: "p1", plan_ref: "P-1", plan_title: "Első terv", work_item_id: "w1", work_item_ref: "P-1/1", work_item_title: "Migráció", created_at: "2026-12-10T10:00:00Z" }],
+        items: [
+          { id: "work_review:w1", kind: "work_review", priority: 4, plan_id: "p1", plan_ref: "P-1", plan_title: "Első terv", work_item_id: "w1", work_item_ref: "P-1/1", work_item_title: "Migráció", created_at: "2026-12-10T10:00:00Z" },
+          { id: "final_pr:p1", kind: "work_final_pr", priority: 7, plan_id: "p1", plan_ref: "P-1", plan_title: "Első terv", reason: "https://git.example.com/acme/quiz/pulls/9", created_at: "2026-12-10T11:00:00Z" },
+        ],
       });
     }
     if (path === "/plans/p1") return json({ plan: inProg, not_ready: [], pending_delete_requests: 0 });
@@ -186,6 +189,9 @@ test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and open
 
   const workTab = await screen.findByRole("tab", { name: "Munkák" });
   expect(workTab).toBeTruthy();
+  // The final pull request waits for a human merge (docs/27 9.2): its card shows the link.
+  expect(screen.getByRole("button", { name: /Záró PR merge-re vár/ })).toBeTruthy();
+  expect(screen.getByText("https://git.example.com/acme/quiz/pulls/9")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Review: P-1\/1/ }));
   expect(await screen.findAllByText("Migráció")).toBeTruthy();
 });

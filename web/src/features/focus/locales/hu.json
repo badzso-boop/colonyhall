@@ -27,7 +27,8 @@
     "work_test": "Teszt: {{ref}}",
     "work_integration": "Integrálás: {{ref}}",
     "work_rounds": "Körkorlát: {{ref}}",
-    "work_blocked": "Blokkolva: {{ref}}"
+    "work_blocked": "Blokkolva: {{ref}}",
+    "work_final_pr": "Záró PR merge-re vár"
   },
   "tabs": {
     "label": "Fókusz panelek",

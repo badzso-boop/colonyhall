@@ -9570,6 +9570,8 @@ export interface components {
             breakdown_approved_by?: string;
             /** Format: date-time */
             breakdown_approved_at?: string;
+            /** @description The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it */
+            final_pr_url?: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -9631,7 +9633,10 @@ export interface components {
             /** @description The project rules version in force when it was assigned */
             rules_version?: number;
             branch: string;
+            /** @description The pull request to the plan branch (the server's integration opens it, 9.2) */
             pr_url: string;
+            /** @description Its number on the provider; absent: none yet */
+            pr_number?: number;
             /** @description The submitted commit */
             commit_sha: string;
             /**
@@ -9763,7 +9768,7 @@ export interface components {
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -9772,6 +9777,7 @@ export interface components {
             /** Format: uuid */
             delete_request_id?: string;
             block_ids?: string[];
+            /** @description A block reason; for work_final_pr the pull request's link */
             reason?: string;
             /** Format: uuid */
             work_item_id?: string;

@@ -108,6 +108,8 @@ type Run struct {
 	OrchestratorID      ids.ID
 	WorkerIDs           []ids.ID
 	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
+	FinalPRNumber       int      // the plan's final pull request to the default branch (9.2); 0: none yet
+	FinalPRURL          string
 	Parallelism         int
 	BudgetRuns          *int
 	RunsUsed            int
@@ -161,6 +163,7 @@ type Item struct {
 	CommitSHA     string
 	ReviewerID    *ids.ID // the reviewer the item went to; a re-review goes to the same one
 	ReviewCommit  string  // the commit of the last review (9.1): a pass is bound to it
+	PRNumber      int     // the pull request to the plan branch (9.2); 0: none yet
 	Rounds        int
 	OpenQuestions int
 	HumanTouch    bool

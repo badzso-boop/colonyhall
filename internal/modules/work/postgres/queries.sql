@@ -10,7 +10,7 @@ VALUES (@plan_id, @workspace_id, @orchestrator_id, @worker_ids, @parallelism, sq
 UPDATE work_plan_run SET runs_used = @runs_used, budget_warned = @budget_warned, breakdown_state = @breakdown_state,
     breakdown_note = @breakdown_note, breakdown_proposed_at = sqlc.narg(breakdown_proposed_at),
     breakdown_approved_by = sqlc.narg(breakdown_approved_by), breakdown_approved_at = sqlc.narg(breakdown_approved_at),
-    updated_at = @updated_at
+    final_pr_number = @final_pr_number, final_pr_url = @final_pr_url, updated_at = @updated_at
 WHERE workspace_id = @workspace_id AND plan_id = @plan_id;
 
 -- name: GetWorkRun :one
@@ -26,11 +26,11 @@ ORDER BY created_at;
 INSERT INTO work_item (id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave,
     skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha,
     rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id,
-    created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit)
+    created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number)
 VALUES (@id, @workspace_id, @plan_id, @number, @title, @description, sqlc.narg(project_id), sqlc.narg(assignee_id), @state, @size, @wave,
     @skip_test, @test_kind, @environment, @refs, @areas, @rule_sections, @depends_on, sqlc.narg(rules_version), @branch, @pr_url, @commit_sha,
     @rounds, @open_questions, @human_touch, @blocked_reason, @summary, @checklist, @findings, sqlc.narg(test_run_id), sqlc.narg(thread_root_id),
-    @created_by, @created_at, @updated_at, sqlc.narg(assigned_at), sqlc.narg(started_at), sqlc.narg(reviewer_id), @review_commit);
+    @created_by, @created_at, @updated_at, sqlc.narg(assigned_at), sqlc.narg(started_at), sqlc.narg(reviewer_id), @review_commit, @pr_number);
 
 -- name: UpdateWorkItem :execrows
 UPDATE work_item SET title = @title, description = @description, project_id = sqlc.narg(project_id), assignee_id = sqlc.narg(assignee_id),
@@ -40,7 +40,7 @@ UPDATE work_item SET title = @title, description = @description, project_id = sq
     human_touch = @human_touch, blocked_reason = @blocked_reason, summary = @summary, checklist = @checklist, findings = @findings,
     test_run_id = sqlc.narg(test_run_id), thread_root_id = sqlc.narg(thread_root_id), updated_at = @updated_at,
     assigned_at = sqlc.narg(assigned_at), started_at = sqlc.narg(started_at), reviewer_id = sqlc.narg(reviewer_id),
-    review_commit = @review_commit
+    review_commit = @review_commit, pr_number = @pr_number
 WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: GetWorkItem :one
@@ -74,3 +74,7 @@ VALUES (@id, @workspace_id, @item_id, @kind, @from_state, @to_state, @actor_id, 
 
 -- name: ListWorkItemEvents :many
 SELECT * FROM work_item_event WHERE workspace_id = @workspace_id AND item_id = @item_id ORDER BY created_at, id;
+
+-- name: WorkItemsInIntegration :many
+-- Every workspace's items waiting for integration (the server's loop, system mode).
+SELECT * FROM work_item WHERE state = 'integration' ORDER BY updated_at, id LIMIT @max_rows;

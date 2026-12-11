@@ -36,6 +36,8 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
       return t("attention.work_rounds", { ref: item.work_item_ref ?? "" });
     case "work_blocked":
       return t("attention.work_blocked", { ref: item.work_item_ref ?? "" });
+    case "work_final_pr":
+      return t("attention.work_final_pr");
     case "plan_ready_proposed":
     default:
       return t("attention.plan_ready_proposed");

@@ -27,7 +27,8 @@
     "work_test": "Test: {{ref}}",
     "work_integration": "Integrate: {{ref}}",
     "work_rounds": "Fix limit: {{ref}}",
-    "work_blocked": "Blocked: {{ref}}"
+    "work_blocked": "Blocked: {{ref}}",
+    "work_final_pr": "Final PR waiting for merge"
   },
   "tabs": {
     "label": "Focus panes",

@@ -330,7 +330,7 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BudgetRuns: r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		FinalPrUrl: opt(r.FinalPRURL), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // ToItem converts a work item.
@@ -344,6 +344,10 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		ThreadRootId: it.ThreadRootID, CreatedBy: it.CreatedBy, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
 		AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
 		Checklist: make([]apispec.FocusWorkCheckItem, len(it.Checklist)), Findings: make([]apispec.FocusWorkFinding, len(it.Findings))}
+	if it.PRNumber > 0 {
+		n := it.PRNumber
+		out.PrNumber = &n
+	}
 	for i, c := range it.Checklist {
 		out.Checklist[i] = apispec.FocusWorkCheckItem{Item: c.Item, Status: apispec.FocusWorkCheckItemStatus(c.Status), Note: opt(c.Note)}
 	}

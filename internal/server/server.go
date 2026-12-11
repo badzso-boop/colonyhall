@@ -236,8 +236,12 @@ type Options struct {
 	FilesStore files.Store
 
 	// Gitea integration options (optional: if omitted, git module is inactive)
-	GiteaURL           string
-	GiteaToken         string
+	GiteaURL   string
+	GiteaToken string
+	// GiteaWriteToken: the Focus integration's write token (docs/27 9.2).
+	GiteaWriteToken string
+	// GitWriter replaces the Gitea writer built from GiteaWriteToken (tests).
+	GitWriter          git.RepoWriter
 	GiteaPublicURL     string
 	GiteaWebhookSecret string
 	GitProvider        provider.GitProvider
@@ -332,7 +336,10 @@ type App struct {
 	// tools are registered only with Options.FeatureFocus.
 	Projects *projects.Service
 	// Plans is the Focus plan's plans module (part 3), registered like Projects.
-	Plans      *plans.Service
+	Plans *plans.Service
+	// Work is the Focus plan's work module; its integration loop runs
+	// when the server has a git write token (docs/27 9.2).
+	Work       *work.Service
 	Sidebar    *sidebar.Service
 	Compaction *compaction.Service
 	Delegation *delegation.Service
@@ -565,6 +572,14 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Identity:      idSvc,
 		Clock:         opt.Clock,
 		WebhookSecret: opt.GiteaWebhookSecret,
+		Writer:        opt.GitWriter,
+	}
+	if gitSvc.Writer == nil && opt.GiteaURL != "" && opt.GiteaWriteToken != "" {
+		w, err := provider.NewGiteaWriter(opt.GiteaURL, opt.GiteaWriteToken, opt.GiteaPublicURL)
+		if err != nil {
+			return nil, fmt.Errorf("server: gitea write config: %w", err)
+		}
+		gitSvc.Writer = w
 	}
 	cvSvc.LinkCards = gitSvc
 
@@ -730,6 +745,9 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	trSvc.Waker = testRunWaker{hostGw}
 	wkSvc := &work.Service{Store: wkStore, Plans: pnSvc, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, TestRuns: trSvc,
 		Deliveries: dlStore, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	if opt.FeatureFocus && gitSvc.Writer != nil {
+		wkSvc.Git = focusGit{git: gitSvc}
+	}
 	if opt.FeatureFocus {
 		dgSvc.PlanGrants = wkSvc
 		workhttp.Register(mux, wkSvc, idSvc)
@@ -1038,6 +1056,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Leases:         lsSvc,
 		Projects:       pjSvc,
 		Plans:          pnSvc,
+		Work:           wkSvc,
 		Sidebar:        sbSvc,
 		Compaction:     cmSvc,
 		Delegation:     dgSvc,
@@ -1084,6 +1103,13 @@ func (a *App) Run(ctx context.Context) error {
 		defer wg.Done()
 		a.Saved.Loop(ctx, 15*time.Second, a.logger.Info)
 	}()
+	if a.Work != nil && a.Work.Git != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			a.Work.IntegrationLoop(ctx, work.IntegrationInterval, a.logger.Info)
+		}()
+	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

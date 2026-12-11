@@ -19,7 +19,8 @@ import (
 // testWork covers the work store (the Focus plan, part 5): a plan's run
 // with its changing breakdown columns, items numbered per plan with every
 // column round-tripped, the scheduler's reads (active items, an agent's
-// items, by thread) and the append-only item log.
+// items, by thread, the integration loop's items in every workspace) and
+// the append-only item log.
 func testWork(t *testing.T, b Backend) {
 	f := setup(t, b)
 	ctx := db.WithWorkspace(context.Background(), f.ws.ID)
@@ -47,12 +48,13 @@ func testWork(t *testing.T, b Backend) {
 	at := t0.Add(time.Hour)
 	r.BreakdownState, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.RunsUsed, r.BudgetWarned, r.UpdatedAt =
 		work.BreakdownApproved, &f.human.ID, &at, 33, true, at
+	r.FinalPRNumber, r.FinalPRURL = 9, "https://git.example.com/acme/quiz/pulls/9"
 	r.Parallelism = 9 // not a changing column
 	must(t, st.UpdateRun(ctx, r))
 	got, err := st.GetRun(ctx, f.ws.ID, p.ID)
 	if err != nil || got.BreakdownState != work.BreakdownApproved || got.RunsUsed != 33 || !got.BudgetWarned || got.Parallelism != 1 ||
 		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 ||
-		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID {
+		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID || got.FinalPRNumber != 9 || got.FinalPRURL != r.FinalPRURL {
 		t.Fatalf("run: %+v %v", got, err)
 	}
 	if runs, err := st.RunsWithAgent(ctx, f.ws.ID, f.agent.ID); err != nil || len(runs) != 1 {
@@ -91,7 +93,7 @@ func testWork(t *testing.T, b Backend) {
 	ver := 4
 	a.State, a.AssigneeID, a.AssignedAt, a.StartedAt, a.Branch, a.RulesVersion = work.StateReview, &f.agent.ID, &at, &at, "colony/bot/p1-1-migration", &ver
 	a.ThreadRootID, a.CommitSHA, a.Summary, a.Rounds, a.HumanTouch, a.UpdatedAt = &itemRoot.ID, "abc1234", "done", 2, true, at
-	a.ReviewerID, a.ReviewCommit = &f.human.ID, "0123abc"
+	a.ReviewerID, a.ReviewCommit, a.PRNumber, a.PRURL = &f.human.ID, "0123abc", 7, "https://git.example.com/acme/quiz/pulls/7"
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
 	must(t, st.UpdateItem(ctx, a))
@@ -100,7 +102,7 @@ func testWork(t *testing.T, b Backend) {
 		*ga.RulesVersion != 4 || ga.ThreadRootID == nil || *ga.ThreadRootID != itemRoot.ID || ga.CommitSHA != "abc1234" || ga.Rounds != 2 ||
 		!ga.HumanTouch || len(ga.Checklist) != 2 || ga.Checklist[1].Note != "no docs" || len(ga.Findings) != 1 || ga.Findings[0].Line != 3 ||
 		len(ga.Refs) != 2 || ga.Areas[0] != "migrations/" || ga.Description != "Add the table." ||
-		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" {
+		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" || ga.PRNumber != 7 || ga.PRURL != a.PRURL {
 		t.Fatalf("item: %+v %v", ga, err)
 	}
 	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil {
@@ -127,6 +129,24 @@ func testWork(t *testing.T, b Backend) {
 	if mine, _ := st.ItemsOf(ctx, f.ws.ID, f.agent.ID); len(mine) != 1 {
 		t.Fatalf("ItemsOf: %v", mine)
 	}
+	// The integration loop's read: every workspace's items in integration
+	// (system mode), the longest waiting first, at most limit.
+	sys := b.System(context.Background())
+	if list, err := st.InIntegration(sys, 10); err != nil || len(list) != 0 {
+		t.Fatalf("nothing in integration yet: %v %v", list, err)
+	}
+	a.State, a.UpdatedAt = work.StateIntegration, at.Add(time.Minute)
+	must(t, st.UpdateItem(ctx, a))
+	bb.State, bb.UpdatedAt = work.StateIntegration, at
+	must(t, st.UpdateItem(ctx, bb))
+	if list, err := st.InIntegration(sys, 10); err != nil || len(list) != 2 || list[0].ID != bb.ID || list[1].PRNumber != 7 {
+		t.Fatalf("in integration: %v %v", list, err)
+	}
+	if list, _ := st.InIntegration(sys, 1); len(list) != 1 || list[0].ID != bb.ID {
+		t.Fatalf("the limit: %v", list)
+	}
+	bb.State = work.StateNew
+	must(t, st.UpdateItem(ctx, bb))
 	a.State = work.StateIntegrated
 	must(t, st.UpdateItem(ctx, a))
 	if act, _ := st.ActiveItems(ctx, f.ws.ID); len(act) != 0 {

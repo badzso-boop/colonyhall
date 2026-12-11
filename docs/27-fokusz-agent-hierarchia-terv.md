@@ -782,6 +782,19 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Kódreviewer�
 - **Események:** `work.review_passed` és `work.review_failed` (a `work.state_changed` mellett); a tesztelő (12. rész) és az integrálás (9. rész) az előbbire reagál.
 - **Felület:** a kifogások és a review-k a meglévő `GET /work/{id}` (`findings`, `reviewer_id`, `review_commit`) és `GET /work/{id}/events` válaszában vannak. A feladatlapon a 6. rész (Munkák fül) jeleníti meg őket.
 
+### 13.10 A 9. rész megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Integrálás kódként”. Ahol eltér a 9.2–9.4-től és a 13.6-tól:
+
+- **Írási token:** nem projektenként, hanem a szerver közös Gitea-jához egy (`COLONY_GITEA_WRITE_TOKEN`, a `deploy/.env`-ben, a `COLONY_GITEA_TOKEN` mintájára). Saját Gitea-val rendelkező munkaterület (45. kör) és GitHub-repó egyelőre nem integrál automatikusan: ott az F2 kézi lépése marad (`POST /work/{id}/integrated`). A GitHub egy új adapter lesz a `git` modul író portjához (`provider.Writer`), a mag változtatása nélkül. Az ágvédelmet (17. pont 18.) a Gitea-ban kell beállítani, a szerver nem ellenőrzi.
+- **Ütemezés:** nem eseményre, hanem 30 mp-enként fut egy háttérciklus (`work.IntegrationLoop`, rendszermódban olvas, tételenként `db.WithWorkspace`-szel szűkít). Lépésenként halad: első körben létrehozza a gyűjtőágat a távoli repóban (ha még nincs, az alapértelmezett ágról) és PR-t nyit; a következő körökben a PR-t és a fej-commit CI-állapotát (Gitea commit status) nézi. A git-szolgáltató hibája nem változtat a feladaton, a következő kör újrapróbálja.
+- **Commithoz kötés:** merge előtt a PR feje a review-zott commit kell legyen, és a merge-kérés is ehhez kötött (`head_commit_id`); ha a munkaág azóta továbbment, a feladat `Javítandó` lesz („submit the new commit for review”), mert a 4.2-ben nincs `integration → review` átmenet.
+- **Visszaküldés:** bukott CI, ütközés, review nélküli commit és merge nélkül lezárt PR egyaránt `Javítandó`, egy blokkoló kifogással (a bukott job vagy a PR linkjével), és a `rounds` nő (a 4.3 körkorlátja ezekre is vonatkozik). A PR nyitva marad, a javítás után ugyanaz megy tovább; lezárt PR helyett újat nyit.
+- **Merge módja:** mindig merge commit (a projektszabályok szabad szövegűek, a squash/merge választása később egy szerkezetes projektmezővel jön); a commit címe `P-12/3 · <cím>`, az üzenete a kódoló összefoglalója.
+- **Záró PR:** az utolsó integrált feladat után nyílik (a terv projektjében, ha annak nincs, az utolsó feladatéban), a leírásban a feladatok PR-jei, a review-körök és a tesztlépés; a terv szálában üzenet, a „Figyelmed kell” listán `work_final_pr` kártya (prioritás 7). A terv „Integrációs teszt” állapota és az átvételi jegyzőkönyv linkje a 12. részre (#54) marad.
+- **A main beolvasztása a gyűjtőágba** továbbra is az őr dolga (13.8, `branch-sync`); a szerver nem frissíti a gyűjtőágat.
+- **Bundle-átadás nincs** (13.5): a kódoló a saját munkaágára pushol.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -865,7 +878,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3). **Elkészült** (eltérések: 13.8) | 5 |
 | 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4) | 3, 5 |
 | 8 | `feature/fokusz-08-reviewer` | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2). **Elkészült** (eltérések: 13.9) | 5 |
-| 9 | `feature/fokusz-09-integrator-handover` | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5) | 5, 8 |
+| 9 | `feature/fokusz-09-integrator-handover` | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5). **Elkészült** (eltérések: 13.10) | 5, 8 |
 | 10 | `feature/fokusz-10-testruns-backend` | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |
 | 11 | `feature/fokusz-11-live-test-view` | F4 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
 | 12 | `feature/fokusz-12-tester-acceptance` | F4 | Tesztelő szerep (opcionális), tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya az `E` mezőiből (10.1, 10.2, 10.4) | 5, 10 |
