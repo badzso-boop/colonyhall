@@ -236,12 +236,16 @@ func (s *Store) ReorderItems(ctx context.Context, sectionID ids.ID, channelIDs [
 func (s *Store) GetPreferences(ctx context.Context, workspaceID, ownerID ids.ID) (sidebar.Preferences, error) {
 	r, err := s.q(ctx).GetPreference(ctx, sqlcgen.GetPreferenceParams{WorkspaceID: workspaceID, OwnerID: ownerID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return sidebar.Preferences{}, nil
+		return sidebar.Preferences{DefaultView: sidebar.ViewChannels}, nil
 	}
 	if err != nil {
 		return sidebar.Preferences{}, err
 	}
-	return sidebar.Preferences{HiddenPages: r.HiddenPages, FocusEnabled: r.FocusEnabled, UpdatedAt: r.UpdatedAt}, nil
+	dv := r.DefaultView
+	if dv == "" {
+		dv = sidebar.ViewChannels
+	}
+	return sidebar.Preferences{HiddenPages: r.HiddenPages, FocusEnabled: r.FocusEnabled, DefaultView: dv, UpdatedAt: r.UpdatedAt}, nil
 }
 
 // SetPreferences replaces the owner's preferences.
@@ -250,7 +254,11 @@ func (s *Store) SetPreferences(ctx context.Context, workspaceID, ownerID ids.ID,
 	if pages == nil {
 		pages = []string{}
 	}
+	dv := p.DefaultView
+	if dv == "" {
+		dv = sidebar.ViewChannels
+	}
 	return s.q(ctx).UpsertPreference(ctx, sqlcgen.UpsertPreferenceParams{
-		WorkspaceID: workspaceID, OwnerID: ownerID, HiddenPages: pages, FocusEnabled: p.FocusEnabled, UpdatedAt: p.UpdatedAt,
+		WorkspaceID: workspaceID, OwnerID: ownerID, HiddenPages: pages, FocusEnabled: p.FocusEnabled, DefaultView: dv, UpdatedAt: p.UpdatedAt,
 	})
 }

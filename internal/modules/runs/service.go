@@ -154,6 +154,8 @@ type ReportRunInput struct {
 	ReplyMessageID      ids.ID
 	AccountKey          string
 	WeeklyDeltaPct      *float64
+	HasSessionBlock     bool
+	StartContextTokens  int64
 }
 
 // ReportRun records a finished run for the calling agent.
@@ -252,6 +254,8 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 		NonConformingReply:  nonConforming,
 		AccountKey:          in.AccountKey,
 		WeeklyDeltaPct:      deltaPtr,
+		HasSessionBlock:     in.HasSessionBlock,
+		StartContextTokens:  max(in.StartContextTokens, 0),
 	}
 
 	var seq int64
@@ -308,6 +312,27 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 // MeasuredRunsSince lists recent runs with a measured weekly quota delta (Focus 7.7).
 func (s *Service) MeasuredRunsSince(ctx context.Context, workspaceID ids.ID, since time.Time) ([]MeasuredRun, error) {
 	return s.Store.MeasuredRunsSince(ctx, workspaceID, since)
+}
+
+// UsageSummary helper: loads up to limit runs for a workspace with cost estimates attached.
+func (s *Service) WorkspaceRuns(ctx context.Context, workspaceID ids.ID, limit int) ([]Run, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 500
+	}
+	list, err := s.Store.SearchRuns(ctx, workspaceID, RunFilter{Limit: limit})
+	if err != nil {
+		return nil, err
+	}
+	prices, err := s.Store.Prices(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		r := &list[i]
+		r.Billing = BillingOf(r.Client)
+		r.EstimatedUSD = EstimateUSD(prices, r.Model, r.CreatedAt, r.InputTokens, r.OutputTokens, r.CacheReadTokens, r.CacheWriteTokens)
+	}
+	return list, nil
 }
 
 // ListRuns returns recent runs for humans of the workspace, newest first.

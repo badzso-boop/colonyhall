@@ -4722,6 +4722,27 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: No Content }
+  /focus/metrics:
+    get:
+      operationId: getFocusMetrics
+      tags: [work]
+      description: "Focus (15.1-15.3, 16.0, 19.13). Humans only. Per-plan execution metrics computed from append-only events, A/B comparison (channels vs Focus), decision gate check, and session effectiveness metrics."
+      parameters:
+        - { name: plan_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusMetricsOverview" } } } }
+  /focus/ab-baselines:
+    post:
+      operationId: createFocusABBaseline
+      tags: [work]
+      description: "Focus (15.2, 15.3). Admin only. Records an immutable channel-based baseline feature measurement for A/B comparison against Focus plans."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusCreateABBaseline" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusABBaseline" } } } }
 
 components:
   securitySchemes:
@@ -5283,6 +5304,10 @@ components:
         focus_enabled:
           type: boolean
           description: Per-user toggle for the Focus view in the sidebar (default false).
+        default_view:
+          type: string
+          enum: [channels, focus]
+          description: Per-user default landing view (channels by default until A/B numbers decide, §15.3).
 
     SetSidebarItemRequest:
       type: object
@@ -6363,6 +6388,15 @@ components:
           minimum: 0
           maximum: 100
           description: "Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard)."
+        has_session_block:
+          type: boolean
+          description: "Focus (§19.13): true when the guard prepended the <colonyhall_session> state block to the run prompt."
+        start_context_tokens:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000
+          description: "Focus (§19.13): estimated prompt token count at the start of the run."
     RunRef:
       type: object
       required: [id]
@@ -6409,6 +6443,8 @@ components:
         billing: { type: string, enum: [subscription, api] }
         account_key: { type: string }
         weekly_delta_pct: { type: number, format: double, nullable: true }
+        has_session_block: { type: boolean }
+        start_context_tokens: { type: integer, format: int64 }
     RunList:
       type: object
       required: [runs]
@@ -9367,6 +9403,233 @@ components:
         size: { type: string, enum: [S, M] }
         wait_reason: { type: string }
         wait_until: { type: string, format: date-time }
+    FocusPlanMetric:
+      type: object
+      required:
+        [
+          plan_id,
+          plan_ref,
+          plan_title,
+          plan_state,
+          started_at,
+          completed,
+          lead_time_seconds,
+          total_items,
+          integrated_items,
+          s_items,
+          m_items,
+          human_messages,
+          human_messages_per_task,
+          human_cards_total,
+          human_cards_non_f2,
+          human_cards_per_task,
+          push_notifications,
+          questions_total,
+          questions_answered_from_plan,
+          questions_escalated,
+          questions_bad_count,
+          questions_plan_pct,
+          review_sendbacks,
+          test_sendbacks,
+          acceptance_sendbacks,
+          runs_used,
+          runs_per_task,
+          estimated_runs_min,
+          estimated_runs_max,
+          runs_by_role,
+          input_tokens,
+          output_tokens,
+          cost_usd,
+          weekly_pct_used,
+          weekly_pct_by_account,
+          repair_prs_14d,
+        ]
+      properties:
+        plan_id: { type: string, format: uuid }
+        plan_ref: { type: string }
+        plan_title: { type: string }
+        plan_state: { type: string }
+        started_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time }
+        completed: { type: boolean }
+        lead_time_seconds: { type: integer, format: int64 }
+        total_items: { type: integer }
+        integrated_items: { type: integer }
+        s_items: { type: integer }
+        m_items: { type: integer }
+        human_messages: { type: integer }
+        human_messages_per_task: { type: number, format: double }
+        human_cards_total: { type: integer }
+        human_cards_non_f2: { type: integer }
+        human_cards_per_task: { type: number, format: double }
+        push_notifications: { type: integer }
+        questions_total: { type: integer }
+        questions_answered_from_plan: { type: integer }
+        questions_escalated: { type: integer }
+        questions_bad_count: { type: integer }
+        questions_plan_pct: { type: number, format: double }
+        questions_correct_pct: { type: number, format: double, nullable: true }
+        review_sendbacks: { type: integer }
+        test_sendbacks: { type: integer }
+        acceptance_sendbacks: { type: integer }
+        first_try_accept_pct: { type: number, format: double, nullable: true }
+        runs_used: { type: integer }
+        runs_per_task: { type: number, format: double }
+        estimated_runs_min: { type: integer }
+        estimated_runs_max: { type: integer }
+        runs_by_role:
+          type: object
+          additionalProperties: { type: integer }
+        input_tokens: { type: integer, format: int64 }
+        output_tokens: { type: integer, format: int64 }
+        cost_usd: { type: number, format: double }
+        weekly_pct_used: { type: number, format: double }
+        weekly_pct_by_account:
+          type: object
+          additionalProperties: { type: number, format: double }
+        repair_prs_14d: { type: integer }
+    FocusCohortSummary:
+      type: object
+      required:
+        [
+          sample_count,
+          completed_count,
+          avg_human_messages_per_task,
+          avg_human_cards,
+          avg_lead_time_seconds,
+          avg_runs_per_task,
+          avg_cost_usd,
+          total_repair_prs_14d,
+        ]
+      properties:
+        sample_count: { type: integer }
+        completed_count: { type: integer }
+        avg_human_messages_per_task: { type: number, format: double }
+        avg_human_cards: { type: number, format: double }
+        avg_lead_time_seconds: { type: integer, format: int64 }
+        avg_runs_per_task: { type: number, format: double }
+        avg_cost_usd: { type: number, format: double }
+        first_try_accept_pct: { type: number, format: double, nullable: true }
+        total_repair_prs_14d: { type: integer }
+    FocusABBaseline:
+      type: object
+      required:
+        [id, title, size, human_messages, human_cards, interruptions, runs_count, lead_seconds, repair_prs_14d, cost_usd, note, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        size: { type: string, pattern: "^(S|M|L)$" }
+        thread_root_id: { type: string, format: uuid }
+        human_messages: { type: integer }
+        human_cards: { type: integer }
+        interruptions: { type: integer }
+        runs_count: { type: integer }
+        lead_seconds: { type: integer, format: int64 }
+        repair_prs_14d: { type: integer }
+        cost_usd: { type: number, format: double }
+        note: { type: string }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    FocusCreateABBaseline:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 140 }
+        size: { type: string, pattern: "^(S|M|L)$" }
+        thread_root_id: { type: string, format: uuid }
+        human_messages: { type: integer, minimum: 0 }
+        human_cards: { type: integer, minimum: 0 }
+        interruptions: { type: integer, minimum: 0 }
+        runs_count: { type: integer, minimum: 0 }
+        lead_seconds: { type: integer, format: int64, minimum: 0 }
+        repair_prs_14d: { type: integer, minimum: 0 }
+        cost_usd: { type: number, format: double, minimum: 0 }
+        note: { type: string, maxLength: 500 }
+    FocusChannelBaselineThread:
+      type: object
+      required: [thread_root_id, channel_id, channel_name, title, human_messages, interruptions, runs_count, lead_seconds, cost_usd, started_at, last_run_at]
+      properties:
+        thread_root_id: { type: string, format: uuid }
+        channel_id: { type: string, format: uuid }
+        channel_name: { type: string }
+        title: { type: string }
+        human_messages: { type: integer }
+        interruptions: { type: integer }
+        runs_count: { type: integer }
+        lead_seconds: { type: integer, format: int64 }
+        cost_usd: { type: number, format: double }
+        started_at: { type: string, format: date-time }
+        last_run_at: { type: string, format: date-time }
+    FocusABComparison:
+      type: object
+      required: [focus, channels, baselines, channel_threads]
+      properties:
+        focus: { $ref: "#/components/schemas/FocusCohortSummary" }
+        channels: { $ref: "#/components/schemas/FocusCohortSummary" }
+        baselines:
+          type: array
+          items: { $ref: "#/components/schemas/FocusABBaseline" }
+        channel_threads:
+          type: array
+          items: { $ref: "#/components/schemas/FocusChannelBaselineThread" }
+    FocusSessionMetrics:
+      type: object
+      required:
+        [
+          total_sessions,
+          active_sessions,
+          stale_sessions,
+          stale_events_total,
+          stale_ratio_pct,
+          untitled_sessions,
+          untitled_pct,
+          avg_start_context_with_session,
+          avg_start_context_without_session,
+          samples_with_session,
+          samples_without_session,
+          blocked_to_answer_avg_seconds,
+          blocked_to_answer_median_seconds,
+          blocked_answer_samples,
+        ]
+      properties:
+        total_sessions: { type: integer }
+        active_sessions: { type: integer }
+        stale_sessions: { type: integer }
+        stale_events_total: { type: integer }
+        stale_ratio_pct: { type: number, format: double }
+        untitled_sessions: { type: integer }
+        untitled_pct: { type: number, format: double }
+        avg_start_context_with_session: { type: integer, format: int64 }
+        avg_start_context_without_session: { type: integer, format: int64 }
+        samples_with_session: { type: integer }
+        samples_without_session: { type: integer }
+        blocked_to_answer_avg_seconds: { type: integer, format: int64 }
+        blocked_to_answer_median_seconds: { type: integer, format: int64 }
+        blocked_answer_samples: { type: integer }
+    FocusGateSummary:
+      type: object
+      required: [completed_plans, min_plans_required, max_non_f2_cards_per_plan, max_cards_allowed, min_correct_pct, max_runs_to_estimate_ratio, max_ratio_allowed, gate_ready]
+      properties:
+        completed_plans: { type: integer }
+        min_plans_required: { type: integer }
+        max_non_f2_cards_per_plan: { type: integer }
+        max_cards_allowed: { type: integer }
+        questions_correct_pct: { type: number, format: double, nullable: true }
+        min_correct_pct: { type: integer }
+        max_runs_to_estimate_ratio: { type: number, format: double }
+        max_ratio_allowed: { type: number, format: double }
+        gate_ready: { type: boolean }
+    FocusMetricsOverview:
+      type: object
+      required: [plans, ab, sessions, gate, generated_at]
+      properties:
+        plans:
+          type: array
+          items: { $ref: "#/components/schemas/FocusPlanMetric" }
+        ab: { $ref: "#/components/schemas/FocusABComparison" }
+        sessions: { $ref: "#/components/schemas/FocusSessionMetrics" }
+        gate: { $ref: "#/components/schemas/FocusGateSummary" }
+        generated_at: { type: string, format: date-time }
     FocusPlanCostEstimate:
       type: object
       required: [plan_id, s_items, m_items, estimated_runs_min, estimated_runs_max, estimated_weekly_pct, s_item_pct, m_item_pct]

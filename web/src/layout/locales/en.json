@@ -158,6 +158,14 @@
       "showAll": "Show all",
       "failed": "Could not save the sidebar setting."
     },
+    "defaultView": {
+      "title": "Default view",
+      "body": "Choose whether opening the app starts in Channels or Focus. Channels stay the default until A/B metrics decide.",
+      "label": "Landing view",
+      "channels": "Channels (default)",
+      "focus": "Focus",
+      "enableFocusFirst": "Enable the Focus sidebar toggle above to set it as your landing view."
+    },
     "workspace": {
       "title": "Workspace",
       "body": "Compaction, file fetching, delegation, Gitea, prices, files, operator access"

@@ -158,6 +158,14 @@
       "showAll": "Mindet mutat",
       "failed": "Nem sikerült menteni az oldalsáv beállítását."
     },
+    "defaultView": {
+      "title": "Kezdőnézet",
+      "body": "Válaszd ki, hogy belépéskor a csatornák vagy a Fókusz nézet nyíljon meg. Alapból a csatornák az alapértelmezettek, amíg az A/B mérések nem döntenek.",
+      "label": "Alapértelmezett nézet",
+      "channels": "Csatornák (alapértelmezett)",
+      "focus": "Fókusz",
+      "enableFocusFirst": "Kapcsold be feljebb a Fókusz nézetet, hogy kezdőnézetként választhasd."
+    },
     "workspace": {
       "title": "Munkaterület",
       "body": "Tömörítés, fájllekérés, feladatátadás, Gitea, árak, fájlok, üzemeltetői hozzáférés"

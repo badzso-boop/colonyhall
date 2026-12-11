@@ -140,13 +140,13 @@ INSERT INTO agent_run (
     channel_id, thread_root_id, items, input_tokens, output_tokens,
     cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at,
     web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply,
-    account_key, weekly_delta_pct
+    account_key, weekly_delta_pct, has_session_block, start_context_tokens
 ) VALUES (
-    $1, $2, $3, $20, $4, $5, $6, $7,
-    $21, $22, $8, $9, $10,
-    $11, $12, $13, $14, $23, $15,
-    $16, $17, $24, $18, $25, $19,
-    $26, $27
+    $1, $2, $3, $22, $4, $5, $6, $7,
+    $23, $24, $8, $9, $10,
+    $11, $12, $13, $14, $25, $15,
+    $16, $17, $26, $18, $27, $19,
+    $28, $29, $20, $21
 )
 `
 
@@ -170,6 +170,8 @@ type InsertRunParams struct {
 	Steps               []byte
 	ContextTokens       int64
 	NonConformingReply  bool
+	HasSessionBlock     bool
+	StartContextTokens  int64
 	HostID              *uuid.UUID
 	ChannelID           *uuid.UUID
 	ThreadRootID        *uuid.UUID
@@ -201,6 +203,8 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 		arg.Steps,
 		arg.ContextTokens,
 		arg.NonConformingReply,
+		arg.HasSessionBlock,
+		arg.StartContextTokens,
 		arg.HostID,
 		arg.ChannelID,
 		arg.ThreadRootID,
@@ -214,7 +218,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply, account_key, weekly_delta_pct FROM agent_run
+SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply, account_key, weekly_delta_pct, has_session_block, start_context_tokens FROM agent_run
 WHERE workspace_id = $1
   AND ($3::uuid IS NULL OR agent_id = $3::uuid)
 ORDER BY created_at DESC
@@ -264,6 +268,8 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]AgentRun,
 			&i.NonConformingReply,
 			&i.AccountKey,
 			&i.WeeklyDeltaPct,
+			&i.HasSessionBlock,
+			&i.StartContextTokens,
 		); err != nil {
 			return nil, err
 		}
@@ -388,7 +394,7 @@ func (q *Queries) PutCurrency(ctx context.Context, arg PutCurrencyParams) error 
 }
 
 const searchRuns = `-- name: SearchRuns :many
-SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply, account_key, weekly_delta_pct FROM agent_run
+SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply, account_key, weekly_delta_pct, has_session_block, start_context_tokens FROM agent_run
 WHERE workspace_id = $1
   AND ($3::uuid IS NULL OR agent_id = $3::uuid)
   AND ($4::uuid IS NULL OR host_id = $4::uuid)
@@ -470,6 +476,8 @@ func (q *Queries) SearchRuns(ctx context.Context, arg SearchRunsParams) ([]Agent
 			&i.NonConformingReply,
 			&i.AccountKey,
 			&i.WeeklyDeltaPct,
+			&i.HasSessionBlock,
+			&i.StartContextTokens,
 		); err != nil {
 			return nil, err
 		}

@@ -590,3 +590,159 @@ type BudgetOverview struct {
 	WaitingItems []BudgetWaitingItem
 	PlanEstimate *PlanCostEstimate
 }
+
+// ErrInvalidBaseline rejects invalid A/B baseline input.
+var ErrInvalidBaseline = errors.New("invalid baseline entry")
+
+// ABBaseline stores an append-only §15.2 channel baseline benchmark for A/B comparison.
+type ABBaseline struct {
+	ID            ids.ID
+	WorkspaceID   ids.ID
+	Title         string
+	Size          string // S | M | L
+	ThreadRootID  *ids.ID
+	HumanMessages int
+	HumanCards    int
+	Interruptions int
+	RunsCount     int
+	LeadSeconds   int64
+	RepairPRs14d  int
+	CostUSD       float64
+	Note          string
+	CreatedBy     ids.ID
+	CreatedAt     time.Time
+}
+
+// CreateABBaselineInput is the admin request to record a §15.2 channel baseline.
+type CreateABBaselineInput struct {
+	Title         string
+	Size          string
+	ThreadRootID  *ids.ID
+	HumanMessages int
+	HumanCards    int
+	Interruptions int
+	RunsCount     int
+	LeadSeconds   int64
+	RepairPRs14d  int
+	CostUSD       float64
+	Note          string
+}
+
+// PlanMetric holds computed §15.1 / §16.0 metrics for a Focus plan.
+type PlanMetric struct {
+	PlanID                    ids.ID
+	PlanRef                   string
+	PlanTitle                 string
+	PlanState                 string
+	StartedAt                 time.Time
+	CompletedAt               *time.Time
+	Completed                 bool
+	LeadTimeSeconds           int64
+	TotalItems                int
+	IntegratedItems           int
+	SItems                    int
+	MItems                    int
+	HumanMessages             int
+	HumanMessagesPerTask      float64
+	HumanCardsTotal           int
+	HumanCardsNonF2           int
+	HumanCardsPerTask         float64
+	PushNotifications         int
+	QuestionsTotal            int
+	QuestionsAnsweredFromPlan int
+	QuestionsEscalated        int
+	QuestionsBadCount         int
+	QuestionsPlanPct          float64
+	QuestionsCorrectPct       *float64
+	ReviewSendbacks           int
+	TestSendbacks             int
+	AcceptanceSendbacks       int
+	FirstTryAcceptPct         *float64
+	RunsUsed                  int
+	RunsPerTask               float64
+	EstimatedRunsMin          int
+	EstimatedRunsMax          int
+	RunsByRole                map[string]int
+	InputTokens               int64
+	OutputTokens              int64
+	CostUSD                   float64
+	WeeklyPctUsed             float64
+	WeeklyPctByAccount        map[string]float64
+	RepairPRs14d              int
+}
+
+// CohortSummary aggregates metrics for the Focus vs. Channels A/B cohorts (§15.3).
+type CohortSummary struct {
+	SampleCount             int
+	CompletedCount          int
+	AvgHumanMessagesPerTask float64
+	AvgHumanCards           float64
+	AvgLeadTimeSeconds      int64
+	AvgRunsPerTask          float64
+	AvgCostUSD              float64
+	FirstTryAcceptPct       *float64
+	TotalRepairPRs14d       int
+}
+
+// ChannelBaselineThread summarizes one live non-Focus channel feature thread for A/B comparison.
+type ChannelBaselineThread struct {
+	ThreadRootID  ids.ID
+	ChannelID     ids.ID
+	ChannelName   string
+	Title         string
+	HumanMessages int
+	Interruptions int
+	RunsCount     int
+	LeadSeconds   int64
+	CostUSD       float64
+	StartedAt     time.Time
+	LastRunAt     time.Time
+}
+
+// ABComparison holds the §15.2 / §15.3 Focus vs. Channels comparison.
+type ABComparison struct {
+	Focus          CohortSummary
+	Channels       CohortSummary
+	Baselines      []ABBaseline
+	ChannelThreads []ChannelBaselineThread
+}
+
+// SessionMetrics holds §19.13 session quality telemetry.
+type SessionMetrics struct {
+	TotalSessions                 int
+	ActiveSessions                int
+	StaleSessions                 int
+	StaleEventsTotal              int
+	StaleRatioPct                 float64
+	UntitledSessions              int
+	UntitledPct                   float64
+	AvgStartContextWithSession    int64
+	AvgStartContextWithoutSession int64
+	SamplesWithSession            int
+	SamplesWithoutSession         int
+	BlockedToAnswerAvgSeconds     int64
+	BlockedToAnswerMedianSeconds  int64
+	BlockedAnswerSamples          int
+}
+
+// GateSummary evaluates the §16.0 decision gate thresholds.
+type GateSummary struct {
+	CompletedPlans         int
+	MinPlansRequired       int
+	MaxNonF2CardsPerPlan   int
+	MaxCardsAllowed        int
+	QuestionsCorrectPct    *float64
+	MinCorrectPct          int
+	MaxRunsToEstimateRatio float64
+	MaxRatioAllowed        float64
+	GateReady              bool
+}
+
+// MetricsOverview bundles §15.1–§15.3, §16.0 and §19.13 measurements.
+type MetricsOverview struct {
+	Plans       []PlanMetric
+	AB          ABComparison
+	Sessions    SessionMetrics
+	Gate        GateSummary
+	GeneratedAt time.Time
+}

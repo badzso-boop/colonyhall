@@ -327,6 +327,13 @@ Előfeltétel: egy futó terv, a „Mehet” REST-en `supervisor_id`-val (egy `s
 - [ ] **K-179** **Összevont értesítés:** Az embernek szóló jelzésekről (szüneteltetés, `supervisor_flag to=human`) a terv szálában legfeljebb óránként egy üzenet jön, ami megemlíti a „Mehet”-et adó embert, és felsorolja a jelzéseket.
 - [ ] **K-180** **Elakadás:** Egy S méretű feladat 3 óra mozdulatlanság után a feladat szálában „has not moved” jelzést kap, ami a karmestert ébreszti; ugyanarra az állapotra csak egyszer.
 
+## 32. Mérőszámok és A/B (Fókusz 16. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy lezárt/integrált és egy csatornás munka-szál, adminisztrátor felhasználó.
+
+- [ ] **K-181** **Mérőszámok és A/B felület (`/app/focus/metrics`):** A Fókusz oldalsáv tetején lévő grafikon ikonra kattintva megnyílik a mérőszámok nézet: látható a §16.0 kapu állapota (`>= 2` lezárt terv, `<= 5` nem-F2 kártya, `<= 2,0×` futás/becslés), az A/B összehasonlító kártya (Fókusz vs. Csatornák és az élő csatornás feature szálak listája), a tervenkénti §15.1 tábla és a §19.13 munkamenet-hatékonyság (`stale_ratio`, munkamenet nélküli/eleji kontextusátlag, blokkolt várakozási idő). Adminként új viszonyítási alap menthető a `POST /api/v1/focus/ab-baselines` űrlapon.
+- [ ] **K-182** **Alapértelmezett nyitónézet (`default_view`):** A Beállításokban bekapcsolt Fókusz mellett átállítható az „Alapértelmezett nézet” `Fókusz`-ra; az `/` megnyitása `/app/focus`-ra irányít, és a Fókusz kapcsoló kikapcsolásakor automatikusan `Csatornák`-ra áll vissza.
+
 ---
 
 ## Futások

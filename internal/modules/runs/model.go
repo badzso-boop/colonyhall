@@ -100,6 +100,9 @@ type Run struct {
 	// AccountKey and WeeklyDeltaPct track Focus (7.7) subscription consumption per run.
 	AccountKey     string
 	WeeklyDeltaPct *float64
+	// HasSessionBlock and StartContextTokens track Focus (§19.13) session block efficiency.
+	HasSessionBlock    bool
+	StartContextTokens int64
 }
 
 // MeasuredRun summarizes one run that reported a weekly quota delta (Focus 7.7).

@@ -30,6 +30,7 @@ type Store struct {
 	overrides    []work.BudgetOverride
 	dailyMetrics map[string]work.BudgetDaily
 	sigs         []work.Signal
+	baselines    []work.ABBaseline
 }
 
 var _ work.Store = (*Store)(nil)
@@ -610,5 +611,97 @@ func (s *Store) ListAllActiveRunWorkspaces(_ context.Context) ([]ids.ID, error) 
 			out = append(out, r.WorkspaceID)
 		}
 	}
+	return out, nil
+}
+
+// ListRuns implements work.Store.
+func (s *Store) ListRuns(_ context.Context, ws ids.ID) ([]work.Run, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Run{}
+	for _, r := range s.runs {
+		if r.WorkspaceID == ws {
+			out = append(out, cloneRun(r))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Run) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	return out, nil
+}
+
+// ListWorkspaceItems implements work.Store.
+func (s *Store) ListWorkspaceItems(_ context.Context, ws ids.ID) ([]work.Item, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Item{}
+	for _, it := range s.items {
+		if it.WorkspaceID == ws {
+			out = append(out, cloneItem(it))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Item) int {
+		if c := strings.Compare(a.PlanID.String(), b.PlanID.String()); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.Number, b.Number)
+	})
+	return out, nil
+}
+
+// ListPlanEvents implements work.Store.
+func (s *Store) ListPlanEvents(_ context.Context, ws, planID ids.ID) ([]work.Event, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	itemIDs := map[ids.ID]bool{}
+	for _, it := range s.items {
+		if it.WorkspaceID == ws && it.PlanID == planID {
+			itemIDs[it.ID] = true
+		}
+	}
+	out := []work.Event{}
+	for _, e := range s.events {
+		if e.WorkspaceID == ws && itemIDs[e.ItemID] {
+			out = append(out, e)
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Event) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+	return out, nil
+}
+
+// InsertABBaseline implements work.Store.
+func (s *Store) InsertABBaseline(_ context.Context, b work.ABBaseline) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, ex := range s.baselines {
+		if ex.ID == b.ID {
+			return db.ErrConflict
+		}
+	}
+	b.ThreadRootID = clonePtrID(b.ThreadRootID)
+	s.baselines = append(s.baselines, b)
+	return nil
+}
+
+// ListABBaselines implements work.Store.
+func (s *Store) ListABBaselines(_ context.Context, ws ids.ID) ([]work.ABBaseline, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.ABBaseline{}
+	for _, b := range s.baselines {
+		if b.WorkspaceID == ws {
+			b.ThreadRootID = clonePtrID(b.ThreadRootID)
+			out = append(out, b)
+		}
+	}
+	slices.SortFunc(out, func(a, b work.ABBaseline) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(b.ID.String(), a.ID.String())
+	})
 	return out, nil
 }

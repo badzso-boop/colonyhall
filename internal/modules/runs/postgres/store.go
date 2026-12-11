@@ -113,6 +113,8 @@ func (s *Store) InsertRun(ctx context.Context, r runs.Run) error {
 		NonConformingReply:  r.NonConformingReply,
 		AccountKey:          acctKey,
 		WeeklyDeltaPct:      r.WeeklyDeltaPct,
+		HasSessionBlock:     r.HasSessionBlock,
+		StartContextTokens:  r.StartContextTokens,
 	})
 }
 
@@ -214,6 +216,8 @@ func runFromRow(r sqlcgen.AgentRun) runs.Run {
 		item.AccountKey = *r.AccountKey
 	}
 	item.WeeklyDeltaPct = r.WeeklyDeltaPct
+	item.HasSessionBlock = r.HasSessionBlock
+	item.StartContextTokens = r.StartContextTokens
 	var steps []runs.Step
 	if len(r.Steps) > 0 {
 		_ = json.Unmarshal(r.Steps, &steps)

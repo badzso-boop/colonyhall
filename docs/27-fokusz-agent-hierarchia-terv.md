@@ -830,7 +830,16 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Ellenőr”. 
 - **Szabályváltozás:** a futó feladat `rules_version`-je és a projekt érvényes szabályverziója közti eltérés verziónként egyszer jelez a karmesternek.
 - **Ellenőr agent:** a „Mehet” `supervisor_id`-ja (0–1, `supervisor` vagy `general` szerepű, a terv más szerepét nem viseli). A szerver a bontás beadásakor (a „Nem cél” fejezet ellen) és minden `work_submit`-kor (a hivatkozott blokkok és az eltérésnapló ellen) ébreszti; eszközei a `supervisor_flag` (a karmesternek, a feladat reviewerének vagy az embernek) és a `plan_pause`. A `runs_list` eszköz még nincs: a hibás futásokat a szerver számolja. Ellenőr nélkül az LLM-részt igénylő jelzések elmaradnak; a dokumentáló eltérésnaplója ekkor is a karmesterhez megy (13.11).
 - **Nincs még:** „Ellentmondó állapot” (19.5, munkamenet és feladat), elavult munkamenetek és instabil tesztek jelzése; a „Mehet” párbeszéd a felületen még nem kérdezi az ellenőrt (REST-en és API-n adható meg).
-- **Kártya:** a szüneteltetett terv a „Figyelmed kell” lista elején („A terv szünetel”, 1-es prioritás, a legutóbbi szüneteltető jelzés okával); újraindítani csak ember tudja (`POST /plans/{id}/resume`). Push-értesítés még nincs.
+- **Kártya:** a szüneteltetett terv a „Figyelmed kell” lista elején („A terv szünetel”, 1-es prioritás, a legutóbbi szüneteltető jelzés okával); újraindítani csak ember tudja (`POST /api/v1/plans/{id}/resume` -> `POST /plans/{id}/resume`). Push-értesítés még nincs.
+
+### 13.14 A 16. rész megvalósítása: mérőszámok és A/B (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Mérőszámok és A/B”. Ahol eltér a 15. és a 19.13 fejezettől:
+
+- **Élő számítás és kézi viszonyítási alapok (`00090_metrics_ab.sql`):** a §15.1–§15.3, §16.0 és §19.13 mutatókat a `GET /api/v1/focus/metrics` (opcionális `plan_id` szűrővel) élőben számolja az append-only táblákból (`event`, `agent_run`, `work_item`, `work_item_event`, `work_signal`, `work_budget_daily`, `question`, `agent_session`), emellett a csak-hozzáadás `work_ab_baseline` tábla (`POST /api/v1/focus/ab-baselines`, admin) tárolja a Fókusz előtti csatornás funkció-összegzéseket az A/B csatorna-kohorszhoz az élő nem-terves agent-szálak mellett.
+- **Tervezői és függő jelölők (`#49`, `#54`, 14 napos PR):** a `#49` napi összegző `bad` visszajelzéseire (`questions_bad_count` / `questions_correct_pct`) és a `#54` átvételi (`E`-pontos) visszaküldésekre (`acceptance_sendbacks`) a végpont és a modell `TODO(#49)` / `TODO(#54)` horgot hagyott (`nil` amíg nincs adat, ekkor nem blokkolja a §16.0 kaput). A 14 napos javító PR-eknél helyi checkout nélkül a lezárás utáni 14 napon belül ugyanabban a projektben nyitott új `work_item_pr` / integrált feladatok számlálása adja a közelítést. Push-értesítés számlálóként a tervhez kötött kézbesített emberi figyelmeztetések/szignalizációk szerepelnek amíg külön web-push számláló nincs.
+- **Munkamenet-eleji kontextus (`agent_run.has_session_block`, `start_context_tokens`):** a `#2` (`sessions`) visszamenőleg is mérhetővé tétele érdekében az `agent_run` tábla két bővítő oszlopot kapott; az őr (`internal/guard`) jelentéskor átadja a prompt méretéből számolt induló kontextus-becslést (`len(prompt)/4`) és hogy volt-e aktív `<colonyhall_session>` blokk. A `stale_ratio` a munkamenet-szálas futásokhoz viszonyított `stale` események/munkamenetek aránya, a `blocked → válasz` medián és átlag a `question` tábla válaszidejéből jön.
+- **Felhasználónkénti alapnézet:** a Fókusz be-/kikapcsolása mellett a `sidebar_preference.default_view` (`'channels' | 'focus'`, alapértelmezett `'channels'`) engedi a nyitónézet átállítását a Beállításokban (`/settings`); ha a felhasználó kikapcsolja a Fókuszt, a `default_view` visszaáll `'channels'`-ra.
 
 ## 14. Biztonság, keretek, hibák
 
@@ -922,7 +931,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 13 | `feature/fokusz-13-deploy` | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
 | 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.13) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
 | 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
-| 16 | `feature/fokusz-16-metrics-ab` | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
+| 16 | `feature/fokusz-16-metrics-ab` **Elkészült** (eltérések: 13.14) | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
 | 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |
 | 18 | `feature/fokusz-18-budget-pacing` **Elkészült** (eltérések: 13.12) | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
 

@@ -81,14 +81,20 @@ type Service struct {
 	TestRuns     TestRuns
 	Deliveries   Deliveries
 	// Git integrates the reviewed items (9.2); nil: a human does (F2).
-	Git    Git
-	Hosts  HostsProvider
-	Runs   MeasuredRunsReader
-	Events eventlog.Store
-	Bus    bus.Bus
-	Tx     db.TxRunner
-	IDs    ids.Generator
-	Clock  clock.Clock
+	Git             Git
+	Hosts           HostsProvider
+	Runs            MeasuredRunsReader
+	PlanMetrics     PlanMetricsReader
+	ActorDirectory  ActorDirectory
+	ConvMetrics     ThreadReader
+	QuestionMetrics QuestionMetricsReader
+	SessionMetrics  SessionMetricsReader
+	WorkspaceRuns   WorkspaceRunMetricsReader
+	Events          eventlog.Store
+	Bus             bus.Bus
+	Tx              db.TxRunner
+	IDs             ids.Generator
+	Clock           clock.Clock
 
 	chat chatter // agent messages per item thread (the chatter signal, 11)
 }

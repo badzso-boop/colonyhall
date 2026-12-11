@@ -113,6 +113,8 @@ type Agent struct {
 		pct    float64
 		resets time.Time
 	}
+	runStartHasSession    bool
+	runStartContextTokens int64
 	// RunSlots is the machine-wide limit of concurrent runs
 	// (max_concurrent_runs); nil means no limit.
 	RunSlots         *RunSlots

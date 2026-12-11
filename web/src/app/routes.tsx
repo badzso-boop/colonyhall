@@ -19,7 +19,7 @@ import {
 } from "@/features/conversation";
 import { DecisionsPage } from "@/features/decisions";
 import { DesignPage } from "@/features/design";
-import { FocusPage } from "@/features/focus";
+import { FocusMetricsPage, FocusPage } from "@/features/focus";
 import { MyFilesPage } from "@/features/files";
 import { HostsPage } from "@/features/hosts";
 import { BreakGlassPage, InvitePage, LoginPage } from "@/features/identity";
@@ -67,6 +67,7 @@ export function AppRoutes() {
         <Route path="sessions" element={<SessionsPage />} />
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
         <Route path="focus" element={<FocusPage />} />
+        <Route path="focus/metrics" element={<FocusMetricsPage />} />
         <Route path="focus/plans/:planId/tests" element={<PlanTestsPage />} />
         <Route path="focus/plans/:planId/work/:workItemId" element={<WorkItemPage />} />
         <Route path="focus/:planId/tests" element={<PlanTestsPage />} />
