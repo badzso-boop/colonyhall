@@ -3,7 +3,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pencil, Plus, Server, Trash2 } from "lucide-react";
+import { Pencil, Plus, Rocket, Server, Trash2 } from "lucide-react";
 import { useHosts } from "@/features/hosts";
 import {
   Badge,
@@ -30,20 +30,26 @@ import {
   parseSecretNames,
   validName,
 } from "../model";
+import { DeployDialog, DeployHistory } from "./DeploySection";
 
 /** Környezetek: where a project can be deployed (docs/27 13); admins edit them. */
 export function EnvironmentsTab({
   projectId,
   canEdit,
+  defaultRef = "main",
+  archived = false,
 }: {
   projectId: string;
   canEdit: boolean;
+  defaultRef?: string;
+  archived?: boolean;
 }) {
   const { t } = useTranslation("projects");
   const list = useEnvironments(projectId);
   const hosts = useHosts();
   const remove = useDeleteEnvironment(projectId);
   const [form, setForm] = useState<Environment | "new" | null>(null);
+  const [deployEnv, setDeployEnv] = useState<Environment | null>(null);
   const hostName = (id?: string | null) =>
     id ? (hosts.data?.find((h) => h.id === id)?.name ?? "…") : null;
 
@@ -84,25 +90,37 @@ export function EnvironmentsTab({
             {e.production ? (
               <Badge tone="danger">{t("env.productionBadge")}</Badge>
             ) : null}
-            {canEdit ? (
-              <span className="ml-auto flex gap-1">
-                <IconButton
-                  label={t("edit")}
-                  icon={<Pencil className="size-4" />}
-                  onClick={() => setForm(e)}
-                />
-                <IconButton
-                  label={t("delete")}
-                  icon={<Trash2 className="size-4" />}
-                  onClick={() => {
-                    if (
-                      window.confirm(t("env.deleteConfirm", { name: e.name }))
-                    )
-                      remove.mutate(e.id);
-                  }}
-                />
-              </span>
-            ) : null}
+            <span className="ml-auto flex items-center gap-1">
+              {!archived && e.host_id ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Rocket className="size-3.5" />}
+                  onClick={() => setDeployEnv(e)}
+                >
+                  {t("env.deployAction")}
+                </Button>
+              ) : null}
+              {canEdit ? (
+                <>
+                  <IconButton
+                    label={t("edit")}
+                    icon={<Pencil className="size-4" />}
+                    onClick={() => setForm(e)}
+                  />
+                  <IconButton
+                    label={t("delete")}
+                    icon={<Trash2 className="size-4" />}
+                    onClick={() => {
+                      if (
+                        window.confirm(t("env.deleteConfirm", { name: e.name }))
+                      )
+                        remove.mutate(e.id);
+                    }}
+                  />
+                </>
+              ) : null}
+            </span>
           </header>
           <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-ui">
             <Row label={t("env.approval")}>
@@ -145,6 +163,15 @@ export function EnvironmentsTab({
           onClose={() => setForm(null)}
         />
       ) : null}
+      {deployEnv ? (
+        <DeployDialog
+          projectId={projectId}
+          env={deployEnv}
+          defaultRef={defaultRef}
+          onClose={() => setDeployEnv(null)}
+        />
+      ) : null}
+      <DeployHistory projectId={projectId} />
     </div>
   );
 }

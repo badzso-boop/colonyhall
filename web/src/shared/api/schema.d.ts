@@ -2880,6 +2880,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/host/deploys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus. Guard (host token). Queued and stop-due deploy requests assigned to this host, oldest first. 404 when FeatureFocus is off. */
+        get: operations["hostQueuedDeploys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/deploys/{deployId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token). Claims a queued deploy assigned to this host; 409 if no longer queued. */
+        post: operations["hostClaimDeploy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/deploys/{deployId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token). Appends redacted deploy log lines for a deploy on this host. */
+        post: operations["hostAppendDeployLogs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/deploys/{deployId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token). Marks a running/active deploy finished or stopped and releases its lease if held. */
+        post: operations["hostFinishDeploy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/host/agents/{agentId}/token": {
         parameters: {
             query?: never;
@@ -5339,6 +5413,119 @@ export interface paths {
         put?: never;
         /** @description Focus (15.2, 15.3). Admin only. Records an immutable channel-based baseline feature measurement for A/B comparison against Focus plans. */
         post: operations["createFocusABBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deploys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (10.3, 13). List deploy requests for the workspace, optionally filtered by project_id, environment_id, plan_id, or state. */
+        get: operations["listDeploys"];
+        put?: never;
+        /** @description Focus (10.3, 13). Request a deployment. Production / human_only environments are human-only; lease conflicts return 409. */
+        post: operations["createDeploy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deploys/{deployId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (10.3, 13). Read a deploy request. */
+        get: operations["getDeploy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deploys/{deployId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (10.3, 13). Append-only log entries of a deploy request. */
+        get: operations["listDeployLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deploys/{deployId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (10.3, 13). Humans only. Approve an awaiting_approval deploy request and queue it for execution on the host. */
+        post: operations["approveDeploy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deploys/{deployId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (10.3, 13). Humans only. Reject an awaiting_approval deploy request. */
+        post: operations["rejectDeploy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/deploys/{deployId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (10.3, 13). Stops or cancels an active deploy request and releases any held lease. */
+        post: operations["stopDeploy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9955,7 +10142,7 @@ export interface components {
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused" | "deploy_approval";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -9963,6 +10150,12 @@ export interface components {
             plan_title: string;
             /** Format: uuid */
             delete_request_id?: string;
+            /** Format: uuid */
+            deploy_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            environment_name?: string;
+            git_ref?: string;
             block_ids?: string[];
             /** @description A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it */
             reason?: string;
@@ -10317,6 +10510,114 @@ export interface components {
         };
         FocusAgentBudgetAccountRequest: {
             account_key: string;
+        };
+        /** @enum {string} */
+        DeployState: "awaiting_approval" | "rejected" | "queued" | "running" | "succeeded" | "failed" | "error" | "stopped" | "cancelled";
+        /** @enum {string} */
+        DeployKind: "preview" | "compose-remote" | "script" | "static";
+        /** @enum {string} */
+        DeployApprovalMode: "none" | "first" | "always" | "human_only";
+        /** @enum {string} */
+        DeployLogStream: "stdout" | "stderr" | "system";
+        DeployRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name?: string;
+            /** Format: uuid */
+            environment_id: string;
+            environment_name: string;
+            kind: components["schemas"]["DeployKind"];
+            production: boolean;
+            /** Format: uuid */
+            host_id?: string | null;
+            command_path: string;
+            url: string;
+            lease_name: string;
+            ttl_minutes: number;
+            secret_names: string[];
+            /** Format: uuid */
+            plan_id?: string | null;
+            /** Format: uuid */
+            work_item_id?: string | null;
+            git_ref: string;
+            commit_sha: string;
+            /** Format: uuid */
+            requested_by: string;
+            state: components["schemas"]["DeployState"];
+            approval_mode: components["schemas"]["DeployApprovalMode"];
+            /** Format: uuid */
+            approved_by?: string | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            decision_reason: string;
+            run_id: string;
+            /** Format: uuid */
+            lease_id?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            exit_code?: number | null;
+            error_message: string;
+            /** Format: date-time */
+            started_at?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: date-time */
+            stopped_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DeployList: {
+            deploys: components["schemas"]["DeployRequest"][];
+        };
+        DeployRunLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            deploy_id: string;
+            seq: number;
+            stream: components["schemas"]["DeployLogStream"];
+            line: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        DeployLogList: {
+            logs: components["schemas"]["DeployRunLog"][];
+        };
+        CreateDeployRequest: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            environment_id?: string;
+            environment_name?: string;
+            git_ref?: string;
+            commit_sha?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+        };
+        DecideDeployRequest: {
+            reason?: string;
+        };
+        HostDeployLogEntry: {
+            stream?: components["schemas"]["DeployLogStream"];
+            line: string;
+        };
+        HostDeployLogsRequest: {
+            entries: components["schemas"]["HostDeployLogEntry"][];
+        };
+        /** @enum {string} */
+        HostFinishDeployStatus: "succeeded" | "failed" | "error" | "stopped";
+        HostFinishDeployRequest: {
+            status: components["schemas"]["HostFinishDeployStatus"];
+            exit_code?: number | null;
+            commit_sha?: string;
+            error_message?: string;
+            run_id?: string;
         };
     };
     responses: {
@@ -14844,6 +15145,102 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    hostQueuedDeploys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostClaimDeploy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostAppendDeployLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostDeployLogsRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostFinishDeploy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostFinishDeployRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     hostAgentToken: {
         parameters: {
             query?: never;
@@ -19110,6 +19507,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusABBaseline"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDeploys: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                environment_id?: string;
+                plan_id?: string;
+                state?: components["schemas"]["DeployState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createDeploy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeployRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDeploy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDeployLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployLogList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    approveDeploy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideDeployRequest"];
+            };
+        };
+        responses: {
+            /** @description Approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    rejectDeploy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideDeployRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    stopDeploy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deployId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideDeployRequest"];
+            };
+        };
+        responses: {
+            /** @description Stopped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRequest"];
                 };
             };
             default: components["responses"]["Problem"];

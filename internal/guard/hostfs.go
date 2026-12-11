@@ -265,8 +265,11 @@ type HostWS struct {
 	// OnTestRun is called for a host.testrun.request frame (a person
 	// queued a test run here); nil ignores it.
 	OnTestRun func()
-	Log       *slog.Logger
-	Backoff   func(attempt int) time.Duration // wsBackoff when nil
+	// OnDeploy is called for a host.deploy.request frame (a deploy or teardown
+	// waits on this machine); nil ignores it.
+	OnDeploy func()
+	Log      *slog.Logger
+	Backoff  func(attempt int) time.Duration // wsBackoff when nil
 }
 
 // Run keeps the connection open until ctx ends.
@@ -348,6 +351,10 @@ func (h *HostWS) runConn(ctx context.Context) (bool, error) {
 		case "host.testrun.request":
 			if h.OnTestRun != nil {
 				h.OnTestRun()
+			}
+		case "host.deploy.request":
+			if h.OnDeploy != nil {
+				h.OnDeploy()
 			}
 		case "host.claude_login.request":
 			if frame.RequestID != "" {

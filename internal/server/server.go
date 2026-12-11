@@ -77,6 +77,11 @@ import (
 	delmcp "colonyhall/internal/modules/delivery/mcptools"
 	delmem "colonyhall/internal/modules/delivery/memory"
 	delpg "colonyhall/internal/modules/delivery/postgres"
+	"colonyhall/internal/modules/deploy"
+	deployhttp "colonyhall/internal/modules/deploy/httpapi"
+	deploymcp "colonyhall/internal/modules/deploy/mcptools"
+	deploymem "colonyhall/internal/modules/deploy/memory"
+	deploypg "colonyhall/internal/modules/deploy/postgres"
 	"colonyhall/internal/modules/draft"
 	drafthttp "colonyhall/internal/modules/draft/httpapi"
 	draftmem "colonyhall/internal/modules/draft/memory"
@@ -341,6 +346,7 @@ type App struct {
 	// when the server has a git write token (docs/27 9.2), its supervision
 	// loop with Options.FeatureFocus (11).
 	Work       *work.Service
+	Deploy     *deploy.Service
 	Sidebar    *sidebar.Service
 	Compaction *compaction.Service
 	Delegation *delegation.Service
@@ -387,6 +393,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		ruStore        runs.Store
 		scStore        schedule.Store
 		trStore        testruns.Store
+		dpStore        deploy.Store
 		apStore        approval.Store
 		wiStore        wiki.Store
 		fiStore        files.Store
@@ -426,6 +433,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		ruStore = runmem.New()
 		scStore = schedmem.New()
 		trStore = testrunmem.New()
+		dpStore = deploymem.New()
 		apStore = appmem.New()
 		wiStore = wikimem.New()
 		qStore = qmem.New()
@@ -474,6 +482,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		ruStore = &runpg.Store{DB: pg}
 		scStore = &schedpg.Store{DB: pg}
 		trStore = &testrunpg.Store{DB: pg}
+		dpStore = &deploypg.Store{DB: pg}
 		apStore = &apppg.Store{DB: pg}
 		wiStore = &wikipg.Store{DB: pg}
 		qStore = &qpg.Store{DB: pg}
@@ -755,6 +764,23 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		workhttp.Register(mux, wkSvc, idSvc)
 		consumers = append(consumers, &eventlog.Consumer{Name: work.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: wkSvc.HandleEvent, Logger: opt.Logger})
 	}
+	dpSvc := &deploy.Service{
+		Store:    dpStore,
+		Projects: deployProjects{pjSvc},
+		Leases:   deployLeases{svc: lsSvc, ids: idSvc},
+		Hosts:    deployHosts{hoSvc},
+		Waker:    deployWaker{hostGw},
+		Plans:    deployPlans{svc: pnSvc, projects: pjSvc},
+		Events:   events,
+		Bus:      b,
+		Tx:       tx,
+		IDs:      opt.IDs,
+		Clock:    opt.Clock,
+	}
+	if opt.FeatureFocus {
+		deployhttp.Register(mux, dpSvc, idSvc)
+		deployhttp.RegisterHost(mux, dpSvc, hoSvc)
+	}
 	if opt.FeatureFocus {
 		// Focus plan, docs/27 §10.5 and §16.1: off by default.
 		testrunhttp.Register(mux, trSvc, idSvc)
@@ -806,7 +832,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	if opt.FeatureFocus {
 		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
 		planshttp.Register(mux, pnSvc, idSvc)
-		registerFocus(mux, idSvc, pnSvc, wkSvc)
+		registerFocus(mux, idSvc, pnSvc, wkSvc, dpSvc)
 	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)
@@ -858,6 +884,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 			projectsmcp.Register(s, pjSvc, current)
 			plansmcp.Register(s, pnSvc, current)
 			workmcp.Register(s, wkSvc, idSvc, current)
+			deploymcp.Register(s, dpSvc, current)
 		}
 		searchmcp.Register(s, seSvc, current)
 		hostsmcp.Register(s, hoSvc, idSvc, current)
@@ -1073,6 +1100,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Projects:       pjSvc,
 		Plans:          pnSvc,
 		Work:           wkSvc,
+		Deploy:         dpSvc,
 		Sidebar:        sbSvc,
 		Compaction:     cmSvc,
 		Delegation:     dgSvc,
@@ -1137,6 +1165,22 @@ func (a *App) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			a.Work.SupervisionLoop(ctx, work.SupervisionInterval, a.logger.Info)
+		}()
+	}
+	if a.Deploy != nil && a.featureFocus {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			t := time.NewTicker(30 * time.Second)
+			defer t.Stop()
+			for {
+				_, _ = a.Deploy.ExpireDue(ctx)
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
+			}
 		}()
 	}
 	wg.Add(1)
