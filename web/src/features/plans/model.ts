@@ -46,7 +46,9 @@ export function invalidTailRevision(detail?: PlanDetail): PlanRevision | undefin
 export function planStateTone(state: PlanState): "neutral" | "info" | "success" | "warning" | "danger" {
   switch (state) {
     case "ready":
+    case "in_progress":
       return "success";
+    case "breakdown":
     case "paused":
       return "warning";
     case "cancelled":

@@ -226,6 +226,9 @@ func (s *Store) SearchRuns(ctx context.Context, workspaceID ids.ID, f runs.RunFi
 	if f.ChannelID != ids.Nil {
 		p.ChannelID = &f.ChannelID
 	}
+	if f.ThreadRootID != ids.Nil {
+		p.ThreadRootID = &f.ThreadRootID
+	}
 	if f.Status != "" {
 		p.Status = &f.Status
 	}

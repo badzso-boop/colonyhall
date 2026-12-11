@@ -14,6 +14,7 @@ export type PlanChange = Schemas["FocusPlanChange"];
 export type PlanDocument = Schemas["FocusPlanDocument"];
 export type PlanDeleteRequest = Schemas["FocusPlanDeleteRequest"];
 export type CreatePlanInput = Schemas["FocusCreatePlanRequest"];
+export type GoPlanInput = Schemas["FocusGoRequest"];
 
 export const planKeys = {
   all: ["plans"] as const,
@@ -113,6 +114,19 @@ export function usePlanTransition() {
       }
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: planKeys.all }),
+  });
+}
+
+export function useStartPlanWork() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ planId, body }: { planId: string; body: GoPlanInput }) =>
+      unwrap(await api.POST("/plans/{planId}/go", { params: { path: { planId } }, body })),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: planKeys.all });
+      void qc.invalidateQueries({ queryKey: ["work"] });
+      void qc.invalidateQueries({ queryKey: ["focus", "attention"] });
+    },
   });
 }
 

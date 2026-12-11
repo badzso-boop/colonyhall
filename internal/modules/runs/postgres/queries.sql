@@ -55,6 +55,7 @@ WHERE workspace_id = $1
   AND (sqlc.narg(agent_id)::uuid IS NULL OR agent_id = sqlc.narg(agent_id)::uuid)
   AND (sqlc.narg(host_id)::uuid IS NULL OR host_id = sqlc.narg(host_id)::uuid)
   AND (sqlc.narg(channel_id)::uuid IS NULL OR channel_id = sqlc.narg(channel_id)::uuid)
+  AND (sqlc.narg(thread_root_id)::uuid IS NULL OR thread_root_id = sqlc.narg(thread_root_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (NOT sqlc.arg(restrict_agents)::boolean OR agent_id = ANY(sqlc.arg(agent_ids)::uuid[]))
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR created_at >= sqlc.narg(from_at)::timestamptz)

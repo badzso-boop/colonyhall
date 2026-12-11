@@ -292,6 +292,15 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy projekt teszt
 - [ ] **K-165** **Futásválasztó, összehasonlítás és instabil tesztek:** A futásválasztóval korábbi futások is megnyithatók, az előző futással való összevetés mutatja az `új bukás`, `javult` és `lassult 2×` jelvényeket, az azonos commiton vegyes kimenetű vagy újrapróbált tesztek `instabil` jelzést kapnak.
 - [ ] **K-166** **Telefonos nézet (<768 px) és „Figyelem” gomb:** Telefonos szélességen a három tömör sáv alatt csak a bukott tesztek listája látszik; egy bukottra koppintva részletlap nyílik (üzenet + képernyőkép). Futó tesztnél a „Figyelem” gomb bekapcsolásával a futás végén egyszeri értesítés érkezik.
 
+## 28. Munkák fül, feladatlap és gyűjtőág (Fókusz 6. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy `orchestrator` és egy `worker` szerepű agent a terv csatornájában.
+
+- [ ] **K-167** **F2 „Mehet ▶” indítás és gyűjtőág:** Egy elkészült terven a „Mehet ▶” dialógusban karmester és kódoló(k) választásával a terv `Bontás` állapotba lép, és a `plan_branch` `plan/pNN-<slug>`-ra vált.
+- [ ] **K-168** **Bontás jóváhagyása és Munkák fül:** A „Munkák” fül a hullámokra csoportosított táblát (szám, cím, kódoló, állapot, review, teszt, PR, idő) és a „Figyelmed kell” listából is elérhető bontás-jóváhagyó kártyát mutatja; „Módosítás kérése” üres megjegyzéssel nem küldhető el, érvényes megjegyzéssel visszamegy a karmesternek, „Jóváhagyás”-ra elindul a kiosztás.
+- [ ] **K-169** **Feladatlap és kézi F2 műveletek:** Egy munka sorára kattintva megnyílik a `/app/focus/:planId/work/:workItemId` feladatlap: leírás, érintett területek, függőségek, a tervhivatkozások teljes blokkszövege, agent-futások, tesztjegyzőkönyvek, kifogások, eseménynapló és az „Emberi beavatkozás” jelvény. Review/Teszt állapotban a „Visszaküldés javításra” blokkoló kifogással `Javítandó`-ba, az elfogadás továbblépteti a munkát; élő `work.*` WebSocket-eseményre oldalfrissítés nélkül frissül.
+- [ ] **K-170** [őr] **Kódoló-worktree a gyűjtőágról:** A kiosztott feladat szálában ébredő kódoló őre a `GET /api/v1/work/context` alapján létrehozza (vagy frissíti) a `plan/pNN-<slug>` gyűjtőágat a repó alapértelmezett ágáról, abból leágaztatja a `colony/<agent>/pNN-N-<slug>` munkaágat, és abban a worktree-ben futtatja az agentet.
+
 ---
 
 ## Futások

@@ -9,8 +9,8 @@ VALUES (@id, @workspace_id, @number, @title, @slug, @state, sqlc.narg(paused_fro
     sqlc.narg(ready_proposed_at), sqlc.narg(ready_at), sqlc.narg(ready_by));
 
 -- name: UpdatePlanState :execrows
-UPDATE focus_plan SET state = @state, paused_from = sqlc.narg(paused_from), ready_proposed_at = sqlc.narg(ready_proposed_at),
-    ready_at = sqlc.narg(ready_at), ready_by = sqlc.narg(ready_by), updated_at = @updated_at
+UPDATE focus_plan SET state = @state, paused_from = sqlc.narg(paused_from), plan_branch = @plan_branch,
+    ready_proposed_at = sqlc.narg(ready_proposed_at), ready_at = sqlc.narg(ready_at), ready_by = sqlc.narg(ready_by), updated_at = @updated_at
 WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: GetPlan :one

@@ -138,3 +138,29 @@ test("PlanReadyDialog blocks when not_ready is non-empty and confirms POST /read
   fireEvent.click(confirmBtn);
   await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/plans/p1/ready")).toBe(true));
 });
+
+test("PlanReadyDialog launches F2 breakdown via POST /go when orchestrator and workers are chosen", async () => {
+  const calls = stubApi(({ method, path }) => {
+    if (path === "/actors") {
+      return json({
+        actors: [
+          { id: "o1", kind: "agent", handle: "orch", display_name: "Orch", role: "member", agent_role: "orchestrator", state: "active", created_at: "" },
+          { id: "w1", kind: "agent", handle: "coder-1", display_name: "Coder 1", role: "member", agent_role: "worker", state: "active", created_at: "" },
+        ],
+      });
+    }
+    if (method === "POST" && path === "/plans/p1/go") return json({ plan_id: "p1", breakdown_state: "open" }, 201);
+    return undefined;
+  });
+
+  const ready: PlanDetail = { plan: { ...basePlan, state: "ready" }, not_ready: [], pending_delete_requests: 0 };
+  renderWithProviders(<PlanReadyDialog open onOpenChange={() => {}} detail={ready} />);
+
+  fireEvent.click(await screen.findByRole("checkbox", { name: "@coder-1" }));
+  fireEvent.change(screen.getByLabelText("Karmester agent"), { target: { value: "o1" } });
+
+  const goBtn = screen.getByRole("button", { name: "Indítás (Mehet ▶)" }) as HTMLButtonElement;
+  expect(goBtn.disabled).toBe(false);
+  fireEvent.click(goBtn);
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/plans/p1/go")).toBe(true));
+});

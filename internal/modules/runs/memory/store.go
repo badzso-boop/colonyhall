@@ -182,6 +182,7 @@ func (s *Store) SearchRuns(_ context.Context, workspaceID ids.ID, f runs.RunFilt
 			f.AgentID != ids.Nil && r.AgentID != f.AgentID,
 			f.HostID != ids.Nil && r.HostID != f.HostID,
 			f.ChannelID != ids.Nil && r.ChannelID != f.ChannelID,
+			f.ThreadRootID != ids.Nil && r.ThreadRootID != f.ThreadRootID,
 			f.Status != "" && r.Status != f.Status,
 			f.AgentIDs != nil && !slices.Contains(f.AgentIDs, r.AgentID),
 			f.From != nil && r.CreatedAt.Before(*f.From),
