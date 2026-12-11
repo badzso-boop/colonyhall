@@ -1777,6 +1777,17 @@ A Fókusz-terv 9.2–9.4 pontja (F3); a tervtől való eltérések: `docs/27` 13
 - **Záró PR:** ha minden élő feladat integrált (a ciklusban vagy a kézi lépésben), a szerver egyszer megnyitja a gyűjtőág → alapértelmezett ág PR-t; `work_plan_run.final_pr_number`, `final_pr_url`, üzenet a terv szálában, `work.final_pr` esemény, a `GET /plans/{id}/run` `final_pr_url` mezője és a `work_final_pr` figyelem-kártya (prioritás 7, `reason` = a link). Ezt csak ember merge-eli (D-27).
 - **Figyelem-lista:** az `integration` állapotú feladatra csak akkor van emberi „Integrálás” kártya, ha még nincs PR-je (a szerver nem tudja integrálni).
 
+### Dokumentáló (Fókusz 17. rész, `00086_work_docs.sql`)
+
+A Fókusz-terv 9.5 pontja (F3); a tervtől való eltérések: `docs/27` 13.11. Csak `COLONY_FEATURE_FOCUS=1` mellett; a migráció csak oszlopokat ad hozzá (`work_plan_run.documenter_id`, `work_item.kind`, `work_item.doc_impact`).
+
+- **„Mehet”:** `documenter_id` (a terv résztvevője: `Run.Participant`, a tervhez kötött engedély rá is vonatkozik).
+- **Feladatfajta:** `work_create kind=docs` (REST: `kind`); csak dokumentálóval (`ErrNoDocumenter`), `skip_test` mindig igaz, `E` nem kell. A fajta létrehozás után nem változik. Az ütemező a dokumentációs feladatot csak a dokumentálónak, a kódfeladatot csak a kódolóknak adja; a függőségek miatt a dokumentációs feladat csak a dokumentált kódfeladatok integrálása után indul.
+- **Bontás:** `CheckDocs`: dokumentálóval minden élő kódfeladat valamelyik dokumentációs feladat (közvetett) függősége (`docs_uncovered`), dokumentáló nélkül nincs dokumentációs feladat (`docs_no_documenter`).
+- **Keret:** a dokumentációs feladat keretében a függőségek összefoglalója, PR-linkje és `doc_impact` sora, valamint a projekt „Documentation” szabályfejezete a megengedett útvonalakkal.
+- **`work_submit`:** kódfeladatnál dokumentálóval kötelező a `doc_impact` (`ErrDocImpact`, 400); dokumentációs feladatnál nincs tesztfutás, a `files` lista kötelező, és minden eleme dokumentációs útvonal (`DocPatterns`/`DocPath`, különben `ErrDocsPaths`, 400, a kilógó fájlokkal); a `deviations` a karmesternek megy a feladat szálában.
+- **Integrálás:** dokumentációs feladat PR-jénél merge előtt `GitRepo.PullFiles` (Gitea: `GET /repos/{o}/{r}/pulls/{n}/files`, átnevezésnél mindkét útvonal); kódútvonal esetén `fix` a kilógó fájlokkal.
+
 ### A 15.1 mérőszámai lekérdezésként
 
 A 16.0 kapu számai SQL-ből (rendszermódú, csak olvasó kapcsolat; `$1` a terv azonosítója):

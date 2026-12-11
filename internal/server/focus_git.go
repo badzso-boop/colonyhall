@@ -72,3 +72,7 @@ func (r focusRepo) Merge(ctx context.Context, number int, style, title, message,
 	}
 	return err
 }
+
+func (r focusRepo) PullFiles(ctx context.Context, number int) ([]string, error) {
+	return r.w.PullFiles(ctx, r.owner, r.repo, number)
+}

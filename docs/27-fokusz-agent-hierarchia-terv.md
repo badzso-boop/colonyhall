@@ -795,6 +795,18 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Integrálás 
 - **A main beolvasztása a gyűjtőágba** továbbra is az őr dolga (13.8, `branch-sync`); a szerver nem frissíti a gyűjtőágat.
 - **Bundle-átadás nincs** (13.5): a kódoló a saját munkaágára pushol.
 
+### 13.11 A 17. rész megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Dokumentáló”. Ahol eltér a 9.5-től és a 3.2–3.4-től:
+
+- **Futási mód:** a dokumentáló nem `docsOnlyArgs`-szerű korlátozott módban fut, hanem a kódolóval azonos módon, a saját worktree-jében (az őr a feladat szálából hozza létre, 13.8). A csak-dokumentum korlátozás Bash nélkül a commitot és a pusht is tiltaná, a 9.3 szerint pedig a valódi védelem a szerveroldali ellenőrzés: a dokumentáló a `work_submit`-ben felsorolja a változott fájlokat, és ezeknek a „Dokumentáció” fejezet útvonalain belül kell lenniük; az integrálás (9.2) merge előtt a PR tényleges fájllistáját is ugyanígy ellenőrzi, és ha kódot talál, a feladat `Javítandó` lesz.
+- **Útvonalak:** a projektszabályok `documentation` (vagy „Dokumentáció”) fejezetének kódrészletei (`` `docs/` ``, `` `README.md` ``, `` `docs/**/*.md` ``): a `/`-re végződő minta mappa, a `*`/`?`/`[` glob (a teljes útvonalra, perjel nélkül a fájlnévre is), a többi egy fájl. Fejezet vagy minta nélkül dokumentációs feladat nem adható be.
+- **Számozás:** a dokumentációs feladat a többivel közös sorszámot kap (`P-12/7`, `kind: docs`), nem külön `D1`-et.
+- **„Mehet”:** a dokumentáló a `documenter_id` (0–1, `documenter` vagy `general` szerepű agent, olvassa a terv csatornáját, nem karmestere vagy kódolója a tervnek; reviewer lehet, de a saját feladatát nem reviewolja). A felületi „Mehet” párbeszéd a reviewerekhez hasonlóan még nem kérdezi, a REST-en és az API-n adható meg.
+- **Bontás:** dokumentálóval minden élő kódfeladatnak egy dokumentációs feladat függőségei között kell lennie, közvetlenül vagy közvetve (`docs_uncovered`); dokumentáló nélkül dokumentációs feladat nem vehető fel. A dokumentációs feladatnak nem kell `E`, a tesztlépése mindig kimarad, helyi tesztfutás sem kell hozzá.
+- **„Dokumentációs hatás”:** dokumentálóval a kódoló `work_submit`-je `doc_impact` nélkül elutasul (`work_item.doc_impact`); a dokumentáló keretében a függőségek összefoglalója, PR-je és ez a sor szerepel.
+- **Eltérésnapló:** a `work_submit` `deviations` listája rendszerüzenetként a karmesterhez megy (a tervhez kötött engedéllyel ébreszti); a karmester dönt a 10. fejezet kiegészítéséről.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -886,7 +898,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 14 | `feature/fokusz-14-supervisor` | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
 | 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
-| 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5) | 5, 8, 9 |
+| 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |
 | 18 | `feature/fokusz-18-budget-pacing` | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
 
 Később, külön döntéssel (nem része a 18 PR-nek): ideiglenes kódolók sablonból (7.3, 17. pont 7.), mobil- és asztali GUI-tesztkészletek (10.2), F1b (5.1).

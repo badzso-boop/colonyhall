@@ -47,6 +47,8 @@ func TestGiteaWriter(t *testing.T) {
 			_, _ = w.Write([]byte(`{"state":"","total_count":0,"statuses":[]}`))
 		case r.Method == "GET" && p == "/commits/fff/status":
 			_, _ = w.Write([]byte(`{"state":"pending","total_count":1,"statuses":[{"status":"pending","target_url":"https://ci/3"}]}`))
+		case r.Method == "GET" && p == "/pulls/4/files":
+			_, _ = w.Write([]byte(`[{"filename":"docs/a.md"},{"filename":"docs/new.md","previous_filename":"README.md"}]`))
 		case r.Method == "POST" && p == "/pulls/4/merge":
 			merges = append(merges, in)
 			w.WriteHeader(mergeCode)
@@ -91,6 +93,9 @@ func TestGiteaWriter(t *testing.T) {
 		if c, err := g.Checks(ctx, "acme", "quiz", sha); err != nil || c != want {
 			t.Fatalf("checks of %s: %+v %v, want %+v", sha, c, err, want)
 		}
+	}
+	if files, err := g.PullFiles(ctx, "acme", "quiz", 4); err != nil || len(files) != 3 || files[2] != "README.md" {
+		t.Fatalf("the pull request's files (a rename is both paths): %v %v", files, err)
 	}
 	if err := g.Merge(ctx, "acme", "quiz", 4, MergeOptions{Style: "squash", Title: "P-1/1 · x", Message: "m", HeadSHA: "abc"}); err != nil ||
 		merges[0]["Do"] != "squash" || merges[0]["head_commit_id"] != "abc" || merges[0]["MergeTitleField"] != "P-1/1 · x" {

@@ -56,10 +56,16 @@ type ItemFields struct {
 	Environment  string   `json:"environment,omitempty" jsonschema:"the environment it is tried in (local-preview, staging)"`
 }
 
+// CreateFields are the fields only work_create takes.
+type CreateFields struct {
+	Kind string `json:"kind,omitempty" jsonschema:"docs for a documentation item of the plan's documenter (no E needed, no test step; it depends on the code items it documents); code (default) otherwise"`
+}
+
 // CreateInput is the input of work_create.
 type CreateInput struct {
 	Plan string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
 	ItemFields
+	CreateFields
 }
 
 // UpdateInput is the input of work_update.
@@ -93,11 +99,14 @@ type StatusInput struct {
 
 // SubmitInput is the input of work_submit.
 type SubmitInput struct {
-	Task      string           `json:"task" jsonschema:"the work item: P-12/3 or its id"`
-	Summary   string           `json:"summary" jsonschema:"what you changed and how you checked it"`
-	Checklist []work.CheckItem `json:"checklist" jsonschema:"every Definition of Done point: item, status ok or n.a., note (required for n.a.)"`
-	Commit    string           `json:"commit" jsonschema:"the commit you pushed to your task branch (git rev-parse HEAD)"`
-	TestRun   string           `json:"test_run" jsonschema:"the id of your passed local test run (colony test -level unit with the project's ci_quick)"`
+	Task       string           `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Summary    string           `json:"summary" jsonschema:"what you changed and how you checked it"`
+	Checklist  []work.CheckItem `json:"checklist" jsonschema:"every Definition of Done point: item, status ok or n.a., note (required for n.a.)"`
+	Commit     string           `json:"commit" jsonschema:"the commit you pushed to your task branch (git rev-parse HEAD)"`
+	TestRun    string           `json:"test_run,omitempty" jsonschema:"the id of your passed local test run (colony test -level unit with the project's ci_quick); not for a documentation item"`
+	DocImpact  string           `json:"doc_impact,omitempty" jsonschema:"one line: what changed for users, the API or operations, or none (required when the plan has a documenter)"`
+	Files      []string         `json:"files,omitempty" jsonschema:"documentation item: every file you changed (only the project's documentation paths)"`
+	Deviations []string         `json:"deviations,omitempty" jsonschema:"documentation item: each place where the code deviates from the plan; the orchestrator gets them"`
 }
 
 // ReviewPassInput is the input of review_pass.
@@ -232,13 +241,16 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 		Name: "work_create",
 		Description: "Orchestrator: add a work item to a plan in breakdown (or in progress). One item is a vertical slice no larger " +
 			"than a day, citing its § blocks and at least one E; a migration is its own item and comes first; items touching the " +
-			"same shared files depend on each other.",
+			"same shared files depend on each other. With a documenter on the plan, add documentation items (kind docs) " +
+			"that depend on the code items they document.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CreateInput) (*mcp.CallToolResult, any, error) {
 		by, err := current(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
-		c, err := svc.Create(ctx, by, in.Plan, in.input())
+		ii := in.input()
+		ii.Kind = in.Kind
+		c, err := svc.Create(ctx, by, in.Plan, ii)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -390,18 +402,22 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "work_submit",
-		Description: "Worker: hand the item over for review: a summary, the Definition of Done checklist (each point ok, or n.a. " +
-			"with a reason), the commit you pushed to your task branch and your passed local test run (ci_quick).",
+		Description: "Worker or documenter: hand the item over for review: a summary, the Definition of Done checklist (each point ok, or n.a. " +
+			"with a reason), the commit you pushed to your task branch and your passed local test run (ci_quick); with a documenter on the " +
+			"plan also doc_impact. A documentation item gives the files it changed and the deviations from the plan instead of a test run.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SubmitInput) (*mcp.CallToolResult, any, error) {
 		by, err := current(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
-		run, err := ids.Parse(strings.TrimSpace(in.TestRun))
-		if err != nil {
-			return nil, nil, work.ErrTestRun
+		var run ids.ID
+		if t := strings.TrimSpace(in.TestRun); t != "" {
+			if run, err = ids.Parse(t); err != nil {
+				return nil, nil, work.ErrTestRun
+			}
 		}
-		it, err := svc.Submit(ctx, by, in.Task, work.SubmitInput{Summary: in.Summary, Checklist: in.Checklist, Commit: in.Commit, TestRunID: run})
+		it, err := svc.Submit(ctx, by, in.Task, work.SubmitInput{Summary: in.Summary, Checklist: in.Checklist, Commit: in.Commit, TestRunID: run,
+			DocImpact: in.DocImpact, Files: in.Files, Deviations: in.Deviations})
 		if err != nil {
 			return nil, nil, err
 		}

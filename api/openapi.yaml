@@ -8967,6 +8967,7 @@ components:
         orchestrator_id: { type: string, format: uuid, description: "An agent with the orchestrator (or general) role" }
         worker_ids: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the worker (or general) role, in order of preference" }
         reviewer_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews" }
+        documenter_id: { type: string, format: uuid, description: "An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items" }
         parallelism: { type: integer, minimum: 1, maximum: 20, description: "At most this many items keep workers busy; default: the number of workers" }
         budget_runs: { type: integer, minimum: 1, description: "The plan's run budget (14); none when absent" }
         target_environment: { type: string, maxLength: 100 }
@@ -8979,6 +8980,7 @@ components:
         orchestrator_id: { type: string, format: uuid }
         worker_ids: { type: array, items: { type: string, format: uuid } }
         reviewer_ids: { type: array, items: { type: string, format: uuid }, description: "The plan's code reviewers; empty: a human reviews" }
+        documenter_id: { type: string, format: uuid, description: "The plan's documenter (9.5); absent: none" }
         parallelism: { type: integer }
         budget_runs: { type: integer }
         runs_used: { type: integer }
@@ -9030,6 +9032,7 @@ components:
         number: { type: integer }
         title: { type: string }
         description: { type: string }
+        kind: { type: string, enum: [code, docs], description: "docs: a documentation item for the plan's documenter (9.5); absent: code" }
         project_id: { type: string, format: uuid }
         assignee_id: { type: string, format: uuid, description: "The worker; on a new item the preferred worker" }
         state: { $ref: "#/components/schemas/FocusWorkItemState" }
@@ -9047,6 +9050,7 @@ components:
         pr_url: { type: string, description: "The pull request to the plan branch (the server's integration opens it, 9.2)" }
         pr_number: { type: integer, description: "Its number on the provider; absent: none yet" }
         commit_sha: { type: string, description: "The submitted commit" }
+        doc_impact: { type: string, description: "The worker's documentation impact line (9.5)" }
         reviewer_id: { type: string, format: uuid, description: "The plan's reviewer the item went to (9.1); absent: a human reviews" }
         review_commit: { type: string, description: "The commit of the item's last review; a pass is bound to it" }
         rounds: { type: integer, description: "How many times it came back to fix" }
@@ -9079,6 +9083,7 @@ components:
         skip_test: { type: boolean }
         test_kind: { type: string, maxLength: 50 }
         environment: { type: string, maxLength: 100 }
+        kind: { type: string, enum: [code, docs], default: code, description: "docs: a documentation item for the plan's documenter (9.5)" }
     FocusWorkItemList:
       type: object
       required: [items]
