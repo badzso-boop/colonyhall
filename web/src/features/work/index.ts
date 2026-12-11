@@ -6,19 +6,28 @@ import { lazy } from "react";
 export {
   useAssignWorkItem,
   useCancelWorkItem,
+  useCreateBudgetOverride,
   useCreateWorkItem,
   useDecideBreakdown,
+  useFocusBudget,
   useGoPlan,
   useIntegrateWorkItem,
   useReviewWorkItem,
+  useSetAgentBudgetAccount,
   useTestWorkItem,
+  useUpdateBudgetSettings,
   useWorkItem,
   useWorkItemEvents,
   useWorkItemRuns,
   useWorkItems,
   workKeys,
+  type AccountBudget,
   type AgentRun,
   type BreakdownDecisionInput,
+  type BudgetOverview,
+  type BudgetOverride,
+  type BudgetSettingsUpdateInput,
+  type CreateBudgetOverrideInput,
   type CreateWorkItemInput,
   type GoPlanInput,
   type PlanRun,
@@ -33,5 +42,6 @@ export {
 export { registerWorkEvents } from "./events";
 export { actorLabel, formatDurationMs, formatElapsed, groupByWave, resolveRefBlocks, reviewSummary, testSummary, workStateTone } from "./model";
 export { BreakdownApprovalCard } from "./components/BreakdownApprovalCard";
+export { BudgetPacingPanel } from "./components/BudgetPacingPanel";
 export { WorkItemsTab } from "./components/WorkItemsTab";
 export const WorkItemPage = lazy(() => import("./pages/WorkItemPage"));

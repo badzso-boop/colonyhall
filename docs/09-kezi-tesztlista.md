@@ -309,6 +309,15 @@ Előfeltétel: a szerveren a közös Gitea írási tokenje (`COLONY_GITEA_WRITE_
 - [ ] **K-172** **Bukott CI és ütközés:** Bukott CI-nél a feladat `Javítandó` lesz, a kódoló a feladat szálában megkapja a bukott job linkjét; ütköző PR-nél a rebase teendőjét. Javítás és újra-review után ugyanaz a PR merge-elődik a gyűjtőágra, a feladat `Integrálva`.
 - [ ] **K-173** **Záró PR:** Az utolsó feladat után a terv szálában megjelenik a záró PR linkje (gyűjtőág → alapértelmezett ág), a „Figyelmed kell” listán „Záró PR merge-re vár” kártya a linkkel. A szerver ezt a PR-t nem merge-eli.
 
+## 30. Előfizetéses keretütemezés (Fókusz 18. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, bekötött őr (`claude-code` vagy `antigravity` kvótajelentéssel) és legalább egy futó F2-es terv több munkával.
+
+- [ ] **K-174** **Napi 20%-os korlát és figyelem-kártya:** A napi önkiegyenlítő keret elérése után (`daily_used_pct >= daily_allowance_pct`) az új feladat `Új` állapotban marad („Keretre vár (napi)” jelvény), és a „Figyelmed kell” listán megjelenik a „Napi keret elfogyott” kártya a `[+10% ma]`, `[Ma korlát nélkül]`, `[Holnap]` gombokkal; a `[+10% ma]` kattintás azonnal elindítja a következő várakozó feladatot.
+- [ ] **K-175** **5 órás csendes várakozás és éjféli folytatás:** Ha az előfizetés 5 órás kihasználtsága ≥80%, az új feladat „Keretre vár (5ó)” jelvénnyel vár, figyelem-kártya nem jelenik meg, majd a 5 órás ablak nullázása után (vagy éjfélkor `Europe/Budapest` szerint) a keretütemező ciklus emberi beavatkozás nélkül kiosztja.
+- [ ] **K-176** **90%-os kemény határ és tervköltség-becslés:** A `Mehet ▶` dialógus mutatja a §7.8 becslést és a fiókok napi állását; 90%-os heti kihasználtságnál a „Ma korlát nélkül” felülírás sem indít új feladatot.
+- [ ] **K-177** **Felülírások kezelése és naplózása:** A „Munkák” fül „Előfizetéses keretütemezés → Kezelés” paneljén beállított heti elosztás, hétvége-engedélyezés vagy 24 órás felfüggesztés megjelenik a terv „Napló” fülén (`Keretfelülírások`), valamint a `budget_status` MCP-eszközben.
+
 ---
 
 ## Futások

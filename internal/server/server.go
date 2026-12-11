@@ -345,20 +345,21 @@ type App struct {
 	Delegation *delegation.Service
 	DBStats    *dbstats.Service
 	// Operator is the platform operator (round 51); nil in single-tenant mode.
-	Operator    *operator.Service
-	Runs        *runs.Service
-	Search      *search.Service
-	Indexer     *search.Indexer
-	Gateway     *gateway.Gateway
-	HostGateway *gateway.HostGateway
-	HostFs      *hosts.FsRelay
-	HostLogin   *hosts.LoginRelay
-	logger      *slog.Logger
-	calRefresh  time.Duration
-	Consumers   []*eventlog.Consumer
-	Events      eventlog.Store
-	Bus         bus.Bus
-	close       func()
+	Operator     *operator.Service
+	Runs         *runs.Service
+	Search       *search.Service
+	Indexer      *search.Indexer
+	Gateway      *gateway.Gateway
+	HostGateway  *gateway.HostGateway
+	HostFs       *hosts.FsRelay
+	HostLogin    *hosts.LoginRelay
+	logger       *slog.Logger
+	calRefresh   time.Duration
+	featureFocus bool
+	Consumers    []*eventlog.Consumer
+	Events       eventlog.Store
+	Bus          bus.Bus
+	close        func()
 }
 
 // New builds the application. For Store=postgres it also applies migrations.
@@ -760,6 +761,13 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock, FeatureFocus: opt.FeatureFocus}
 	runhttp.Register(mux, ruSvc, idSvc)
+	wkSvc.Hosts = hoSvc
+	wkSvc.Runs = ruSvc
+	if opt.FeatureFocus {
+		hoSvc.OnReport = func(ctx context.Context, h hosts.Host, r hosts.Report) {
+			_ = wkSvc.SyncHostQuotas(ctx, h, r)
+		}
+	}
 	ssSvc := sessions.NewService(ssStore, cvSvc, idSvc, tx, events, b, opt.Clock, opt.IDs)
 	ssSvc.Verbs = rlSvc
 	ssSvc.Runs = ruSvc
@@ -1052,6 +1060,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Activity:       acSvc,
 		Planner:        plSvc,
 		calRefresh:     opt.CalendarRefresh,
+		featureFocus:   opt.FeatureFocus,
 		Decisions:      dcSvc,
 		Leases:         lsSvc,
 		Projects:       pjSvc,
@@ -1108,6 +1117,13 @@ func (a *App) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			a.Work.IntegrationLoop(ctx, work.IntegrationInterval, a.logger.Info)
+		}()
+	}
+	if a.Work != nil && a.featureFocus {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			a.Work.BudgetLoop(ctx, 30*time.Second, a.logger.Info)
 		}()
 	}
 	wg.Add(1)

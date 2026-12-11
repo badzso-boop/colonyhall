@@ -5,6 +5,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 
@@ -141,6 +142,30 @@ func workAttention(r *http.Request, actor identity.Actor, wkSvc *work.Service, p
 			item.Reason = &reason
 		}
 		out = append(out, item)
+	}
+	if p.State == plans.StateInProgress {
+		if b, err := wkSvc.PlanBudgetAttention(r.Context(), actor, p); err == nil && b != nil {
+			reason := fmt.Sprintf("%.0f/%.0f%% · %d", b.UsedPct, b.AllowancePct, b.WaitingCount)
+			wc := b.WaitingCount
+			it := apispec.FocusAttentionItem{
+				Id:                 "budget:" + p.ID.String(),
+				Kind:               apispec.WorkBudgetExhausted,
+				Priority:           8,
+				PlanId:             p.ID,
+				PlanRef:            p.Ref(),
+				PlanTitle:          p.Title,
+				Reason:             &reason,
+				BudgetUsedPct:      &b.UsedPct,
+				BudgetAllowancePct: &b.AllowancePct,
+				WaitingCount:       &wc,
+				CreatedAt:          b.LatestAt,
+			}
+			if b.AccountKey != "" {
+				ak := b.AccountKey
+				it.AccountKey = &ak
+			}
+			out = append(out, it)
+		}
 	}
 	return out, nil
 }

@@ -10,12 +10,14 @@ INSERT INTO agent_run (
     id, workspace_id, agent_id, host_id, phase, client, model, session_id,
     channel_id, thread_root_id, items, input_tokens, output_tokens,
     cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at,
-    web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply
+    web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply,
+    account_key, weekly_delta_pct
 ) VALUES (
     $1, $2, $3, sqlc.narg(host_id), $4, $5, $6, $7,
     sqlc.narg(channel_id), sqlc.narg(thread_root_id), $8, $9, $10,
     $11, $12, $13, $14, sqlc.narg(error_id), $15,
-    $16, $17, sqlc.narg(reply_message_id), $18, sqlc.narg(instructions_version), $19
+    $16, $17, sqlc.narg(reply_message_id), $18, sqlc.narg(instructions_version), $19,
+    sqlc.narg(account_key), sqlc.narg(weekly_delta_pct)
 );
 
 -- name: ListRuns :many
@@ -77,6 +79,15 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
 
 -- name: Prices :many
 SELECT * FROM model_price WHERE workspace_id = $1 ORDER BY model, valid_from, id;
+
+-- name: MeasuredRunsSince :many
+SELECT agent_id, account_key, client, model, thread_root_id, weekly_delta_pct, created_at
+FROM agent_run
+WHERE workspace_id = $1
+  AND weekly_delta_pct IS NOT NULL
+  AND created_at >= $2
+ORDER BY created_at DESC
+LIMIT 500;
 
 -- name: Currency :one
 SELECT * FROM workspace_currency WHERE workspace_id = $1;

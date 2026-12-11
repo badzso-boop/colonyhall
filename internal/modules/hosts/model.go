@@ -85,14 +85,15 @@ type Report struct {
 	// Round 39: CodeGraph's version and the repositories the guard indexed.
 	Codegraph *apispec.CodegraphReport `json:"codegraph,omitempty"`
 	// Round 41: the guard's doctor checks.
-	Doctor          []apispec.DoctorCheck   `json:"doctor,omitempty"`
-	DoctorCheckedAt *time.Time              `json:"doctor_checked_at,omitempty"`
-	Rejected        []Rejected              `json:"rejected"`
-	Worktrees       []Worktree              `json:"worktrees,omitempty"`
-	ClaudeLimits    *apispec.ClaudeLimits   `json:"claude_limits,omitempty"`
-	AgyLimits       []apispec.AgyLimit      `json:"agy_limits,omitempty"`
-	AgyUsage        []apispec.AgyUsageGroup `json:"agy_usage,omitempty"`
-	UsageCheckedAt  *time.Time              `json:"usage_checked_at,omitempty"`
+	Doctor          []apispec.DoctorCheck       `json:"doctor,omitempty"`
+	DoctorCheckedAt *time.Time                  `json:"doctor_checked_at,omitempty"`
+	Rejected        []Rejected                  `json:"rejected"`
+	Worktrees       []Worktree                  `json:"worktrees,omitempty"`
+	ClaudeLimits    *apispec.ClaudeLimits       `json:"claude_limits,omitempty"`
+	AgyLimits       []apispec.AgyLimit          `json:"agy_limits,omitempty"`
+	AgyUsage        []apispec.AgyUsageGroup     `json:"agy_usage,omitempty"`
+	UsageCheckedAt  *time.Time                  `json:"usage_checked_at,omitempty"`
+	BudgetAccounts  []apispec.HostBudgetAccount `json:"budget_accounts,omitempty"`
 	// Round 54: the guard starts no runs, the workspace storage is full.
 	StoragePaused bool `json:"storage_paused,omitempty"`
 }

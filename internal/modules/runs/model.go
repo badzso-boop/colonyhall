@@ -97,6 +97,20 @@ type Run struct {
 	// EstimatedUSD and Billing are computed on reads: nil when no price fits.
 	EstimatedUSD *float64
 	Billing      string
+	// AccountKey and WeeklyDeltaPct track Focus (7.7) subscription consumption per run.
+	AccountKey     string
+	WeeklyDeltaPct *float64
+}
+
+// MeasuredRun summarizes one run that reported a weekly quota delta (Focus 7.7).
+type MeasuredRun struct {
+	AgentID        ids.ID
+	AccountKey     string
+	Client         string
+	Model          string
+	ThreadRootID   ids.ID
+	WeeklyDeltaPct float64
+	CreatedAt      time.Time
 }
 
 // RunCursor is where a page of runs ended.

@@ -146,5 +146,33 @@
     "cancel": "Cancel",
     "close": "Close",
     "savedToast": "Verdict recorded."
+  },
+  "pacing": {
+    "title": "Subscription budget pacing",
+    "manage": "Manage",
+    "hide": "Hide",
+    "todayLine": "Today: {{used}}/{{allow}}% ({{rem}}% left)",
+    "overrunLine": "In-flight overrun: +{{overrun}}%",
+    "reasonPlaceholder": "Reason (optional)",
+    "add10": "+10% today",
+    "unlimitedToday": "Unlimited today",
+    "allowWeekend": "Allow weekend",
+    "suspendPlan": "Suspend 24h",
+    "weeklySplit": "Weekly split",
+    "saveSplit": "Save split",
+    "overrideSavedToast": "Budget override saved.",
+    "status": {
+      "ok": "OK",
+      "five_hour_wait": "5h window wait",
+      "daily_exhausted": "Daily cap reached",
+      "weekend": "Weekend pause",
+      "reserve_paused": "Reserve limit (90%)"
+    },
+    "waitLabel": {
+      "five_hour_wait": "Waiting for budget (5h)",
+      "daily": "Waiting for budget (daily)",
+      "weekend": "Waiting for budget (weekend)",
+      "reserve": "Waiting for budget (90%)"
+    }
   }
 }

@@ -147,3 +147,17 @@ export function useDecideDeleteRequest() {
     },
   });
 }
+
+export function usePlanBudget(planId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["work", "budget", planId ?? ""],
+    enabled: Boolean(planId) && enabled,
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/focus/budget", {
+          params: { query: { plan_id: planId } },
+        }),
+      ),
+  });
+}
