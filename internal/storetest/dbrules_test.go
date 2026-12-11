@@ -50,6 +50,7 @@ var appendOnly = map[string][]string{
 	"work_item_event":      nil,
 	"work_budget_override": nil,
 	"work_signal":          nil,
+	"work_ab_baseline":     nil,
 }
 
 // openRulesDB gives a fresh, migrated database as the application role,

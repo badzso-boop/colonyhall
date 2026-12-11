@@ -5,8 +5,8 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ChevronRight, Settings } from "lucide-react";
-import { Button, PageHeader, Switch, toast } from "@/shared/ui";
-import { useFocusEnabled, useHiddenPages, useSetFocusEnabled, useSetPageVisible } from "@/features/conversation";
+import { Button, PageHeader, Select, Switch, toast } from "@/shared/ui";
+import { useDefaultView, useFocusEnabled, useHiddenPages, useSetDefaultView, useSetFocusEnabled, useSetPageVisible, type DefaultView } from "@/features/conversation";
 import { useSession, useVersion } from "@/features/identity";
 import { pagesFor, type PageEntry } from "../sidebar/pages";
 
@@ -52,8 +52,10 @@ export default function SettingsPage() {
   const human = session.data?.actor.kind === "human";
   const hidden = useHiddenPages(human);
   const focusEnabled = useFocusEnabled(human);
+  const defaultView = useDefaultView(human);
   const change = useSetPageVisible();
   const changeFocus = useSetFocusEnabled();
+  const changeDefaultView = useSetDefaultView();
   const set: SetVisible = (id, visible) => {
     if (id === "focus") {
       changeFocus.mutate(visible, { onError: () => toast(t("settings.sidebar.failed"), { tone: "danger" }) });
@@ -80,6 +82,31 @@ export default function SettingsPage() {
             <SwitchGroup title={t("workspace")} entries={groups.workspace} hidden={hidden} focusEnabled={focusEnabled} set={set} />
             <SwitchGroup title={t("administration")} entries={groups.admin} hidden={hidden} focusEnabled={focusEnabled} set={set} />
           </section>
+          {features?.focus ? (
+            <section aria-labelledby="settings-default-view" className="flex flex-col gap-2">
+              <h2 id="settings-default-view" className="text-title font-semibold">
+                {t("settings.defaultView.title")}
+              </h2>
+              <p className="text-ui text-fg-muted">{t("settings.defaultView.body")}</p>
+              <label className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2.5 text-ui">
+                <span>{t("settings.defaultView.label")}</span>
+                <Select
+                  aria-label={t("settings.defaultView.label")}
+                  value={defaultView}
+                  disabled={!human || !focusEnabled}
+                  onChange={(e) =>
+                    changeDefaultView.mutate(e.target.value as DefaultView, {
+                      onError: () => toast(t("settings.sidebar.failed"), { tone: "danger" }),
+                    })
+                  }
+                >
+                  <option value="channels">{t("settings.defaultView.channels")}</option>
+                  <option value="focus">{t("settings.defaultView.focus")}</option>
+                </Select>
+              </label>
+              {!focusEnabled ? <p className="text-meta text-fg-subtle">{t("settings.defaultView.enableFocusFirst")}</p> : null}
+            </section>
+          ) : null}
           {admin ? (
             <section aria-labelledby="settings-workspace" className="flex flex-col gap-2">
               <h2 id="settings-workspace" className="text-title font-semibold">

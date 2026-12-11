@@ -19,6 +19,7 @@ func init() {
 	httpx.RegisterStatus(http.StatusNotFound, sidebar.ErrSectionNotFound)
 	httpx.RegisterValidation(sidebar.ErrInvalidName)
 	httpx.RegisterValidation(sidebar.ErrInvalidPages)
+	httpx.RegisterValidation(sidebar.ErrInvalidDefaultView)
 }
 
 func sectionToAPI(s sidebar.Section) apispec.SidebarSection {
@@ -40,7 +41,11 @@ func sectionToAPI(s sidebar.Section) apispec.SidebarSection {
 
 func prefsToAPI(p sidebar.Preferences) apispec.SidebarPreferences {
 	fe := p.FocusEnabled
-	return apispec.SidebarPreferences{HiddenPages: p.HiddenPages, FocusEnabled: &fe}
+	dv := apispec.SidebarPreferencesDefaultView(p.DefaultView)
+	if dv == "" {
+		dv = apispec.SidebarPreferencesDefaultView(sidebar.ViewChannels)
+	}
+	return apispec.SidebarPreferences{HiddenPages: p.HiddenPages, FocusEnabled: &fe, DefaultView: &dv}
 }
 
 // Register mounts the sidebar routes on mux.
@@ -62,15 +67,12 @@ func Register(mux *http.ServeMux, svc *sidebar.Service, auth identity.RequestAut
 			httpx.Error(w, r, err)
 			return
 		}
-		var (
-			p   sidebar.Preferences
-			err error
-		)
-		if in.FocusEnabled != nil {
-			p, err = svc.SetPreferences(r.Context(), httpx.Actor(r), in.HiddenPages, *in.FocusEnabled)
-		} else {
-			p, err = svc.SetPreferences(r.Context(), httpx.Actor(r), in.HiddenPages)
+		var dvPtr *string
+		if in.DefaultView != nil {
+			s := string(*in.DefaultView)
+			dvPtr = &s
 		}
+		p, err := svc.SetPreferencesUpdate(r.Context(), httpx.Actor(r), in.HiddenPages, in.FocusEnabled, dvPtr)
 		if err != nil {
 			httpx.Error(w, r, err)
 			return

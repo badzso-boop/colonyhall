@@ -134,6 +134,8 @@ type AgentRun struct {
 	NonConformingReply  bool
 	AccountKey          *string
 	WeeklyDeltaPct      *float64
+	HasSessionBlock     bool
+	StartContextTokens  int64
 }
 
 type AgentSession struct {
@@ -1140,6 +1142,7 @@ type SidebarPreference struct {
 	HiddenPages  []string
 	UpdatedAt    time.Time
 	FocusEnabled bool
+	DefaultView  string
 }
 
 type SidebarSection struct {
@@ -1255,6 +1258,24 @@ type WikiRevision struct {
 	AuthorID    uuid.UUID
 	CreatedAt   time.Time
 	WorkspaceID uuid.UUID
+}
+
+type WorkAbBaseline struct {
+	ID            uuid.UUID
+	WorkspaceID   uuid.UUID
+	Title         string
+	Size          string
+	ThreadRootID  *uuid.UUID
+	HumanMessages int32
+	HumanCards    int32
+	Interruptions int32
+	RunsCount     int32
+	LeadSeconds   int64
+	RepairPrs14d  int32
+	CostUsd       float64
+	Note          string
+	CreatedBy     uuid.UUID
+	CreatedAt     time.Time
 }
 
 type WorkAccountBudget struct {

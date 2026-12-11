@@ -381,6 +381,50 @@ func (q *Queries) GetWorkspaceBudget(ctx context.Context, workspaceID uuid.UUID)
 	return i, err
 }
 
+const insertABBaseline = `-- name: InsertABBaseline :exec
+INSERT INTO work_ab_baseline (id, workspace_id, title, size, thread_root_id, human_messages, human_cards, interruptions, runs_count, lead_seconds, repair_prs_14d, cost_usd, note, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+`
+
+type InsertABBaselineParams struct {
+	ID            uuid.UUID
+	WorkspaceID   uuid.UUID
+	Title         string
+	Size          string
+	ThreadRootID  *uuid.UUID
+	HumanMessages int32
+	HumanCards    int32
+	Interruptions int32
+	RunsCount     int32
+	LeadSeconds   int64
+	RepairPrs14d  int32
+	CostUsd       float64
+	Note          string
+	CreatedBy     uuid.UUID
+	CreatedAt     time.Time
+}
+
+func (q *Queries) InsertABBaseline(ctx context.Context, arg InsertABBaselineParams) error {
+	_, err := q.db.Exec(ctx, insertABBaseline,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.Title,
+		arg.Size,
+		arg.ThreadRootID,
+		arg.HumanMessages,
+		arg.HumanCards,
+		arg.Interruptions,
+		arg.RunsCount,
+		arg.LeadSeconds,
+		arg.RepairPrs14d,
+		arg.CostUsd,
+		arg.Note,
+		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const insertBudgetOverride = `-- name: InsertBudgetOverride :exec
 INSERT INTO work_budget_override (id, workspace_id, plan_id, account_key, kind, day, extra_pct, day_shares, allow_weekend, until, reason, created_by, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
@@ -661,6 +705,46 @@ func (q *Queries) InsertWorkSignal(ctx context.Context, arg InsertWorkSignalPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listABBaselines = `-- name: ListABBaselines :many
+SELECT id, workspace_id, title, size, thread_root_id, human_messages, human_cards, interruptions, runs_count, lead_seconds, repair_prs_14d, cost_usd, note, created_by, created_at FROM work_ab_baseline WHERE workspace_id = $1 ORDER BY created_at DESC, id DESC
+`
+
+func (q *Queries) ListABBaselines(ctx context.Context, workspaceID uuid.UUID) ([]WorkAbBaseline, error) {
+	rows, err := q.db.Query(ctx, listABBaselines, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkAbBaseline
+	for rows.Next() {
+		var i WorkAbBaseline
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Title,
+			&i.Size,
+			&i.ThreadRootID,
+			&i.HumanMessages,
+			&i.HumanCards,
+			&i.Interruptions,
+			&i.RunsCount,
+			&i.LeadSeconds,
+			&i.RepairPrs14d,
+			&i.CostUsd,
+			&i.Note,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAccountBudgets = `-- name: ListAccountBudgets :many
@@ -1117,6 +1201,99 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 	return items, nil
 }
 
+const listWorkPlanEvents = `-- name: ListWorkPlanEvents :many
+SELECT e.id, e.workspace_id, e.item_id, e.kind, e.from_state, e.to_state, e.actor_id, e.note, e.details, e.created_at
+FROM work_item_event e
+JOIN work_item i ON i.id = e.item_id AND i.workspace_id = e.workspace_id
+WHERE e.workspace_id = $1 AND i.plan_id = $2
+ORDER BY e.created_at, e.id
+`
+
+type ListWorkPlanEventsParams struct {
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+}
+
+func (q *Queries) ListWorkPlanEvents(ctx context.Context, arg ListWorkPlanEventsParams) ([]WorkItemEvent, error) {
+	rows, err := q.db.Query(ctx, listWorkPlanEvents, arg.WorkspaceID, arg.PlanID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkItemEvent
+	for rows.Next() {
+		var i WorkItemEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ItemID,
+			&i.Kind,
+			&i.FromState,
+			&i.ToState,
+			&i.ActorID,
+			&i.Note,
+			&i.Details,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkRuns = `-- name: ListWorkRuns :many
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at FROM work_plan_run WHERE workspace_id = $1 ORDER BY created_at DESC
+`
+
+func (q *Queries) ListWorkRuns(ctx context.Context, workspaceID uuid.UUID) ([]WorkPlanRun, error) {
+	rows, err := q.db.Query(ctx, listWorkRuns, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkPlanRun
+	for rows.Next() {
+		var i WorkPlanRun
+		if err := rows.Scan(
+			&i.PlanID,
+			&i.WorkspaceID,
+			&i.OrchestratorID,
+			&i.WorkerIds,
+			&i.Parallelism,
+			&i.BudgetRuns,
+			&i.RunsUsed,
+			&i.BudgetWarned,
+			&i.TargetEnvironment,
+			&i.ApproveBreakdown,
+			&i.BreakdownState,
+			&i.BreakdownNote,
+			&i.ApprovedBy,
+			&i.BreakdownProposedAt,
+			&i.BreakdownApprovedBy,
+			&i.BreakdownApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ReviewerIds,
+			&i.FinalPrNumber,
+			&i.FinalPrUrl,
+			&i.DocumenterID,
+			&i.SupervisorID,
+			&i.DigestAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkSignals = `-- name: ListWorkSignals :many
 SELECT id, workspace_id, plan_id, item_id, kind, dedupe_key, target, note, actor_id, created_at FROM work_signal WHERE workspace_id = $1 AND plan_id = $2 ORDER BY created_at, id
 `
@@ -1146,6 +1323,75 @@ func (q *Queries) ListWorkSignals(ctx context.Context, arg ListWorkSignalsParams
 			&i.Note,
 			&i.ActorID,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspaceWorkItems = `-- name: ListWorkspaceWorkItems :many
+SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs FROM work_item WHERE workspace_id = $1 ORDER BY plan_id, number
+`
+
+func (q *Queries) ListWorkspaceWorkItems(ctx context.Context, workspaceID uuid.UUID) ([]WorkItem, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceWorkItems, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkItem
+	for rows.Next() {
+		var i WorkItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.PlanID,
+			&i.Number,
+			&i.Title,
+			&i.Description,
+			&i.ProjectID,
+			&i.AssigneeID,
+			&i.State,
+			&i.Size,
+			&i.Wave,
+			&i.SkipTest,
+			&i.TestKind,
+			&i.Environment,
+			&i.Refs,
+			&i.Areas,
+			&i.RuleSections,
+			&i.DependsOn,
+			&i.RulesVersion,
+			&i.Branch,
+			&i.PrUrl,
+			&i.CommitSha,
+			&i.Rounds,
+			&i.OpenQuestions,
+			&i.HumanTouch,
+			&i.BlockedReason,
+			&i.Summary,
+			&i.Checklist,
+			&i.Findings,
+			&i.TestRunID,
+			&i.ThreadRootID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssignedAt,
+			&i.StartedAt,
+			&i.ReviewerID,
+			&i.ReviewCommit,
+			&i.PrNumber,
+			&i.Kind,
+			&i.DocImpact,
+			&i.BudgetWaitReason,
+			&i.BudgetWaitUntil,
+			&i.FailedRuns,
 		); err != nil {
 			return nil, err
 		}

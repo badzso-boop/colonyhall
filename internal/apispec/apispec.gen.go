@@ -2730,6 +2730,24 @@ func (e SetStateRequestState) Valid() bool {
 	}
 }
 
+// Defines values for SidebarPreferencesDefaultView.
+const (
+	Channels SidebarPreferencesDefaultView = "channels"
+	Focus    SidebarPreferencesDefaultView = "focus"
+)
+
+// Valid indicates whether the value is a known member of the SidebarPreferencesDefaultView enum.
+func (e SidebarPreferencesDefaultView) Valid() bool {
+	switch e {
+	case Channels:
+		return true
+	case Focus:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StatusLockoutScope.
 const (
 	ClaudeLogin    StatusLockoutScope = "claude_login"
@@ -4852,6 +4870,32 @@ type FinishTestRunRequest struct {
 // FinishTestRunRequestStatus The runner's verdict; absent: derived from the exit code and the cases
 type FinishTestRunRequestStatus string
 
+// FocusABBaseline defines model for FocusABBaseline.
+type FocusABBaseline struct {
+	CostUsd       float64             `json:"cost_usd"`
+	CreatedAt     time.Time           `json:"created_at"`
+	CreatedBy     openapi_types.UUID  `json:"created_by"`
+	HumanCards    int                 `json:"human_cards"`
+	HumanMessages int                 `json:"human_messages"`
+	Id            openapi_types.UUID  `json:"id"`
+	Interruptions int                 `json:"interruptions"`
+	LeadSeconds   int64               `json:"lead_seconds"`
+	Note          string              `json:"note"`
+	RepairPrs14d  int                 `json:"repair_prs_14d"`
+	RunsCount     int                 `json:"runs_count"`
+	Size          string              `json:"size"`
+	ThreadRootId  *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title         string              `json:"title"`
+}
+
+// FocusABComparison defines model for FocusABComparison.
+type FocusABComparison struct {
+	Baselines      []FocusABBaseline            `json:"baselines"`
+	ChannelThreads []FocusChannelBaselineThread `json:"channel_threads"`
+	Channels       FocusCohortSummary           `json:"channels"`
+	Focus          FocusCohortSummary           `json:"focus"`
+}
+
 // FocusAccountBudget defines model for FocusAccountBudget.
 type FocusAccountBudget struct {
 	AccountKey          string                   `json:"account_key"`
@@ -5017,6 +5061,49 @@ type FocusBudgetWaitingItem struct {
 // FocusBudgetWaitingItemSize defines model for FocusBudgetWaitingItem.Size.
 type FocusBudgetWaitingItemSize string
 
+// FocusChannelBaselineThread defines model for FocusChannelBaselineThread.
+type FocusChannelBaselineThread struct {
+	ChannelId     openapi_types.UUID `json:"channel_id"`
+	ChannelName   string             `json:"channel_name"`
+	CostUsd       float64            `json:"cost_usd"`
+	HumanMessages int                `json:"human_messages"`
+	Interruptions int                `json:"interruptions"`
+	LastRunAt     time.Time          `json:"last_run_at"`
+	LeadSeconds   int64              `json:"lead_seconds"`
+	RunsCount     int                `json:"runs_count"`
+	StartedAt     time.Time          `json:"started_at"`
+	ThreadRootId  openapi_types.UUID `json:"thread_root_id"`
+	Title         string             `json:"title"`
+}
+
+// FocusCohortSummary defines model for FocusCohortSummary.
+type FocusCohortSummary struct {
+	AvgCostUsd              float64  `json:"avg_cost_usd"`
+	AvgHumanCards           float64  `json:"avg_human_cards"`
+	AvgHumanMessagesPerTask float64  `json:"avg_human_messages_per_task"`
+	AvgLeadTimeSeconds      int64    `json:"avg_lead_time_seconds"`
+	AvgRunsPerTask          float64  `json:"avg_runs_per_task"`
+	CompletedCount          int      `json:"completed_count"`
+	FirstTryAcceptPct       *float64 `json:"first_try_accept_pct,omitempty"`
+	SampleCount             int      `json:"sample_count"`
+	TotalRepairPrs14d       int      `json:"total_repair_prs_14d"`
+}
+
+// FocusCreateABBaseline defines model for FocusCreateABBaseline.
+type FocusCreateABBaseline struct {
+	CostUsd       *float64            `json:"cost_usd,omitempty"`
+	HumanCards    *int                `json:"human_cards,omitempty"`
+	HumanMessages *int                `json:"human_messages,omitempty"`
+	Interruptions *int                `json:"interruptions,omitempty"`
+	LeadSeconds   *int64              `json:"lead_seconds,omitempty"`
+	Note          *string             `json:"note,omitempty"`
+	RepairPrs14d  *int                `json:"repair_prs_14d,omitempty"`
+	RunsCount     *int                `json:"runs_count,omitempty"`
+	Size          *string             `json:"size,omitempty"`
+	ThreadRootId  *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title         string              `json:"title"`
+}
+
 // FocusCreateBudgetOverride defines model for FocusCreateBudgetOverride.
 type FocusCreateBudgetOverride struct {
 	AccountKey   *string                 `json:"account_key,omitempty"`
@@ -5090,6 +5177,19 @@ type FocusDecidePlanDeleteRequest struct {
 // FocusDecidePlanDeleteRequestDecision defines model for FocusDecidePlanDeleteRequest.Decision.
 type FocusDecidePlanDeleteRequestDecision string
 
+// FocusGateSummary defines model for FocusGateSummary.
+type FocusGateSummary struct {
+	CompletedPlans         int      `json:"completed_plans"`
+	GateReady              bool     `json:"gate_ready"`
+	MaxCardsAllowed        int      `json:"max_cards_allowed"`
+	MaxNonF2CardsPerPlan   int      `json:"max_non_f2_cards_per_plan"`
+	MaxRatioAllowed        float64  `json:"max_ratio_allowed"`
+	MaxRunsToEstimateRatio float64  `json:"max_runs_to_estimate_ratio"`
+	MinCorrectPct          int      `json:"min_correct_pct"`
+	MinPlansRequired       int      `json:"min_plans_required"`
+	QuestionsCorrectPct    *float64 `json:"questions_correct_pct,omitempty"`
+}
+
 // FocusGoRequest defines model for FocusGoRequest.
 type FocusGoRequest struct {
 	// ApproveBreakdown A human approves the breakdown before assignment (open question 1)
@@ -5116,6 +5216,15 @@ type FocusGoRequest struct {
 
 	// WorkerIds Agents with the worker (or general) role, in order of preference
 	WorkerIds []openapi_types.UUID `json:"worker_ids"`
+}
+
+// FocusMetricsOverview defines model for FocusMetricsOverview.
+type FocusMetricsOverview struct {
+	Ab          FocusABComparison   `json:"ab"`
+	Gate        FocusGateSummary    `json:"gate"`
+	GeneratedAt time.Time           `json:"generated_at"`
+	Plans       []FocusPlanMetric   `json:"plans"`
+	Sessions    FocusSessionMetrics `json:"sessions"`
 }
 
 // FocusPlan defines model for FocusPlan.
@@ -5278,6 +5387,49 @@ type FocusPlanList struct {
 	Plans []FocusPlan `json:"plans"`
 }
 
+// FocusPlanMetric defines model for FocusPlanMetric.
+type FocusPlanMetric struct {
+	AcceptanceSendbacks       int                `json:"acceptance_sendbacks"`
+	Completed                 bool               `json:"completed"`
+	CompletedAt               *time.Time         `json:"completed_at,omitempty"`
+	CostUsd                   float64            `json:"cost_usd"`
+	EstimatedRunsMax          int                `json:"estimated_runs_max"`
+	EstimatedRunsMin          int                `json:"estimated_runs_min"`
+	FirstTryAcceptPct         *float64           `json:"first_try_accept_pct,omitempty"`
+	HumanCardsNonF2           int                `json:"human_cards_non_f2"`
+	HumanCardsPerTask         float64            `json:"human_cards_per_task"`
+	HumanCardsTotal           int                `json:"human_cards_total"`
+	HumanMessages             int                `json:"human_messages"`
+	HumanMessagesPerTask      float64            `json:"human_messages_per_task"`
+	InputTokens               int64              `json:"input_tokens"`
+	IntegratedItems           int                `json:"integrated_items"`
+	LeadTimeSeconds           int64              `json:"lead_time_seconds"`
+	MItems                    int                `json:"m_items"`
+	OutputTokens              int64              `json:"output_tokens"`
+	PlanId                    openapi_types.UUID `json:"plan_id"`
+	PlanRef                   string             `json:"plan_ref"`
+	PlanState                 string             `json:"plan_state"`
+	PlanTitle                 string             `json:"plan_title"`
+	PushNotifications         int                `json:"push_notifications"`
+	QuestionsAnsweredFromPlan int                `json:"questions_answered_from_plan"`
+	QuestionsBadCount         int                `json:"questions_bad_count"`
+	QuestionsCorrectPct       *float64           `json:"questions_correct_pct,omitempty"`
+	QuestionsEscalated        int                `json:"questions_escalated"`
+	QuestionsPlanPct          float64            `json:"questions_plan_pct"`
+	QuestionsTotal            int                `json:"questions_total"`
+	RepairPrs14d              int                `json:"repair_prs_14d"`
+	ReviewSendbacks           int                `json:"review_sendbacks"`
+	RunsByRole                map[string]int     `json:"runs_by_role"`
+	RunsPerTask               float64            `json:"runs_per_task"`
+	RunsUsed                  int                `json:"runs_used"`
+	SItems                    int                `json:"s_items"`
+	StartedAt                 time.Time          `json:"started_at"`
+	TestSendbacks             int                `json:"test_sendbacks"`
+	TotalItems                int                `json:"total_items"`
+	WeeklyPctByAccount        map[string]float64 `json:"weekly_pct_by_account"`
+	WeeklyPctUsed             float64            `json:"weekly_pct_used"`
+}
+
 // FocusPlanProblem defines model for FocusPlanProblem.
 type FocusPlanProblem struct {
 	Block *string `json:"block,omitempty"`
@@ -5360,6 +5512,24 @@ type FocusRoleRule struct {
 // FocusRoleRuleList defines model for FocusRoleRuleList.
 type FocusRoleRuleList struct {
 	Roles []FocusRoleRule `json:"roles"`
+}
+
+// FocusSessionMetrics defines model for FocusSessionMetrics.
+type FocusSessionMetrics struct {
+	ActiveSessions                int     `json:"active_sessions"`
+	AvgStartContextWithSession    int64   `json:"avg_start_context_with_session"`
+	AvgStartContextWithoutSession int64   `json:"avg_start_context_without_session"`
+	BlockedAnswerSamples          int     `json:"blocked_answer_samples"`
+	BlockedToAnswerAvgSeconds     int64   `json:"blocked_to_answer_avg_seconds"`
+	BlockedToAnswerMedianSeconds  int64   `json:"blocked_to_answer_median_seconds"`
+	SamplesWithSession            int     `json:"samples_with_session"`
+	SamplesWithoutSession         int     `json:"samples_without_session"`
+	StaleEventsTotal              int     `json:"stale_events_total"`
+	StaleRatioPct                 float64 `json:"stale_ratio_pct"`
+	StaleSessions                 int     `json:"stale_sessions"`
+	TotalSessions                 int     `json:"total_sessions"`
+	UntitledPct                   float64 `json:"untitled_pct"`
+	UntitledSessions              int     `json:"untitled_sessions"`
 }
 
 // FocusSubmitPlanRevisionRequest defines model for FocusSubmitPlanRevisionRequest.
@@ -6949,8 +7119,11 @@ type ReportRunRequest struct {
 	ContextTokens *int64              `json:"context_tokens,omitempty"`
 	DurationMs    int                 `json:"duration_ms"`
 	ErrorId       *openapi_types.UUID `json:"error_id,omitempty"`
-	HostId        *openapi_types.UUID `json:"host_id,omitempty"`
-	InputTokens   int64               `json:"input_tokens"`
+
+	// HasSessionBlock Focus (§19.13): true when the guard prepended the <colonyhall_session> state block to the run prompt.
+	HasSessionBlock *bool               `json:"has_session_block,omitempty"`
+	HostId          *openapi_types.UUID `json:"host_id,omitempty"`
+	InputTokens     int64               `json:"input_tokens"`
 
 	// InstructionsVersion The version of the agent instructions the run got (work and direct runs)
 	InstructionsVersion *int                  `json:"instructions_version,omitempty"`
@@ -6960,9 +7133,12 @@ type ReportRunRequest struct {
 	Phase               ReportRunRequestPhase `json:"phase"`
 
 	// ReplyMessageId Message ID of the reply posted by the agent.
-	ReplyMessageId *openapi_types.UUID    `json:"reply_message_id,omitempty"`
-	SessionId      string                 `json:"session_id"`
-	Status         ReportRunRequestStatus `json:"status"`
+	ReplyMessageId *openapi_types.UUID `json:"reply_message_id,omitempty"`
+	SessionId      string              `json:"session_id"`
+
+	// StartContextTokens Focus (§19.13): estimated prompt token count at the start of the run.
+	StartContextTokens *int64                 `json:"start_context_tokens,omitempty"`
+	Status             ReportRunRequestStatus `json:"status"`
 
 	// Steps Steps executed during this run, capped at 200.
 	Steps        *[]AgentStep        `json:"steps,omitempty"`
@@ -7067,10 +7243,11 @@ type Run struct {
 	ErrorId       *openapi_types.UUID `json:"error_id,omitempty"`
 
 	// EstimatedUsd At the price valid at created_at; null when no price matches. Under a subscription: what it would cost on the API
-	EstimatedUsd *float64            `json:"estimated_usd,omitempty"`
-	HostId       *openapi_types.UUID `json:"host_id,omitempty"`
-	Id           openapi_types.UUID  `json:"id"`
-	InputTokens  int64               `json:"input_tokens"`
+	EstimatedUsd    *float64            `json:"estimated_usd,omitempty"`
+	HasSessionBlock *bool               `json:"has_session_block,omitempty"`
+	HostId          *openapi_types.UUID `json:"host_id,omitempty"`
+	Id              openapi_types.UUID  `json:"id"`
+	InputTokens     int64               `json:"input_tokens"`
 
 	// InstructionsVersion The version of the agent instructions the run got
 	InstructionsVersion *int   `json:"instructions_version,omitempty"`
@@ -7083,6 +7260,7 @@ type Run struct {
 	Phase              RunPhase            `json:"phase"`
 	ReplyMessageId     *openapi_types.UUID `json:"reply_message_id,omitempty"`
 	SessionId          string              `json:"session_id"`
+	StartContextTokens *int64              `json:"start_context_tokens,omitempty"`
 	Status             RunStatus           `json:"status"`
 	Steps              *[]AgentStep        `json:"steps,omitempty"`
 	ThreadRootId       *openapi_types.UUID `json:"thread_root_id,omitempty"`
@@ -7595,12 +7773,18 @@ type SidebarItem struct {
 
 // SidebarPreferences defines model for SidebarPreferences.
 type SidebarPreferences struct {
+	// DefaultView Per-user default landing view (channels by default until A/B numbers decide, §15.3).
+	DefaultView *SidebarPreferencesDefaultView `json:"default_view,omitempty"`
+
 	// FocusEnabled Per-user toggle for the Focus view in the sidebar (default false).
 	FocusEnabled *bool `json:"focus_enabled,omitempty"`
 
 	// HiddenPages The sidebar pages the user switched off (client page identifiers).
 	HiddenPages []string `json:"hidden_pages"`
 }
+
+// SidebarPreferencesDefaultView Per-user default landing view (channels by default until A/B numbers decide, §15.3).
+type SidebarPreferencesDefaultView string
 
 // SidebarSection defines model for SidebarSection.
 type SidebarSection struct {
@@ -8383,6 +8567,11 @@ type GetFocusBudgetParams struct {
 	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
 }
 
+// GetFocusMetricsParams defines parameters for GetFocusMetrics.
+type GetFocusMetricsParams struct {
+	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+}
+
 // ReceiveRoutineWebhookJSONBody defines parameters for ReceiveRoutineWebhook.
 type ReceiveRoutineWebhookJSONBody map[string]interface{}
 
@@ -8769,6 +8958,9 @@ type UpdateDelegationSettingsJSONRequestBody = UpdateDelegationSettingsRequest
 
 // OpenDMJSONRequestBody defines body for OpenDM for application/json ContentType.
 type OpenDMJSONRequestBody = OpenDMRequest
+
+// CreateFocusABBaselineJSONRequestBody defines body for CreateFocusABBaseline for application/json ContentType.
+type CreateFocusABBaselineJSONRequestBody = FocusCreateABBaseline
 
 // SetFocusAgentBudgetAccountJSONRequestBody defines body for SetFocusAgentBudgetAccount for application/json ContentType.
 type SetFocusAgentBudgetAccountJSONRequestBody = FocusAgentBudgetAccountRequest

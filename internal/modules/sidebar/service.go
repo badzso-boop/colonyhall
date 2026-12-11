@@ -213,6 +213,9 @@ func (s *Service) Preferences(ctx context.Context, by identity.Actor) (Preferenc
 	if p.HiddenPages == nil {
 		p.HiddenPages = []string{}
 	}
+	if p.DefaultView == "" {
+		p.DefaultView = ViewChannels
+	}
 	return p, nil
 }
 
@@ -220,6 +223,16 @@ func (s *Service) Preferences(ctx context.Context, by identity.Actor) (Preferenc
 // identifiers belong to the client: only their form is checked, and a
 // repeated one is kept once.
 func (s *Service) SetPreferences(ctx context.Context, by identity.Actor, hiddenPages []string, focusEnabled ...bool) (Preferences, error) {
+	var fe *bool
+	if len(focusEnabled) > 0 {
+		v := focusEnabled[0]
+		fe = &v
+	}
+	return s.SetPreferencesUpdate(ctx, by, hiddenPages, fe, nil)
+}
+
+// SetPreferencesUpdate updates hidden pages and optionally focus_enabled and default_view.
+func (s *Service) SetPreferencesUpdate(ctx context.Context, by identity.Actor, hiddenPages []string, focusEnabled *bool, defaultView *string) (Preferences, error) {
 	if err := s.checkHuman(by); err != nil {
 		return Preferences{}, err
 	}
@@ -227,17 +240,30 @@ func (s *Service) SetPreferences(ctx context.Context, by identity.Actor, hiddenP
 	if err != nil {
 		return Preferences{}, err
 	}
-	var focus bool
-	if len(focusEnabled) > 0 {
-		focus = focusEnabled[0]
-	} else {
-		cur, err := s.Store.GetPreferences(ctx, by.WorkspaceID, by.ID)
-		if err != nil {
-			return Preferences{}, err
-		}
-		focus = cur.FocusEnabled
+	cur, err := s.Store.GetPreferences(ctx, by.WorkspaceID, by.ID)
+	if err != nil {
+		return Preferences{}, err
 	}
-	p := Preferences{HiddenPages: pages, FocusEnabled: focus, UpdatedAt: s.Clock.Now()}
+	focus := cur.FocusEnabled
+	if focusEnabled != nil {
+		focus = *focusEnabled
+	}
+	view := cur.DefaultView
+	if view == "" {
+		view = ViewChannels
+	}
+	if defaultView != nil {
+		switch *defaultView {
+		case ViewChannels, ViewFocus:
+			view = *defaultView
+		default:
+			return Preferences{}, ErrInvalidDefaultView
+		}
+	}
+	if !focus {
+		view = ViewChannels
+	}
+	p := Preferences{HiddenPages: pages, FocusEnabled: focus, DefaultView: view, UpdatedAt: s.Clock.Now()}
 	if err := s.Store.SetPreferences(ctx, by.WorkspaceID, by.ID, p); err != nil {
 		return Preferences{}, err
 	}

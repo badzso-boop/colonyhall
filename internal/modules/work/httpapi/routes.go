@@ -23,7 +23,7 @@ func init() {
 	httpx.RegisterStatus(http.StatusConflict, work.ErrState, work.ErrPlanState, work.ErrRunExists, work.ErrBreakdownState,
 		work.ErrStaleCommit)
 	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrNotInChannel, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
-		work.ErrBreakdownProblems, work.ErrNoDocumenter, work.ErrDocImpact, work.ErrDocsPaths)
+		work.ErrBreakdownProblems, work.ErrNoDocumenter, work.ErrDocImpact, work.ErrDocsPaths, work.ErrInvalidBaseline)
 }
 
 // Register mounts the work endpoints on mux (only with the Focus switch on).
@@ -328,6 +328,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 	}))
 
 	registerBudgetRoutes(mux, svc, wrap)
+	registerMetricsRoutes(mux, svc, wrap)
 }
 
 func deref(s *string) string {

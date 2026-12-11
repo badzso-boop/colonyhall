@@ -344,4 +344,35 @@ func testWork(t *testing.T, b Backend) {
 	if wss, err := st.ListAllActiveRunWorkspaces(sys); err != nil || len(wss) != 1 || wss[0] != f.ws.ID {
 		t.Fatalf("list active run workspaces: %+v %v", wss, err)
 	}
+
+	// Metrics & A/B baseline store queries.
+	if runsList, err := st.ListRuns(ctx, f.ws.ID); err != nil || len(runsList) != 1 || runsList[0].PlanID != p.ID {
+		t.Fatalf("list runs: %+v %v", runsList, err)
+	}
+	if wsItems, err := st.ListWorkspaceItems(ctx, f.ws.ID); err != nil || len(wsItems) != 2 {
+		t.Fatalf("list workspace items: %+v %v", wsItems, err)
+	}
+	if pevs, err := st.ListPlanEvents(ctx, f.ws.ID, p.ID); err != nil || len(pevs) == 0 {
+		t.Fatalf("list plan events: %+v %v", pevs, err)
+	}
+	ab1 := work.ABBaseline{
+		ID:            gen.New(),
+		WorkspaceID:   f.ws.ID,
+		Title:         "Pre-focus thread",
+		Size:          "M",
+		HumanMessages: 4,
+		HumanCards:    6,
+		Interruptions: 2,
+		RunsCount:     9,
+		LeadSeconds:   3600,
+		RepairPRs14d:  1,
+		CostUSD:       1.25,
+		Note:          "baseline sample",
+		CreatedBy:     f.human.ID,
+		CreatedAt:     at,
+	}
+	must(t, st.InsertABBaseline(ctx, ab1))
+	if gotAB, err := st.ListABBaselines(ctx, f.ws.ID); err != nil || len(gotAB) != 1 || gotAB[0].Title != "Pre-focus thread" || gotAB[0].CostUSD != 1.25 {
+		t.Fatalf("ab baselines: %+v %v", gotAB, err)
+	}
 }
