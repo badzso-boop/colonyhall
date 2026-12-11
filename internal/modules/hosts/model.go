@@ -194,6 +194,7 @@ type AgentConfig struct {
 	Handle string
 	// PartnerHandle is the docs-only agent's partner ("" otherwise).
 	PartnerHandle string
+	AgentRole     string
 	Grants        []Grant
 }
 

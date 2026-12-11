@@ -3,7 +3,7 @@
 
 import { lazy } from "react";
 
-export { identityKeys, useActors, useLogin, useLogout, useSession, useUpdateProfile, useVersion, type Actor, type BreakGlass, type Session } from "./api";
+export { identityKeys, useActors, useFeature, useLogin, useLogout, useSession, useUpdateProfile, useVersion, type Actor, type BreakGlass, type Session } from "./api";
 export { BreakGlassBanner } from "./components/BreakGlassBanner";
 export { BreakGlassCard } from "./components/BreakGlassCard";
 export { ProfileCard } from "./components/ProfileCard";

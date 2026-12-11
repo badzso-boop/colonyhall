@@ -276,7 +276,7 @@ Alap: /api/v1, JSON. Az emberek munkamenet-sütivel (CSRF-védelemmel) hitelesí
 | Admin       | POST /admin/emergency-stop, POST /admin/emergency-clear (újrahitelesítéssel), GET /admin/audit?cursor, GET /admin/status, GET /admin/metrics/success?week                                                                                       |
 | Agentoldali | GET /agent/inbox, POST /agent/inbox/ack, GET /agent/note, PUT /agent/note, POST /agent/leases, DELETE /agent/leases/{resource}, POST /agent/activity (dolgozik/inaktív jelzés) (az MCP eszközök ezekre képződnek le) |
 
-**Forráskód-link (AGPL 13. pont, 48. kör):** a `GET /api/v1/version` bejelentkezés nélkül adja a verziót, a licencet (`AGPL-3.0-only`) és a `source_url`-t; ez a `COLONY_SOURCE_URL` (alapból a nyilvános repó; aki módosított változatot üzemeltet, a saját forrására állítja; csak http(s) cím fogadható el). A PWA a bejelentkező oldal láblécében és a felhasználói menü alján mutatja (`SourceLink`).
+**Forráskód-link (AGPL 13. pont, 48. kör):** a `GET /api/v1/version` bejelentkezés nélkül adja a verziót, a licencet (`AGPL-3.0-only`) és a `source_url`-t; ez a `COLONY_SOURCE_URL` (alapból a nyilvános repó; aki módosított változatot üzemeltet, a saját forrására állítja; csak http(s) cím fogadható el). A PWA a bejelentkező oldal láblécében és a felhasználói menü alján mutatja (`SourceLink`). Ugyanez a válasz adja a bekapcsolt választható funkciókat is (`features`): ma a `focus`, vagyis a `COLONY_FEATURE_FOCUS=1` (a Fókusz nézet és az agent-hierarchia, `docs/27-fokusz-agent-hierarchia-terv.md` 16.1; alapból ki). Kikapcsolva a Fókusz-modulok nem regisztrálnak útvonalat, MCP-eszközt és felületet, a migrációik viszont lefutnak; a PWA a `useFeature("focus")` hookkal dönti el, mit mutat.
 
 **OpenAPI:** a teljes leírás a contracts sémáiból generálódik, és a szerver /api/v1/openapi.json címen szolgálja ki. A colony CLI és a webes felület is ebből generált klienst használ.
 
@@ -372,6 +372,8 @@ A felhasználó beállításai, `CLAUDE.md`-je, memóriája és MCP-szerverei be
 **Antigravity MCP (megvalósítva):** az `agy`-nak nincs `--mcp-config` kapcsolója, és a konfigurációjában nem helyettesít környezeti változót (élesben kipróbálva), ezért a token fájlba kerül, de **soha nem a felhasználó projektjébe**: az `agy` az őr agentenkénti mappájából indul (`agy-workspace/.agents/mcp_config.json`, 0600, csak a futás idejére), a projektet `--add-dir` adja hozzá. Előfeltétel: a felhasználó `agy`-beállításában `mcp(colonyhall/*)` engedély.
 
 **Ütemező (megvalósítva):** `schedule` modul és tábla; `POST/GET /schedules`, `DELETE /schedules/{id}`; csak ember. **Előnézet** (32. kör): `POST /schedules/preview` (`at` vagy `cron` + `timezone`, ugyanazok a szabályok, mint létrehozáskor) → `{cron, timezone, next_runs}` (legfeljebb 5 futás, egyszeri ütemezésnél 1); nincs mellékhatás, nincs esemény; hibás időzítés → 400, agent → 403. A PWA ütemezőablaka ebből mutatja a következő futásokat, így a felület és a szerver nem térhet el. A cron-értelmező (`robfig/cron`) nem ismeri az `L`-t (hónap utolsó napja), ezért a „Havonta” mód 1–31-et kínál. A szerveren 15 mp-enként fut (`RunDue`): esedékes tétel → feltételes `UPDATE … WHERE next_run_at = <esedékesség>` (lefoglalás) → `SendMessage` a létrehozó nevében, `client_msg_id = s-<id>-<unix>` (újrapróbálásnál nincs duplikáció) → esemény (`schedule.fired`). Cron: `robfig/cron` 5 mezős kifejezés az ütemezés időzónájában; kimaradt futások egybe olvadnak.
+
+**Tesztfutások (Fókusz, `docs/27` 10.5; csak `COLONY_FEATURE_FOCUS=1` mellett):** `testruns` modul, `test_run` és `test_case_result` tábla (append-only, a futásnak csak az állapotoszlopai változnak). `POST /test-runs` (az őr indít egy futást, ő a futtató), `POST /test-runs/request` (csak ember, „futtasd újra”: `project_id`, `host_id` és `level` kötelező; a parancs és a formátum a projekt adott szintű tesztparancsából jön, a kérésben `command`/`format` → 400; a gépen kell legyen a projektnek checkoutja; `queued` állapot, és a gép őre `host.testrun.request` keretet kap a `/ws/host`-on), `POST /test-runs/{id}/cases` (legfeljebb 500 eset kötegenként; csak a futtató vagy admin), `POST /test-runs/{id}/finish` (számol, megjelöli az instabil eseteket; „passed” hibás esettel vagy nem nulla kilépési kóddal „failed” lesz), `GET /test-runs` (szűrők: `project_id`, `plan_id`, `work_item_id`, `host_id`, `commit`, `status`, `limit`), `GET /test-runs/{id}`, `GET /test-runs/{id}/cases` (az esetek és a commit instabil esetei). Más munkaterület gépére hivatkozó `host_id` → 400 („unknown machine”). Az őr géptokenes útvonalai: `GET /host/test-runs` (a gépen sorban álló futások), `POST /host/test-runs/{id}/claim` (már nem `queued` → 409, más gép futása → 404), `POST /host/test-runs/{id}/cases` és `/finish` (csak a gép saját, átvett futására); a gép futásának nincs `runner_id`-ja, az eseményei a kérő nevén mennek. Események: `testrun.requested|started|cases|finished`, csatorna nélkül, a munkaterület minden tagja megkapja a `/ws/ui`-n. A `project_id` idegen kulcs (`project(id, workspace_id)`, migráció `00081`). **`colony test`** (`internal/guard/testrun.go`): `sh -c` a projekt mappájában, `go-json`-nál soronként feldolgozva (a terminálba esetenként egy sor), a többi formátum a végén a `-report` fájlból vagy a stdoutból; az esetek legfeljebb 2 mp-enként vagy 200-asával mennek fel, a futás megszakításkor is lezárul (`cancelled`), induláskori hibánál `error`. Zárolás: `flock` a felhasználói gyorsítótárban, mappa + szint szerint. **A „futtasd újra” futtatója** (`internal/guard/testqueue.go`, csak `projects.run_tests: true` mellett a `guard.yaml`-ben, alapból ki): a `host.testrun.request` keretre (tartalékként percenként) lekéri a sort, futásonként átveszi, és a projekt checkoutjában futtatja, ugyanúgy, mint a `colony test`; ha a futás ágra vagy commitra szól, és a checkout nem ott áll (vagy módosított), ideiglenes, leválasztott `git worktree`-ben (szükség esetén `git fetch origin`), a végén törölve. Egyszerre egy futás, legfeljebb 2 óra; a kimenet az őr állapotmappájában (`test-runs/<id>.log`, legfeljebb 16 MB). Ha a gépen nincs checkout, vagy a futás nem indul, `error` állapottal zárul, nem marad a sorban. A `compose.test.yaml` és a csatolmányok feltöltése még hátravan.
 
 **Titok-átadó mappa:** `guard.yaml`: `exchange_dir` (pl. `/mnt/z/colonyhall-exchange` a WSL-en, `~/colonyhall-exchange` a szerveren); az őr induláskor ellenőrzi, hogy elérhető-e, és jelenti a szervernek.
 
@@ -1676,3 +1678,129 @@ Piszkozat, perjel-parancsok, emoji, kitűzés, mentés és emlékeztető, üzene
 
 - Az adat saját: a `web/scripts/gen-emoji.mjs` az `emojibase-data` (MIT, fejlesztői függőség; CLDR-nevek magyarul és angolul) csomagból írja a `web/src/features/emoji/data/emoji.json`-t. A rendszer emojibetűje rajzol, más originről semmi nem töltődik. A választó és az adat lusta darab.
 - A legutóbbi és a gyakori emojik a szerveren, személyenként: `GET/POST /me/emoji` (identity modul, `emoji_use` tábla, RLS; mindkét listából legfeljebb 24, személyenként a legújabb 100 különböző emoji marad; csak ember; az emoji a reakciók szabályát követi).
+
+## Projektek (Fókusz 1. rész, `internal/modules/projects`, `00077_projects.sql`)
+
+A Fókusz-terv (`docs/27-fokusz-agent-hierarchia-terv.md`) első része: a projekt mint saját objektum. Csak a `COLONY_FEATURE_FOCUS=1` kapcsolóval regisztrál útvonalat és MCP-eszközt; a migráció mindig lefut.
+
+- **Táblák** (mind `workspace_id`-val, `ENABLE` + `FORCE ROW LEVEL SECURITY`, `tenant` szabály, összetett idegen kulcs a `project (id, workspace_id)`-ra):
+  - `project`: a név munkaterületenként egyedi (`^[a-z0-9][a-z0-9-]{0,62}$`), és később nem változik. Mezői: leírás, típusok, parancsok (`ci_quick`, `ci`, `test`, `lint`, `build`, `dev`), tesztparancsok (szint, parancs, kimeneti formátum a 10. részhez), csatorna, repók, `archived_at`. Az archivált projekt csak olvasható.
+  - `project_rules_version` (append-only): a szabályok fejezetekre bontva (`key`, `title`, Markdown `body`), verziószámmal, megjegyzéssel és szerzővel. Mentéskor új verzió készül; a `base_version` régebbi, mint a legutóbbi → 409, így két admin nem írja felül egymást.
+  - `project_location`: hol van a repó egy gépen; az őr jelenti (1c, lásd lent).
+  - `project_environment`: név, fajta (`preview`, `compose-remote`, `script`, `static`), gép, `ref`, cím, jóváhagyás, foglalás neve, élettartam, a titkok **neve** (az értékük a gépen marad). Az éles környezet (`production`) jóváhagyása mindig `human_only`.
+  - `project_test_suite`: tesztkészletek fajtánként és útvonallal.
+- **Jogosultság:** mindenki olvas; módosítani csak aktív admin tud (403).
+- **REST:** `/api/v1/projects` (lista, `?archived=true`), `/{projectId}` (GET, PATCH: a kihagyott mező marad, a `channel_id: null` törli a csatornát), `/archive`, `/rules` (GET a legutóbbi, 404 ha még nincs; POST új verzió), `/rules/versions`, `/locations` (olvasás; írni csak az őr ír, lásd lent), `/environments[/{environmentId}]`, `/test-suites[/{testSuiteId}]`.
+- **Események:** `project.created|updated|archived|rules_saved|environment_saved|environment_deleted|test_suite_saved|test_suite_deleted|locations_changed`, tranzakciós outboxszal.
+- **Helyek a gépeken (1c):** az őr géptokennel kéri le a keresendő projekteket (`GET /api/v1/host/projects`: az aktív projektek a repó-címeikkel), és a `PUT /api/v1/host/project-locations` hívással jelenti, hol vannak a gépen. A jelentés a gép teljes listája: ami kimaradt belőle, törlődik; ismeretlen vagy archivált projekt kimarad (nem hiba); legfeljebb 500 tétel, abszolút útvonal. Változáskor projektenként egy `project.locations_changed` esemény (`object_id` a gép). Kikapcsolt kapcsolónál mindkét útvonal 404, az őr ilyenkor csendben kivár.
+  - **Az őr oldalán** (`internal/guard/projects.go`, 10 percenként, változáskor vagy óránként küld): a `guard.yaml` gyökereiben `projects.scan_depth` szint mélyen (alapból 3, negatív: ki) git-repókat keres, és a remote-jukat a projekt repó-címével veti össze (https, ssh és scp-alak egyenértékű: gép/tulaj/repó kisbetűvel; séma, felhasználó, port, `.git` nélkül). A worktree (`.git` fájl) konfigurációját a fő repóból olvassa; git-parancsot nem futtat. A rejtett mappák, a tiltólista, a `node_modules`, `vendor`, `target`, `dist`, `build` kimarad, egy repó belsejében nem keres tovább; legfeljebb 20 000 mappát néz. Eltérő remote-hoz (pl. belső cím) a `projects.paths` lista kézzel ad meg helyet (projekt neve vagy azonosítója és útvonal); ez is csak a gyökereken belül és a tiltólistán kívül érvényes, különben figyelmeztetés kerül a naplóba.
+- **MCP:**
+  - `project_list`.
+  - `project_rules(project, sections?, version?)`: a projekt név vagy azonosító. A fejezetek kulcs vagy cím szerint választhatók, kis- és nagybetű nem számít. A válasz Markdown, fejléce `# Rules of <név>, version N`; a munkatételek erre a számra hivatkoznak.
+- **PWA (`features/projects`):** Projektek oldal (lista, admin létrehozó ablak) és projektoldal négy füllel:
+  - Áttekintés (repók, parancsok, csatorna, helyek a gépeken; szerkesztés, archiválás);
+  - Szabályok (fejezetes szerkesztő az ajánlott fejezetekkel, előnézet, előzmények különbségnézettel);
+  - Környezetek;
+  - Tesztkészletek.
+
+  Az oldalsáv-bejegyzés a `PageEntry.feature` mezővel csak bekapcsolt `focus` mellett látszik; ugyanígy a Ctrl+K palettán és a Beállítások oldalon.
+
+## Tervek (Fókusz 3. rész, `internal/modules/plans`, `internal/planfile`, `00080_plans.sql`)
+
+A Fókusz-terv 4.1 és 5. pontja, az F1a lépcső: **a terv egy fájl a projekt repójában** (`docs/plans/p<N>-<slug>.md`), a szerver a metaadatait, az állapotát, a neki beküldött változatait és a törlési kéréseket tárolja. Csak a `COLONY_FEATURE_FOCUS=1` kapcsolóval regisztrál útvonalat és MCP-eszközt; a migráció mindig lefut.
+
+- **A fájl formátuma (`internal/planfile`, csak standard könyvtár; a szerver, a `colony` CLI és a CI közösen használja):** minden blokk egy sorban álló HTML-kommenttel kezdődik: `<!-- §id=<kisbetűs UUID> kind=<fajta> [n=…] [ref=K1|E1] [superseded_by=<id>] [deleted=<kérés-id>] [approval=<id>] -->`, és a következő blokk-kommentig tart (kódblokk belsejében a komment szöveg). Fajták: `chapter` (`n=1`…`11`, a sablon fejezetei; saját fejezet `n=8a` alakban, csak a 9. előtt), `heading`, `paragraph`, `list`, `table`, `code`, `requirement` (`ref=K<n>`), `acceptance` (`ref=E<n>`), `note`. A megjelenített sorszám (`§4.2`) a fejezetből és a sorrendből adódik. Az első blokk előtti rész a címsor (`# P-12: <cím>`). Korlát: blokkonként 20 000 karakter, tervenként 2 000 blokk.
+- **Csak-hozzáadás ellenőrzés (`planfile.Check`):** minden korábbi blokk megvan, ugyanabban a sorrendben, ugyanazzal a fajtával, `ref`-fel és fejezettel; a szövege változatlan vagy csak a végén bővült (fejezetcím nem bővülhet); a jelölések (`superseded_by`, `deleted`, `approval`) csak felkerülhetnek, le nem. A szerver ezen felül tudja: a `deleted=` csak egy jóváhagyott, erre a blokkra szóló törlési kérés azonosítója lehet; „Kész” után új blokk csak a 9–11. fejezetbe kerülhet, és az 1–8. fejezetben felülírás csak `approval=`-lal (a jóváhagyott felülírás az 5. résszel jön, addig egyik sem érvényes).
+- **CI (`colony plan check`):** `--base REF` mellett minden, a bázis óta a terv-fájlt érintő commitot az előzőhöz mér (`--first-parent`), így egy később visszaírt átírás is kibukik; terv-fájl törlése hiba. `--base` nélkül csak a munkafa fájljainak szerkezetét nézi. A Colonyhall saját CI-jében a `go-lint` job futtatja (`make check-plans`, a `make lint` része); a `docs/plans/` változása a Go-jobokat indítja. A CI nem ismeri a jóváhagyásokat és a terv állapotát: ezt a szerver ellenőrzi.
+- **Táblák** (mind `workspace_id`-val, RLS-sel; a `plan` név a hosztolt csomagoké, ezért `focus_plan*`):
+  - `focus_plan`: szám (`P-N`, munkaterületenként egyedi), cím, slug, állapot (`draft`, `ready`, `paused`, `cancelled`, `paused_from`), projekt, tervező (agent), csatorna és szál, a fájl útvonala és a terv-ág (`docs/plan-p<N>-<slug>`), a „Kész” javaslat és a „Mehet” ideje és szerzője. Csak az állapotoszlopok változnak.
+  - `focus_plan_revision` (append-only): a beküldött fájl teljes tartalma, a commit, `valid`, és a hibák listája (`problems`).
+  - `focus_plan_delete_request`: blokkok, indok, a kérő és az idézett emberi üzenet; csak a döntés oszlopai változnak, egyszer.
+- **Beküldés:** a tervező a push után `plan_submit`-tel (vagy `POST /plans/{planId}/revisions`) elküldi a fájlt a commit-azonosítóval. A szerver az utolsó **érvényes** változathoz méri; a hibás változat is eltárolódik (piros jelzés a felületen), de a terv az utolsó érvényeset olvassa. Ugyanaz a commit és tartalom másodszor nem tárolódik. Beküldeni a terv tervezője vagy ember tud; törölt (`cancelled`) tervbe nem.
+- **Törlés (5.4):** a kérés (`plan_request_delete`) csak egy ember üzenetére hivatkozhat a terv szálában (a gyökér vagy válasz; rendszerüzenet nem); dönteni csak ember tud, egyszer. Jóváhagyáskor a kérés azonosítója a `deleted=` jelölés; a blokk szövege a fájlban marad.
+- **Állapotok:** `propose-ready` (tervező vagy ember) és `ready` („Mehet”, csak ember) akkor megy, ha az 1–6. fejezetben van élő blokk, az utolsó beküldött változat érvényes, és nincs függő törlési kérés; különben 409 az okokkal. `pause`, `resume`, `cancel`, `draft` (vissza vázlatba a „Kész”-ből): csak ember. A későbbi állapotokat (bontás, folyamatban, …) az azokat vezérlő részek veszik fel.
+- **Létrehozás:** ember REST-en (csatorna, opcionálisan meglévő szál; nélküle a szerver rendszerüzenettel nyit egy szálat), agent `plan_create`-tel egy üzenet beszélgetésében, ilyenkor ő a tervező. A válasz tartalmazza a sablont (az 1–11. fejezet blokkjai friss azonosítókkal), ezt kell a terv-ágra commitolni.
+- **REST:** `/api/v1/plans` (lista `?state=`, létrehozás), `/{planId}` (a terv, az utolsó és az utolsó érvényes változat, a „Kész” akadályai, a függő törlési kérések száma), `/document` (`?since=N`: a változások listája is), `/revisions` (lista, beküldés), `/revisions/{revision}`, `/delete-requests`, `/delete-requests/{deleteRequestId}/decision`, `/propose-ready|ready|pause|resume|cancel|draft`.
+- **MCP:** `plan_list`, `plan_create(title, message, project?)`, `plan_read(plan, sections?, since_revision?)` (fejezet, `§`-szám, `K`/`E` azonosító szerint szűrhető), `plan_submit(plan, commit, content)`, `plan_request_delete(plan, blocks, reason, message)`, `plan_propose_ready(plan)`.
+- **Események:** `plan.created|revision_submitted|ready_proposed|ready|state_changed|delete_requested|delete_decided`, a terv csatornájával, tranzakciós outboxszal. A `plan.ready` indítja majd a karmester bontását (5. rész).
+
+## Szerepkörök, tervező és Fókusz-felület (Fókusz 4. rész, `internal/policy/roles.go`, `00082_roles_and_focus.sql`)
+
+A Fókusz-terv 3. pontja, 12. pontja és F1 mérföldköve: az agentek szerepkörökhöz kötése, a szerepenkénti MCP-eszközszűrés, a szerepszabályok és a `/app/focus` tervkészítő felület. Minden új végpont, szerepmező, MCP-szűrő és PWA-nézet csak `COLONY_FEATURE_FOCUS=1` mellett aktív; a migráció mindig lefut.
+
+- **Szerepkör-katalógus (`internal/policy/roles.go`):** rögzített értékek: `general` (régi és szerep nélküli agentek, szűretlen MCP), valamint a Fókusz 8 szerepe: `architect` (terv v3 szerint a tervező), `orchestrator`, `worker`, `reviewer`, `tester`, `supervisor`, `documenter`, `steward`. Minden szerephez tartozik futtatási mód (`full`, `readonly`, `docs`, `sandbox_or_full`), git-jog (`any`, `none`, `plan_branch`, `work_branch`, `doc_branch`), kliensenként javasolt modell (`suggested_models`), alapértelmezett szerepszabály (`default_text`) és pontos `AllowedTools` MCP-lista.
+- **Létrehozás és változtathatatlanság (`actor.agent_role`, `hosts.HostAgent.agent_role`):** az `agent_role` csak agent létrehozásakor (`POST /api/v1/agents`) adható meg; utólag nem módosítható. Kikapcsolt kapcsolónál a mező figyelmen kívül marad (`general`), és az API-válaszokban sem jelenik meg. Az őr (`guard`) konfigurációja hordozza az `agent_role`-t (változása újraindítási kulcs része).
+- **MCP-eszközszűrés (`internal/server/server.go`):** `tools/list` válaszából kiszűri az agent szerepén kívüli eszközöket, és a `tools/call` híváskor is ellenőrzi `policy.AllowedMCPTool(actor.AgentRole, toolName)`-mal (tiltott eszköz esetén JSON-RPC hiba).
+- **Szerepköri szabályok (`agent_role_rules`, `internal/modules/agentrules`):** append-only verziózott szabályok szerepenként (RLS + trigger). Az agent `instructions` és létrehozás utáni hatályos promptja a közös szabály után fűzi a szerep szabályát.
+  - REST (`COLONY_FEATURE_FOCUS=1`): `GET /api/v1/agent-rules/roles` (mind a 8 Fókusz-szerep adatai + jelenlegi szabályszöveg), `PUT /api/v1/agent-rules/roles/{role}` (admin szerkeszti; `agent_rules.role_updated` esemény).
+- **Figyelmed kell sor és egyéni Fókusz-kapcsoló (`internal/server/focus.go`, `sidebar_preference.focus_enabled`):**
+  - `GET /api/v1/focus/attention`: fontossági sorrendben adja vissza a döntésre váró tételeket (`delete_request` 3-as prioritással, `plan_ready_proposed` 6-os prioritással).
+  - A `/app/focus` oldalsáv-bejegyzés alapból rejtett (`focus_enabled=false`), felhasználónként a Beállítások oldalon (`PUT /api/v1/me/sidebar`) kapcsolható be.
+- **PWA (`features/plans`, `features/focus`, `features/rules`, `features/agents`):**
+  - Agent létrehozásakor szerepválasztó, javasolt modell-tipp, jogosultsági figyelmeztetések és jelvény az áttekintőben.
+  - A Szabályok oldalon `Szerepköri szabályok` fül az admin-szerkesztővel.
+  - A `/app/focus` és `/app/focus/:planId` nézet: asztalon 3 oszlop (összecsukható Figyelmed kell + Tervek lista, `ThreadPane` beszélgetés, átméretezhető elválasztóval Terv/Napló fülek `§N.M` idézéssel, változásszűrővel, érvénytelenségi bannerrel, törlési kérelem-jóváhagyással és az F2 mezőket szürkítve mutató „Mehet ▶” párbeszédpanellel); telefonon 3 alsó fül, fejezetugró és teljes képernyős tervolvasás.
+
+## Munkák és karmester (Fókusz 5. rész, `internal/modules/work`, `00083_work.sql`)
+
+A Fókusz-terv 4.2, 7.1–7.3, 7.5–7.6, 8., 13. és 14. pontja (F2). Minden végpont, MCP-eszköz, eseménykezelő és a tervhez kötött engedély csak `COLONY_FEATURE_FOCUS=1` mellett él; a migráció mindig lefut. Az eltérések a tervtől: `docs/27` 13.7.
+
+- **Táblák (RLS mindegyiken):** `work_plan_run` (a „Mehet” paraméterei tervenként: karmester, kódolók, párhuzamosság, futáskeret és fogyása, célkörnyezet, a bontás állapota `open`/`proposed`/`approved`), `work_item` (tervenként számozott feladat, `P-12/3`; a hivatkozások, területek, szabályfejezetek és függőségek tömbként, az ellenőrzőlista és a kifogások JSON-ként), `work_item_event` (append-only állapotnapló). A `focus_plan.state` két új állapota: `breakdown` (Bontás) és `in_progress` (Folyamatban); mindkettő fagyott tervet jelent.
+- **„Mehet” (`POST /plans/{id}/go`, csak ember):** vázlat vagy kész terv → `breakdown`; a karmester `orchestrator` vagy `general`, a kódolók `worker` vagy `general` szerepű agentek, és mindegyiknek olvasnia kell a terv csatornáját (különben 400). A karmester rendszerüzenetet kap a terv szálában, és felébred.
+- **Bontás:** a karmester `work_create`/`work_update`-tel veszi fel a feladatokat, a `work_breakdown_submit` lefuttatja a 7.1 gépi ellenőrzését (nem üres; minden `K` és minden `E` lefedve; minden feladat hivatkozik egy `E`-re; létező hivatkozások és függőségek; nincs körkörös függőség; egy hullámon belül nincs átfedő terület; méret S vagy M); hibánál a hibalistát kapja vissza. Ha a „Mehet” kérte, az ember jóváhagyja (`POST /plans/{id}/breakdown/decision`: `approve` vagy `changes` + megjegyzés), különben automatikusan jóváhagyott. Jóváhagyáskor a terv `in_progress`.
+- **Ütemezés (kód, nem agent):** a kész feladatok (minden függőség integrálva vagy megszakítva) hullám, méret (S előbb) és szám szerint; a terv párhuzamossága és a terület-kizárás (ugyanazon projekt foglalt területei, tervek között is) szerint. A terület-kizárást a `work` modul maga ellenőrzi (előtag-egyezés), nem a `lease` modul. Kiosztáskor: ág (`colony/<handle>/p12-3-<slug>`), a feladat kerete (leírás, a hivatkozott blokkok szövege, a projekt szabályfejezetei és a Definition of Done, legfeljebb 30 000 karakter) rendszerüzenetként a feladat saját szálában, a „Mehet”-et mondó ember nevében, és a kódoló ébresztése.
+- **Kódoló:** `work_start`, `work_block` (a karmester értesül), `work_submit` (összefoglaló, ellenőrzőlista `ok`/`n.a.`+megjegyzés, commit, és egy **sikeres, `unit` szintű, ehhez a feladathoz és projekthez tartozó, a kiosztás után indult** tesztfutás: a `ci_quick` kapu).
+- **Review, teszt, integrálás (REST):** `POST /work/{id}/review` és `/test` (ember, a feladat reviewere, illetve `tester` szerepű agent, de nem a feladat kódolója; bukáshoz blokkoló kifogás kell, sikerhez nem lehet blokkoló; a feladat `fix`, a körszámláló nő; 3 kör után a karmester, 6 után az ember jelzést kap; a review a reviewerrel a 8. rész szerint, lásd „Kódreviewer”), `POST /work/{id}/integrated` (ember, opcionális PR-címmel; utána újraütemezés, az utolsó után üzenet a terv szálában), `POST /work/{id}/assign`, `/cancel`.
+- **Tervhez kötött engedély (`delegation.PlanGrants`):** a terv két résztvevő agentje (karmester, kódolók) között a terv csatornájában, a terv vagy egy feladata szálában emberi jóváhagyás nélkül megy az üzenet, amíg a terv `breakdown` vagy `in_progress`; a kézbesítés `ItemDelegated`, a jóváhagyó a „Mehet”-et mondó ember.
+- **Futáskeret (14.):** a terv szálaiban (a terv szála és a feladatok szálai) jelentett agentfutások (`runs.RunReported.thread_root_id`) fogyasztják a „Mehet”-ben megadott `budget_runs`-t; 80%-nál üzenet a terv szálában, 100%-nál a terv `paused` (új kiosztás nincs, az engedély felfüggesztve). Folytatás után a következő futás újra szünetelteti; a keret emelése későbbi feladat.
+- **Eseménykezelő:** archivált kódoló futó feladatai `new` állapotba kerülnek és újraosztódnak; ember üzenete egy feladat szálában „emberi beavatkozás” jelzést és naplóbejegyzést ad; megszakított terv a nyitott feladatait megszakítja, folytatott terv újraütemez.
+- **Figyelmed kell:** `work_rounds` (1), `breakdown_proposed` (2), `work_review` (4; csak ha a feladat nem ment reviewer agenthez), `work_test`/`work_integration` (4), `work_blocked` (5).
+- **MCP:** mindenki `work_get`, `work_list`; karmester `work_create`, `work_update`, `work_assign`, `work_cancel`, `work_breakdown_submit`, `plan_status_post`; kódoló `work_start`, `work_block`, `work_submit`; reviewer `work_diff`, `review_pass`, `review_fail` (8. rész).
+
+### Kódreviewer (Fókusz 8. rész, `00084_work_review.sql`)
+
+A Fókusz-terv 9.1 és 4.2 pontja (F3); a tervtől való eltérések: `docs/27` 13.9. Csak `COLONY_FEATURE_FOCUS=1` mellett; a migráció mindig lefut (csak oszlopokat ad hozzá).
+
+- **„Mehet”:** `reviewer_ids` (0–20; `reviewer` vagy `general` szerepű agent, olvassa a terv csatornáját, nem karmestere vagy kódolója a tervnek). Üres lista: ember reviewol.
+- **Beadás:** a `work_submit` a feladatot reviewerhez rendeli (`work_item.reviewer_id`: újrareviewnál ugyanaz, különben a legkevésbé terhelt), és a feladat szálában, a tervhez kötött engedéllyel felébreszti („is waiting for your review”). A reviewerek a terv résztvevői (`Run.Participant`), így a kifogások ugyanígy érik el a kódolót.
+- **`work_diff`:** a review-csomag szövegként (feladat, blokkok, `review_checklist` és a feladat szabályfejezetei, összefoglaló, ellenőrzőlista, helyi tesztfutás, korábbi kifogások), és a diff git-parancsai a reviewer saját checkoutjához: `git diff origin/<alapág>...<commit>`, újrareviewnál `git diff <review_commit> <commit>`.
+- **`review_pass(task, commit, notes?, suggestions?)` / `review_fail(task, commit, findings[], notes?)`:** a commit a feladat beadott commitja (rövid alak is jó), különben `ErrStaleCommit` (409). Más reviewer `ErrNotReviewer` (403). A kifogás: fájl, sor, súlyosság (`blocking`/`suggested`), indok, hivatkozás; bukáshoz kell blokkoló, sikerhez nem lehet. Siker: `test` (ha van tesztlépés) vagy `integration`; bukás: `fix`, `rounds`+1, a kifogások a kódolónak a feladat szálában. A `work_item.review_commit` a legutóbbi review commitja; a naplóbejegyzés `details`-e: `pass`, `findings`, `commit`, `round`. Események: `work.review_passed`, `work.review_failed`.
+- **Törölt reviewer:** a nála várakozó feladatok a terv másik revieweréhez kerülnek (új kéréssel), ha nincs ilyen, emberhez.
+
+### A 15.1 mérőszámai lekérdezésként
+
+A 16.0 kapu számai SQL-ből (rendszermódú, csak olvasó kapcsolat; `$1` a terv azonosítója):
+
+```sql
+-- Emberi üzenetek a „Mehet” után a terv és a feladatai szálaiban
+SELECT count(*) FROM message m JOIN actor a ON a.id = m.author_id
+JOIN work_plan_run r ON r.plan_id = $1
+WHERE a.kind = 'human' AND m.kind = 'text' AND m.deleted_at IS NULL AND m.created_at > r.created_at
+  AND (m.thread_root_id = (SELECT thread_root_id FROM focus_plan WHERE id = $1)
+       OR m.thread_root_id IN (SELECT thread_root_id FROM work_item WHERE plan_id = $1 AND thread_root_id IS NOT NULL));
+
+-- Visszaküldések és az első próbálkozásra elfogadott feladatok aránya
+SELECT count(*) FILTER (WHERE rounds > 0) AS sent_back, sum(rounds) AS fix_rounds,
+       round(100.0 * count(*) FILTER (WHERE rounds = 0 AND state = 'integrated') / nullif(count(*) FILTER (WHERE state = 'integrated'), 0)) AS first_pass_pct
+FROM work_item WHERE plan_id = $1;
+
+-- LLM-futások: a terv egésze és feladatonként (a feladat szálában)
+SELECT runs_used FROM work_plan_run WHERE plan_id = $1;
+SELECT i.number, count(ar.*) AS runs FROM work_item i
+LEFT JOIN agent_run ar ON ar.thread_root_id = i.thread_root_id
+WHERE i.plan_id = $1 GROUP BY i.number ORDER BY i.number;
+
+-- Átfutási idő a „Mehet”-től az utolsó integrálásig
+SELECT max(e.created_at) - r.created_at FROM work_plan_run r
+JOIN work_item i ON i.plan_id = r.plan_id JOIN work_item_event e ON e.item_id = i.id AND e.to_state = 'integrated'
+WHERE r.plan_id = $1 GROUP BY r.created_at;
+```
+
+A karmester tervből adott válaszainak pontossága és a push-értesítések a 7. rész (kérdés-útválasztás), az átvétel a 12., a 14 napos javító PR-ek a 9. rész után mérhetők.
+
+## Munkák fül, feladatlap és gyűjtőág (Fókusz 6. rész)
+
+A Fókusz-terv 8., 12.3, 12.5 és 14. pontja (`COLONY_FEATURE_FOCUS=1`):
+
+- **Gyűjtőág és kódoló-worktree:** `plans.GatherBranchFor` (`plan/pNN-<slug>`) a „Mehet” (`POST /plans/{id}/go`) után aktív; `GET /api/v1/work/context?thread_root_id=…` adja az őrnek a gyűjtőágat, a feladat ágát (`colony/<agent>/pNN-N-<slug>`) és a projekt alapértelmezett ágát (`EnsurePlanWorktree`, `SyncPlanBranch`). Ütközésnél `POST /api/v1/plans/{id}/branch-sync` ébreszti a karmestert.
+- **PWA (`web/src/features/work`):** a Fókusz „Munkák” füle (`Bontás` állapottól; hullámonkénti tábla és telefonos kártyák, bontás-jóváhagyó kártya, „Emberi beavatkozás” jelvény), F2 `Mehet ▶` mezők (`PlanReadyDialog`), valós idejű `work.*` frissítés és a `/app/focus/:planId/work/:workItemId` feladatlap (tervblokkok szövege, `GET /api/v1/runs?thread_root_id=…` futások, `/test-runs` jegyzőkönyvek, `work_item_event` napló, kézi F2 review/teszt/integrálás műveletek).

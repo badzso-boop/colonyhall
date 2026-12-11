@@ -16,3 +16,15 @@ test("pagesFor gives members no admin pages and admins no owner-only ones", () =
   expect(pagesFor("admin").admin.map((p) => p.id)).not.toContain("adminUsers");
   expect(pagesFor("owner").admin.map((p) => p.id)).toContain("adminUsers");
 });
+
+test("a page behind a server feature shows only while it is on", () => {
+  expect(pagesFor("admin").workspace.map((p) => p.id)).not.toContain("projects");
+  expect(pagesFor("member", { focus: true }).workspace.map((p) => p.id)).toContain("projects");
+  expect(pagesFor("member", { focus: true }).workspace.map((p) => p.id)).toContain("focus");
+});
+
+test("focus page is off by default until enabled per user", () => {
+  const ws = pagesFor("member", { focus: true }).workspace;
+  expect(visiblePages(ws, [], false).map((p) => p.id)).not.toContain("focus");
+  expect(visiblePages(ws, [], true).map((p) => p.id)).toContain("focus");
+});

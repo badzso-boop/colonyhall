@@ -56,6 +56,7 @@ func (s *Store) CreateActor(ctx context.Context, a identity.Actor) error {
 		StatusText:  a.StatusText,
 		Color:       textutil.EmptyAsNull(a.Color),
 		OwnerID:     ids.NilAsNull(a.OwnerID),
+		AgentRole:   roleOrGeneral(a.AgentRole),
 	})
 	if db.IsUniqueViolation(err) {
 		return db.ErrConflict
@@ -136,7 +137,15 @@ func toActor(r sqlcgen.Actor) identity.Actor {
 		ArchivedAt:  r.ArchivedAt,
 		ArchivedBy:  derefID(r.ArchivedBy),
 		OwnerID:     derefID(r.OwnerID),
+		AgentRole:   r.AgentRole,
 	}
+}
+
+func roleOrGeneral(r string) string {
+	if r == "" {
+		return "general"
+	}
+	return r
 }
 
 func derefID(id *ids.ID) ids.ID {

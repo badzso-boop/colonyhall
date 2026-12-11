@@ -1,0 +1,107 @@
+{
+  "title": "Munkamenetek",
+  "backToList": "Vissza a munkamenetekhez",
+  "openThread": "Szál megnyitása",
+  "openDetail": "Munkamenet részletei",
+  "empty": "Még nincs aktív munkamenet.",
+  "emptyFiltered": "Nincs a szűrésnek megfelelő munkamenet.",
+  "notFound": "A munkamenet nem található.",
+  "filters": {
+    "search": "Keresés névre vagy célra…",
+    "status": "Státusz",
+    "allStatuses": "Minden státusz",
+    "agent": "Agent",
+    "allAgents": "Minden agent",
+    "includeClosed": "Lezártak is"
+  },
+  "badges": {
+    "stale": "Frissítetlen állapot",
+    "untitled": "Névtelen",
+    "handoverPending": "Átadás folyamatban"
+  },
+  "statuses": {
+    "planning": "Tervezés",
+    "active": "Aktív",
+    "waiting": "Várakozik",
+    "blocked": "Blokkolt",
+    "paused": "Szüneteltetve",
+    "done": "Kész",
+    "abandoned": "Megszakítva"
+  },
+  "actions": {
+    "rename": "Átnevezés",
+    "renameSave": "Mentés",
+    "renameCancel": "Mégse",
+    "pause": "Szüneteltetés",
+    "resume": "Folytatás",
+    "handover": "Átadás más agentnek",
+    "handoverTitle": "Munkamenet átadása",
+    "handoverTarget": "Célagent",
+    "handoverNote": "Átadási megjegyzés (opcionális)",
+    "handoverSubmit": "Átadás indítása",
+    "takeover": "Átveszem emberként",
+    "takeoverTitle": "Átvételi összefoglaló",
+    "takeoverDescription": "Másold ki a munkamenet állapotát helyi folytatáshoz:",
+    "copy": "Másolás",
+    "copied": "Másolva"
+  },
+  "detail": {
+    "version": "v{{version}}",
+    "viewingVersion": "Megtekintett verzió",
+    "latest": "Aktuális",
+    "noState": "Még nincs mentett állapotverzió.",
+    "goal": "Cél",
+    "previousGoal": "Korábbi cél (v{{version}})",
+    "progress": "Haladás",
+    "blocker": "Blokkoló",
+    "waitingFor": "Várakozik: {{who}}",
+    "next": "Következő lépések",
+    "links": "Hivatkozások",
+    "notes": "Megjegyzések",
+    "updatedBy": "Frissítette: {{who}}",
+    "tabs": {
+      "label": "Munkamenet részei",
+      "state": "Állapot",
+      "log": "Döntési napló ({{count}})",
+      "history": "Előzmények"
+    }
+  },
+  "log": {
+    "filterKind": "Bejegyzés típusa",
+    "allKinds": "Minden típus",
+    "empty": "Még nincs döntési naplóbejegyzés.",
+    "rationale": "Indoklás",
+    "alternatives": "Elvetett alternatívák",
+    "promoteCandidate": "Globális döntésnek jelölve",
+    "approve": "Jóváhagyás",
+    "dismiss": "Elvetés",
+    "promoted": "Előléptetve",
+    "dismissed": "Elvetve",
+    "kinds": {
+      "decision": "Döntés",
+      "goal_changed": "Célváltás",
+      "scope_cut": "Scope szűkítés",
+      "rule_exception": "Szabály alóli kivétel",
+      "handover": "Átadás",
+      "status_change": "Állapotváltás"
+    }
+  },
+  "history": {
+    "versionsTitle": "Állapotverziók",
+    "namesTitle": "Átnevezések",
+    "noNames": "Még nem történt átnevezés."
+  },
+  "table": {
+    "name": "Munkamenet",
+    "agent": "Agent",
+    "status": "Státusz",
+    "version": "Verzió",
+    "updated": "Frissítve"
+  },
+  "replyCard": {
+    "result": "Eredmény",
+    "changes": "Változtatások ({{count}})",
+    "open": "Nyitott kérdés",
+    "next": "Következő"
+  }
+}

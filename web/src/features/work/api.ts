@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Ujj Norbert
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { planKeys } from "@/features/plans";
+import { api, unwrap, type Schemas } from "@/shared/api";
+
+export type WorkItem = Schemas["FocusWorkItem"];
+export type WorkItemState = Schemas["FocusWorkItemState"];
+export type WorkItemList = Schemas["FocusWorkItemList"];
+export type WorkItemEvent = Schemas["FocusWorkItemEvent"];
+export type PlanRun = Schemas["FocusPlanRun"];
+export type WorkFinding = Schemas["FocusWorkFinding"];
+export type WorkCheckItem = Schemas["FocusWorkCheckItem"];
+export type GoPlanInput = Schemas["FocusGoRequest"];
+export type BreakdownDecisionInput = Schemas["FocusBreakdownDecision"];
+export type CreateWorkItemInput = Schemas["FocusCreateWorkItem"];
+export type WorkVerdictInput = Schemas["FocusWorkVerdict"];
+export type AgentRun = Schemas["Run"];
+
+export const workKeys = {
+  all: ["work"] as const,
+  list: (planId: string) => ["work", "list", planId] as const,
+  item: (id: string) => ["work", "item", id] as const,
+  events: (id: string) => ["work", "events", id] as const,
+  runs: (threadRootId: string) => ["work", "runs", threadRootId] as const,
+};
+
+export function useWorkItems(planId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workKeys.list(planId ?? ""),
+    enabled: Boolean(planId) && enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/work", {
+          params: { query: { plan_id: planId! } },
+        }),
+      ),
+  });
+}
+
+export function useWorkItem(workItemId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workKeys.item(workItemId ?? ""),
+    enabled: Boolean(workItemId) && enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/work/{workItemId}", {
+          params: { path: { workItemId: workItemId! } },
+        }),
+      ),
+  });
+}
+
+export function useWorkItemEvents(workItemId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workKeys.events(workItemId ?? ""),
+    enabled: Boolean(workItemId) && enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/work/{workItemId}/events", {
+          params: { path: { workItemId: workItemId! } },
+        }),
+      ).events,
+  });
+}
+
+export function useWorkItemRuns(threadRootId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workKeys.runs(threadRootId ?? ""),
+    enabled: Boolean(threadRootId) && enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/runs", {
+          params: { query: { thread_root_id: threadRootId!, limit: 50 } },
+        }),
+      ).runs,
+  });
+}
+
+function invalidateWorkAndPlans(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: workKeys.all });
+  void qc.invalidateQueries({ queryKey: planKeys.all });
+  void qc.invalidateQueries({ queryKey: ["focus", "attention"] });
+}
+
+export function useGoPlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ planId, body }: { planId: string; body: GoPlanInput }) =>
+      unwrap(await api.POST("/plans/{planId}/go", { params: { path: { planId } }, body })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useDecideBreakdown() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ planId, body }: { planId: string; body: BreakdownDecisionInput }) =>
+      unwrap(await api.POST("/plans/{planId}/breakdown/decision", { params: { path: { planId } }, body })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useCreateWorkItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateWorkItemInput) => unwrap(await api.POST("/work", { body })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useAssignWorkItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ workItemId, workerId }: { workItemId: string; workerId: string }) =>
+      unwrap(await api.POST("/work/{workItemId}/assign", { params: { path: { workItemId } }, body: { worker_id: workerId } })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useReviewWorkItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ workItemId, body }: { workItemId: string; body: WorkVerdictInput }) =>
+      unwrap(await api.POST("/work/{workItemId}/review", { params: { path: { workItemId } }, body })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useTestWorkItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ workItemId, body }: { workItemId: string; body: WorkVerdictInput }) =>
+      unwrap(await api.POST("/work/{workItemId}/test", { params: { path: { workItemId } }, body })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useIntegrateWorkItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ workItemId, prUrl }: { workItemId: string; prUrl?: string }) =>
+      unwrap(
+        await api.POST("/work/{workItemId}/integrated", {
+          params: { path: { workItemId } },
+          body: prUrl ? { pr_url: prUrl } : {},
+        }),
+      ),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useCancelWorkItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ workItemId, reason }: { workItemId: string; reason?: string }) =>
+      unwrap(
+        await api.POST("/work/{workItemId}/cancel", {
+          params: { path: { workItemId } },
+          body: reason ? { reason } : {},
+        }),
+      ),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}

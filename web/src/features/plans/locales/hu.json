@@ -1,0 +1,118 @@
+{
+  "states": {
+    "draft": "Tervezet",
+    "ready": "Mehet",
+    "breakdown": "Bontás",
+    "in_progress": "Folyamatban",
+    "paused": "Szünetel",
+    "cancelled": "Elvetve",
+    "proposedReady": "Mehetre javasolva"
+  },
+  "create": {
+    "button": "Új terv",
+    "title": "Új terv létrehozása",
+    "name": "Terv címe",
+    "namePlaceholder": "pl. Keresőszűrő újratervezés",
+    "channel": "Csatorna",
+    "channelPlaceholder": "Válassz csatornát…",
+    "project": "Projekt (opcionális)",
+    "projectNone": "Nincs projekthez kötve",
+    "architect": "Tervező agent (opcionális)",
+    "architectNone": "Nincs kijelölve",
+    "submit": "Létrehozás",
+    "cancel": "Mégse",
+    "close": "Bezárás",
+    "created": "Létrehozva: {{ref}}"
+  },
+  "actions": {
+    "goReady": "Mehet ▶",
+    "pause": "Szünet",
+    "resume": "Folytatás",
+    "cancel": "Elvetés",
+    "backToDraft": "Vissza tervezetbe",
+    "updated": "Állapot frissítve: {{state}}"
+  },
+  "ready": {
+    "title": "Terv indítása: {{ref}}",
+    "summary": "A terv állapota Ready-re vált. Az alábbi ellenőrzőlista mutatja a szerver szerinti készültséget.",
+    "file": "Tervfájl",
+    "branch": "Tervág",
+    "checksOk": "Minden formai és teljességi feltétel rendben.",
+    "checksBlocked": "Még nem indítható Ready állapotba:",
+    "f2Section": "Ütemezés és végrehajtás (F2)",
+    "f2Hint": "Ha karmestert és kódolót is választasz, a terv azonnal a bontásba indul (Mehet ▶).",
+    "f2Orchestrator": "Karmester agent",
+    "f2OrchestratorPlaceholder": "Válassz karmestert (vagy hagyd üresen csak Ready-hez)…",
+    "f2Workers": "Kódoló agentek",
+    "f2WorkersEmpty": "Nincs választható kódoló agent.",
+    "f2Parallelism": "Párhuzamosság",
+    "f2Budget": "Futási keret (futásszám, opcionális)",
+    "f2BudgetPlaceholder": "pl. 50",
+    "f2Environment": "Célkörnyezet (opcionális)",
+    "f2EnvironmentPlaceholder": "pl. local-preview",
+    "f2ApproveBreakdown": "Bontás jóváhagyása kiosztás előtt",
+    "confirm": "Mehet (Ready)",
+    "confirmGo": "Indítás (Mehet ▶)",
+    "started": "Terv elindítva: {{ref}} (Bontás)",
+    "cancel": "Mégse",
+    "close": "Bezárás"
+  },
+  "doc": {
+    "emptyTitle": "Még nincs érvényes tervverzió",
+    "emptyBody": "A tervező még nem küldött be érvényes verziót a `{{path}}` fájlból ({{branch}}).",
+    "revisionBadge": "v{{rev}}",
+    "whatChanged": "Mi változott?",
+    "whatChangedSince": "Változások ehhez képest:",
+    "baselinePrev": "v{{rev}} (előző)",
+    "showingAll": "Összes blokk",
+    "showingChanged": "Csak a változott blokkok ({{count}})",
+    "noChanges": "Nincs különbség a kiválasztott verzióhoz képest.",
+    "chapters": "Fejezetek",
+    "chapterLabel": "{{number}}. fejezet",
+    "quote": "Idézd",
+    "quotedToast": "Hivatkozás beszúrva a szálba",
+    "superseded": "Felülírva: {{id}}",
+    "deleted": "Törölve ({{id}})",
+    "copy": "Másolás",
+    "copied": "Másolva",
+    "invalidBanner": {
+      "title": "A(z) {{rev}}. verzió hibás — az utolsó érvényes ({{valid}}) látható.",
+      "noValid": "A(z) {{rev}}. verzió hibás, és még nincs korábbi érvényes verzió.",
+      "line": "{{line}}. sor",
+      "block": "§{{block}}"
+    },
+    "changes": {
+      "added": "új",
+      "appended": "kiegészítve",
+      "superseded": "felülírva",
+      "deleted": "törölve"
+    }
+  },
+  "deleteRequest": {
+    "title": "Törlési kérelem",
+    "blocks": "Érintett blokkok",
+    "reason": "Indoklás",
+    "approve": "Jóváhagyás",
+    "reject": "Elutasítás",
+    "approvedToast": "Törlési kérelem jóváhagyva",
+    "rejectedToast": "Törlési kérelem elutasítva",
+    "pendingCount": "{{count}} függőben lévő törlési kérelem",
+    "states": {
+      "pending": "Függőben",
+      "approved": "Jóváhagyva",
+      "rejected": "Elutasítva"
+    }
+  },
+  "log": {
+    "revisionsTitle": "Verziótörténet",
+    "emptyRevisions": "Még nem érkezett tervverzió.",
+    "deleteRequestsTitle": "Törlési kérelmek",
+    "emptyDeletes": "Nincs törlési kérelem.",
+    "valid": "Érvényes",
+    "invalid": "Hibás ({{count}})",
+    "viewRaw": "Forrás",
+    "hideRaw": "Elrejtés",
+    "loadingRaw": "Verzió betöltése…",
+    "commit": "commit {{sha}}"
+  }
+}

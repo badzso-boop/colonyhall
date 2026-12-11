@@ -34,6 +34,8 @@ if [ "$mode" = push ] || [ "$mode" = pr ]; then
       # The CI itself: a change here must prove every job still works.
       .github/workflows/ci.yml | Makefile | scripts/ci*.sh) everything=true ;;
       .github/*) actions=true ;;
+      # A Focus plan file: the go-lint job runs its append-only check.
+      docs/plans/*) go=true ;;
       docs/* | *.md | LICENSE | NOTICE | .gitignore | .gitattributes) ;;
       web/package.json | web/package-lock.json) web=true deps=true ;;
       web/*.go) go=true ;;

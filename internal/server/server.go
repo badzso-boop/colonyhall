@@ -122,11 +122,21 @@ import (
 	plannermcp "colonyhall/internal/modules/planner/mcptools"
 	plannermem "colonyhall/internal/modules/planner/memory"
 	plannerpg "colonyhall/internal/modules/planner/postgres"
+	"colonyhall/internal/modules/plans"
+	planshttp "colonyhall/internal/modules/plans/httpapi"
+	plansmcp "colonyhall/internal/modules/plans/mcptools"
+	plansmem "colonyhall/internal/modules/plans/memory"
+	planspg "colonyhall/internal/modules/plans/postgres"
 	"colonyhall/internal/modules/preview"
 	previewhttp "colonyhall/internal/modules/preview/httpapi"
 	previewmcp "colonyhall/internal/modules/preview/mcptools"
 	previewmem "colonyhall/internal/modules/preview/memory"
 	previewpg "colonyhall/internal/modules/preview/postgres"
+	"colonyhall/internal/modules/projects"
+	projectshttp "colonyhall/internal/modules/projects/httpapi"
+	projectsmcp "colonyhall/internal/modules/projects/mcptools"
+	projectsmem "colonyhall/internal/modules/projects/memory"
+	projectspg "colonyhall/internal/modules/projects/postgres"
 	"colonyhall/internal/modules/question"
 	qhttp "colonyhall/internal/modules/question/httpapi"
 	qmcp "colonyhall/internal/modules/question/mcptools"
@@ -153,15 +163,29 @@ import (
 	"colonyhall/internal/modules/secrets"
 	secretsmem "colonyhall/internal/modules/secrets/memory"
 	secretspg "colonyhall/internal/modules/secrets/postgres"
+	"colonyhall/internal/modules/sessions"
+	sessionshttp "colonyhall/internal/modules/sessions/httpapi"
+	sessionsmcp "colonyhall/internal/modules/sessions/mcptools"
+	sessionsmem "colonyhall/internal/modules/sessions/memory"
+	sessionspg "colonyhall/internal/modules/sessions/postgres"
 	"colonyhall/internal/modules/sidebar"
 	sidebarhttp "colonyhall/internal/modules/sidebar/httpapi"
 	sidebarmem "colonyhall/internal/modules/sidebar/memory"
 	sidebarpg "colonyhall/internal/modules/sidebar/postgres"
+	"colonyhall/internal/modules/testruns"
+	testrunhttp "colonyhall/internal/modules/testruns/httpapi"
+	testrunmem "colonyhall/internal/modules/testruns/memory"
+	testrunpg "colonyhall/internal/modules/testruns/postgres"
 	"colonyhall/internal/modules/wiki"
 	wikihttp "colonyhall/internal/modules/wiki/httpapi"
 	wikimcp "colonyhall/internal/modules/wiki/mcptools"
 	wikimem "colonyhall/internal/modules/wiki/memory"
 	wikipg "colonyhall/internal/modules/wiki/postgres"
+	"colonyhall/internal/modules/work"
+	workhttp "colonyhall/internal/modules/work/httpapi"
+	workmcp "colonyhall/internal/modules/work/mcptools"
+	workmem "colonyhall/internal/modules/work/memory"
+	workpg "colonyhall/internal/modules/work/postgres"
 	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/modules/workshop/compile"
 	workshophttp "colonyhall/internal/modules/workshop/httpapi"
@@ -178,6 +202,7 @@ import (
 	"colonyhall/internal/platform/egress"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/secretbox"
+	"colonyhall/internal/policy"
 	"colonyhall/migrations"
 )
 
@@ -242,6 +267,9 @@ type Options struct {
 	// SourceURL is where this server's source can be downloaded (AGPL
 	// section 13, COLONY_SOURCE_URL); empty: the upstream repository.
 	SourceURL string
+	// FeatureFocus is COLONY_FEATURE_FOCUS: the Focus modules register their
+	// routes, MCP tools and screens only when it is on (docs/27, 16.1).
+	FeatureFocus bool
 	// Multitenant picks the workspace from the subdomain <slug>.BaseDomain
 	// (round 45, docs/23-elkulonites.md); off: one team, as before.
 	Multitenant bool
@@ -282,6 +310,7 @@ type App struct {
 	Audit          *audit.Service
 	Hosts          *hosts.Service
 	Schedule       *schedule.Service
+	TestRuns       *testruns.Service
 	Approval       *approval.Service
 	Wiki           *wiki.Service
 	Question       *question.Service
@@ -290,6 +319,7 @@ type App struct {
 	Preview        *preview.Service
 	AgentRules     *agentrules.Service
 	Notes          *notes.Service
+	Sessions       *sessions.Service
 	Drafts         *draft.Service
 	Saved          *saved.Service
 	Workshop       *workshop.Service
@@ -298,10 +328,15 @@ type App struct {
 	Planner        *planner.Service
 	Decisions      *decision.Service
 	Leases         *lease.Service
-	Sidebar        *sidebar.Service
-	Compaction     *compaction.Service
-	Delegation     *delegation.Service
-	DBStats        *dbstats.Service
+	// Projects is the Focus plan's projects module (part 1); its routes and
+	// tools are registered only with Options.FeatureFocus.
+	Projects *projects.Service
+	// Plans is the Focus plan's plans module (part 3), registered like Projects.
+	Plans      *plans.Service
+	Sidebar    *sidebar.Service
+	Compaction *compaction.Service
+	Delegation *delegation.Service
+	DBStats    *dbstats.Service
 	// Operator is the platform operator (round 51); nil in single-tenant mode.
 	Operator    *operator.Service
 	Runs        *runs.Service
@@ -342,6 +377,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore        hosts.Store
 		ruStore        runs.Store
 		scStore        schedule.Store
+		trStore        testruns.Store
 		apStore        approval.Store
 		wiStore        wiki.Store
 		fiStore        files.Store
@@ -362,10 +398,14 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		plStore        planner.Store
 		dcStore        decision.Store
 		lsStore        lease.Store
+		pjStore        projects.Store
+		pnStore        plans.Store
+		wkStore        work.Store
 		sbStore        sidebar.Store
 		cmStore        compaction.Store
 		dgStore        delegation.Store
 		seStore        search.Store
+		ssStore        sessions.Store
 		dsStore        dbstats.Store
 		opStore        operator.Store
 	)
@@ -376,6 +416,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore = hostmem.New()
 		ruStore = runmem.New()
 		scStore = schedmem.New()
+		trStore = testrunmem.New()
 		apStore = appmem.New()
 		wiStore = wikimem.New()
 		qStore = qmem.New()
@@ -392,10 +433,14 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		plStore = plannermem.New()
 		dcStore = decmem.New()
 		lsStore = leasesmem.New()
+		pjStore = projectsmem.New()
+		pnStore = plansmem.New()
+		wkStore = workmem.New()
 		sbStore = sidebarmem.New()
 		cmStore = compmem.NewStore()
 		dgStore = delegationmem.New()
 		seStore = searchmem.New()
+		ssStore = sessionsmem.New()
 		dsStore = dbstatsmem.New()
 		opStore = opmem.New()
 		secStore = secretsmem.New()
@@ -419,6 +464,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		hoStore = &hostpg.Store{DB: pg}
 		ruStore = &runpg.Store{DB: pg}
 		scStore = &schedpg.Store{DB: pg}
+		trStore = &testrunpg.Store{DB: pg}
 		apStore = &apppg.Store{DB: pg}
 		wiStore = &wikipg.Store{DB: pg}
 		qStore = &qpg.Store{DB: pg}
@@ -443,10 +489,14 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		plStore = &plannerpg.Store{DB: pg}
 		dcStore = &decpg.Store{DB: pg}
 		lsStore = &leasespg.Store{DB: pg}
+		pjStore = &projectspg.Store{DB: pg}
+		pnStore = &planspg.Store{DB: pg}
+		wkStore = &workpg.Store{DB: pg}
 		sbStore = &sidebarpg.Store{DB: pg}
 		cmStore = &comppg.Store{DB: pg}
 		dgStore = &delegationpg.Store{DB: pg}
 		seStore = &searchpg.Store{DB: pg}
+		ssStore = &sessionspg.Store{DB: pg}
 		dsStore = &dbstatspg.Store{DB: pg}
 		opStore = &oppg.Store{DB: pg}
 		secStore = &secretspg.Store{DB: pg}
@@ -531,13 +581,14 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 	hoSvc.Previews = prSvc
 	rlSvc := &agentrules.Service{
-		Store:     rlStore,
-		Directory: idSvc,
-		Events:    events,
-		Bus:       b,
-		Tx:        tx,
-		IDs:       opt.IDs,
-		Clock:     opt.Clock,
+		Store:        rlStore,
+		Directory:    idSvc,
+		Events:       events,
+		Bus:          b,
+		Tx:           tx,
+		IDs:          opt.IDs,
+		Clock:        opt.Clock,
+		FeatureFocus: opt.FeatureFocus,
 	}
 	drSvc := &draft.Service{Store: drStore, Conversation: cvSvc, Files: fiSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
 	svSvc := &saved.Service{Store: svStore, Conversation: cvSvc, Directory: idSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
@@ -546,6 +597,8 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	dcSvc := decision.NewService(dcStore, wiSvc, cvSvc, tx, opt.Clock, opt.IDs)
 	dcSvc.Events, dcSvc.Bus = events, b
 	lsSvc := lease.NewService(lsStore, idSvc, events, b, tx, opt.Clock, opt.IDs)
+	pjSvc := &projects.Service{Store: pjStore, Channels: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	pnSvc := &plans.Service{Store: pnStore, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
 	sbSvc := sidebar.NewService(sbStore, cvSvc, opt.Clock, opt.IDs)
 	cmSvc := &compaction.Service{
 		Store:        cmStore,
@@ -668,13 +721,42 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}
 	previewhttp.Register(mux, prSvc, idSvc, hoSvc, previewLinks)
 	schedhttp.Register(mux, scSvc, idSvc)
-	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	trSvc := testruns.NewService(trStore, events, b, tx, opt.Clock, opt.IDs)
+	trSvc.Hosts = testruns.HostLookupFunc(func(ctx context.Context, id ids.ID) (ids.ID, error) {
+		h, err := hoSvc.HostByID(ctx, id)
+		return h.WorkspaceID, err
+	})
+	trSvc.Projects = testRunProjects{pjSvc}
+	trSvc.Waker = testRunWaker{hostGw}
+	wkSvc := &work.Service{Store: wkStore, Plans: pnSvc, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, TestRuns: trSvc,
+		Deliveries: dlStore, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	if opt.FeatureFocus {
+		dgSvc.PlanGrants = wkSvc
+		workhttp.Register(mux, wkSvc, idSvc)
+		consumers = append(consumers, &eventlog.Consumer{Name: work.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: wkSvc.HandleEvent, Logger: opt.Logger})
+	}
+	if opt.FeatureFocus {
+		// Focus plan, docs/27 §10.5 and §16.1: off by default.
+		testrunhttp.Register(mux, trSvc, idSvc)
+		testrunhttp.RegisterHost(mux, trSvc, hoSvc)
+	}
+	ruSvc := &runs.Service{Store: ruStore, Agents: idSvc, Conversation: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock, FeatureFocus: opt.FeatureFocus}
 	runhttp.Register(mux, ruSvc, idSvc)
+	ssSvc := sessions.NewService(ssStore, cvSvc, idSvc, tx, events, b, opt.Clock, opt.IDs)
+	ssSvc.Verbs = rlSvc
+	ssSvc.Runs = ruSvc
+	ssSvc.Decisions = sessionDecisionPromoter{decisions: dcSvc}
+	ssSvc.Links = sessionLinkChecker{conv: cvSvc, questions: qSvc}
+	sessionshttp.Register(mux, ssSvc, idSvc, opt.FeatureFocus)
+	if opt.FeatureFocus {
+		ntSvc.Sessions = ssSvc
+		consumers = append(consumers, &eventlog.Consumer{Name: sessions.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: ssSvc.HandleEvent, Logger: opt.Logger})
+	}
 	apphttp.Register(mux, apSvc, idSvc)
 	qhttp.Register(mux, qSvc, idSvc, cvSvc, idSvc)
 	fileshttp.Register(mux, fiSvc, idSvc)
 	githttp.Register(mux, gitSvc, idSvc)
-	ruleshttp.Register(mux, rlSvc, idSvc)
+	ruleshttp.Register(mux, rlSvc, idSvc, opt.FeatureFocus)
 	noteshttp.Register(mux, ntSvc, idSvc)
 	drafthttp.Register(mux, drSvc, idSvc)
 	savedhttp.Register(mux, svSvc, cvSvc, idSvc)
@@ -688,6 +770,11 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	plannerhttp.Register(mux, plSvc, idSvc)
 	dechttp.Register(mux, dcSvc, idSvc)
 	leaseshttp.Register(mux, lsSvc, idSvc)
+	if opt.FeatureFocus {
+		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
+		planshttp.Register(mux, pnSvc, idSvc)
+		registerFocus(mux, idSvc, pnSvc, wkSvc)
+	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)
 	delegationhttp.Register(mux, dgSvc, idSvc)
@@ -728,9 +815,17 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		gitmcp.Register(s, gitSvc, current)
 		previewmcp.Register(s, prSvc, current)
 		notesmcp.Register(s, ntSvc, current, r)
+		if opt.FeatureFocus {
+			sessionsmcp.Register(s, ssSvc, idSvc, current, r)
+		}
 		plannermcp.Register(s, plSvc, current)
 		decmcp.Register(s, dcSvc, current, r)
 		leasesmcp.Register(s, lsSvc, current)
+		if opt.FeatureFocus {
+			projectsmcp.Register(s, pjSvc, current)
+			plansmcp.Register(s, pnSvc, current)
+			workmcp.Register(s, wkSvc, idSvc, current)
+		}
 		searchmcp.Register(s, seSvc, current)
 		hostsmcp.Register(s, hoSvc, idSvc, current)
 	}
@@ -743,12 +838,42 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		current := func(ctx context.Context) (identity.Actor, error) { return idSvc.Current(ctx, actor.ID) }
 		workshopmcp.Register(s, wsSvc, actor, current, r, opt.Logger)
 		workshopmcp.RegisterBuilder(s, wsSvc, actor, current, r)
+		if opt.FeatureFocus && actor.Kind == identity.KindAgent && policy.IsFocusRole(actor.AgentRole) {
+			role := policy.AgentRole(actor.AgentRole)
+			s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+				return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+					if method == "tools/call" {
+						if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok && !policy.AllowedMCPTool(role, p.Name) {
+							return nil, fmt.Errorf("tool %q is not allowed for role %s", p.Name, role)
+						}
+					}
+					res, err := next(ctx, method, req)
+					if err != nil || method != "tools/list" {
+						return res, err
+					}
+					if lr, ok := res.(*mcp.ListToolsResult); ok {
+						filtered := make([]*mcp.Tool, 0, len(lr.Tools))
+						for _, t := range lr.Tools {
+							if policy.AllowedMCPTool(role, t.Name) {
+								filtered = append(filtered, t)
+							}
+						}
+						lr.Tools = filtered
+					}
+					return res, nil
+				}
+			})
+		}
 	}, func(ctx context.Context, actor identity.Actor) (string, error) {
 		text, err := rlSvc.InstructionsForActor(ctx, actor)
 		if err != nil || actor.Kind != identity.KindAgent {
 			return text, err
 		}
-		return text + searchmcp.Hint, nil
+		out := text + searchmcp.Hint
+		if opt.FeatureFocus {
+			out += "\n\n" + agentrules.FocusOutputFormatRules
+		}
+		return out, nil
 	}, opt.Logger, opt.Multitenant)
 	for _, method := range []string{"GET", "POST", "DELETE"} {
 		mux.Handle(method+" /mcp", mcpHandler)
@@ -808,9 +933,9 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		httpx.JSON(w, http.StatusOK, apispec.ChannelProgressResponse{Runs: runs})
 	})))
 	registerOverview(mux, idSvc, cvSvc, hoSvc, ruSvc, ntSvc, lsSvc, qSvc, dlSvc, gw, opt.Clock)
-	registerAgents(mux, idSvc, agSvc)
+	registerAgents(mux, idSvc, agSvc, opt.FeatureFocus)
 	dsSvc := &dbstats.Service{Store: dsStore, Clock: opt.Clock}
-	registerVersion(mux, cmp.Or(opt.SourceURL, config.DefaultSourceURL))
+	registerVersion(mux, cmp.Or(opt.SourceURL, config.DefaultSourceURL), apispec.Features{Focus: opt.FeatureFocus})
 	registerStatus(mux, statusDeps{Identity: idSvc, Hosts: hoSvc, Schedules: scStore, Compactions: cmStore, DBStats: dsSvc, Events: events,
 		Consumers: consumers, Gateway: gw, HostGateway: hostGw, Ready: ready, Clock: opt.Clock, StartedAt: opt.Clock.Now(), GiteaOn: gitProv != nil,
 		WebhookOn: opt.GiteaWebhookSecret != "", MaxUploadMB: cmp.Or(opt.MaxUploadMB, files.DefaultMaxUploadMB), Search: seSvc,
@@ -894,6 +1019,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Audit:          auSvc,
 		Hosts:          hoSvc,
 		Schedule:       scSvc,
+		TestRuns:       trSvc,
 		Approval:       apSvc,
 		Wiki:           wiSvc,
 		Question:       qSvc,
@@ -902,6 +1028,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Preview:        prSvc,
 		AgentRules:     rlSvc,
 		Notes:          ntSvc,
+		Sessions:       ssSvc,
 		Drafts:         drSvc,
 		Saved:          svSvc,
 		Activity:       acSvc,
@@ -909,6 +1036,8 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		calRefresh:     opt.CalendarRefresh,
 		Decisions:      dcSvc,
 		Leases:         lsSvc,
+		Projects:       pjSvc,
+		Plans:          pnSvc,
 		Sidebar:        sbSvc,
 		Compaction:     cmSvc,
 		Delegation:     dgSvc,

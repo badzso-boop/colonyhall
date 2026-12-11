@@ -1,0 +1,29 @@
+agent: fake-agent
+steps:
+  - on:
+      kind: mention
+      text_contains: "oauth"
+    calls:
+      - name: session_name
+        args:
+          name: fix-oauth-callback-prod
+          thread: "{{thread}}"
+      - name: session_state_set
+        args:
+          thread: "{{thread}}"
+          goal: Fix OAuth callback failing on production
+          status: active
+          progress:
+            - Reproduced failure with 90s clock offset
+          next:
+            - Add tolerance in callback handler
+          expected_version: 1
+      - name: session_log_add
+        args:
+          thread: "{{thread}}"
+          kind: decision
+          decision: Fix clock skew tolerance in callback handler
+          rationale: LB config cannot be changed on shared infra
+          refs:
+            - "§4.2"
+    reply: "**Result:** Identified clock skew root cause and prepared fix.\n**Changes:**\n1. Updated callback handler"

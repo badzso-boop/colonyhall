@@ -46,6 +46,8 @@ services:
       COLONY_PREVIEW_NETS: ${COLONY_PREVIEW_NETS:-}
       # Where this server's source can be downloaded (AGPL section 13); empty: upstream.
       COLONY_SOURCE_URL: ${COLONY_SOURCE_URL:-}
+      # The Focus view and its agent hierarchy (docs/27), under construction; off by default.
+      COLONY_FEATURE_FOCUS: ${COLONY_FEATURE_FOCUS:-0}
       COLONY_GITEA_TOKEN: ${COLONY_GITEA_TOKEN:-}
       COLONY_GITEA_WEBHOOK_SECRET: ${COLONY_GITEA_WEBHOOK_SECRET:-}
       COLONY_EMBED_URL: ${COLONY_EMBED_URL:-}

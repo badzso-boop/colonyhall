@@ -214,6 +214,16 @@
     "handleHint": "Mention it as @handle.",
     "handleArchived": "An archived agent had this name; you can take it over. Its old messages stay with the old agent.",
     "displayName": "Display name",
+    "role": "Role",
+    "roleHint": "Cannot change after creation; receives only the role's MCP tools and role rules.",
+    "roleModelHint": "Suggested model for this role and client: {{model}}",
+    "roleWarnings": {
+      "role_needs_host": "This role needs a host-backed agent; API-key agents have no file or git access.",
+      "role_needs_full_access": "Architect and tester roles normally require full access.",
+      "role_architect_needs_plan_branch_push": "The architect role needs push permission on the plan branch (docs/plans/*).",
+      "role_worker_needs_code_write": "The worker role needs permission to write code.",
+      "role_readonly_no_preview": "Docker Compose preview is unusual for read-only/oversight roles."
+    },
     "emoji": "Avatar emoji",
     "color": "Colour",
     "hostColor": "the machine's colour",
@@ -416,5 +426,16 @@
   "storagePaused": "Paused: workspace storage full",
   "stopCommand": {
     "unknown": "There is no agent @{{handle}}."
+  },
+  "roles": {
+    "general": "General",
+    "architect": "Architect",
+    "orchestrator": "Orchestrator",
+    "worker": "Worker",
+    "reviewer": "Reviewer",
+    "tester": "Tester",
+    "supervisor": "Supervisor",
+    "documenter": "Documenter",
+    "steward": "Steward"
   }
 }

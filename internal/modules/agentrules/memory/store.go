@@ -18,16 +18,24 @@ type key struct {
 	version     int
 }
 
+type roleKey struct {
+	workspaceID ids.ID
+	role        string
+	version     int
+}
+
 // Store is an in-memory implementation of agentrules.Store.
 type Store struct {
-	mu    sync.RWMutex
-	rules map[key]agentrules.Rules
+	mu        sync.RWMutex
+	rules     map[key]agentrules.Rules
+	roleRules map[roleKey]agentrules.RoleRules
 }
 
 // New returns a new empty in-memory agentrules Store.
 func New() *Store {
 	return &Store{
-		rules: make(map[key]agentrules.Rules),
+		rules:     make(map[key]agentrules.Rules),
+		roleRules: make(map[roleKey]agentrules.RoleRules),
 	}
 }
 
@@ -95,4 +103,37 @@ func (s *Store) ListHistory(_ context.Context, workspaceID ids.ID) ([]agentrules
 		return meta[i].Version > meta[j].Version
 	})
 	return meta, nil
+}
+
+// InsertRoleRules stores a new role-specific agent rules version.
+func (s *Store) InsertRoleRules(_ context.Context, r agentrules.RoleRules) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := roleKey{workspaceID: r.WorkspaceID, role: r.Role, version: r.Version}
+	if _, exists := s.roleRules[k]; exists {
+		return db.ErrConflict
+	}
+	s.roleRules[k] = r
+	return nil
+}
+
+// GetLatestRoleRules returns the highest version of role rules for the workspace and role.
+func (s *Store) GetLatestRoleRules(_ context.Context, workspaceID ids.ID, role string) (agentrules.RoleRules, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var latest agentrules.RoleRules
+	found := false
+	for k, r := range s.roleRules {
+		if k.workspaceID == workspaceID && k.role == role {
+			if !found || r.Version > latest.Version {
+				latest = r
+				found = true
+			}
+		}
+	}
+	if !found {
+		return agentrules.RoleRules{}, db.ErrNotFound
+	}
+	return latest, nil
 }

@@ -8,7 +8,7 @@ DOCKER_UID := $(shell docker info -f '{{range .SecurityOptions}}{{.}} {{end}}' 2
 SQLC     = docker run --rm -u $(DOCKER_UID) -v "$(CURDIR)":/src -w /src sqlc/sqlc:1.31.1
 
 .PHONY: help deps-watch dev down logs run-mem fake-agent test test-web test-pg lint vet fmt build gen gen-check web release-local shellcheck test-install \
-        check-migrations test-unit test-e2e test-race test-devpage web-typecheck web-lint web-vitest web-coverage vuln actionlint docker-image ci ci-quick ci-selftest privacy
+        check-migrations check-plans test-unit test-e2e test-race test-devpage web-typecheck web-lint web-vitest web-coverage vuln actionlint docker-image ci ci-quick ci-selftest privacy
 
 help:            ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -83,8 +83,11 @@ gen-check:       ## Fail if generated code is out of date
 	$(MAKE) gen
 	git diff --exit-code -- internal/apispec web/src/shared/api/schema.d.ts THIRD_PARTY_NOTICES.md docs/en/api.md $$(find internal -type d -name sqlcgen)
 
-lint: check-migrations ## golangci-lint with the depguard layer rules, and the migration check
+lint: check-migrations check-plans ## golangci-lint with the depguard layer rules, the migration and the plan file checks
 	golangci-lint run ./...
+
+check-plans: ## The Focus plan files (docs/plans) keep the append-only rule since origin/main (BASE=<ref> to compare with another)
+	go run ./cmd/colony plan check --base $(or $(BASE),origin/main)
 
 check-migrations: ## No migration of origin/main edited, renamed or deleted; new ones numbered above it (BASE=<commit> to compare with another)
 	scripts/check-migrations.sh $(BASE)

@@ -137,6 +137,10 @@ linters:
             - pkg: colonyhall/internal/modules/notes/memory
             - pkg: colonyhall/internal/modules/notes/httpapi
             - pkg: colonyhall/internal/modules/notes/mcptools
+            - pkg: colonyhall/internal/modules/sessions/postgres
+            - pkg: colonyhall/internal/modules/sessions/memory
+            - pkg: colonyhall/internal/modules/sessions/httpapi
+            - pkg: colonyhall/internal/modules/sessions/mcptools
             - pkg: colonyhall/internal/modules/draft/postgres
             - pkg: colonyhall/internal/modules/draft/memory
             - pkg: colonyhall/internal/modules/draft/httpapi
@@ -169,6 +173,10 @@ linters:
             - pkg: colonyhall/internal/modules/lease/memory
             - pkg: colonyhall/internal/modules/lease/httpapi
             - pkg: colonyhall/internal/modules/lease/mcptools
+            - pkg: colonyhall/internal/modules/testruns/postgres
+            - pkg: colonyhall/internal/modules/testruns/memory
+            - pkg: colonyhall/internal/modules/testruns/httpapi
+            - pkg: colonyhall/internal/modules/testruns/mcptools
             - pkg: colonyhall/internal/modules/sidebar/postgres
             - pkg: colonyhall/internal/modules/sidebar/memory
             - pkg: colonyhall/internal/modules/sidebar/httpapi

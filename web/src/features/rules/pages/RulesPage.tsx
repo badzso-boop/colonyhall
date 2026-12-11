@@ -4,12 +4,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GitCompare, History, Pencil, ScrollText } from "lucide-react";
-import { useActors, useSession } from "@/features/identity";
+import { useActors, useFeature, useSession } from "@/features/identity";
 import { localeOf } from "@/shared/i18n";
 import { useWidth } from "@/shared/hooks";
 import { cn, relativeTime } from "@/shared/lib";
 import { Button, Dialog, DiffView, EmptyState, Markdown, PageHeader, Select, Sheet, Skeleton, Tab, TabList, TabPanel, Tabs, Textarea, Tooltip, toast } from "@/shared/ui";
 import { useRules, useRulesVersion, useSaveRules } from "../api";
+import { RoleRulesTab } from "../components/RoleRulesTab";
 import { MaxLen, lengthState, placeholders, renderRules, segments, type Placeholder } from "../model";
 
 function Chip({ name }: { name: Placeholder }) {
@@ -52,10 +53,12 @@ export default function RulesPage() {
   const rules = useRules();
   const actors = useActors();
   const session = useSession();
+  const focusOn = useFeature("focus");
   const save = useSaveRules();
   const role = session.data?.actor.role;
   const admin = role === "owner" || role === "admin";
 
+  const [section, setSection] = useState<"shared" | "roles">("shared");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [confirm, setConfirm] = useState<"save" | "leave" | null>(null);
@@ -171,36 +174,53 @@ export default function RulesPage() {
         icon={<ScrollText className="size-5" />}
         title={t("title")}
         actions={
-          <>
-            {narrow && current ? (
-              <Button size="sm" icon={<History className="size-4" />} onClick={() => setTimelineOpen(true)}>
-                {t("timeline")}
-              </Button>
-            ) : null}
-            {editing ? (
-              <>
-                <Button size="sm" variant="ghost" onClick={() => (dirty ? setConfirm("leave") : setEditing(false))}>
-                  {t("cancel")}
+          section === "shared" ? (
+            <>
+              {narrow && current ? (
+                <Button size="sm" icon={<History className="size-4" />} onClick={() => setTimelineOpen(true)}>
+                  {t("timeline")}
                 </Button>
-                <Button size="sm" variant="primary" disabled={!dirty || lstate === "over"} onClick={() => setConfirm("save")}>
-                  {t("save")}
+              ) : null}
+              {editing ? (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => (dirty ? setConfirm("leave") : setEditing(false))}>
+                    {t("cancel")}
+                  </Button>
+                  <Button size="sm" variant="primary" disabled={!dirty || lstate === "over"} onClick={() => setConfirm("save")}>
+                    {t("save")}
+                  </Button>
+                </>
+              ) : admin && current ? (
+                <Button
+                  size="sm"
+                  icon={<Pencil className="size-4" />}
+                  onClick={() => {
+                    setDraft(current.text);
+                    setEditing(true);
+                  }}
+                >
+                  {t("edit")}
                 </Button>
-              </>
-            ) : admin && current ? (
-              <Button
-                size="sm"
-                icon={<Pencil className="size-4" />}
-                onClick={() => {
-                  setDraft(current.text);
-                  setEditing(true);
-                }}
-              >
-                {t("edit")}
-              </Button>
-            ) : null}
-          </>
+              ) : null}
+            </>
+          ) : null
         }
       />
+      {focusOn ? (
+        <div className="border-b border-border px-4">
+          <Tabs value={section} onValueChange={(v) => setSection(v === "roles" ? "roles" : "shared")}>
+            <TabList label={t("tabs.label")}>
+              <Tab value="shared">{t("tabs.shared")}</Tab>
+              <Tab value="roles">{t("tabs.roles")}</Tab>
+            </TabList>
+          </Tabs>
+        </div>
+      ) : null}
+      {focusOn && section === "roles" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <RoleRulesTab admin={admin} />
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {rules.isPending ? <Skeleton className="h-40 w-full" /> : null}
@@ -244,7 +264,8 @@ export default function RulesPage() {
           </aside>
         ) : null}
       </div>
-      {narrow ? (
+      )}
+      {narrow && section === "shared" ? (
         <Sheet open={timelineOpen} onOpenChange={setTimelineOpen} title={t("timeline")} closeLabel={t("close")}>
           {timeline}
         </Sheet>
