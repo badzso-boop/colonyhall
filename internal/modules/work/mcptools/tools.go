@@ -102,9 +102,9 @@ type SubmitInput struct {
 
 // ReviewPassInput is the input of review_pass.
 type ReviewPassInput struct {
-	Task        string         `json:"task" jsonschema:"the work item: P-12/3 or its id"`
-	Commit      string         `json:"commit" jsonschema:"the commit you reviewed (from work_diff); refused when the item has a newer one"`
-	Notes       string         `json:"notes,omitempty" jsonschema:"a short note on the review"`
+	Task        string       `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Commit      string       `json:"commit" jsonschema:"the commit you reviewed (from work_diff); refused when the item has a newer one"`
+	Notes       string       `json:"notes,omitempty" jsonschema:"a short note on the review"`
 	Suggestions []Suggestion `json:"suggestions,omitempty" jsonschema:"non-blocking findings: they go into the pull request description"`
 }
 

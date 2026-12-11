@@ -117,8 +117,8 @@ func orchestrates(by identity.Actor, r Run) error {
 
 // GoInput is the human's "Mehet" dialog (4.1, 7.3).
 type GoInput struct {
-	OrchestratorID    ids.ID
-	WorkerIDs         []ids.ID
+	OrchestratorID ids.ID
+	WorkerIDs      []ids.ID
 	// ReviewerIDs are the plan's code reviewers (9.1); none: a human
 	// reviews, as in F2.
 	ReviewerIDs       []ids.ID
