@@ -105,6 +105,23 @@ roots:
 #   enabled: true
 #   max_files: 20000
 
+# Focus (part 1c): the guard reports where the server's projects are checked
+# out on this machine, so their work runs in the right folder. It searches the
+# roots scan_depth levels deep (default 3, negative: off) for git repositories
+# whose remote matches a project's repository URL (https, ssh and scp forms
+# compare equal); hidden folders and the deny list are skipped. List a
+# checkout by hand when its remote differs (e.g. an internal address). Only
+# paths inside the roots are reported. Quiet while the server's switch is off.
+# run_tests (Focus part 10, off by default): a person's "run again" on the web
+# runs the project's test command (from the project's settings on the server)
+# in its checkout here, at the requested branch or commit in a temporary git
+# worktree, one run at a time; the output goes to the guard's state folder.
+# projects:
+#   scan_depth: 3
+#   run_tests: false
+#   paths:
+#     - { project: quiz-app, path: ~/work/quiz-app }
+
 # commands: { claude-code: claude, antigravity: agy }
 # Inactivity and duration caps for direct and work runs:
 # idle_timeout: kill when client produces no stream output for this duration (default 15m)

@@ -822,9 +822,11 @@ func (c *connection) visible(ctx context.Context, e eventlog.Event) (bool, error
 		}
 	}
 	if e.ChannelID == ids.Nil {
-		// Workspace-wide announcements (e.g. the emergency stop) reach
-		// everyone; other channel-less events are admin-only.
-		return strings.HasPrefix(e.Type, "workspace."), nil
+		// Workspace-wide announcements (e.g. the emergency stop) and test
+		// runs (any member may read them, docs/27 §10.5; a guard wakes on
+		// testrun.requested) reach everyone; other channel-less events are
+		// admin-only.
+		return strings.HasPrefix(e.Type, "workspace.") || strings.HasPrefix(e.Type, "testrun."), nil
 	}
 	// A membership change for this actor invalidates the cached answer.
 	if e.Type == conversation.EventMemberAdded || e.Type == conversation.EventMemberRemoved {

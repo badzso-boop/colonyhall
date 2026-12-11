@@ -2,8 +2,8 @@
 INSERT INTO workspace (id, name, created_at, slug, state) VALUES ($1, $2, $3, $4, $5);
 
 -- name: CreateActor :exec
-INSERT INTO actor (id, workspace_id, kind, handle, display_name, role, state, created_at, description, avatar_emoji, timezone, status_text, color, owner_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, sqlc.narg(color), sqlc.narg(owner_id));
+INSERT INTO actor (id, workspace_id, kind, handle, display_name, role, state, created_at, description, avatar_emoji, timezone, status_text, color, owner_id, agent_role)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, sqlc.narg(color), sqlc.narg(owner_id), $13);
 
 -- name: UpdateActorProfile :exec
 UPDATE actor

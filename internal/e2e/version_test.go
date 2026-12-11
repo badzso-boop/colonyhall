@@ -29,3 +29,16 @@ func TestVersionOffersTheSource(t *testing.T) {
 		t.Fatalf("a modified version's source: %+v", v)
 	}
 }
+
+// The Focus switch (docs/27, 16.1) is off by default, and the version
+// response tells the web app when it is on.
+func TestVersionReportsFeatures(t *testing.T) {
+	var v apispec.VersionInfo
+	if code := newEnv(t).do("GET", "/api/v1/version", "", nil, &v); code != http.StatusOK || v.Features.Focus {
+		t.Fatalf("default: status %d, features %+v", code, v.Features)
+	}
+	on := newEnvWith(t, func(o *server.Options) { o.FeatureFocus = true })
+	if code := on.do("GET", "/api/v1/version", "", nil, &v); code != http.StatusOK || !v.Features.Focus {
+		t.Fatalf("switched on: status %d, features %+v", code, v.Features)
+	}
+}

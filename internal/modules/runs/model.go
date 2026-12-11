@@ -9,6 +9,7 @@ package runs
 import (
 	"errors"
 	"regexp"
+	"strings"
 	"time"
 
 	"colonyhall/internal/platform/ids"
@@ -92,6 +93,7 @@ type Run struct {
 	WebReads            []string
 	Steps               []Step
 	ReplyMessageID      ids.ID
+	NonConformingReply  bool
 	// EstimatedUSD and Billing are computed on reads: nil when no price fits.
 	EstimatedUSD *float64
 	Billing      string
@@ -226,3 +228,13 @@ var secretPattern = regexp.MustCompile(`(col_|colh_|sk-ant-[a-z0-9]*-|sk-|AIza|y
 
 // Redact masks secrets in s.
 func Redact(s string) string { return secretPattern.ReplaceAllString(s, "${1}[redacted]") }
+
+// IsConformingReply checks whether an end-of-run chat message matches §19.10 unified output format
+// (or is a short acknowledgement).
+func IsConformingReply(body string) bool {
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" || trimmed == "Rendben, köszi" || trimmed == "OK, thanks" {
+		return true
+	}
+	return strings.Contains(trimmed, "**Result:**")
+}

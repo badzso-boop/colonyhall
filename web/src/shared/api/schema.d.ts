@@ -61,7 +61,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. */
+        /** @description Public. The server's version, licence and where its source code can be downloaded (AGPL section 13: COLONY_SOURCE_URL). The web app shows the link on the sign-in page and at the bottom of the user menu. Also the optional features switched on (features), so the web app shows only the screens the server serves. */
         get: operations["getVersion"];
         put?: never;
         post?: never;
@@ -2264,6 +2264,267 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List visible agent work sessions (open by default; Focus feature). */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Guard-facing session context (<colonyhall_session> prompt block and read-only mirror) for the calling agent on a thread. */
+        get: operations["getSessionContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/ensure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ensure an open session exists for the calling actor on a thread (assigns untitled-<date> if none exists). */
+        post: operations["ensureSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        /** @description List all visible agent sessions attached to a thread. */
+        get: operations["listThreadSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Get a session's summary, latest state, state version history, decision log, and rename history. */
+        get: operations["getSessionDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Read a session's append-only decision log in chronological order. */
+        get: operations["getSessionLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/since": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Summarize session log and thread messages since a prior run not authored by the owner agent. */
+        get: operations["getSessionSince"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Rename a session (humans only; old name stays in name history). */
+        patch: operations["renameSession"];
+        trace?: never;
+    };
+    "/sessions/{sessionId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Hand a session over to another agent (humans or orchestrators). */
+        post: operations["handoverSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pause a session or resume it back to its previous status. */
+        post: operations["pauseSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pause a session for human takeover and return a copyable Markdown summary. */
+        post: operations["takeoverSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/stale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Mark a session as stale when a run finishes without updating state. */
+        post: operations["markSessionStale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/run-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Append a status_change log entry for a failed run without altering session progress. */
+        post: operations["recordSessionRunFailed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/log/{entryId}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve or dismiss promoting a session log entry to the workspace decision log (D-NN). */
+        post: operations["promoteSessionLogEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{id}/overview": {
         parameters: {
             query?: never;
@@ -2489,6 +2750,130 @@ export interface paths {
          *     answer after the timeout is 410.
          */
         post: operations["postHostFsResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Focus. Guard (host token). The workspace's active projects with
+         *     their repository URLs, so the guard can find their checkouts inside
+         *     its roots. 404 while the Focus switch is off.
+         */
+        get: operations["hostProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/project-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Focus. Guard (host token). Replaces the machine's project checkouts
+         *     with the reported list: paths no longer reported are removed.
+         *     Unknown or archived projects are skipped. 404 while the Focus
+         *     switch is off.
+         */
+        put: operations["hostReportProjectLocations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Focus. Guard (host token). The requested runs queued on this
+         *     machine, oldest first. 404 while the Focus switch is off.
+         */
+        get: operations["hostQueuedTestRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/test-runs/{testRunId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Focus. Guard (host token). Marks a run queued on this machine as
+         *     running; 409 when it is no longer queued, 404 when it was queued on
+         *     another machine. Emits `testrun.started`.
+         */
+        post: operations["hostClaimTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/test-runs/{testRunId}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token), for a run this machine claimed. Same as `reportTestCases`. */
+        post: operations["hostReportTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/test-runs/{testRunId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token), for a run this machine claimed. Same as `finishTestRun`. */
+        post: operations["hostFinishTestRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2791,6 +3176,106 @@ export interface paths {
         post?: never;
         /** @description The creator or an admin. */
         delete: operations["cancelSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Any member (Focus switch on). Test runs, newest first. */
+        get: operations["listTestRuns"];
+        put?: never;
+        /** @description Any actor (a guard, for an agent's run or `colony test`). Records a run that starts now; the caller is its runner, reports its cases and finishes it. */
+        post: operations["startTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Humans ("run again"). Queues a run on a machine; the machine's guard
+         *     claims and runs it. `project_id`, `host_id` and `level` are required;
+         *     the command and its format come from the project's test command for
+         *     the level (a request with `command` or `format` is refused), and the
+         *     machine must have a checkout of the project. Emits
+         *     `testrun.requested` and wakes the machine's guard.
+         */
+        post: operations["requestTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. */
+        get: operations["getTestRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. The run's case results in the order they were reported, and the cases that are flaky on its commit. */
+        get: operations["listTestCases"];
+        put?: never;
+        /** @description The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`. */
+        post: operations["reportTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The run's runner or an admin. Counts the cases, marks flaky ones and sets the final status (a "passed" run with a failed case or a non-zero exit code becomes "failed"). Emits `testrun.finished`. */
+        post: operations["finishTestRun"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3358,6 +3843,42 @@ export interface paths {
         get: operations["getAgentRules"];
         /** @description Humans only (admin/owner). Update agent rules, creating a new version. */
         put: operations["updateAgentRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-rules/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Humans only (COLONY_FEATURE_FOCUS). Focus agent roles and their active rule texts. */
+        get: operations["listAgentRoleRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-rules/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: components["schemas"]["FocusAgentRole"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Humans only (admin/owner, COLONY_FEATURE_FOCUS). Update rule text for a Focus agent role, creating a new version. */
+        put: operations["updateAgentRoleRules"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4013,6 +4534,677 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (COLONY_FEATURE_FOCUS, docs/27 6.1). The workspace's projects by name, with their repositories and commands; archived ones only with archived=true. Everyone in the workspace reads them. */
+        get: operations["listProjects"];
+        put?: never;
+        /** @description Focus. Admins only. Creates a project; the name is a lowercase slug, unique in the workspace, and cannot change. */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. One project. */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Focus. Admins only. Changes the description, types, commands, channel or repositories (a list given replaces the old one). Not on an archived project. */
+        patch: operations["updateProject"];
+        trace?: never;
+    };
+    "/projects/{projectId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Admins only. Archives the project (projects are never deleted: rules versions and work items point at them). */
+        post: operations["archiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (docs/27 6.2-6.3). A version of the project's rules (the latest without version), only the sections named in sections (keys or titles, comma-separated) when given. 404 while the project has no rules. */
+        get: operations["getProjectRules"];
+        put?: never;
+        /** @description Focus. Admins only. Saves a new version of the rules (append-only: nothing is overwritten). base_version is the version the editor started from (0: none yet); 409 when someone saved a newer one in between. */
+        post: operations["saveProjectRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/rules/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The saved versions of the rules, newest first (at most 200), with their sections, so any two can be compared. */
+        get: operations["listProjectRulesVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The machines that have a checkout of the project, as their guards reported it. */
+        get: operations["listProjectLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (docs/27 10.3). Where the project may be deployed. Secrets: names only, the values stay on the machines. */
+        get: operations["listProjectEnvironments"];
+        put?: never;
+        /** @description Focus. Admins only. Adds an environment; a production one is always approved by a person (approval human_only). */
+        post: operations["createProjectEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/environments/{environmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Focus. Admins only. Replaces the environment's settings. */
+        put: operations["updateProjectEnvironment"];
+        post?: never;
+        /** @description Focus. Admins only. Removes the environment. */
+        delete: operations["deleteProjectEnvironment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/test-suites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (docs/27 10.2). The project's test suites: kind and path in the repository. */
+        get: operations["listProjectTestSuites"];
+        put?: never;
+        /** @description Focus. Admins only. Adds a test suite. */
+        post: operations["createProjectTestSuite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/test-suites/{testSuiteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                testSuiteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Focus. Admins only. Removes the test suite. */
+        delete: operations["deleteProjectTestSuite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/focus/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Workspace members (COLONY_FEATURE_FOCUS). Priority-ordered "Needs your attention" items across Focus plans. */
+        get: operations["getFocusAttention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them. */
+        get: operations["listFocusPlans"];
+        put?: never;
+        /** @description Focus. Creates a plan (P-NN) in a channel the caller writes to: in the given thread, or in a new thread the server starts. Returns the template file (chapters 1-11 with their block ids) that the architect commits to the plan branch. */
+        post: operations["createFocusPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The plan with its last and last valid revision, why it cannot be Ready yet, and how many delete requests wait. */
+        get: operations["getFocusPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The last valid revision of the plan file, split into blocks with their display numbers; with since, also what changed since that revision. 409 while no valid revision exists. */
+        get: operations["getPlanDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The submitted versions of the plan file, newest first, without content. */
+        get: operations["listPlanRevisions"];
+        put?: never;
+        /** @description Focus. The plan's architect or a human. Submits the plan file as pushed at commit (docs/27 5.1, F1a). The server checks its structure, the append-only rule against the last valid revision and, after Ready, the frozen chapters; an invalid version is stored too, with its problems, and the plan keeps reading the last valid one. The same commit and content again is not stored twice. */
+        post: operations["submitPlanRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. One submitted version of the plan file, with its content and problems. */
+        get: operations["getPlanRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/delete-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The plan's delete requests, oldest first. */
+        get: operations["listPlanDeleteRequests"];
+        put?: never;
+        /** @description Focus. The plan's architect or a human. Asks a human to delete blocks (docs/27 5.4). message_id must be a human's message in the plan's thread that asked for it; otherwise 400. */
+        post: operations["requestPlanDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/delete-requests/{deleteRequestId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                deleteRequestId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only, once. On approval the request's id is the deleted=<id> mark the listed blocks get in the file. */
+        post: operations["decidePlanDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/propose-ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. The plan's architect or a human says the plan is complete (chapters 1-6 filled, the last revision valid, no pending delete request); a human decides. 409 with the reasons when it is not. */
+        post: operations["proposePlanReady"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only: the "Mehet" (docs/27 4.1). Same conditions as propose-ready; then chapters 1-8 freeze. */
+        post: operations["readyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Pauses a Draft or Ready plan. */
+        post: operations["pausePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Returns a paused plan to the state it was paused in. */
+        post: operations["resumePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Cancels the plan; its file and branches stay. */
+        post: operations["cancelPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Humans only. Back to Draft from Ready (or paused Ready), for larger changes. */
+        post: operations["reopenPlanDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (docs/27 4.1, 7.3). Humans only. "Mehet": the plan becomes Ready (if it is a draft) and moves to breakdown; the orchestrator is woken. Once per plan. */
+        post: operations["goPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The plan's "Mehet": orchestrator, workers, parallelism, budget and the breakdown's state. 404 before "Mehet". */
+        get: operations["getPlanRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/breakdown/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (7.1). Humans only. Approve the proposed breakdown (the assignment starts) or ask the orchestrator for changes (note required). */
+        post: operations["decidePlanBreakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (4.2, 12.3). A plan's work items by number, with its "Mehet" (absent before it). */
+        get: operations["listWorkItems"];
+        put?: never;
+        /** @description Focus (7.1). Humans (the orchestrator uses work_create). Adds a work item to a plan in breakdown or in progress; a change after the breakdown was proposed takes the proposal back. */
+        post: operations["createWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. One work item. */
+        get: operations["getWorkItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus. The item's log, oldest first: state changes, findings, notes, human interventions. Never changed. */
+        get: operations["listWorkItemEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (7.2). Humans (the orchestrator uses work_assign). Names the worker of a new item; the scheduler assigns it when its dependencies are integrated and its areas are free. */
+        post: operations["assignWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2, manual in F2). A human (or a reviewer agent) reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker. */
+        post: operations["reviewWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2, manual in F2). A human (or a tester agent) records the test of the item: pass goes to integration; blocking findings send it back. */
+        post: operations["testWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/integrated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2, manual in F2). Humans only. The item was merged into the plan branch; items waiting for it can start. */
+        post: operations["integrateWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/{workItemId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (4.2). Humans (the orchestrator uses work_cancel). The item is no longer needed. */
+        post: operations["cancelWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4125,6 +5317,7 @@ export interface components {
             handle: string;
             display_name: string;
             role: components["schemas"]["Role"];
+            agent_role?: components["schemas"]["FocusAgentRole"];
             state: string;
             /** @description Only on /me: true while the actor may not write (paused, stopped or emergency stop) */
             halted?: boolean;
@@ -4205,6 +5398,12 @@ export interface components {
              * @description Where the source code of this server can be downloaded
              */
             source_url: string;
+            features: components["schemas"]["Features"];
+        };
+        /** @description Optional features of this server, switched on by its configuration */
+        Features: {
+            /** @description COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default */
+            focus: boolean;
         };
         SessionInfo: {
             actor: components["schemas"]["Actor"];
@@ -4506,6 +5705,8 @@ export interface components {
         SidebarPreferences: {
             /** @description The sidebar pages the user switched off (client page identifiers). */
             hidden_pages: string[];
+            /** @description Per-user toggle for the Focus view in the sidebar (default false). */
+            focus_enabled?: boolean;
         };
         SetSidebarItemRequest: {
             position?: number;
@@ -5368,6 +6569,7 @@ export interface components {
             partner_id?: string;
             /** @description docs only: the partner's handle, without @ */
             partner_handle?: string;
+            agent_role?: components["schemas"]["FocusAgentRole"];
             grants: components["schemas"]["FolderGrant"][];
         };
         AssignRequest: {
@@ -5427,6 +6629,7 @@ export interface components {
              * @description The person the agent belongs to (round 38): they see its runs, steps, errors, folders and terminals and may give it tasks. Absent: nobody's (admins only).
              */
             owner_id?: string;
+            agent_role?: components["schemas"]["FocusAgentRole"];
         };
         SetOwnerRequest: {
             /**
@@ -5684,6 +6887,8 @@ export interface components {
             steps?: components["schemas"]["AgentStep"][];
             /** Format: uuid */
             reply_message_id?: string;
+            /** @description True when the run reply omitted the §19.10 unified output format. */
+            non_conforming_reply?: boolean;
             /**
              * Format: double
              * @description At the price valid at created_at; null when no price matches. Under a subscription: what it would cost on the API
@@ -5900,6 +7105,144 @@ export interface components {
         };
         ScheduleList: {
             schedules: components["schemas"]["Schedule"][];
+        };
+        /** @enum {string} */
+        TestRunStatus: "queued" | "running" | "passed" | "failed" | "error" | "cancelled";
+        TestRunInput: {
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /**
+             * Format: uuid
+             * @description The machine that runs the tests; required for a requested run
+             */
+            host_id?: string;
+            /** @description Branch or tag */
+            ref?: string;
+            commit?: string;
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command?: string;
+            /**
+             * @description The command's output format; empty: unknown
+             * @enum {string}
+             */
+            format?: "go-json" | "junit" | "jest-json" | "playwright-json" | "bruno-json" | "raw";
+        };
+        TestRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /** Format: uuid */
+            host_id?: string;
+            /** @enum {string} */
+            source: "guard" | "ci" | "human";
+            /** Format: uuid */
+            requested_by: string;
+            /**
+             * Format: uuid
+             * @description Absent while a requested run is queued
+             */
+            runner_id?: string;
+            ref: string;
+            commit: string;
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command: string;
+            format: string;
+            status: components["schemas"]["TestRunStatus"];
+            exit_code?: number;
+            /** @description The CI run's page (CI runs only) */
+            url: string;
+            total: number;
+            passed: number;
+            failed: number;
+            skipped: number;
+            flaky: number;
+            /** Format: int64 */
+            duration_ms: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        TestRunList: {
+            test_runs: components["schemas"]["TestRun"][];
+        };
+        /** @enum {string} */
+        TestCaseStatus: "passed" | "failed" | "skipped";
+        TestAttachment: {
+            name: string;
+            content_type: string;
+            /** Format: uuid */
+            file_id: string;
+        };
+        TestCaseInput: {
+            file?: string;
+            name: string;
+            status: components["schemas"]["TestCaseStatus"];
+            /** Format: int64 */
+            duration_ms?: number;
+            /** @description The failure message; clipped to 8000 characters */
+            message?: string;
+            /** @description file:line of the failure */
+            location?: string;
+            /** @description The tool retried it and it passed later */
+            retried?: boolean;
+            attachments?: components["schemas"]["TestAttachment"][];
+        };
+        ReportTestCasesRequest: {
+            cases: components["schemas"]["TestCaseInput"][];
+        };
+        TestCase: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            run_id: string;
+            seq: number;
+            file: string;
+            name: string;
+            status: components["schemas"]["TestCaseStatus"];
+            /** Format: int64 */
+            duration_ms: number;
+            message: string;
+            location: string;
+            retried: boolean;
+            attachments: components["schemas"]["TestAttachment"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        TestCaseKey: {
+            file: string;
+            name: string;
+        };
+        TestCaseList: {
+            cases: components["schemas"]["TestCase"][];
+            /** @description GET only: the cases that both failed and passed on the run's commit */
+            flaky?: components["schemas"]["TestCaseKey"][];
+        };
+        FinishTestRunRequest: {
+            /**
+             * @description The runner's verdict; absent: derived from the exit code and the cases
+             * @enum {string}
+             */
+            status?: "passed" | "failed" | "error" | "cancelled";
+            exit_code?: number;
+            /**
+             * Format: int64
+             * @description Wall-clock time; absent or 0: start to now
+             */
+            duration_ms?: number;
         };
         /** @enum {string} */
         ApprovalState: "pending" | "allowed" | "denied" | "expired";
@@ -7592,6 +8935,772 @@ export interface components {
             size_bytes?: number;
             tables?: components["schemas"]["StatusTableSize"][];
             growth?: components["schemas"]["StatusSizeSample"][];
+        };
+        Session: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** Format: uuid */
+            thread_root_id: string;
+            /** Format: uuid */
+            owner_agent_id: string;
+            name: string;
+            unnamed: boolean;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** @enum {string} */
+            status: "planning" | "active" | "waiting" | "blocked" | "paused" | "done" | "abandoned";
+            previous_status?: string;
+            blocker_waiting_for?: string;
+            blocker_ref?: string;
+            goal?: string;
+            current_version: number;
+            stale: boolean;
+            /** Format: uuid */
+            handover_from_id?: string;
+            /** Format: uuid */
+            handover_to_id?: string;
+            handover_pending: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SessionBlocker: {
+            text: string;
+            waiting_for?: string;
+            ref?: string;
+        };
+        SessionLink: {
+            kind: string;
+            ref: string;
+        };
+        SessionStateVersion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            version: number;
+            goal: string;
+            /** @enum {string} */
+            status: "planning" | "active" | "waiting" | "blocked" | "paused" | "done" | "abandoned";
+            progress: string[];
+            blocker?: components["schemas"]["SessionBlocker"];
+            next: string[];
+            links: components["schemas"]["SessionLink"][];
+            notes: string;
+            run_id?: string;
+            /** Format: uuid */
+            updated_by_id: string;
+            updated_by_handle: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SessionLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            seq: number;
+            /** @enum {string} */
+            kind: "decision" | "goal_changed" | "scope_cut" | "rule_exception" | "handover" | "status_change";
+            decision: string;
+            rationale: string;
+            alternatives: string;
+            refs: string[];
+            /** Format: uuid */
+            by_actor_id?: string;
+            by_label: string;
+            promote: boolean;
+            promotion_state: string;
+            /** Format: uuid */
+            promoted_decision_id?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SessionNameHistory: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            old_name: string;
+            new_name: string;
+            /** Format: uuid */
+            changed_by_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SessionDetail: {
+            session: components["schemas"]["Session"];
+            latest_state?: components["schemas"]["SessionStateVersion"];
+            versions: components["schemas"]["SessionStateVersion"][];
+            log: components["schemas"]["SessionLogEntry"][];
+            name_history: components["schemas"]["SessionNameHistory"][];
+        };
+        SessionListResponse: {
+            sessions: components["schemas"]["Session"][];
+        };
+        SessionLogResponse: {
+            entries: components["schemas"]["SessionLogEntry"][];
+        };
+        SessionSinceResponse: {
+            lines: string[];
+        };
+        SessionContextResponse: {
+            session: components["schemas"]["Session"];
+            latest_state?: components["schemas"]["SessionStateVersion"];
+            recent_log: components["schemas"]["SessionLogEntry"][];
+            total_log: number;
+            since: string[];
+            prompt_block: string;
+            read_only_md: string;
+        };
+        EnsureSessionRequest: {
+            /** Format: uuid */
+            thread_root_id: string;
+            goal?: string;
+        };
+        EnsureSessionResponse: {
+            session: components["schemas"]["Session"];
+            created: boolean;
+        };
+        RenameSessionRequest: {
+            name: string;
+        };
+        HandoverSessionRequest: {
+            /** Format: uuid */
+            to_agent_id: string;
+            note?: string;
+        };
+        HandoverSessionResponse: {
+            old_session: components["schemas"]["Session"];
+            new_session: components["schemas"]["Session"];
+        };
+        PauseSessionRequest: {
+            pause?: boolean;
+        };
+        TakeoverSessionResponse: {
+            session: components["schemas"]["Session"];
+            markdown: string;
+        };
+        RunFailedSessionRequest: {
+            error_id?: string;
+        };
+        PromoteSessionLogRequest: {
+            approve: boolean;
+        };
+        /** @enum {string} */
+        ProjectType: "web" | "api" | "cli" | "library" | "mobile" | "desktop" | "other";
+        /** @description The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. */
+        ProjectCommands: {
+            [key: string]: string;
+        };
+        ProjectTestCommand: {
+            /** @enum {string} */
+            level: "unit" | "integration" | "e2e";
+            command: string;
+            /**
+             * @description The output format the guard parses (part 10)
+             * @enum {string}
+             */
+            format: "go-json" | "junit" | "jest-json" | "playwright-json" | "bruno-json" | "raw";
+        };
+        ProjectRepo: {
+            url: string;
+            /** @description Default main */
+            default_branch?: string;
+            /** @enum {string} */
+            provider: "github" | "gitea" | "other";
+        };
+        Project: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            types: components["schemas"]["ProjectType"][];
+            commands: components["schemas"]["ProjectCommands"];
+            test_commands: components["schemas"]["ProjectTestCommand"][];
+            /** Format: uuid */
+            channel_id?: string | null;
+            repos: components["schemas"]["ProjectRepo"][];
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            archived_at?: string | null;
+        };
+        ProjectList: {
+            projects: components["schemas"]["Project"][];
+        };
+        CreateProjectRequest: {
+            name: string;
+            description?: string;
+            types?: components["schemas"]["ProjectType"][];
+            commands?: components["schemas"]["ProjectCommands"];
+            test_commands?: components["schemas"]["ProjectTestCommand"][];
+            /** Format: uuid */
+            channel_id?: string | null;
+            repos?: components["schemas"]["ProjectRepo"][];
+        };
+        /** @description Fields left out stay; channel_id null removes the channel. */
+        UpdateProjectRequest: {
+            description?: string;
+            types?: components["schemas"]["ProjectType"][];
+            commands?: components["schemas"]["ProjectCommands"];
+            test_commands?: components["schemas"]["ProjectTestCommand"][];
+            /** Format: uuid */
+            channel_id?: string | null;
+            repos?: components["schemas"]["ProjectRepo"][];
+        };
+        ProjectRulesSection: {
+            /** @description e.g. migrations, testing, definition_of_done (docs/27 6.2) */
+            key: string;
+            title: string;
+            /** @description Markdown */
+            body: string;
+        };
+        ProjectRulesVersion: {
+            /** Format: uuid */
+            project_id: string;
+            version: number;
+            sections: components["schemas"]["ProjectRulesSection"][];
+            note: string;
+            /** Format: uuid */
+            author_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProjectRulesVersionList: {
+            versions: components["schemas"]["ProjectRulesVersion"][];
+        };
+        SaveProjectRulesRequest: {
+            sections: components["schemas"]["ProjectRulesSection"][];
+            /** @description What changed, shown in the version history */
+            note?: string;
+            /** @description The version the editor started from (0: none yet); refused with 409 when a newer one exists */
+            base_version?: number;
+        };
+        ProjectLocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            host_id: string;
+            path: string;
+            /** Format: date-time */
+            reported_at: string;
+        };
+        ProjectLocationList: {
+            locations: components["schemas"]["ProjectLocation"][];
+        };
+        HostProject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The repository URLs as entered on the project */
+            repos: string[];
+        };
+        HostProjectList: {
+            projects: components["schemas"]["HostProject"][];
+        };
+        HostProjectLocation: {
+            /** Format: uuid */
+            project_id: string;
+            /** @description Absolute path of the checkout on the machine */
+            path: string;
+        };
+        HostProjectLocations: {
+            locations: components["schemas"]["HostProjectLocation"][];
+        };
+        ProjectEnvironmentInput: {
+            name: string;
+            /** @enum {string} */
+            kind: "preview" | "compose-remote" | "script" | "static";
+            /** @description Deployed by a person only (approval becomes human_only) */
+            production?: boolean;
+            /**
+             * Format: uuid
+             * @description The machine whose guard deploys
+             */
+            host_id?: string | null;
+            /** @description The compose file or script in the repository */
+            ref?: string;
+            url?: string;
+            /**
+             * @description Default always
+             * @enum {string}
+             */
+            approval?: "none" | "first" | "always" | "human_only";
+            /** @description The lease a deploy takes */
+            lease?: string;
+            /** @description 0: no time limit */
+            ttl_minutes?: number;
+            /** @description Names only; the values stay on the machine (docs/27 13.6) */
+            secret_names?: string[];
+        };
+        ProjectEnvironment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "preview" | "compose-remote" | "script" | "static";
+            production: boolean;
+            /** Format: uuid */
+            host_id?: string | null;
+            ref: string;
+            url: string;
+            /** @enum {string} */
+            approval: "none" | "first" | "always" | "human_only";
+            lease: string;
+            ttl_minutes: number;
+            secret_names: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProjectEnvironmentList: {
+            environments: components["schemas"]["ProjectEnvironment"][];
+        };
+        ProjectTestSuiteInput: {
+            /** @enum {string} */
+            kind: "unit" | "api" | "web" | "cli" | "e2e" | "other";
+            /** @description In the repository, e.g. bruno/ or tests/cli/ */
+            path: string;
+            command?: string;
+        };
+        ProjectTestSuite: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** @enum {string} */
+            kind: "unit" | "api" | "web" | "cli" | "e2e" | "other";
+            path: string;
+            command: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProjectTestSuiteList: {
+            test_suites: components["schemas"]["ProjectTestSuite"][];
+        };
+        FocusPlan: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            /** @description P-12 */
+            ref: string;
+            title: string;
+            slug: string;
+            /** @enum {string} */
+            state: "draft" | "ready" | "breakdown" | "in_progress" | "paused" | "cancelled";
+            /**
+             * @description The state a paused plan returns to
+             * @enum {string}
+             */
+            paused_from?: "draft" | "ready" | "breakdown" | "in_progress";
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            architect_id?: string;
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            thread_root_id: string;
+            /** @description docs/plans/p12-<slug>.md in the project's repository */
+            file_path: string;
+            /** @description docs/plan-p12-<slug>: the architect writes the plan here until Ready */
+            plan_branch: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            ready_proposed_at?: string;
+            /** Format: date-time */
+            ready_at?: string;
+            /** Format: uuid */
+            ready_by?: string;
+        };
+        FocusPlanList: {
+            plans: components["schemas"]["FocusPlan"][];
+        };
+        FocusCreatePlanRequest: {
+            title: string;
+            /** Format: uuid */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description The thread the plan grew out of; omitted, the server starts one
+             */
+            thread_root_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            /**
+             * Format: uuid
+             * @description The agent that writes the plan
+             */
+            architect_id?: string;
+        };
+        FocusPlanCreated: {
+            plan: components["schemas"]["FocusPlan"];
+            /** @description The template plan file to commit at file_path */
+            file: string;
+        };
+        FocusPlanProblem: {
+            block?: string;
+            line?: number;
+            code: string;
+            text: string;
+        };
+        FocusPlanRevision: {
+            revision: number;
+            commit_sha: string;
+            valid: boolean;
+            problems: components["schemas"]["FocusPlanProblem"][];
+            /** Format: uuid */
+            submitted_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Only when one revision is read */
+            content?: string;
+        };
+        FocusPlanRevisionList: {
+            revisions: components["schemas"]["FocusPlanRevision"][];
+        };
+        FocusSubmitPlanRevisionRequest: {
+            /** @description The commit the file was pushed at (hex) */
+            commit?: string;
+            content: string;
+        };
+        FocusSubmitPlanRevisionResult: {
+            revision: components["schemas"]["FocusPlanRevision"];
+            /** @description The same commit and content as the last revision; nothing new was stored */
+            duplicate: boolean;
+        };
+        FocusPlanDetail: {
+            plan: components["schemas"]["FocusPlan"];
+            last_revision?: components["schemas"]["FocusPlanRevision"];
+            valid_revision?: components["schemas"]["FocusPlanRevision"];
+            /** @description Why the plan cannot be Ready yet; empty when it can */
+            not_ready: string[];
+            pending_delete_requests: number;
+        };
+        FocusPlanBlock: {
+            id: string;
+            /** @enum {string} */
+            kind: "chapter" | "heading" | "paragraph" | "list" | "table" | "code" | "requirement" | "acceptance" | "note";
+            /** @description Display number: 4 for a chapter, 4.2 for a block */
+            number: string;
+            chapter: number;
+            /** @description K1, E3 */
+            ref?: string;
+            superseded_by?: string;
+            /** @description The approved delete request */
+            deleted?: string;
+            approval?: string;
+            text: string;
+        };
+        FocusPlanChange: {
+            /** @enum {string} */
+            kind: "added" | "appended" | "superseded" | "deleted";
+            block: components["schemas"]["FocusPlanBlock"];
+            /** @description The earlier text of an appended block */
+            before?: string;
+        };
+        FocusPlanDocument: {
+            plan: components["schemas"]["FocusPlan"];
+            revision: components["schemas"]["FocusPlanRevision"];
+            header: string;
+            blocks: components["schemas"]["FocusPlanBlock"][];
+            /** @description With since only */
+            changes?: components["schemas"]["FocusPlanChange"][];
+        };
+        FocusPlanDeleteRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            block_ids: string[];
+            reason: string;
+            /** Format: uuid */
+            request_message_id: string;
+            /** Format: uuid */
+            requested_by: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "rejected";
+            /** Format: uuid */
+            decided_by?: string;
+            /** Format: date-time */
+            decided_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusPlanDeleteRequestList: {
+            delete_requests: components["schemas"]["FocusPlanDeleteRequest"][];
+        };
+        FocusCreatePlanDeleteRequest: {
+            /** @description Block ids or display numbers (4.2, §4.2) */
+            blocks: string[];
+            reason: string;
+            /**
+             * Format: uuid
+             * @description The human's message in the plan's thread that asked for the delete
+             */
+            message_id: string;
+        };
+        FocusDecidePlanDeleteRequest: {
+            /** @enum {string} */
+            decision: "approve" | "reject";
+        };
+        /** @enum {string} */
+        FocusAgentRole: "general" | "architect" | "orchestrator" | "worker" | "reviewer" | "tester" | "supervisor" | "documenter" | "steward";
+        FocusRoleRule: {
+            role: components["schemas"]["FocusAgentRole"];
+            run_mode: string;
+            git_right: string;
+            suggested_models: {
+                [key: string]: string;
+            };
+            allowed_tools: string[];
+            default_text: string;
+            version: number;
+            text: string;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        FocusRoleRuleList: {
+            roles: components["schemas"]["FocusRoleRule"][];
+        };
+        FocusGoRequest: {
+            /**
+             * Format: uuid
+             * @description An agent with the orchestrator (or general) role
+             */
+            orchestrator_id: string;
+            /** @description Agents with the worker (or general) role, in order of preference */
+            worker_ids: string[];
+            /** @description At most this many items keep workers busy; default: the number of workers */
+            parallelism?: number;
+            /** @description The plan's run budget (14); none when absent */
+            budget_runs?: number;
+            target_environment?: string;
+            /**
+             * @description A human approves the breakdown before assignment (open question 1)
+             * @default true
+             */
+            approve_breakdown: boolean;
+        };
+        FocusPlanRun: {
+            /** Format: uuid */
+            plan_id: string;
+            /** Format: uuid */
+            orchestrator_id: string;
+            worker_ids: string[];
+            parallelism: number;
+            budget_runs?: number;
+            runs_used: number;
+            target_environment: string;
+            approve_breakdown: boolean;
+            /** @enum {string} */
+            breakdown_state: "open" | "proposed" | "approved";
+            /** @description The human's last change request to the orchestrator */
+            breakdown_note: string;
+            /**
+             * Format: uuid
+             * @description The human who said "Mehet"
+             */
+            approved_by: string;
+            /** Format: date-time */
+            breakdown_proposed_at?: string;
+            /** Format: uuid */
+            breakdown_approved_by?: string;
+            /** Format: date-time */
+            breakdown_approved_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FocusBreakdownDecision: {
+            /** @enum {string} */
+            decision: "approve" | "changes";
+            /** @description Required for changes: what the orchestrator should change */
+            note?: string;
+        };
+        FocusWorkCheckItem: {
+            item: string;
+            /** @enum {string} */
+            status: "ok" | "n.a.";
+            note?: string;
+        };
+        FocusWorkFinding: {
+            file?: string;
+            line?: number;
+            /** @enum {string} */
+            severity: "blocking" | "suggested";
+            reason: string;
+            /** @description A rule or plan reference (§4.2, K3) */
+            ref?: string;
+        };
+        FocusWorkItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            /** @description P-12/3 */
+            ref: string;
+            number: number;
+            title: string;
+            description: string;
+            /** Format: uuid */
+            project_id?: string;
+            /**
+             * Format: uuid
+             * @description The worker; on a new item the preferred worker
+             */
+            assignee_id?: string;
+            /** @enum {string} */
+            state: "new" | "assigned" | "in_progress" | "blocked" | "review" | "fix" | "test" | "integration" | "integrated" | "cancelled";
+            /** @enum {string} */
+            size: "S" | "M";
+            wave: number;
+            skip_test: boolean;
+            test_kind: string;
+            environment: string;
+            /** @description Cited plan blocks and K/E ids */
+            refs: string[];
+            /** @description Path patterns the item touches */
+            areas: string[];
+            rule_sections: string[];
+            depends_on: string[];
+            /** @description The project rules version in force when it was assigned */
+            rules_version?: number;
+            branch: string;
+            pr_url: string;
+            /** @description The submitted commit */
+            commit_sha: string;
+            /** @description How many times it came back to fix */
+            rounds: number;
+            open_questions: number;
+            /** @description A human wrote in the item's thread */
+            human_touch: boolean;
+            blocked_reason: string;
+            summary: string;
+            checklist: components["schemas"]["FocusWorkCheckItem"][];
+            findings: components["schemas"]["FocusWorkFinding"][];
+            /** Format: uuid */
+            test_run_id?: string;
+            /**
+             * Format: uuid
+             * @description The item's thread, where its worker runs
+             */
+            thread_root_id?: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            assigned_at?: string;
+            /** Format: date-time */
+            started_at?: string;
+        };
+        FocusCreateWorkItem: {
+            /** Format: uuid */
+            plan_id: string;
+            title: string;
+            description?: string;
+            /** @enum {string} */
+            size: "S" | "M";
+            /** @description Plan blocks (4.2 or ids) and K/E ids; at least one E */
+            refs?: string[];
+            areas?: string[];
+            rule_sections?: string[];
+            /** @description Item numbers (3), P-12/3 or ids */
+            depends_on?: string[];
+            /** @description The project's name or id; the plan's project when absent */
+            project?: string;
+            skip_test?: boolean;
+            test_kind?: string;
+            environment?: string;
+        };
+        FocusWorkItemList: {
+            run?: components["schemas"]["FocusPlanRun"];
+            items: components["schemas"]["FocusWorkItem"][];
+        };
+        FocusWorkItemEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "created" | "updated" | "state" | "intervention";
+            from_state: string;
+            to_state: string;
+            /** Format: uuid */
+            actor_id: string;
+            note: string;
+            details: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusWorkItemEventList: {
+            events: components["schemas"]["FocusWorkItemEvent"][];
+        };
+        FocusWorkAssign: {
+            /** Format: uuid */
+            worker_id: string;
+        };
+        FocusWorkVerdict: {
+            pass: boolean;
+            /** @description A fail needs at least one blocking finding */
+            findings?: components["schemas"]["FocusWorkFinding"][];
+            note?: string;
+        };
+        FocusWorkIntegrated: {
+            pr_url?: string;
+        };
+        FocusWorkCancel: {
+            reason?: string;
+        };
+        FocusAttentionItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked";
+            priority: number;
+            /** Format: uuid */
+            plan_id: string;
+            plan_ref: string;
+            plan_title: string;
+            /** Format: uuid */
+            delete_request_id?: string;
+            block_ids?: string[];
+            reason?: string;
+            /** Format: uuid */
+            work_item_id?: string;
+            /** @description P-12/3 */
+            work_item_ref?: string;
+            work_item_title?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusAttentionList: {
+            items: components["schemas"]["FocusAttentionItem"][];
         };
     };
     responses: {
@@ -11273,6 +13382,385 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listSessions: {
+        parameters: {
+            query?: {
+                status?: "planning" | "active" | "waiting" | "blocked" | "paused" | "done" | "abandoned";
+                agent_id?: string;
+                project_id?: string;
+                plan_id?: string;
+                q?: string;
+                include_closed?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionListResponse"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionContext: {
+        parameters: {
+            query: {
+                thread: string;
+                run?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionContextResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    ensureSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnsureSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsureSessionResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listThreadSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionListResponse"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionLog: {
+        parameters: {
+            query?: {
+                since?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLogResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSessionSince: {
+        parameters: {
+            query?: {
+                run?: string;
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSinceResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    renameSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    handoverSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverSessionResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    pauseSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PauseSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    takeoverSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeoverSessionResponse"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    markSessionStale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    recordSessionRunFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunFailedSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLogEntry"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    promoteSessionLogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoteSessionLogRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLogEntry"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getAgentOverview: {
         parameters: {
             query?: never;
@@ -11594,6 +14082,149 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             410: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostProjectList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostReportProjectLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostProjectLocations"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostQueuedTestRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostClaimTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostReportTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTestCasesRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    hostFinishTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishTestRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Finished */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
             default: components["responses"]["Problem"];
         };
     };
@@ -12054,6 +14685,185 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTestRuns: {
+        parameters: {
+            query?: {
+                project_id?: string;
+                plan_id?: string;
+                work_item_id?: string;
+                host_id?: string;
+                commit?: string;
+                status?: components["schemas"]["TestRunStatus"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRunInput"];
+            };
+        };
+        responses: {
+            /** @description Running */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    requestTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRunInput"];
+            };
+        };
+        responses: {
+            /** @description Queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In reporting order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reportTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTestCasesRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    finishTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishTestRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Finished */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRun"];
+                };
             };
             default: components["responses"]["Problem"];
         };
@@ -13245,6 +16055,57 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listAgentRoleRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role rules list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusRoleRuleList"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAgentRoleRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: components["schemas"]["FocusAgentRole"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgentRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated role rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusRoleRule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getAgentRulesVersion: {
         parameters: {
             query?: never;
@@ -14330,6 +17191,1112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    archiveProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProjectRules: {
+        parameters: {
+            query?: {
+                version?: number;
+                /** @description Comma-separated section keys or titles */
+                sections?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    saveProjectRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveProjectRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectRulesVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesVersionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectLocationList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectEnvironments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvironmentList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEnvironmentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvironment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEnvironmentInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvironment"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteProjectEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                environmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectTestSuites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectTestSuiteList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProjectTestSuite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectTestSuiteInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectTestSuite"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteProjectTestSuite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                testSuiteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFocusAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attention items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusAttentionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listFocusPlans: {
+        parameters: {
+            query?: {
+                state?: "draft" | "ready" | "breakdown" | "in_progress" | "paused" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createFocusPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanCreated"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFocusPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanDocument: {
+        parameters: {
+            query?: {
+                since?: number;
+            };
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDocument"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPlanRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRevisionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    submitPlanRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusSubmitPlanRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSubmitPlanRevisionResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRevision"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPlanDeleteRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDeleteRequestList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    requestPlanDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreatePlanDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDeleteRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    decidePlanDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+                deleteRequestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusDecidePlanDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanDeleteRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    proposePlanReady: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    readyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    pausePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resumePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reopenPlanDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    goPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusGoRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    decidePlanBreakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusBreakdownDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWorkItems: {
+        parameters: {
+            query: {
+                plan_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItemList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreateWorkItem"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWorkItemEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItemEventList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    assignWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkAssign"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reviewWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkVerdict"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkVerdict"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    integrateWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkIntegrated"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FocusWorkCancel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusWorkItem"];
                 };
             };
             default: components["responses"]["Problem"];

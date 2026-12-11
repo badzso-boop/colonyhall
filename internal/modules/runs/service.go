@@ -44,6 +44,7 @@ type Service struct {
 	Tx           db.TxRunner
 	IDs          ids.Generator
 	Clock        clock.Clock
+	FeatureFocus bool
 }
 
 // ReportInput is an error an agent's run produced.
@@ -208,6 +209,13 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 		in.Steps = in.Steps[:200]
 	}
 
+	nonConforming := false
+	if s.FeatureFocus && in.ReplyMessageID != ids.Nil && s.Conversation != nil {
+		if msg, err := s.Conversation.MessageByID(ctx, in.ReplyMessageID); err == nil {
+			nonConforming = !IsConformingReply(msg.Body)
+		}
+	}
+
 	r := Run{
 		ID:                  s.IDs.New(),
 		WorkspaceID:         by.WorkspaceID,
@@ -233,6 +241,7 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 		WebReads:            in.WebReads,
 		Steps:               in.Steps,
 		ReplyMessageID:      in.ReplyMessageID,
+		NonConformingReply:  nonConforming,
 	}
 
 	var seq int64
@@ -259,6 +268,12 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 				TotalTokens: totalTokens,
 				DurationMS:  r.DurationMS,
 				Status:      r.Status,
+				ThreadRootID: func() string {
+					if r.ThreadRootID == ids.Nil {
+						return ""
+					}
+					return r.ThreadRootID.String()
+				}(),
 			},
 			r.CreatedAt,
 		)
@@ -368,6 +383,27 @@ func (s *Service) TokensToday(ctx context.Context, workspaceID, agentID ids.ID) 
 	now := s.Clock.Now().In(Budapest)
 	todayMidnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, Budapest)
 	return s.Store.TokensSince(ctx, workspaceID, agentID, todayMidnight)
+}
+
+// RunCreatedAt returns the timestamp of a run by UUID or the latest ok run for (agentID, threadRootID).
+func (s *Service) RunCreatedAt(ctx context.Context, workspaceID, agentID, threadRootID ids.ID, runRef string) (time.Time, error) {
+	list, err := s.Store.SearchRuns(ctx, workspaceID, RunFilter{AgentID: agentID, Limit: 50})
+	if err != nil {
+		return time.Time{}, err
+	}
+	if rid, err := ids.Parse(runRef); err == nil {
+		for _, r := range list {
+			if r.ID == rid {
+				return r.CreatedAt, nil
+			}
+		}
+	}
+	for _, r := range list {
+		if r.ThreadRootID == threadRootID && r.Status == StatusOk {
+			return r.CreatedAt, nil
+		}
+	}
+	return time.Time{}, db.ErrNotFound
 }
 
 // seesAgent answers db.ErrNotFound unless by may see the agent's runs,

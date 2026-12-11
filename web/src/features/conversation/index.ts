@@ -3,7 +3,7 @@
 
 import { lazy } from "react";
 
-export { conversationKeys, useChannels, useHiddenPages, useMessages, useSendMessage, useSetPageVisible, useThread, type Message } from "./api";
+export { conversationKeys, useChannels, useFocusEnabled, useHiddenPages, useMessages, useSendMessage, useSetFocusEnabled, useSetPageVisible, useThread, type Message } from "./api";
 export { ConversationList, useConversationOrder, useMentionTotal } from "./components/ConversationList";
 export { ProfileTrigger } from "./components/ProfilePopover";
 export { ThreadPane } from "./components/ThreadPane";

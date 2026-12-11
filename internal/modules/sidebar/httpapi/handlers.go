@@ -38,6 +38,11 @@ func sectionToAPI(s sidebar.Section) apispec.SidebarSection {
 	}
 }
 
+func prefsToAPI(p sidebar.Preferences) apispec.SidebarPreferences {
+	fe := p.FocusEnabled
+	return apispec.SidebarPreferences{HiddenPages: p.HiddenPages, FocusEnabled: &fe}
+}
+
 // Register mounts the sidebar routes on mux.
 func Register(mux *http.ServeMux, svc *sidebar.Service, auth identity.RequestAuthenticator) {
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(auth, h) }
@@ -48,7 +53,7 @@ func Register(mux *http.ServeMux, svc *sidebar.Service, auth identity.RequestAut
 			httpx.Error(w, r, err)
 			return
 		}
-		httpx.JSON(w, http.StatusOK, apispec.SidebarPreferences{HiddenPages: p.HiddenPages})
+		httpx.JSON(w, http.StatusOK, prefsToAPI(p))
 	}))
 
 	mux.Handle("PUT /api/v1/sidebar/preferences", wrap(func(w http.ResponseWriter, r *http.Request) {
@@ -57,12 +62,20 @@ func Register(mux *http.ServeMux, svc *sidebar.Service, auth identity.RequestAut
 			httpx.Error(w, r, err)
 			return
 		}
-		p, err := svc.SetPreferences(r.Context(), httpx.Actor(r), in.HiddenPages)
+		var (
+			p   sidebar.Preferences
+			err error
+		)
+		if in.FocusEnabled != nil {
+			p, err = svc.SetPreferences(r.Context(), httpx.Actor(r), in.HiddenPages, *in.FocusEnabled)
+		} else {
+			p, err = svc.SetPreferences(r.Context(), httpx.Actor(r), in.HiddenPages)
+		}
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
 		}
-		httpx.JSON(w, http.StatusOK, apispec.SidebarPreferences{HiddenPages: p.HiddenPages})
+		httpx.JSON(w, http.StatusOK, prefsToAPI(p))
 	}))
 
 	mux.Handle("GET /api/v1/sidebar/sections", wrap(func(w http.ResponseWriter, r *http.Request) {
