@@ -915,6 +915,7 @@ const (
 	DeleteRequest       FocusAttentionItemKind = "delete_request"
 	PlanPaused          FocusAttentionItemKind = "plan_paused"
 	PlanReadyProposed   FocusAttentionItemKind = "plan_ready_proposed"
+	QuestionDigest      FocusAttentionItemKind = "question_digest"
 	WorkBlocked         FocusAttentionItemKind = "work_blocked"
 	WorkBudgetExhausted FocusAttentionItemKind = "work_budget_exhausted"
 	WorkFinalPr         FocusAttentionItemKind = "work_final_pr"
@@ -934,6 +935,8 @@ func (e FocusAttentionItemKind) Valid() bool {
 	case PlanPaused:
 		return true
 	case PlanReadyProposed:
+		return true
+	case QuestionDigest:
 		return true
 	case WorkBlocked:
 		return true
@@ -4876,6 +4879,12 @@ type FinishTestRunRequest struct {
 // FinishTestRunRequestStatus The runner's verdict; absent: derived from the exit code and the cases
 type FinishTestRunRequestStatus string
 
+// FlagQuestionRequest defines model for FlagQuestionRequest.
+type FlagQuestionRequest struct {
+	// Note Why the answer is wrong (optional).
+	Note *string `json:"note,omitempty"`
+}
+
 // FocusABBaseline defines model for FocusABBaseline.
 type FocusABBaseline struct {
 	CostUsd       float64             `json:"cost_usd"`
@@ -4954,8 +4963,13 @@ type FocusAttentionItem struct {
 	PlanTitle          string                 `json:"plan_title"`
 	Priority           int                    `json:"priority"`
 
+	// QuestionIds question_digest: those answers (newest first); the PWA lists them with a "wrong" button
+	QuestionIds *[]openapi_types.UUID `json:"question_ids,omitempty"`
+
 	// Reason A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it
-	Reason       *string             `json:"reason,omitempty"`
+	Reason *string `json:"reason,omitempty"`
+
+	// WaitingCount work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong
 	WaitingCount *int                `json:"waiting_count,omitempty"`
 	WorkItemId   *openapi_types.UUID `json:"work_item_id,omitempty"`
 
@@ -7030,6 +7044,12 @@ type Question struct {
 	// EscalationNote The orchestrator's summary for the human, or why it was escalated.
 	EscalationNote *string    `json:"escalation_note,omitempty"`
 	ExpiredAt      *time.Time `json:"expired_at,omitempty"`
+	FlagNote       *string    `json:"flag_note,omitempty"`
+	FlaggedAt      *time.Time `json:"flagged_at,omitempty"`
+
+	// FlaggedBy The human who marked the answer from the plan wrong (7.4/8).
+	FlaggedBy       *openapi_types.UUID `json:"flagged_by,omitempty"`
+	FlaggedByHandle *string             `json:"flagged_by_handle,omitempty"`
 
 	// FormattedNumber Example: Q-12
 	FormattedNumber string `json:"formatted_number"`
@@ -8729,6 +8749,9 @@ type GetProjectRulesParams struct {
 type ListQuestionsParams struct {
 	// State Filter by state: open, answered, escalated, withdrawn, expired
 	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// PlanId Focus plans (COLONY_FEATURE_FOCUS): only this plan's questions, newest first (the plan's Questions tab, docs/27 12.3). Combines with state.
+	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
 }
 
 // ListRunsParams defines parameters for ListRuns.
@@ -9159,6 +9182,9 @@ type CreateProjectTestSuiteJSONRequestBody = ProjectTestSuiteInput
 
 // AnswerQuestionJSONRequestBody defines body for AnswerQuestion for application/json ContentType.
 type AnswerQuestionJSONRequestBody = AnswerQuestionRequest
+
+// FlagQuestionJSONRequestBody defines body for FlagQuestion for application/json ContentType.
+type FlagQuestionJSONRequestBody = FlagQuestionRequest
 
 // CreateScheduleJSONRequestBody defines body for CreateSchedule for application/json ContentType.
 type CreateScheduleJSONRequestBody = CreateScheduleRequest

@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"errors"
 
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/question"
@@ -30,5 +31,18 @@ func (p questionPlans) RouteQuestion(ctx context.Context, asker identity.Actor, 
 }
 
 func (p questionPlans) QuoteBlock(ctx context.Context, by identity.Actor, planID ids.ID, block, quote string) (string, string, error) {
-	return p.work.QuoteBlock(ctx, by, planID, block, quote)
+	id, number, err := p.work.QuoteBlock(ctx, by, planID, block, quote)
+	if errors.Is(err, work.ErrBlockNotFound) || errors.Is(err, work.ErrBlockNotLive) ||
+		errors.Is(err, work.ErrQuoteShort) || errors.Is(err, work.ErrQuoteMismatch) {
+		err = badQuote{err}
+	}
+	return id, number, err
 }
+
+// badQuote keeps the work module's message of a failed quote check and is
+// question.ErrBadQuote for the caller (a 400 over REST, not a 500).
+type badQuote struct{ err error }
+
+func (e badQuote) Error() string        { return e.err.Error() }
+func (e badQuote) Unwrap() error        { return e.err }
+func (e badQuote) Is(target error) bool { return target == question.ErrBadQuote }

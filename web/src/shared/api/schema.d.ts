@@ -3394,6 +3394,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/questions/{questionId}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Question ID (UUID) or number (e.g. Q-12) */
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Humans only (COLONY_FEATURE_FOCUS, docs/27 7.4/8). Mark an orchestrator's answer from the plan wrong, once. The orchestrator gets it back in the question's thread to rethink the task. */
+        post: operations["flagQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/questions/{questionId}/answer": {
         parameters: {
             query?: never;
@@ -7602,6 +7622,19 @@ export interface components {
             escalation_note?: string;
             /** Format: uuid */
             merged_into?: string | null;
+            /**
+             * Format: uuid
+             * @description The human who marked the answer from the plan wrong (7.4/8).
+             */
+            flagged_by?: string | null;
+            flagged_by_handle?: string | null;
+            /** Format: date-time */
+            flagged_at?: string | null;
+            flag_note?: string | null;
+        };
+        FlagQuestionRequest: {
+            /** @description Why the answer is wrong (optional). */
+            note?: string;
         };
         QuestionList: {
             questions: components["schemas"]["Question"][];
@@ -9984,7 +10017,7 @@ export interface components {
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused" | "question_digest";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -10005,7 +10038,10 @@ export interface components {
             budget_used_pct?: number;
             /** Format: double */
             budget_allowance_pct?: number;
+            /** @description work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong */
             waiting_count?: number;
+            /** @description question_digest: those answers (newest first); the PWA lists them with a "wrong" button */
+            question_ids?: string[];
             /** Format: date-time */
             created_at: string;
         };
@@ -15712,6 +15748,8 @@ export interface operations {
             query?: {
                 /** @description Filter by state: open, answered, escalated, withdrawn, expired */
                 state?: string;
+                /** @description Focus plans (COLONY_FEATURE_FOCUS): only this plan's questions, newest first (the plan's Questions tab, docs/27 12.3). Combines with state. */
+                plan_id?: string;
             };
             header?: never;
             path?: never;
@@ -15726,6 +15764,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    flagQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Question ID (UUID) or number (e.g. Q-12) */
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FlagQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Flagged question */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
                 };
             };
             default: components["responses"]["Problem"];

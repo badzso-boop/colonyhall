@@ -8,16 +8,20 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"time"
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/httpx"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
+	"colonyhall/internal/modules/question"
 	"colonyhall/internal/modules/work"
+	"colonyhall/internal/platform/clock"
+	"colonyhall/internal/platform/ids"
 )
 
 // registerFocus mounts Focus-wide aggregation endpoints when COLONY_FEATURE_FOCUS is on.
-func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Service, wkSvc *work.Service) {
+func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Service, wkSvc *work.Service, qSvc *question.Service, clk clock.Clock) {
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(idSvc, h) }
 
 	// GET /api/v1/focus/attention (docs/27 §12.4): priority-ordered "Needs your attention" items.
@@ -25,6 +29,7 @@ func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Ser
 	// In F2 (#47): items past the human round limit (1), a breakdown to approve (2), items waiting
 	// for a human's review, test or merge (4; manual until parts 8, 9 and 12), blocked items (5).
 	// In F5 (#56): a paused plan (1).
+	// Part 7b: the orchestrator's daily digest of answers from the plan (9).
 	mux.Handle("GET /api/v1/focus/attention", wrap(func(w http.ResponseWriter, r *http.Request) {
 		actor := httpx.Actor(r)
 		list, err := pnSvc.List(r.Context(), actor, "")
@@ -68,6 +73,9 @@ func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Ser
 				return
 			}
 			items = append(items, more...)
+			if d := questionDigest(r, actor, qSvc, p, clk.Now()); d != nil {
+				items = append(items, *d)
+			}
 			if p.State == plans.StateDraft && p.ReadyProposedAt != nil {
 				items = append(items, apispec.FocusAttentionItem{
 					Id:        "ready:" + p.ID.String(),
@@ -187,4 +195,50 @@ func workAttention(r *http.Request, actor identity.Actor, wkSvc *work.Service, p
 		}
 	}
 	return out, nil
+}
+
+// digestWindow is how far back the daily digest of answers from the plan
+// looks (docs/27 7.4/8).
+const digestWindow = 24 * time.Hour
+
+// questionDigest is the orchestrator's daily digest card of a plan (7.4/8,
+// 12.4/9): its answers from the plan in the last day not yet marked wrong.
+// Humans only; agents do not review the orchestrator.
+func questionDigest(r *http.Request, actor identity.Actor, qSvc *question.Service, p plans.Plan, now time.Time) *apispec.FocusAttentionItem {
+	if qSvc == nil || actor.Kind == identity.KindAgent {
+		return nil
+	}
+	list, err := qSvc.ListByPlan(r.Context(), actor, p.ID)
+	if err != nil {
+		return nil
+	}
+	var qids []ids.ID
+	var newest time.Time
+	for _, q := range list {
+		if q.State != question.StateAnswered || !q.FromPlan || q.FlaggedAt != nil || q.AnsweredAt == nil {
+			continue
+		}
+		if now.Sub(*q.AnsweredAt) > digestWindow {
+			continue
+		}
+		qids = append(qids, q.ID)
+		if q.AnsweredAt.After(newest) {
+			newest = *q.AnsweredAt
+		}
+	}
+	if len(qids) == 0 {
+		return nil
+	}
+	n := len(qids)
+	return &apispec.FocusAttentionItem{
+		Id:           "qdigest:" + p.ID.String(),
+		Kind:         apispec.QuestionDigest,
+		Priority:     9,
+		PlanId:       p.ID,
+		PlanRef:      p.Ref(),
+		PlanTitle:    p.Title,
+		WaitingCount: &n,
+		QuestionIds:  &qids,
+		CreatedAt:    newest,
+	}
 }

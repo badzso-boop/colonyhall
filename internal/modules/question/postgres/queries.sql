@@ -33,6 +33,11 @@ WHERE workspace_id = $1
   AND (sqlc.narg('state')::varchar IS NULL OR state = sqlc.narg('state'))
 ORDER BY created_at DESC;
 
+-- name: ListPlanQuestions :many
+SELECT * FROM question
+WHERE workspace_id = $1 AND plan_id = $2
+ORDER BY created_at DESC;
+
 -- name: AnswerQuestion :one
 UPDATE question
 SET state = 'answered',
@@ -113,3 +118,11 @@ RETURNING *;
 SELECT * FROM question
 WHERE merged_into = $1 AND state = 'merged'
 ORDER BY created_at ASC;
+
+-- name: FlagQuestion :one
+UPDATE question
+SET flagged_by = $2,
+    flagged_at = $3,
+    flag_note = $4
+WHERE id = $1 AND state = 'answered' AND from_plan AND flagged_at IS NULL
+RETURNING *;

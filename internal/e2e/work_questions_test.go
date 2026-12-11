@@ -189,4 +189,69 @@ func TestWorkQuestionRouting(t *testing.T) {
 	if got = get(out); got.PlanId == nil {
 		t.Fatalf("a worker with one open item asks without a thread: %+v", got)
 	}
+
+	// A wrong quote over REST is the client's error, not the server's.
+	if st := e.do("POST", "/api/v1/questions/"+q4+"/answer", owner, map[string]any{"answer": "Yes.",
+		"refs": []map[string]any{{"block": "K1", "quote": "not a sentence of the plan"}}}, nil); st != http.StatusBadRequest {
+		t.Fatalf("an answer with a wrong quote: %d", st)
+	}
+
+	// 6. Part 7b: the plan's Questions tab, the daily digest and the
+	// "wrong" mark (7.4/8, 12.3, 12.4/9).
+	var byPlan apispec.QuestionList
+	if st := e.do("GET", "/api/v1/questions?plan_id="+planID, owner, nil, &byPlan); st != http.StatusOK || len(byPlan.Questions) < 4 {
+		t.Fatalf("questions of the plan: %d %d", st, len(byPlan.Questions))
+	}
+	for _, q := range byPlan.Questions {
+		if q.PlanId == nil || q.PlanId.String() != planID {
+			t.Fatalf("another plan's question in the list: %+v", q)
+		}
+	}
+	if st := e.do("GET", "/api/v1/questions?plan_id=nope", owner, nil, nil); st != http.StatusBadRequest {
+		t.Fatalf("a bad plan_id: %d", st)
+	}
+	digest := func() *apispec.FocusAttentionItem {
+		t.Helper()
+		var att apispec.FocusAttentionList
+		if st := e.do("GET", "/api/v1/focus/attention", owner, nil, &att); st != http.StatusOK {
+			t.Fatalf("attention: %d", st)
+		}
+		for i, it := range att.Items {
+			if it.Kind == apispec.QuestionDigest {
+				return &att.Items[i]
+			}
+		}
+		return nil
+	}
+	a1 := get(q1)
+	d := digest()
+	if d == nil || d.Priority != 9 || d.WaitingCount == nil || *d.WaitingCount != 1 || d.QuestionIds == nil ||
+		len(*d.QuestionIds) != 1 || (*d.QuestionIds)[0] != a1.Id {
+		t.Fatalf("the daily digest: %+v", d)
+	}
+	flag := func(tok, ref string, body any) int {
+		t.Helper()
+		return e.do("POST", "/api/v1/questions/"+ref+"/flag", tok, body, nil)
+	}
+	if st := flag(orch.token, q1, map[string]any{}); st != http.StatusForbidden {
+		t.Fatalf("an agent marked an answer wrong: %d", st)
+	}
+	if st := flag(owner, q2, map[string]any{}); st != http.StatusConflict {
+		t.Fatalf("a human's answer marked wrong: %d", st)
+	}
+	if st := flag(owner, q1, map[string]any{"note": "K1 is about the cache, not the table."}); st != http.StatusOK {
+		t.Fatalf("mark wrong: %d", st)
+	}
+	if got = get(q1); got.FlaggedAt == nil || got.FlaggedByHandle == nil || got.FlagNote == nil || !strings.Contains(*got.FlagNote, "cache") {
+		t.Fatalf("flagged: %+v", got)
+	}
+	if st := flag(owner, q1, nil); st != http.StatusConflict {
+		t.Fatalf("marked wrong twice: %d", st)
+	}
+	if inbox, _ := e.mcpCall(orch.token, "inbox", map[string]any{}); !strings.Contains(inbox, "marked the answer to "+q1+" wrong") {
+		t.Fatalf("the orchestrator did not get the mark: %s", inbox)
+	}
+	if d := digest(); d != nil {
+		t.Fatalf("the digest after the mark: %+v", d)
+	}
 }

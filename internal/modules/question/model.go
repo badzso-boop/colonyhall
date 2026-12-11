@@ -75,6 +75,10 @@ type Question struct {
 	EscalationNote string
 	MergedInto     *ids.ID
 	MergedAt       *time.Time
+	// A human marked the answer from the plan wrong (7.4/8).
+	FlaggedBy *ids.ID
+	FlaggedAt *time.Time
+	FlagNote  string
 }
 
 // Closed reports whether the question no longer waits for an answer.
@@ -130,6 +134,7 @@ var (
 	ErrBadQuote            = errors.New("the quote is not in the current text of the block")
 	ErrNotPlanQuestion     = errors.New("the question does not belong to a plan")
 	ErrMergeMismatch       = errors.New("both questions must be open and belong to the same plan")
+	ErrNotFlaggable        = errors.New("only an answer from the plan can be marked wrong, and only once")
 )
 
 // MaxDeadline is the longest a question may wait for its deadline.
@@ -147,4 +152,6 @@ const (
 const (
 	MaxRefs  = 10
 	MaxQuote = 2000
+	// MaxFlagNote bounds the note of a "wrong" mark.
+	MaxFlagNote = 2000
 )

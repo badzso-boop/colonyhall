@@ -63,6 +63,9 @@ func toModel(r sqlcgen.Question) question.Question {
 		EscalationNote: r.EscalationNote,
 		MergedInto:     r.MergedInto,
 		MergedAt:       r.MergedAt,
+		FlaggedBy:      r.FlaggedBy,
+		FlaggedAt:      r.FlaggedAt,
+		FlagNote:       r.FlagNote,
 	}
 }
 
@@ -294,4 +297,16 @@ func one(r sqlcgen.Question, err error) (question.Question, bool, error) {
 		return question.Question{}, false, err
 	}
 	return toModel(r), true, nil
+}
+
+func (s *Store) ListByPlan(ctx context.Context, workspaceID, planID ids.ID) ([]question.Question, error) {
+	rows, err := s.q(ctx).ListPlanQuestions(ctx, sqlcgen.ListPlanQuestionsParams{WorkspaceID: workspaceID, PlanID: &planID})
+	if err != nil {
+		return nil, err
+	}
+	return toModels(rows), nil
+}
+
+func (s *Store) Flag(ctx context.Context, id, by ids.ID, note string, at time.Time) (question.Question, bool, error) {
+	return one(s.q(ctx).FlagQuestion(ctx, sqlcgen.FlagQuestionParams{ID: id, FlaggedBy: &by, FlaggedAt: &at, FlagNote: note}))
 }
