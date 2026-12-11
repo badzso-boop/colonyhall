@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { AlertCircle, PanelLeftClose, Plus } from "lucide-react";
 import { planStateTone, type Plan, type PlanState } from "@/features/plans";
 import { cn } from "@/shared/lib";
@@ -13,10 +14,36 @@ export interface PlanSidebarProps {
   plans: Plan[];
   attention: AttentionItem[];
   selectedPlanId: string | undefined;
-  onSelectPlan: (planId: string, preferredTab?: "plan" | "tests" | "log") => void;
+  onSelectPlan: (planId: string, preferredTab?: "plan" | "work" | "tests" | "log") => void;
   onCreatePlan: () => void;
   onCollapse?: () => void;
   className?: string;
+}
+
+function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
+  switch (item.kind) {
+    case "delete_request":
+      return t("attention.delete_request", { count: item.block_ids?.length ?? 1 });
+    case "breakdown_proposed":
+      return t("attention.breakdown_proposed");
+    case "work_review":
+      return t("attention.work_review", { ref: item.work_item_ref ?? "" });
+    case "work_test":
+      return t("attention.work_test", { ref: item.work_item_ref ?? "" });
+    case "work_integration":
+      return t("attention.work_integration", { ref: item.work_item_ref ?? "" });
+    case "work_rounds":
+      return t("attention.work_rounds", { ref: item.work_item_ref ?? "" });
+    case "work_blocked":
+      return t("attention.work_blocked", { ref: item.work_item_ref ?? "" });
+    case "plan_ready_proposed":
+    default:
+      return t("attention.plan_ready_proposed");
+  }
+}
+
+function attentionTab(item: AttentionItem): "plan" | "work" {
+  return item.kind === "delete_request" || item.kind === "plan_ready_proposed" ? "plan" : "work";
 }
 
 /** Left column (desktop) & Attention tab (mobile): Needs-attention queue + filterable Plans list. */
@@ -57,7 +84,7 @@ export function PlanSidebar({
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => onSelectPlan(item.plan_id, "plan")}
+                  onClick={() => onSelectPlan(item.plan_id, attentionTab(item))}
                   className={cn(
                     "flex w-full flex-col gap-0.5 rounded-md border px-2.5 py-2 text-left text-ui transition-colors",
                     selectedPlanId === item.plan_id ? "border-warning bg-warning-soft" : "border-border bg-surface hover:bg-surface-sunken",
@@ -68,13 +95,9 @@ export function PlanSidebar({
                       <AlertCircle className="size-3.5 shrink-0" aria-hidden />
                       {item.plan_ref}
                     </span>
-                    <span>
-                      {item.kind === "delete_request"
-                        ? t("attention.delete_request", { count: item.block_ids?.length ?? 1 })
-                        : t("attention.plan_ready_proposed")}
-                    </span>
+                    <span>{attentionLabel(t, item)}</span>
                   </div>
-                  <span className="truncate font-medium text-fg">{item.plan_title}</span>
+                  <span className="truncate font-medium text-fg">{item.work_item_title || item.plan_title}</span>
                   {item.reason ? <span className="truncate text-meta text-fg-muted">{item.reason}</span> : null}
                 </button>
               </li>
@@ -95,6 +118,8 @@ export function PlanSidebar({
             <option value="all">{t("sidebar.filters.all")}</option>
             <option value="draft">{t("sidebar.filters.draft")}</option>
             <option value="ready">{t("sidebar.filters.ready")}</option>
+            <option value="breakdown">{t("sidebar.filters.breakdown")}</option>
+            <option value="in_progress">{t("sidebar.filters.in_progress")}</option>
             <option value="paused">{t("sidebar.filters.paused")}</option>
             <option value="cancelled">{t("sidebar.filters.cancelled")}</option>
           </Select>

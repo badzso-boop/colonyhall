@@ -15,6 +15,7 @@ const (
 	EventStateChanged      = "work.state_changed"
 	EventSubmitted         = "work.submitted"
 	EventBudget            = "work.budget"
+	EventBranchSync        = "work.branch_sync"
 )
 
 // Changed is the payload of the work item events.

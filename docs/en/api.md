@@ -44,7 +44,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (11)
 - [wiki](#wiki) (8)
-- [work](#work) (12)
+- [work](#work) (14)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -3675,6 +3675,7 @@ Humans only. List agent runs by filter, newest first. next_cursor pages on.
 | `agent_id` | query | string (uuid) |  |  |
 | `host_id` | query | string (uuid) |  |  |
 | `channel_id` | query | string (uuid) |  |  |
+| `thread_root_id` | query | string (uuid) |  |  |
 | `owner_id` | query | string (uuid) |  | The person whose agents ran (round 38). A person who is not an admin always sees only their own agents' runs. |
 | `status` | query | string |  |  |
 | `from` | query | string (date-time) |  |  |
@@ -4564,6 +4565,22 @@ Any actor. List all revisions of a wiki page.
 
 ## work
 
+### `POST /plans/{planId}/branch-sync`
+
+`syncPlanBranch` · Auth: signed in
+
+Focus (14). Reports syncing the plan branch (plan/pNN-<slug>) with the default branch; on conflict, posts to the plan thread and wakes the orchestrator.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusPlanBranchSyncRequest](#focusplanbranchsyncrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanBranchSyncResult](#focusplanbranchsyncresult) (`application/json`) |
+
 ### `POST /plans/{planId}/breakdown/decision`
 
 `decidePlanBreakdown` · Auth: signed in
@@ -4635,6 +4652,20 @@ Request body (`application/json`, required): [FocusCreateWorkItem](#focuscreatew
 | Response | Body |
 | --- | --- |
 | 201 | Created: [FocusWorkItem](#focusworkitem) (`application/json`) |
+
+### `GET /work/context`
+
+`getWorkContext` · Auth: signed in
+
+Focus (8). Returns the work item and plan branch context for a thread root (used by the guard to check out the worker's worktree from the plan branch).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `thread_root_id` | query | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusWorkContext](#focusworkcontext) (`application/json`) |
 
 ### `GET /work/{workItemId}`
 
@@ -6924,7 +6955,7 @@ Type: string
 | `id` | string (uuid) | yes |  |
 | `number` | integer | yes |  |
 | `paused_from` | string |  | The state a paused plan returns to One of: `draft`, `ready`, `breakdown`, `in_progress`. |
-| `plan_branch` | string | yes | docs/plan-p12-<slug>: the architect writes the plan here until Ready |
+| `plan_branch` | string | yes | docs/plan-p12-<slug> while Draft/Ready; plan/p12-<slug> from Mehet on |
 | `project_id` | string (uuid) |  |  |
 | `ready_at` | string (date-time) |  |  |
 | `ready_by` | string (uuid) |  |  |
@@ -6949,6 +6980,24 @@ Type: string
 | `ref` | string |  | K1, E3 |
 | `superseded_by` | string |  |  |
 | `text` | string | yes |  |
+
+### FocusPlanBranchSyncRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `base_branch` | string |  |  |
+| `conflict_files` | string[] |  |  |
+| `note` | string |  |  |
+| `status` | string | yes | One of: `synced`, `conflict`. |
+
+### FocusPlanBranchSyncResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `orchestrator_notified` | boolean | yes |  |
+| `plan_branch` | string | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `status` | string | yes | One of: `synced`, `conflict`. |
 
 ### FocusPlanChange
 
@@ -7115,6 +7164,20 @@ Type: string
 | `note` | string |  |  |
 | `status` | string | yes | One of: `ok`, `n.a.`. |
 
+### FocusWorkContext
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | string | yes |  |
+| `default_branch` | string |  |  |
+| `plan_branch` | string | yes | plan/p12-<slug> |
+| `plan_id` | string (uuid) | yes |  |
+| `plan_ref` | string | yes | P-12 |
+| `project_id` | string (uuid) |  |  |
+| `ref` | string | yes | P-12/3 |
+| `state` | [FocusWorkItemState](#focusworkitemstate) | yes | One of: `new`, `assigned`, `in_progress`, `blocked`, `review`, `fix`, `test`, `integration`, `integrated`, `cancelled`. |
+| `work_item_id` | string (uuid) | yes |  |
+
 ### FocusWorkFinding
 
 | Field | Type | Required | Description |
@@ -7163,7 +7226,7 @@ Type: string
 | `size` | string | yes | One of: `S`, `M`. |
 | `skip_test` | boolean | yes |  |
 | `started_at` | string (date-time) |  |  |
-| `state` | string | yes | One of: `new`, `assigned`, `in_progress`, `blocked`, `review`, `fix`, `test`, `integration`, `integrated`, `cancelled`. |
+| `state` | [FocusWorkItemState](#focusworkitemstate) | yes | One of: `new`, `assigned`, `in_progress`, `blocked`, `review`, `fix`, `test`, `integration`, `integrated`, `cancelled`. |
 | `summary` | string | yes |  |
 | `test_kind` | string | yes |  |
 | `test_run_id` | string (uuid) |  |  |
@@ -7197,6 +7260,12 @@ Type: string
 | --- | --- | --- | --- |
 | `items` | [FocusWorkItem](#focusworkitem)[] | yes |  |
 | `run` | [FocusPlanRun](#focusplanrun) |  |  |
+
+### FocusWorkItemState
+
+One of: `new`, `assigned`, `in_progress`, `blocked`, `review`, `fix`, `test`, `integration`, `integrated`, `cancelled`
+
+Type: string
 
 ### FocusWorkVerdict
 

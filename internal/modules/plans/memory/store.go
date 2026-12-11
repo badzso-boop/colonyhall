@@ -74,7 +74,8 @@ func (s *Store) UpdateState(_ context.Context, p plans.Plan) error {
 	if !ok || o.WorkspaceID != p.WorkspaceID {
 		return db.ErrNotFound
 	}
-	o.State, o.PausedFrom, o.ReadyProposedAt, o.ReadyAt, o.ReadyBy, o.UpdatedAt = p.State, p.PausedFrom, p.ReadyProposedAt, p.ReadyAt, p.ReadyBy, p.UpdatedAt
+	o.State, o.PausedFrom, o.PlanBranch, o.ReadyProposedAt, o.ReadyAt, o.ReadyBy, o.UpdatedAt =
+		p.State, p.PausedFrom, p.PlanBranch, p.ReadyProposedAt, p.ReadyAt, p.ReadyBy, p.UpdatedAt
 	s.plans[p.ID] = o
 	return nil
 }

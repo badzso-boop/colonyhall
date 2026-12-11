@@ -139,6 +139,165 @@ func EnsureWorktree(ctx context.Context, repoPath, handle string) (string, strin
 	return worktreeDir, branch, nil
 }
 
+// EnsurePlanWorktree ensures a worker's worktree at <repo>-worktrees/<handle>
+// is checked out on taskBranch, creating taskBranch off planBranch (and creating
+// planBranch off baseBranch / the repo's default branch if needed).
+func EnsurePlanWorktree(ctx context.Context, repoPath, handle, planBranch, taskBranch, baseBranch string) (string, error) {
+	cleanRepo := filepath.Clean(repoPath)
+	if !IsGitRepo(ctx, cleanRepo) {
+		return "", fmt.Errorf("not a git repository")
+	}
+	if strings.TrimSpace(planBranch) == "" || strings.TrimSpace(taskBranch) == "" || strings.TrimSpace(handle) == "" {
+		return "", fmt.Errorf("planBranch, taskBranch and handle are required")
+	}
+	if hasRemote(ctx, cleanRepo, "origin") {
+		_, _ = gitExec(ctx, cleanRepo, "fetch", "origin", "--prune")
+	}
+	baseRef := resolveBaseRef(ctx, cleanRepo, baseBranch)
+	if err := ensurePlanBranchRef(ctx, cleanRepo, planBranch, baseRef); err != nil {
+		return "", err
+	}
+	if !branchExists(ctx, cleanRepo, taskBranch) {
+		startRef := planBranch
+		if remoteBranchExists(ctx, cleanRepo, taskBranch) {
+			startRef = "refs/remotes/origin/" + taskBranch
+		}
+		if _, err := gitExec(ctx, cleanRepo, "branch", taskBranch, startRef); err != nil {
+			return "", fmt.Errorf("create task branch %s: %w", taskBranch, err)
+		}
+	}
+
+	worktreeDir := filepath.Join(cleanRepo+"-worktrees", handle)
+	if fi, err := os.Stat(worktreeDir); err == nil && fi.IsDir() {
+		if _, err := gitExec(ctx, worktreeDir, "rev-parse", "--is-inside-work-tree"); err == nil {
+			head, err := gitExec(ctx, worktreeDir, "symbolic-ref", "--short", "HEAD")
+			if err == nil && head == taskBranch {
+				return worktreeDir, nil
+			}
+			status, stErr := gitExec(ctx, worktreeDir, "status", "--porcelain")
+			if stErr != nil || strings.TrimSpace(status) != "" {
+				return "", fmt.Errorf("worktree %s has uncommitted changes on %s", worktreeDir, head)
+			}
+			if _, err := gitExec(ctx, worktreeDir, "checkout", taskBranch); err != nil {
+				return "", fmt.Errorf("checkout task branch %s: %w", taskBranch, err)
+			}
+			return worktreeDir, nil
+		}
+	}
+
+	_, _ = gitExec(ctx, cleanRepo, "worktree", "prune")
+	if err := os.MkdirAll(filepath.Dir(worktreeDir), 0o755); err != nil {
+		return "", fmt.Errorf("mkdir worktrees parent: %w", err)
+	}
+	if _, err := gitExec(ctx, cleanRepo, "worktree", "add", worktreeDir, taskBranch); err != nil {
+		return "", fmt.Errorf("git worktree add %s: %w", taskBranch, err)
+	}
+	return worktreeDir, nil
+}
+
+// SyncPlanBranch merges baseBranch (or the repo's default branch) into
+// planBranch in an isolated temporary worktree without touching the main
+// working tree. When conflicts occur, it aborts the merge and returns
+// merged=false alongside the conflicting relative file paths.
+func SyncPlanBranch(ctx context.Context, repoPath, planBranch, baseBranch string) (bool, []string, error) {
+	cleanRepo := filepath.Clean(repoPath)
+	if !IsGitRepo(ctx, cleanRepo) {
+		return false, nil, fmt.Errorf("not a git repository")
+	}
+	if hasRemote(ctx, cleanRepo, "origin") {
+		_, _ = gitExec(ctx, cleanRepo, "fetch", "origin", "--prune")
+	}
+	baseRef := resolveBaseRef(ctx, cleanRepo, baseBranch)
+	if err := ensurePlanBranchRef(ctx, cleanRepo, planBranch, baseRef); err != nil {
+		return false, nil, err
+	}
+	tmp, err := os.MkdirTemp("", "colony-sync-*")
+	if err != nil {
+		return false, nil, err
+	}
+	defer func() {
+		_, _ = gitExec(context.Background(), cleanRepo, "worktree", "remove", "--force", tmp)
+		_, _ = gitExec(context.Background(), cleanRepo, "worktree", "prune")
+		_ = os.RemoveAll(tmp)
+	}()
+	// Remove empty temp dir so git worktree add creates it cleanly.
+	_ = os.RemoveAll(tmp)
+	if _, err := gitExec(ctx, cleanRepo, "worktree", "add", "--detach", tmp, planBranch); err != nil {
+		return false, nil, fmt.Errorf("sync worktree add: %w", err)
+	}
+	if _, err := gitExec(ctx, tmp,
+		"-c", "user.name=Colonyhall", "-c", "user.email=colonyhall@colonyhall.local", "-c", "commit.gpgsign=false",
+		"merge", "--no-edit", baseRef); err != nil {
+		out, _ := gitExec(ctx, tmp, "diff", "--name-only", "--diff-filter=U")
+		_, _ = gitExec(ctx, tmp, "merge", "--abort")
+		var conflicts []string
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			if f := strings.TrimSpace(line); f != "" {
+				conflicts = append(conflicts, f)
+			}
+		}
+		if len(conflicts) > 0 {
+			return false, conflicts, nil
+		}
+		return false, nil, fmt.Errorf("merge %s into %s: %w", baseRef, planBranch, err)
+	}
+	headSHA, err := gitExec(ctx, tmp, "rev-parse", "HEAD")
+	if err != nil {
+		return false, nil, err
+	}
+	if _, err := gitExec(ctx, cleanRepo, "branch", "-f", planBranch, headSHA); err != nil {
+		return false, nil, fmt.Errorf("update %s: %w", planBranch, err)
+	}
+	return true, nil, nil
+}
+
+func hasRemote(ctx context.Context, repo, name string) bool {
+	_, err := gitExec(ctx, repo, "remote", "get-url", name)
+	return err == nil
+}
+
+func remoteBranchExists(ctx context.Context, repo, branch string) bool {
+	_, err := gitExec(ctx, repo, "rev-parse", "--verify", "refs/remotes/origin/"+branch)
+	return err == nil
+}
+
+func resolveBaseRef(ctx context.Context, repo, baseBranch string) string {
+	candidates := []string{}
+	if b := strings.TrimSpace(baseBranch); b != "" {
+		candidates = append(candidates, "refs/remotes/origin/"+b, "refs/heads/"+b)
+	}
+	def := defaultBranch(ctx, repo)
+	candidates = append(candidates, "refs/remotes/origin/"+def, "refs/heads/"+def, def)
+	for _, c := range candidates {
+		if _, err := gitExec(ctx, repo, "rev-parse", "--verify", c); err == nil {
+			return c
+		}
+	}
+	return def
+}
+
+func ensurePlanBranchRef(ctx context.Context, repo, planBranch, baseRef string) error {
+	hasLocal := branchExists(ctx, repo, planBranch)
+	hasRemote := remoteBranchExists(ctx, repo, planBranch)
+	if !hasLocal {
+		startRef := baseRef
+		if hasRemote {
+			startRef = "refs/remotes/origin/" + planBranch
+		}
+		if _, err := gitExec(ctx, repo, "branch", planBranch, startRef); err != nil {
+			return fmt.Errorf("create plan branch %s: %w", planBranch, err)
+		}
+		return nil
+	}
+	if hasRemote {
+		remoteRef := "refs/remotes/origin/" + planBranch
+		if _, err := gitExec(ctx, repo, "merge-base", "--is-ancestor", "refs/heads/"+planBranch, remoteRef); err == nil {
+			_, _ = gitExec(ctx, repo, "branch", "-f", planBranch, remoteRef)
+		}
+	}
+	return nil
+}
+
 // branchExists reports whether a local branch exists in the repo.
 func branchExists(ctx context.Context, repo, branch string) bool {
 	_, err := gitExec(ctx, repo, "rev-parse", "--verify", "refs/heads/"+branch)

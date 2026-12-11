@@ -8,6 +8,7 @@ import { Bell, BookOpen, Compass, Maximize2, MessageSquare, Minimize2, PanelLeft
 import { ThreadPane } from "@/features/conversation";
 import { useFeature } from "@/features/identity";
 import { TestRunsView } from "@/features/testruns";
+import { WorkItemsTab } from "@/features/work";
 import {
   CreatePlanDialog,
   PlanDocumentView,
@@ -25,7 +26,7 @@ import { useFocusAttention } from "../api";
 import { PlanActionHeader } from "../components/PlanActionHeader";
 import { PlanSidebar } from "../components/PlanSidebar";
 
-type RightTab = "plan" | "tests" | "log";
+type RightTab = "plan" | "work" | "tests" | "log";
 type MobileTab = "chat" | "plan" | "attention";
 
 /** Colonyhall Focus view (F1): 3 columns on desktop, 3 bottom tabs + fullscreen reader on phone. */
@@ -102,18 +103,26 @@ export default function FocusPage() {
   const planList = plans.data ?? [];
   const attentionList = attention.data ?? [];
   const activeDetail = detail.data;
+  const effectiveState = activeDetail?.plan.state === "paused" ? activeDetail.plan.paused_from : activeDetail?.plan.state;
+  const showWorkTab = effectiveState === "breakdown" || effectiveState === "in_progress";
+  const effectiveRightTab: RightTab = rightTab === "work" && !showWorkTab ? "plan" : rightTab;
 
   const docPane = activeDetail ? (
     <div className="flex h-full min-h-0 flex-col bg-surface">
-      <PlanActionHeader detail={activeDetail} />
-      <Tabs value={rightTab} onValueChange={(v) => setRightTab(v === "log" ? "log" : v === "tests" ? "tests" : "plan")} className="flex min-h-0 flex-1 flex-col">
+      <PlanActionHeader detail={activeDetail} onStarted={() => setRightTab("work")} />
+      <Tabs
+        value={effectiveRightTab}
+        onValueChange={(v) => setRightTab(v === "log" ? "log" : v === "tests" ? "tests" : v === "work" ? "work" : "plan")}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <div className="flex items-center justify-between border-b border-border px-3">
           <TabList label={t("tabs.label")}>
             <Tab value="plan">{t("tabs.plan")}</Tab>
+            {showWorkTab ? <Tab value="work">{t("tabs.work")}</Tab> : null}
             <Tab value="tests">{t("tabs.tests")}</Tab>
             <Tab value="log">{t("tabs.log")}</Tab>
           </TabList>
-          {narrow && rightTab === "plan" ? (
+          {narrow && effectiveRightTab === "plan" ? (
             <IconButton
               label={fullscreen ? t("mobile.exitFullscreen") : t("mobile.fullscreen")}
               icon={fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
@@ -124,6 +133,11 @@ export default function FocusPage() {
         <TabPanel value="plan" className="min-h-0 flex-1 overflow-y-auto p-3">
           <PlanDocumentView detail={activeDetail} onQuote={handleQuote} chapterJump={narrow} />
         </TabPanel>
+        {showWorkTab ? (
+          <TabPanel value="work" className="min-h-0 flex-1 overflow-y-auto p-3">
+            <WorkItemsTab plan={activeDetail.plan} />
+          </TabPanel>
+        ) : null}
         <TabPanel value="tests" className="min-h-0 flex-1 overflow-y-auto p-3">
           <TestRunsView
             planId={activeDetail.plan.id}

@@ -1787,3 +1787,10 @@ WHERE r.plan_id = $1 GROUP BY r.created_at;
 ```
 
 A karmester tervből adott válaszainak pontossága és a push-értesítések a 7. rész (kérdés-útválasztás), az átvétel a 12., a 14 napos javító PR-ek a 9. rész után mérhetők.
+
+## Munkák fül, feladatlap és gyűjtőág (Fókusz 6. rész)
+
+A Fókusz-terv 8., 12.3, 12.5 és 14. pontja (`COLONY_FEATURE_FOCUS=1`):
+
+- **Gyűjtőág és kódoló-worktree:** `plans.GatherBranchFor` (`plan/pNN-<slug>`) a „Mehet” (`POST /plans/{id}/go`) után aktív; `GET /api/v1/work/context?thread_root_id=…` adja az őrnek a gyűjtőágat, a feladat ágát (`colony/<agent>/pNN-N-<slug>`) és a projekt alapértelmezett ágát (`EnsurePlanWorktree`, `SyncPlanBranch`). Ütközésnél `POST /api/v1/plans/{id}/branch-sync` ébreszti a karmestert.
+- **PWA (`web/src/features/work`):** a Fókusz „Munkák” füle (`Bontás` állapottól; hullámonkénti tábla és telefonos kártyák, bontás-jóváhagyó kártya, „Emberi beavatkozás” jelvény), F2 `Mehet ▶` mezők (`PlanReadyDialog`), valós idejű `work.*` frissítés és a `/app/focus/:planId/work/:workItemId` feladatlap (tervblokkok szövege, `GET /api/v1/runs?thread_root_id=…` futások, `/test-runs` jegyzőkönyvek, `work_item_event` napló, kézi F2 review/teszt/integrálás műveletek).

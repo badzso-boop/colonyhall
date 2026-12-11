@@ -13,17 +13,26 @@
       "all": "All",
       "draft": "Draft",
       "ready": "Ready",
+      "breakdown": "Breakdown",
+      "in_progress": "In progress",
       "paused": "Paused",
       "cancelled": "Cancelled"
     }
   },
   "attention": {
     "delete_request": "Delete request ({{count}} block(s))",
-    "plan_ready_proposed": "Proposed Ready"
+    "plan_ready_proposed": "Proposed Ready",
+    "breakdown_proposed": "Approve breakdown",
+    "work_review": "Review: {{ref}}",
+    "work_test": "Test: {{ref}}",
+    "work_integration": "Integrate: {{ref}}",
+    "work_rounds": "Fix limit: {{ref}}",
+    "work_blocked": "Blocked: {{ref}}"
   },
   "tabs": {
     "label": "Focus panes",
     "plan": "Plan",
+    "work": "Tasks",
     "tests": "Tests",
     "log": "Log",
     "chat": "Chat",

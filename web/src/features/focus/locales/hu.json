@@ -13,17 +13,26 @@
       "all": "Mind",
       "draft": "Tervezet",
       "ready": "Mehet",
+      "breakdown": "Bontás",
+      "in_progress": "Folyamatban",
       "paused": "Szünetel",
       "cancelled": "Elvetve"
     }
   },
   "attention": {
     "delete_request": "Törlési kérelem ({{count}} blokk)",
-    "plan_ready_proposed": "Mehetre javasolva"
+    "plan_ready_proposed": "Mehetre javasolva",
+    "breakdown_proposed": "Bontás jóváhagyás",
+    "work_review": "Review: {{ref}}",
+    "work_test": "Teszt: {{ref}}",
+    "work_integration": "Integrálás: {{ref}}",
+    "work_rounds": "Körkorlát: {{ref}}",
+    "work_blocked": "Blokkolva: {{ref}}"
   },
   "tabs": {
     "label": "Fókusz panelek",
     "plan": "Terv",
+    "work": "Munkák",
     "tests": "Tesztek",
     "log": "Napló",
     "chat": "Beszélgetés",

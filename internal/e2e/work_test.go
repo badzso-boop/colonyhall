@@ -509,3 +509,89 @@ func TestWorkRunBudget(t *testing.T) {
 		t.Fatalf("after 5 runs: %d %s", run.RunsUsed, st)
 	}
 }
+
+func TestWorkContextBranchSyncAndThreadRuns(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	planID, thread := readyPlan(t, e)
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	base := "/api/v1/plans/" + planID
+
+	// Before Mehet, plan_branch is the architect branch docs/plan-p1-...
+	var before apispec.FocusPlanDetail
+	e.do("GET", base, owner, nil, &before)
+	if before.Plan.PlanBranch != "docs/plan-p1-quiz-results" {
+		t.Fatalf("before Mehet plan_branch = %q", before.Plan.PlanBranch)
+	}
+
+	// Mehet transitions plan_branch to plan/p1-quiz-results.
+	if st := e.do("POST", base+"/go", owner, map[string]any{
+		"orchestrator_id": orch.id, "worker_ids": []string{w1.id}, "approve_breakdown": false,
+	}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	var after apispec.FocusPlanDetail
+	e.do("GET", base, owner, nil, &after)
+	if after.Plan.PlanBranch != "plan/p1-quiz-results" {
+		t.Fatalf("after Mehet plan_branch = %q, want plan/p1-quiz-results", after.Plan.PlanBranch)
+	}
+
+	// Create items and submit breakdown (auto-approved), assigning item 1 to w1.
+	for _, args := range []map[string]any{
+		{"plan": "P-1", "title": "Save", "size": "S", "refs": []string{"E1"}, "areas": []string{"a/"}},
+		{"plan": "P-1", "title": "List", "size": "S", "refs": []string{"E2"}, "areas": []string{"b/"}, "depends_on": []string{"1"}},
+	} {
+		if txt, isErr := e.mcpCall(orch.token, "work_create", args); isErr {
+			t.Fatalf("work_create: %s", txt)
+		}
+	}
+	if txt, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
+		t.Fatalf("work_breakdown_submit: %s", txt)
+	}
+	items := e.items(t, planID)
+	item1 := items[1]
+	if item1.ThreadRootId == nil {
+		t.Fatalf("item 1 missing ThreadRootId")
+	}
+
+	// GET /api/v1/work/context?thread_root_id=... gives the worker's guard the task + plan branch.
+	var wctx apispec.FocusWorkContext
+	if st := e.do("GET", "/api/v1/work/context?thread_root_id="+item1.ThreadRootId.String(), w1.token, nil, &wctx); st != http.StatusOK {
+		t.Fatalf("work context: %d", st)
+	}
+	if wctx.Branch != item1.Branch || wctx.PlanBranch != "plan/p1-quiz-results" || wctx.Ref != "P-1/1" {
+		t.Fatalf("unexpected work context: %+v", wctx)
+	}
+	if st := e.do("GET", "/api/v1/work/context?thread_root_id="+thread, w1.token, nil, nil); st != http.StatusNotFound {
+		t.Fatalf("non-work thread context: %d, want 404", st)
+	}
+
+	// Report a run on item1's thread and filter GET /api/v1/runs?thread_root_id=...
+	if st := e.do("POST", "/api/v1/agent/runs", w1.token, map[string]any{
+		"phase": "direct", "client": "claude-code", "model": "sonnet", "session_id": "s1",
+		"channel_id": e.generalID(), "thread_root_id": item1.ThreadRootId.String(),
+		"items": 1, "input_tokens": 10, "output_tokens": 5, "cache_read_tokens": 0, "cache_write_tokens": 0,
+		"duration_ms": 120, "status": "ok",
+	}, nil); st != http.StatusCreated {
+		t.Fatalf("report run: %d", st)
+	}
+	var runList apispec.RunList
+	if st := e.do("GET", "/api/v1/runs?thread_root_id="+item1.ThreadRootId.String(), owner, nil, &runList); st != http.StatusOK || len(runList.Runs) != 1 {
+		t.Fatalf("GET /runs by thread_root_id: %d len=%d", st, len(runList.Runs))
+	}
+
+	// Report a plan branch sync conflict -> wakes the orchestrator in the plan thread.
+	var syncRes apispec.FocusPlanBranchSyncResult
+	if st := e.do("POST", base+"/branch-sync", owner, map[string]any{
+		"status": "conflict", "base_branch": "main", "conflict_files": []string{"README.md"},
+	}, &syncRes); st != http.StatusOK || !syncRes.OrchestratorNotified || syncRes.PlanBranch != "plan/p1-quiz-results" {
+		t.Fatalf("branch-sync conflict: %d %+v", st, syncRes)
+	}
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if inbox, _ := e.mcpCall(orch.token, "inbox", map[string]any{}); !strings.Contains(inbox, "Merge conflict updating plan branch") || !strings.Contains(inbox, "README.md") {
+		t.Fatalf("orchestrator inbox after conflict: %s", inbox)
+	}
+}

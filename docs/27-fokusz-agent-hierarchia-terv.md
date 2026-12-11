@@ -764,6 +764,11 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Munkák és k
 - **Keret:** csak futásszám (`budget_runs`), a terv szálaiban jelentett futásokból; a becsült költség és a keret emelése későbbi feladat. 100%-nál a terv szünetel; folytatás után a következő futás újra szünetelteti.
 - **„Terv leállítása”:** a meglévő szüneteltetés (új kiosztás nincs, az engedély felfüggesztve) és megszakítás (a nyitott feladatok is megszakadnak). A már futó agentfutásokat nem szakítja meg; az a 14. rész (ellenőr) vagy a vészleállító dolga.
 - **Későbbre maradt:** offline kódoló újraosztása (most csak archiválásnál), feladatonkénti munkamenet-név (19.3), a 15.1 mérőszámai egyelőre SQL-lekérdezésként a `docs/02`-ben, felület nélkül.
+
+### 13.8 A 6. rész megvalósítása: gyűjtőág, őr-worktree és Munkák felület (2026-12-11)
+
+- **Gyűjtőág és őr:** a `focus_plan.plan_branch` a „Mehet”-kor (`plans.Advance` `breakdown`-ra) vált `plan/pNN-<slug>`-ra (`plans.GatherBranchFor`), „Vissza tervezetbe” esetén visszaáll `docs/plan-pNN-<slug>`-ra. Az őr a feladat szálához a `GET /api/v1/work/context?thread_root_id=…` végpontról kéri le a feladat és a gyűjtőág adatait (`EnsurePlanWorktree`), és lokálisan a gyűjtőágról ágaztatja le a kódoló `colony/<agent>/pNN-N-<slug>` munkaágát a worktree-be. A gyűjtőág `main`-nel való szinkronizálása ütközéskor a `POST /api/v1/plans/{planId}/branch-sync`-en keresztül ébreszti a karmestert. A távoli push/PR-merge továbbra is a 9. rész (#51).
+- **Felület (`features/work`):** a Fókuszban a „Munkák” fül (`Bontás` állapottól), bontás-jóváhagyó kártya, valós idejű `work.*` frissítés, a `Mehet ▶` párbeszéd F2 mezői és a `/focus/:planId/work/:workItemId` feladatlap (blokkszöveges hivatkozásokkal, `GET /api/v1/runs?thread_root_id=…` futásokkal, tesztjegyzőkönyvekkel, eseménynaplóval és F2 kézi review/teszt/integrálás műveletekkel).
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -844,7 +849,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 3 | `feature/fokusz-03-plans-backend` | F1 | `plans` modul F1a szerint: metaadatok, a fájl beolvasása blokkokra, csak-hozzáadás ellenőrzése (CI-szkript és szerver), törlési kérés, állapotgép a „Kész”-ig, terv-ág és gyűjtőág létrehozása (5, 4.1) | 1 |
 | 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
 | 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz). **Elkészült** (eltérések: 13.7) | 1, 3, 4 |
-| 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3) | 5 |
+| 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3). **Elkészült** (eltérések: 13.8) | 5 |
 | 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4) | 3, 5 |
 | 8 | `feature/fokusz-08-reviewer` | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2) | 5 |
 | 9 | `feature/fokusz-09-integrator-handover` | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5) | 5, 8 |

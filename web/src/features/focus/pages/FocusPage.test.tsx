@@ -139,3 +139,53 @@ test("FocusPage renders phone 3 bottom tabs and fullscreen toggle in narrow mode
   fireEvent.click(screen.getByRole("button", { name: "Kilépés a teljes képernyőből" }));
   expect(screen.getByRole("navigation", { name: "Fókusz nézetek" })).toBeTruthy();
 });
+
+test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and opens it from attention", async () => {
+  const inProg = { ...plan1, state: "in_progress" as const, plan_branch: "plan/p1-elso-terv" };
+  stubApi(({ path }) => {
+    if (path === "/version") return json({ version: "dev", features: { focus: true } });
+    if (path === "/auth/session") return json({ actor: { id: "u1", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" }, csrf_token: "x" });
+    if (path === "/actors") return json({ actors: [] });
+    if (path === "/channels") return json({ channels: [] });
+    if (path === "/hosts") return json({ hosts: [] });
+    if (path === "/sessions") return json({ sessions: [] });
+    if (path === "/projects") return json({ projects: [] });
+    if (path === "/plans") return json({ plans: [inProg] });
+    if (path === "/focus/attention") {
+      return json({
+        items: [{ id: "work_review:w1", kind: "work_review", priority: 4, plan_id: "p1", plan_ref: "P-1", plan_title: "Első terv", work_item_id: "w1", work_item_ref: "P-1/1", work_item_title: "Migráció", created_at: "2026-12-10T10:00:00Z" }],
+      });
+    }
+    if (path === "/plans/p1") return json({ plan: inProg, not_ready: [], pending_delete_requests: 0 });
+    if (path.endsWith("/document")) return json({ plan: inProg, revision: { revision: 1, commit_sha: "abc", valid: true, problems: [], submitted_by: "u1", created_at: "" }, header: "H", blocks: [] });
+    if (path === "/work") {
+      return json({
+        items: [
+          {
+            id: "w1", plan_id: "p1", ref: "P-1/1", number: 1, title: "Migráció", description: "",
+            state: "review", size: "S", wave: 1, skip_test: false, test_kind: "", environment: "",
+            refs: [], areas: [], rule_sections: [], depends_on: [], branch: "colony/c/p1-1", pr_url: "",
+            commit_sha: "", rounds: 0, open_questions: 0, human_touch: false, blocked_reason: "",
+            summary: "", checklist: [], findings: [], created_by: "u1", created_at: "2026-12-10T10:00:00Z", updated_at: "2026-12-10T10:00:00Z",
+          },
+        ],
+      });
+    }
+    if (path.includes("/messages/") && path.endsWith("/thread")) {
+      return json({ root: { id: "m1", channel_id: "c1", author_id: "u1", kind: "system", type: "text", body: "Terv", mentions: [], reactions: [], attachments: [], created_at: "2026-12-10T10:00:00Z" }, replies: [] });
+    }
+    return undefined;
+  });
+
+  renderWithProviders(
+    <Routes>
+      <Route path="focus/:planId" element={<FocusPage />} />
+    </Routes>,
+    { path: "/focus/p1" },
+  );
+
+  const workTab = await screen.findByRole("tab", { name: "Munkák" });
+  expect(workTab).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Review: P-1\/1/ }));
+  expect(await screen.findAllByText("Migráció")).toBeTruthy();
+});

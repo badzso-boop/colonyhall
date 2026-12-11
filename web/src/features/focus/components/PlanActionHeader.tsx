@@ -7,8 +7,8 @@ import { Pause, Play, RotateCcw, XCircle } from "lucide-react";
 import { PlanReadyDialog, planStateTone, usePlanTransition, type PlanDetail, type PlanTransitionAction } from "@/features/plans";
 import { Badge, Button, toast } from "@/shared/ui";
 
-/** Header bar above Plan / Log tabs with state badge, Mehet ▶ trigger, and lifecycle transitions. */
-export function PlanActionHeader({ detail }: { detail: PlanDetail }) {
+/** Header bar above Plan / Work / Tests / Log tabs with state badge, Mehet ▶ trigger, and lifecycle transitions. */
+export function PlanActionHeader({ detail, onStarted }: { detail: PlanDetail; onStarted?: () => void }) {
   const { t } = useTranslation("plans");
   const transition = usePlanTransition();
   const [readyOpen, setReadyOpen] = useState(false);
@@ -39,12 +39,12 @@ export function PlanActionHeader({ detail }: { detail: PlanDetail }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {plan.state === "draft" ? (
+        {plan.state === "draft" || plan.state === "ready" ? (
           <Button size="sm" variant="primary" icon={<Play className="size-3.5" />} onClick={() => setReadyOpen(true)}>
             {t("actions.goReady")}
           </Button>
         ) : null}
-        {plan.state === "ready" ? (
+        {plan.state === "ready" || plan.state === "breakdown" || plan.state === "in_progress" ? (
           <Button size="sm" icon={<Pause className="size-3.5" />} loading={transition.isPending} onClick={() => act("pause")}>
             {t("actions.pause")}
           </Button>
@@ -54,7 +54,7 @@ export function PlanActionHeader({ detail }: { detail: PlanDetail }) {
             {t("actions.resume")}
           </Button>
         ) : null}
-        {plan.state === "paused" || plan.state === "cancelled" ? (
+        {plan.state === "ready" || plan.state === "breakdown" || plan.state === "in_progress" || plan.state === "paused" || plan.state === "cancelled" ? (
           <Button size="sm" variant="ghost" icon={<RotateCcw className="size-3.5" />} loading={transition.isPending} onClick={() => act("draft")}>
             {t("actions.backToDraft")}
           </Button>
@@ -66,7 +66,7 @@ export function PlanActionHeader({ detail }: { detail: PlanDetail }) {
         ) : null}
       </div>
 
-      <PlanReadyDialog open={readyOpen} onOpenChange={setReadyOpen} detail={detail} />
+      <PlanReadyDialog open={readyOpen} onOpenChange={setReadyOpen} detail={detail} onStarted={onStarted} />
     </div>
   );
 }
