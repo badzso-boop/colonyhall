@@ -86,7 +86,7 @@ func (q *Queries) DeleteItemsBySectionID(ctx context.Context, sectionID uuid.UUI
 }
 
 const getPreference = `-- name: GetPreference :one
-SELECT hidden_pages, updated_at
+SELECT hidden_pages, focus_enabled, default_view, updated_at
 FROM sidebar_preference
 WHERE workspace_id = $1 AND owner_id = $2
 `
@@ -97,14 +97,21 @@ type GetPreferenceParams struct {
 }
 
 type GetPreferenceRow struct {
-	HiddenPages []string
-	UpdatedAt   time.Time
+	HiddenPages  []string
+	FocusEnabled bool
+	DefaultView  string
+	UpdatedAt    time.Time
 }
 
 func (q *Queries) GetPreference(ctx context.Context, arg GetPreferenceParams) (GetPreferenceRow, error) {
 	row := q.db.QueryRow(ctx, getPreference, arg.WorkspaceID, arg.OwnerID)
 	var i GetPreferenceRow
-	err := row.Scan(&i.HiddenPages, &i.UpdatedAt)
+	err := row.Scan(
+		&i.HiddenPages,
+		&i.FocusEnabled,
+		&i.DefaultView,
+		&i.UpdatedAt,
+	)
 	return i, err
 }
 
@@ -349,17 +356,19 @@ func (q *Queries) UpsertItem(ctx context.Context, arg UpsertItemParams) error {
 }
 
 const upsertPreference = `-- name: UpsertPreference :exec
-INSERT INTO sidebar_preference (workspace_id, owner_id, hidden_pages, updated_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO sidebar_preference (workspace_id, owner_id, hidden_pages, focus_enabled, default_view, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (workspace_id, owner_id) DO UPDATE
-SET hidden_pages = EXCLUDED.hidden_pages, updated_at = EXCLUDED.updated_at
+SET hidden_pages = EXCLUDED.hidden_pages, focus_enabled = EXCLUDED.focus_enabled, default_view = EXCLUDED.default_view, updated_at = EXCLUDED.updated_at
 `
 
 type UpsertPreferenceParams struct {
-	WorkspaceID uuid.UUID
-	OwnerID     uuid.UUID
-	HiddenPages []string
-	UpdatedAt   time.Time
+	WorkspaceID  uuid.UUID
+	OwnerID      uuid.UUID
+	HiddenPages  []string
+	FocusEnabled bool
+	DefaultView  string
+	UpdatedAt    time.Time
 }
 
 func (q *Queries) UpsertPreference(ctx context.Context, arg UpsertPreferenceParams) error {
@@ -367,6 +376,8 @@ func (q *Queries) UpsertPreference(ctx context.Context, arg UpsertPreferencePara
 		arg.WorkspaceID,
 		arg.OwnerID,
 		arg.HiddenPages,
+		arg.FocusEnabled,
+		arg.DefaultView,
 		arg.UpdatedAt,
 	)
 	return err

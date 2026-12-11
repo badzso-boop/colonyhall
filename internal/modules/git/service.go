@@ -70,6 +70,9 @@ type Service struct {
 	Identity      identityService
 	Clock         clock.Clock
 	WebhookSecret string
+	// Writer is the shared Gitea with the server's write token (the Focus
+	// integration, docs/27 9.2); nil: none.
+	Writer RepoWriter
 }
 
 // HandleEvent processes message.created events to asynchronously unfurl Git links.

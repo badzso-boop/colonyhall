@@ -1,0 +1,89 @@
+{
+  "config": {"version": "1.49.0"},
+  "suites": [
+    {
+      "title": "quiz.spec.ts",
+      "file": "quiz.spec.ts",
+      "line": 0,
+      "column": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "quiz result",
+          "file": "quiz.spec.ts",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "shows the score",
+              "ok": true,
+              "file": "quiz.spec.ts",
+              "line": 4,
+              "column": 7,
+              "tests": [
+                {"projectName": "chromium", "status": "expected", "results": [{"status": "passed", "duration": 812, "retry": 0, "errors": [], "attachments": []}]}
+              ]
+            },
+            {
+              "title": "rejects score above 100",
+              "ok": false,
+              "file": "quiz.spec.ts",
+              "line": 9,
+              "column": 7,
+              "tests": [
+                {
+                  "projectName": "chromium",
+                  "status": "unexpected",
+                  "results": [
+                    {
+                      "status": "failed",
+                      "duration": 1530,
+                      "retry": 0,
+                      "error": {"message": "Error: expect(received).toBe(expected)\n\nExpected: 400\nReceived: 201", "location": {"file": "/work/quiz/e2e/quiz.spec.ts", "line": 12, "column": 30}},
+                      "errors": [{"message": "Error: expect(received).toBe(expected)\n\nExpected: 400\nReceived: 201", "location": {"file": "/work/quiz/e2e/quiz.spec.ts", "line": 12, "column": 30}}],
+                      "attachments": [
+                        {"name": "screenshot", "contentType": "image/png", "path": "/work/quiz/test-results/quiz-rejects/test-failed-1.png"},
+                        {"name": "video", "contentType": "video/webm", "path": "/work/quiz/test-results/quiz-rejects/video.webm"},
+                        {"name": "trace", "contentType": "application/zip", "path": "/work/quiz/test-results/quiz-rejects/trace.zip"},
+                        {"name": "stdout", "contentType": "text/plain", "body": "aGVsbG8="}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "loads on a slow network",
+              "ok": true,
+              "file": "quiz.spec.ts",
+              "line": 15,
+              "column": 7,
+              "tests": [
+                {
+                  "projectName": "chromium",
+                  "status": "flaky",
+                  "results": [
+                    {"status": "timedOut", "duration": 5000, "retry": 0, "errors": [{"message": "Test timeout of 5000ms exceeded."}], "attachments": []},
+                    {"status": "passed", "duration": 900, "retry": 1, "errors": [], "attachments": []}
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "admin view",
+              "ok": true,
+              "file": "quiz.spec.ts",
+              "line": 20,
+              "column": 7,
+              "tests": [
+                {"projectName": "chromium", "status": "skipped", "results": [{"status": "skipped", "duration": 0, "retry": 0, "errors": [], "attachments": []}]}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {"expected": 1, "unexpected": 1, "flaky": 1, "skipped": 1, "duration": 8300}
+}

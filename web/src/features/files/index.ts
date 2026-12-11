@@ -3,6 +3,7 @@
 
 import { lazy } from "react";
 
+export { AgentFileSheet } from "./components/AgentFileSheet";
 export { FileBrowserPane } from "./components/FileBrowserPane";
 export { MessageFileSheet } from "./components/MessageFileSheet";
 export { StorageBanner } from "./components/StorageBanner";

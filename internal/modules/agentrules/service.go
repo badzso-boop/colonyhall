@@ -14,6 +14,7 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/policy"
 )
 
 // Directory provides actor and workspace lookups needed by agentrules.
@@ -34,6 +35,8 @@ type Service struct {
 	// OwnInstructions returns an agent's own instructions (round 33; the
 	// agents module), appended after the shared rules. nil: none.
 	OwnInstructions func(ctx context.Context, agentID ids.ID) (string, error)
+	// FeatureFocus enables Focus per-role rules rendering.
+	FeatureFocus bool
 }
 
 // GetLatest returns the current agent rules for a workspace.
@@ -134,20 +137,142 @@ func (s *Service) Update(ctx context.Context, by identity.Actor, text string) (R
 	return r, nil
 }
 
+// GetRoleRules returns the workspace's latest rules for a Focus role,
+// falling back to version 0 with the built-in default from policy.
+func (s *Service) GetRoleRules(ctx context.Context, workspaceID ids.ID, role string) (RoleInfo, error) {
+	if !policy.IsFocusRole(role) {
+		return RoleInfo{}, ErrInvalidAgentRole
+	}
+	spec, _ := policy.RoleSpecOf(policy.AgentRole(role))
+	rr, err := s.Store.GetLatestRoleRules(ctx, workspaceID, role)
+	if errors.Is(err, db.ErrNotFound) {
+		rr = RoleRules{
+			WorkspaceID: workspaceID,
+			Role:        role,
+			Version:     0,
+			Text:        spec.DefaultRule,
+		}
+	} else if err != nil {
+		return RoleInfo{}, err
+	}
+	return RoleInfo{Spec: spec, Rules: rr, DefaultText: spec.DefaultRule}, nil
+}
+
+// ListRoleRules returns all Focus roles with their active workspace rules.
+func (s *Service) ListRoleRules(ctx context.Context, by identity.Actor) ([]RoleInfo, error) {
+	if by.Kind != identity.KindHuman {
+		return nil, ErrForbidden
+	}
+	specs := policy.RoleSpecs()
+	out := make([]RoleInfo, 0, len(specs))
+	for _, spec := range specs {
+		if spec.ID == policy.AgentRoleGeneral {
+			continue
+		}
+		info, err := s.GetRoleRules(ctx, by.WorkspaceID, string(spec.ID))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, info)
+	}
+	return out, nil
+}
+
+// UpdateRoleRules saves a new version of rules for a Focus role (human admins only).
+func (s *Service) UpdateRoleRules(ctx context.Context, by identity.Actor, role, text string) (RoleRules, error) {
+	if by.Kind != identity.KindHuman || !by.IsAdmin() {
+		return RoleRules{}, ErrForbidden
+	}
+	if by.Halted {
+		return RoleRules{}, identity.ErrHalted
+	}
+	if !policy.IsFocusRole(role) {
+		return RoleRules{}, ErrInvalidAgentRole
+	}
+	if len([]rune(text)) > MaxRulesLen {
+		return RoleRules{}, ErrRulesTooLong
+	}
+	cur, err := s.GetRoleRules(ctx, by.WorkspaceID, role)
+	if err != nil {
+		return RoleRules{}, err
+	}
+	newVersion := cur.Rules.Version + 1
+	now := s.Clock.Now()
+	rr := RoleRules{
+		WorkspaceID: by.WorkspaceID,
+		Role:        role,
+		Version:     newVersion,
+		Text:        text,
+		CreatedBy:   by.ID,
+		CreatedAt:   now,
+	}
+	payload := RoleRulesUpdatedEvent{
+		Role:      role,
+		Version:   newVersion,
+		CreatedBy: by.ID.String(),
+	}
+	var seq int64
+	err = s.Tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.InsertRoleRules(ctx, rr); err != nil {
+			return err
+		}
+		ev, err := eventlog.NewEvent(s.IDs.New(), by.WorkspaceID, EventRoleRulesUpdated, by.ID, ids.Nil,
+			"agent_role_rules", ids.Nil, payload, now)
+		if err != nil {
+			return err
+		}
+		if err := s.Events.Append(ctx, &ev); err != nil {
+			return err
+		}
+		seq = ev.Seq
+		return nil
+	})
+	if err != nil {
+		return RoleRules{}, err
+	}
+	s.Bus.Notify(seq)
+	return rr, nil
+}
+
+// RenderRoleSection returns the rendered role rules section ("\n\n## Role: ...")
+// when FeatureFocus is enabled and role is a Focus role, else "".
+func (s *Service) RenderRoleSection(ctx context.Context, workspaceID ids.ID, role, handle string) (string, error) {
+	if !s.FeatureFocus || !policy.IsFocusRole(role) {
+		return "", nil
+	}
+	info, err := s.GetRoleRules(ctx, workspaceID, role)
+	if err != nil {
+		return "", err
+	}
+	rendered := s.renderFor(ctx, workspaceID, info.Rules.Text, handle)
+	if rendered == "" {
+		return "", nil
+	}
+	return "\n\n## Role: " + role + "\n\n" + rendered, nil
+}
+
 // RenderInstructions renders the current rules for the calling actor.
 func (s *Service) RenderInstructions(ctx context.Context, actor identity.Actor) (int, string, error) {
 	version, shared, err := s.RenderShared(ctx, actor.WorkspaceID, actor.Handle)
 	if err != nil {
 		return 0, "", err
 	}
-	if s.OwnInstructions == nil || actor.Kind != identity.KindAgent {
+	if actor.Kind != identity.KindAgent {
 		return version, shared, nil
+	}
+	roleSec, err := s.RenderRoleSection(ctx, actor.WorkspaceID, actor.AgentRole, actor.Handle)
+	if err != nil {
+		return 0, "", err
+	}
+	base := shared + roleSec
+	if s.OwnInstructions == nil {
+		return version, base, nil
 	}
 	own, err := s.OwnInstructions(ctx, actor.ID)
 	if err != nil {
 		return 0, "", err
 	}
-	return version, WithOwn(shared, s.renderFor(ctx, actor.WorkspaceID, own, actor.Handle), actor.Handle), nil
+	return version, WithOwn(base, s.renderFor(ctx, actor.WorkspaceID, own, actor.Handle), actor.Handle), nil
 }
 
 // WithOwn puts an agent's own instructions after the shared rules, under a

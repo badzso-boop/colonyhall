@@ -93,6 +93,8 @@ type Actor struct {
 	// folders and terminals, and only the owner or an admin wakes a
 	// full-access agent.
 	OwnerID ids.ID
+	// AgentRole is an agent's Focus role (docs/27 §3.2; "general" for existing agents).
+	AgentRole string
 
 	// Halted is computed when the actor is loaded for a request, never
 	// stored: the actor is paused, or it is an agent while the workspace's
@@ -173,6 +175,7 @@ var (
 	ErrForbidden          = errors.New("not allowed")
 	ErrInvalidKind        = errors.New("kind must be \"human\" or \"agent\"")
 	ErrInvalidRole        = errors.New("role must be owner, admin, member or observer")
+	ErrInvalidAgentRole   = errors.New("agent_role must be a known Focus role (general, architect, orchestrator, worker, reviewer, tester, supervisor, documenter, steward)")
 	ErrInvalidState       = errors.New("state must be active, paused or stopped")
 	ErrHalted             = errors.New("writing is paused for this actor (paused or emergency stop)")
 	ErrInvalidTimezone    = errors.New("timezone must be a valid IANA timezone name")
