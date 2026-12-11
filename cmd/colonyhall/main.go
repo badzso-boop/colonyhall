@@ -252,6 +252,7 @@ func run(logger *slog.Logger) error {
 		CalendarRefresh:    cfg.CalendarRefresh,
 		GiteaURL:           cfg.GiteaURL,
 		GiteaToken:         cfg.GiteaToken,
+		GiteaWriteToken:    cfg.GiteaWriteToken,
 		GiteaPublicURL:     cfg.GiteaPublicURL,
 		SourceURL:          cfg.SourceURL,
 		FeatureFocus:       cfg.FeatureFocus,

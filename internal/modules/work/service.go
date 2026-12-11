@@ -79,11 +79,13 @@ type Service struct {
 	Projects     Projects
 	TestRuns     TestRuns
 	Deliveries   Deliveries
-	Events       eventlog.Store
-	Bus          bus.Bus
-	Tx           db.TxRunner
-	IDs          ids.Generator
-	Clock        clock.Clock
+	// Git integrates the reviewed items (9.2); nil: a human does (F2).
+	Git    Git
+	Events eventlog.Store
+	Bus    bus.Bus
+	Tx     db.TxRunner
+	IDs    ids.Generator
+	Clock  clock.Clock
 }
 
 func active(by identity.Actor) error {
@@ -1318,8 +1320,9 @@ func (s *Service) sendBack(ctx context.Context, by identity.Actor, p plans.Plan,
 	return nil
 }
 
-// Integrated records that a human merged the item into the plan branch
-// (manual in F2; part 9 does it in code). Items waiting for it can start.
+// Integrated records that a human merged the item into the plan branch:
+// the manual step when the server cannot integrate (no write token for the
+// project's provider, no repository; 9.2). Items waiting for it can start.
 func (s *Service) Integrated(ctx context.Context, by identity.Actor, id ids.ID, prURL string) (Item, error) {
 	if err := human(by); err != nil {
 		return Item{}, err
@@ -1339,42 +1342,56 @@ func (s *Service) Integrated(ctx context.Context, by identity.Actor, id ids.ID, 
 	if err != nil {
 		return Item{}, err
 	}
+	var all bool
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
-		it.State, it.UpdatedAt = StateIntegrated, s.Clock.Now()
 		if prURL != "" {
 			it.PRURL = prURL
 		}
-		evs, err := s.moved(ctx, by, p, it, StateIntegration, "", nil)
-		if err != nil {
-			return nil, err
-		}
-		more, err := s.schedule(ctx, p, r, by)
-		if err != nil {
-			return nil, err
-		}
-		evs = append(evs, more...)
-		items, err := s.Store.ListItems(ctx, by.WorkspaceID, p.ID)
-		if err != nil {
-			return nil, err
-		}
-		done, live := 0, 0
-		for _, x := range items {
-			if x.State != StateCancelled {
-				live++
-				if x.State == StateIntegrated {
-					done++
-				}
-			}
-		}
-		if done == live {
-			body := fmt.Sprintf("%s: all %d work items are integrated.", p.Ref(), live)
-			if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, r.OrchestratorID, body); err != nil {
-				return nil, err
-			}
-		}
-		return evs, nil
+		var evs []eventlog.Event
+		evs, all, err = s.integrated(ctx, by, p, r, &it, "", nil)
+		return evs, err
 	})
+	if err == nil && all {
+		s.finalPR(ctx, by, p, it)
+	}
 	return it, err
+}
+
+// integrated moves an item to "Integrált" in the caller's transaction,
+// schedules the items that waited for it and tells the orchestrator when
+// the plan's last item is in. all reports that every live item is in.
+func (s *Service) integrated(ctx context.Context, by identity.Actor, p plans.Plan, r Run, it *Item, note string,
+	details map[string]any) (evs []eventlog.Event, all bool, err error) {
+	it.State, it.UpdatedAt = StateIntegrated, s.Clock.Now()
+	if evs, err = s.moved(ctx, by, p, *it, StateIntegration, note, details); err != nil {
+		return nil, false, err
+	}
+	more, err := s.schedule(ctx, p, r, by)
+	if err != nil {
+		return nil, false, err
+	}
+	evs = append(evs, more...)
+	items, err := s.Store.ListItems(ctx, it.WorkspaceID, p.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	done, live := 0, 0
+	for _, x := range items {
+		if x.State != StateCancelled {
+			live++
+			if x.State == StateIntegrated {
+				done++
+			}
+		}
+	}
+	if live == 0 || done != live {
+		return evs, false, nil
+	}
+	body := fmt.Sprintf("%s: all %d work items are integrated.", p.Ref(), live)
+	if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, r.OrchestratorID, body); err != nil {
+		return nil, false, err
+	}
+	return evs, true, nil
 }
 
 // Cancel takes an item out (4.2): the orchestrator or a human.

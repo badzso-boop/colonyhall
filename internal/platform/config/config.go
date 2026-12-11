@@ -42,6 +42,10 @@ type Config struct {
 	GiteaURL string
 	// GiteaToken is a read-only API token for fetching git metadata.
 	GiteaToken string
+	// GiteaWriteToken lets the Focus integration (docs/27 9.2) open pull
+	// requests to plan branches and merge them on the shared Gitea; empty: a
+	// human integrates. Branch protection narrows it (plan/* and pull requests).
+	GiteaWriteToken string
 	// SourceURL is where this server's source code can be downloaded (AGPL
 	// section 13): the web app links there and GET /api/v1/version returns
 	// it. Someone running a modified version points it at their own source.
@@ -288,6 +292,7 @@ func FromEnv() (Config, error) {
 		MaxUploadMB:        maxUpload,
 		GiteaURL:           os.Getenv("COLONY_GITEA_URL"),
 		GiteaToken:         os.Getenv("COLONY_GITEA_TOKEN"),
+		GiteaWriteToken:    os.Getenv("COLONY_GITEA_WRITE_TOKEN"),
 		GiteaPublicURL:     os.Getenv("COLONY_GITEA_PUBLIC_URL"),
 		PreviewAddr:        os.Getenv("COLONY_PREVIEW_ADDR"),
 		PreviewOrigin:      os.Getenv("COLONY_PREVIEW_ORIGIN"),

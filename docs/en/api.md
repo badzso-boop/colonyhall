@@ -6868,12 +6868,12 @@ Type: string
 | `created_at` | string (date-time) | yes |  |
 | `delete_request_id` | string (uuid) |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
 | `priority` | integer | yes |  |
-| `reason` | string |  |  |
+| `reason` | string |  | A block reason; for work_final_pr the pull request's link |
 | `work_item_id` | string (uuid) |  |  |
 | `work_item_ref` | string |  | P-12/3 |
 | `work_item_title` | string |  |  |
@@ -7102,6 +7102,7 @@ Type: string
 | `breakdown_state` | string | yes | One of: `open`, `proposed`, `approved`. |
 | `budget_runs` | integer |  |  |
 | `created_at` | string (date-time) | yes |  |
+| `final_pr_url` | string |  | The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it |
 | `orchestrator_id` | string (uuid) | yes |  |
 | `parallelism` | integer | yes |  |
 | `plan_id` | string (uuid) | yes |  |
@@ -7218,7 +7219,8 @@ Type: string
 | `number` | integer | yes |  |
 | `open_questions` | integer | yes |  |
 | `plan_id` | string (uuid) | yes |  |
-| `pr_url` | string | yes |  |
+| `pr_number` | integer |  | Its number on the provider; absent: none yet |
+| `pr_url` | string | yes | The pull request to the plan branch (the server's integration opens it, 9.2) |
 | `project_id` | string (uuid) |  |  |
 | `ref` | string | yes | P-12/3 |
 | `refs` | string[] | yes | Cited plan blocks and K/E ids |

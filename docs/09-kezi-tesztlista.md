@@ -301,6 +301,14 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy `orchestrator
 - [ ] **K-169** **Feladatlap és kézi F2 műveletek:** Egy munka sorára kattintva megnyílik a `/app/focus/:planId/work/:workItemId` feladatlap: leírás, érintett területek, függőségek, a tervhivatkozások teljes blokkszövege, agent-futások, tesztjegyzőkönyvek, kifogások, eseménynapló és az „Emberi beavatkozás” jelvény. Review/Teszt állapotban a „Visszaküldés javításra” blokkoló kifogással `Javítandó`-ba, az elfogadás továbblépteti a munkát; élő `work.*` WebSocket-eseményre oldalfrissítés nélkül frissül.
 - [ ] **K-170** [őr] **Kódoló-worktree a gyűjtőágról:** A kiosztott feladat szálában ébredő kódoló őre a `GET /api/v1/work/context` alapján létrehozza (vagy frissíti) a `plan/pNN-<slug>` gyűjtőágat a repó alapértelmezett ágáról, abból leágaztatja a `colony/<agent>/pNN-N-<slug>` munkaágat, és abban a worktree-ben futtatja az agentet.
 
+## 29. Integrálás kódként (Fókusz 9. rész, `COLONY_FEATURE_FOCUS=1`, `COLONY_GITEA_WRITE_TOKEN`)
+
+Előfeltétel: a szerveren a közös Gitea írási tokenje (`COLONY_GITEA_WRITE_TOKEN`), egy projekt a Gitea-repó címével, és egy futó terv, amelynek feladatai ehhez a projekthez tartoznak.
+
+- [ ] **K-171** **PR a gyűjtőágra:** Egy review-n (és ha van, teszten) átment feladatnál legfeljebb 30 mp alatt megjelenik a feladat szálában az „integrating. Pull request to `plan/…`” üzenet a PR linkjével; a Gitea-ban a gyűjtőág létezik, a PR a kódoló munkaágáról a gyűjtőágra mutat, a leírásban az összefoglaló és a review javaslatai. A „Figyelmed kell” listán nincs „Integrálás” kártya erre a feladatra.
+- [ ] **K-172** **Bukott CI és ütközés:** Bukott CI-nél a feladat `Javítandó` lesz, a kódoló a feladat szálában megkapja a bukott job linkjét; ütköző PR-nél a rebase teendőjét. Javítás és újra-review után ugyanaz a PR merge-elődik a gyűjtőágra, a feladat `Integrálva`.
+- [ ] **K-173** **Záró PR:** Az utolsó feladat után a terv szálában megjelenik a záró PR linkje (gyűjtőág → alapértelmezett ág), a „Figyelmed kell” listán „Záró PR merge-re vár” kártya a linkkel. A szerver ezt a PR-t nem merge-eli.
+
 ---
 
 ## Futások

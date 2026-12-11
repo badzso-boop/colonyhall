@@ -8990,6 +8990,7 @@ components:
         breakdown_proposed_at: { type: string, format: date-time }
         breakdown_approved_by: { type: string, format: uuid }
         breakdown_approved_at: { type: string, format: date-time }
+        final_pr_url: { type: string, description: "The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     FocusBreakdownDecision:
@@ -9043,7 +9044,8 @@ components:
         depends_on: { type: array, items: { type: string, format: uuid } }
         rules_version: { type: integer, description: "The project rules version in force when it was assigned" }
         branch: { type: string }
-        pr_url: { type: string }
+        pr_url: { type: string, description: "The pull request to the plan branch (the server's integration opens it, 9.2)" }
+        pr_number: { type: integer, description: "Its number on the provider; absent: none yet" }
         commit_sha: { type: string, description: "The submitted commit" }
         reviewer_id: { type: string, format: uuid, description: "The plan's reviewer the item went to (9.1); absent: a human reviews" }
         review_commit: { type: string, description: "The commit of the item's last review; a pass is bound to it" }
@@ -9155,14 +9157,14 @@ components:
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }
         plan_title: { type: string }
         delete_request_id: { type: string, format: uuid }
         block_ids: { type: array, items: { type: string } }
-        reason: { type: string }
+        reason: { type: string, description: "A block reason; for work_final_pr the pull request's link" }
         work_item_id: { type: string, format: uuid }
         work_item_ref: { type: string, description: "P-12/3" }
         work_item_title: { type: string }

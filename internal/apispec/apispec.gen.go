@@ -888,6 +888,7 @@ const (
 	DeleteRequest     FocusAttentionItemKind = "delete_request"
 	PlanReadyProposed FocusAttentionItemKind = "plan_ready_proposed"
 	WorkBlocked       FocusAttentionItemKind = "work_blocked"
+	WorkFinalPr       FocusAttentionItemKind = "work_final_pr"
 	WorkIntegration   FocusAttentionItemKind = "work_integration"
 	WorkReview        FocusAttentionItemKind = "work_review"
 	WorkRounds        FocusAttentionItemKind = "work_rounds"
@@ -904,6 +905,8 @@ func (e FocusAttentionItemKind) Valid() bool {
 	case PlanReadyProposed:
 		return true
 	case WorkBlocked:
+		return true
+	case WorkFinalPr:
 		return true
 	case WorkIntegration:
 		return true
@@ -4704,8 +4707,10 @@ type FocusAttentionItem struct {
 	PlanRef         string                 `json:"plan_ref"`
 	PlanTitle       string                 `json:"plan_title"`
 	Priority        int                    `json:"priority"`
-	Reason          *string                `json:"reason,omitempty"`
-	WorkItemId      *openapi_types.UUID    `json:"work_item_id,omitempty"`
+
+	// Reason A block reason; for work_final_pr the pull request's link
+	Reason     *string             `json:"reason,omitempty"`
+	WorkItemId *openapi_types.UUID `json:"work_item_id,omitempty"`
 
 	// WorkItemRef P-12/3
 	WorkItemRef   *string `json:"work_item_ref,omitempty"`
@@ -4997,9 +5002,12 @@ type FocusPlanRun struct {
 	BreakdownState      FocusPlanRunBreakdownState `json:"breakdown_state"`
 	BudgetRuns          *int                       `json:"budget_runs,omitempty"`
 	CreatedAt           time.Time                  `json:"created_at"`
-	OrchestratorId      openapi_types.UUID         `json:"orchestrator_id"`
-	Parallelism         int                        `json:"parallelism"`
-	PlanId              openapi_types.UUID         `json:"plan_id"`
+
+	// FinalPrUrl The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it
+	FinalPrUrl     *string            `json:"final_pr_url,omitempty"`
+	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
+	Parallelism    int                `json:"parallelism"`
+	PlanId         openapi_types.UUID `json:"plan_id"`
 
 	// ReviewerIds The plan's code reviewers; empty: a human reviews
 	ReviewerIds       []openapi_types.UUID `json:"reviewer_ids"`
@@ -5125,13 +5133,18 @@ type FocusWorkItem struct {
 	Findings    []FocusWorkFinding   `json:"findings"`
 
 	// HumanTouch A human wrote in the item's thread
-	HumanTouch    bool                `json:"human_touch"`
-	Id            openapi_types.UUID  `json:"id"`
-	Number        int                 `json:"number"`
-	OpenQuestions int                 `json:"open_questions"`
-	PlanId        openapi_types.UUID  `json:"plan_id"`
-	PrUrl         string              `json:"pr_url"`
-	ProjectId     *openapi_types.UUID `json:"project_id,omitempty"`
+	HumanTouch    bool               `json:"human_touch"`
+	Id            openapi_types.UUID `json:"id"`
+	Number        int                `json:"number"`
+	OpenQuestions int                `json:"open_questions"`
+	PlanId        openapi_types.UUID `json:"plan_id"`
+
+	// PrNumber Its number on the provider; absent: none yet
+	PrNumber *int `json:"pr_number,omitempty"`
+
+	// PrUrl The pull request to the plan branch (the server's integration opens it, 9.2)
+	PrUrl     string              `json:"pr_url"`
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
 
 	// Ref P-12/3
 	Ref string `json:"ref"`

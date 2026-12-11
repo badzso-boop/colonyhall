@@ -9,6 +9,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"colonyhall/internal/modules/work"
@@ -81,6 +82,7 @@ func (s *Store) UpdateRun(_ context.Context, r work.Run) error {
 	}
 	o.RunsUsed, o.BudgetWarned, o.BreakdownState, o.BreakdownNote = r.RunsUsed, r.BudgetWarned, r.BreakdownState, r.BreakdownNote
 	o.BreakdownProposedAt, o.BreakdownApprovedBy, o.BreakdownApprovedAt, o.UpdatedAt = r.BreakdownProposedAt, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.UpdatedAt
+	o.FinalPRNumber, o.FinalPRURL = r.FinalPRNumber, r.FinalPRURL
 	s.runs[r.PlanID] = o
 	return nil
 }
@@ -134,6 +136,28 @@ func (s *Store) UpdateItem(_ context.Context, it work.Item) error {
 	it.PlanID, it.Number, it.CreatedBy, it.CreatedAt = o.PlanID, o.Number, o.CreatedBy, o.CreatedAt
 	s.items[it.ID] = cloneItem(it)
 	return nil
+}
+
+// InIntegration implements work.Store.
+func (s *Store) InIntegration(_ context.Context, limit int) ([]work.Item, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Item{}
+	for _, it := range s.items {
+		if it.State == work.StateIntegration {
+			out = append(out, cloneItem(it))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Item) int {
+		if c := a.UpdatedAt.Compare(b.UpdatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
 }
 
 // GetItem implements work.Store.

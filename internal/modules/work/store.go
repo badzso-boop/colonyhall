@@ -31,6 +31,10 @@ type Store interface {
 	// ItemsOf lists the items assigned to the agent that are not done.
 	ItemsOf(ctx context.Context, workspaceID, agentID ids.ID) ([]Item, error)
 	NextNumber(ctx context.Context, workspaceID, planID ids.ID) (int, error)
+	// InIntegration lists up to limit items waiting for integration in
+	// every workspace, the longest waiting first (the integration loop;
+	// needs system mode on Postgres).
+	InIntegration(ctx context.Context, limit int) ([]Item, error)
 
 	InsertEvent(ctx context.Context, e Event) error
 	ListEvents(ctx context.Context, workspaceID, itemID ids.ID) ([]Event, error)
