@@ -61,8 +61,11 @@ type TestRunOptions struct {
 	Offline bool
 	// LockDir holds the per-project, per-level locks; empty: no lock.
 	LockDir string
-	Stdout  io.Writer
-	Stderr  io.Writer
+	// Env is added to the command's environment (a compose.test.yaml
+	// stack's ports).
+	Env    []string
+	Stdout io.Writer
+	Stderr io.Writer
 }
 
 // TestRunResult is what a run ended with.
@@ -222,6 +225,9 @@ func localStatus(status string, exitCode int, s testreport.Summary) string {
 func runTestCommand(ctx context.Context, opt TestRunOptions, rep *caseReporter) (int, []byte, error) {
 	cmd := exec.CommandContext(ctx, "sh", "-c", opt.Command)
 	cmd.Dir = opt.Dir
+	if len(opt.Env) > 0 {
+		cmd.Env = append(os.Environ(), opt.Env...)
+	}
 	cmd.Stderr = opt.Stderr
 	setProcessGroup(cmd)
 	pipe, err := cmd.StdoutPipe()
