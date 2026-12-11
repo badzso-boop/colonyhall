@@ -116,6 +116,10 @@ roots:
 # runs the project's test command (from the project's settings on the server)
 # in its checkout here, at the requested branch or commit in a temporary git
 # worktree, one run at a time; the output goes to the guard's state folder.
+# A compose.test.yaml in the checkout is started for the integration and e2e
+# levels under the preview rules (preview_host, preview_ports) and removed
+# with its volumes after the run; the command gets COLONY_TEST_HOST and
+# COLONY_TEST_<SERVICE>_PORT[_<container port>]. Needs docker compose.
 # projects:
 #   scan_depth: 3
 #   run_tests: false
