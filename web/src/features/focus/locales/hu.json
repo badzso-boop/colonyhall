@@ -1,0 +1,65 @@
+{
+  "title": "Fókusz",
+  "disabled": "A Fókusz felület ezen a szerveren ki van kapcsolva.",
+  "sidebar": {
+    "collapse": "Oldalsáv összecsukása",
+    "expand": "Oldalsáv megnyitása",
+    "attention": "Figyelmed kell",
+    "attentionEmpty": "Nincs függőben lévő döntés.",
+    "plans": "Tervek",
+    "plansEmpty": "Még nincs terv.",
+    "filterLabel": "Tervállapot szűrő",
+    "filters": {
+      "all": "Mind",
+      "draft": "Tervezet",
+      "ready": "Mehet",
+      "breakdown": "Bontás",
+      "in_progress": "Folyamatban",
+      "paused": "Szünetel",
+      "cancelled": "Elvetve"
+    }
+  },
+  "attention": {
+    "delete_request": "Törlési kérelem ({{count}} blokk)",
+    "plan_ready_proposed": "Mehetre javasolva",
+    "breakdown_proposed": "Bontás jóváhagyás",
+    "work_review": "Review: {{ref}}",
+    "work_test": "Teszt: {{ref}}",
+    "work_integration": "Integrálás: {{ref}}",
+    "work_rounds": "Körkorlát: {{ref}}",
+    "work_blocked": "Blokkolva: {{ref}}",
+    "plan_paused": "A terv szünetel: csak ember indíthatja újra",
+    "work_final_pr": "Záró PR merge-re vár",
+    "work_budget_exhausted": "Napi keret elfogyott",
+    "budgetSummary": "Napi keret elfogyott ({{used}}/{{allow}}%): {{count}} feladat vár.",
+    "budgetAdd10": "+10% ma",
+    "budgetUnlimited": "Ma korlát nélkül",
+    "budgetTomorrow": "Holnap",
+    "budgetUpdatedToast": "Keret frissítve."
+  },
+  "tabs": {
+    "label": "Fókusz panelek",
+    "plan": "Terv",
+    "work": "Munkák",
+    "tests": "Tesztek",
+    "log": "Napló",
+    "chat": "Beszélgetés",
+    "attention": "Figyelmed kell"
+  },
+  "mobile": {
+    "fullscreen": "Teljes képernyős olvasás",
+    "exitFullscreen": "Kilépés a teljes képernyőből",
+    "navLabel": "Fókusz nézetek"
+  },
+  "resize": "Elválasztó átméretezése",
+  "empty": {
+    "title": "Nincs megnyitott terv",
+    "body": "Hozz létre egy új tervet a jobb oldali tervezővel és beszélgetéssel.",
+    "notFound": "A keresett terv nem található."
+  },
+  "quoteInserted": "Idézet beszúrva a beszélgetésbe",
+  "paneTitles": {
+    "conversation": "Beszélgetés",
+    "document": "Tervdokumentum"
+  }
+}

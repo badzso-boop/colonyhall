@@ -5,13 +5,14 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, FileText, FolderOpen, KeyRound, Lock, ShieldAlert, Unlock } from "lucide-react";
 import { FolderPicker, useHosts, type Host, type Selection } from "@/features/hosts";
-import { useActors } from "@/features/identity";
+import { useActors, useVersion } from "@/features/identity";
 import { ApiError } from "@/shared/api";
 import { cn, hueVar, hues } from "@/shared/lib";
 import { Button, Checkbox, Dialog, Input, LargeDialog, Markdown, Notice, Select, Switch, Textarea, toast } from "@/shared/ui";
 import { useAgentActors, useCreateAgent, useJoinableChannels, useSharedRules } from "../api";
 import {
   MaxInstructions,
+  agentRoles,
   canBeDocsOnly,
   emptyDraft,
   firstInvalidStep,
@@ -20,11 +21,14 @@ import {
   partnerCandidates,
   permissionModes,
   riskyModes,
+  roleAssignmentWarnings,
   sessionPresets,
   stepErrors,
   stepForError,
   steps,
+  suggestedModelForRole,
   toRequest,
+  type AgentRole,
   type Draft,
   type HandleInfo,
   type Step,
@@ -135,6 +139,8 @@ export function CreateAgentDialog({ initial, onClose }: { initial?: Draft; onClo
   const partners = useMemo(() => partnerCandidates(hosts.data), [hosts.data]);
   const partner = partners.find((p) => p.id === d.partnerId);
   const everyone = useActors();
+  const focusOn = useVersion().data?.features?.focus === true;
+  const roleWarnings = focusOn ? roleAssignmentWarnings(d) : [];
   const people = useMemo(() => [...(everyone.data?.values() ?? [])].filter((a) => a.kind === "human" && !a.archived_at), [everyone.data]);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const errs = stepErrors(d, step, handles);
@@ -206,6 +212,28 @@ export function CreateAgentDialog({ initial, onClose }: { initial?: Draft; onClo
         <Field label={t("create.displayName")} lock="mutable">
           <Input value={d.displayName} onChange={(e) => set({ displayName: e.target.value })} maxLength={80} />
         </Field>
+        {focusOn ? (
+          <Field
+            label={t("create.role")}
+            lock="fixed"
+            hint={suggestedModelForRole(d.agentRole, d.client) ? t("create.roleModelHint", { model: suggestedModelForRole(d.agentRole, d.client) }) : t("create.roleHint")}
+          >
+            <Select
+              value={d.agentRole}
+              onChange={(e) => {
+                const nextRole = e.target.value as AgentRole;
+                const rec = suggestedModelForRole(nextRole, d.client);
+                set({ agentRole: nextRole, ...(!d.model.trim() && rec ? { model: rec } : {}) });
+              }}
+            >
+              {agentRoles.map((r) => (
+                <option key={r} value={r}>
+                  {t(`roles.${r}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field label={t("create.emoji")} lock="mutable">
           <Input value={d.avatarEmoji} onChange={(e) => set({ avatarEmoji: e.target.value })} maxLength={8} className="w-24" />
         </Field>
@@ -259,8 +287,8 @@ export function CreateAgentDialog({ initial, onClose }: { initial?: Draft; onClo
                 ))}
               </Select>
             </Field>
-            <Field label={t("create.model")} lock="fixed">
-              <Input list="colony-models" value={d.model} onChange={(e) => set({ model: e.target.value })} placeholder="sonnet" />
+            <Field label={t("create.model")} lock="fixed" hint={focusOn && suggestedModelForRole(d.agentRole, d.client) ? t("create.roleModelHint", { model: suggestedModelForRole(d.agentRole, d.client) }) : undefined}>
+              <Input list="colony-models" value={d.model} onChange={(e) => set({ model: e.target.value })} placeholder={suggestedModelForRole(d.agentRole, d.client) || "sonnet"} />
             </Field>
             <Field label={t("create.workModel")} lock="fixed" hint={t("create.workModelHint")}>
               <Input list="colony-models" value={d.workModel} onChange={(e) => set({ workModel: e.target.value })} />
@@ -298,6 +326,15 @@ export function CreateAgentDialog({ initial, onClose }: { initial?: Draft; onClo
       <Notice>{t("create.apiKeyNoAccess")}</Notice>
     ) : (
       <div className="flex flex-col gap-4">
+        {roleWarnings.length > 0 ? (
+          <Notice tone="warning">
+            <ul className="list-disc pl-4">
+              {roleWarnings.map((w) => (
+                <li key={w}>{t(`create.roleWarnings.${w}`)}</li>
+              ))}
+            </ul>
+          </Notice>
+        ) : null}
         <div role="radiogroup" aria-label={t("create.access")} className="flex gap-2 max-sm:flex-col">
           <Choice selected={d.sandbox} onSelect={() => set({ sandbox: true, allowPreview: false, docsOnly: false })} icon={<Lock className="size-4" />} title={t("create.sandbox")} body={t("create.sandboxBody")} />
           <Choice
@@ -468,6 +505,12 @@ export function CreateAgentDialog({ initial, onClose }: { initial?: Draft; onClo
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-ui">
               <dt className="text-fg-muted">{t("create.handle")}</dt>
               <dd className="font-mono">@{d.handle}</dd>
+              {focusOn ? (
+                <>
+                  <dt className="text-fg-muted">{t("create.role")}</dt>
+                  <dd>{t(`roles.${d.agentRole}`)}</dd>
+                </>
+              ) : null}
               {d.apiKey ? (
                 <>
                   <dt className="text-fg-muted">{t("create.host")}</dt>

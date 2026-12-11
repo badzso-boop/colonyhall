@@ -1,0 +1,178 @@
+{
+  "states": {
+    "new": "New",
+    "assigned": "Assigned",
+    "in_progress": "In progress",
+    "blocked": "Blocked",
+    "review": "In review",
+    "fix": "Needs fix",
+    "test": "In testing",
+    "integration": "Integration",
+    "integrated": "Integrated",
+    "cancelled": "Cancelled"
+  },
+  "units": {
+    "min": "m",
+    "hour": "h",
+    "day": "d"
+  },
+  "summary": {
+    "orchestrator": "Orchestrator",
+    "parallelism": "Parallelism: {{count}}",
+    "budget": "Budget: {{used}} / {{limit}} runs",
+    "budgetUnlimited": "Runs: {{used}}",
+    "planBranch": "Plan branch",
+    "environment": "Environment: {{env}}"
+  },
+  "breakdown": {
+    "title": "Breakdown awaiting approval ({{items}} items, {{waves}} waves)",
+    "description": "Review the waves and items, then approve to start assignment or request changes from the orchestrator.",
+    "approve": "Approve",
+    "requestChanges": "Request changes",
+    "noteLabel": "Change request for the orchestrator",
+    "notePlaceholder": "e.g. Merge items 4 and 5, keep the migration in wave 1.",
+    "sendChanges": "Send changes",
+    "cancelChanges": "Cancel",
+    "approvedToast": "Breakdown approved, scheduling started.",
+    "changesSentToast": "Change request sent to the orchestrator.",
+    "lastNote": "Last change request: {{note}}"
+  },
+  "table": {
+    "wave": "Wave {{wave}}",
+    "emptyTitle": "No work items yet",
+    "emptyBody": "The orchestrator is breaking down the plan or no work items have been created yet.",
+    "columns": {
+      "number": "Number",
+      "title": "Title",
+      "worker": "Worker",
+      "state": "State",
+      "review": "Review",
+      "test": "Test",
+      "pr": "PR",
+      "time": "Time"
+    },
+    "humanTouch": "Human intervention",
+    "rounds": "Round {{count}}",
+    "openQuestions": "{{count}} open question(s)",
+    "reviewStatus": {
+      "none": "—",
+      "pending": "Pending",
+      "failed": "Findings ({{count}})",
+      "passed": "Passed"
+    },
+    "testStatus": {
+      "skipped": "Skipped",
+      "pending": "{{kind}} (pending)",
+      "failed": "{{kind}} (failed)",
+      "passed": "{{kind}} (passed)"
+    }
+  },
+  "detail": {
+    "disabled": "Focus mode is turned off on this server.",
+    "notFound": "Work item not found.",
+    "backToPlan": "Back to plan",
+    "openThread": "Open thread",
+    "size": "Size: {{size}}",
+    "wave": "Wave {{wave}}",
+    "branch": "Task branch",
+    "planBranch": "Plan branch",
+    "commit": "Commit",
+    "pr": "PR",
+    "environment": "Environment",
+    "testKind": "Test",
+    "rulesVersion": "Rules v{{version}}",
+    "blockedBanner": "Blocked: {{reason}}",
+    "description": "Description",
+    "noDescription": "No description provided.",
+    "areas": "Areas",
+    "ruleSections": "Rule sections",
+    "dependsOn": "Dependencies",
+    "summary": "Summary",
+    "checklist": "Definition of Done",
+    "refs": "Plan references",
+    "refMissing": "Referenced block was not found in the current valid plan revision.",
+    "findings": "Findings",
+    "severity": {
+      "blocking": "Blocking",
+      "suggested": "Suggested"
+    },
+    "runs": "Agent runs",
+    "runsEmpty": "No agent runs recorded for this work item yet.",
+    "runTokens": "{{tokens}} tokens",
+    "testReports": "Test reports",
+    "testReportsEmpty": "No test runs recorded for this work item yet.",
+    "openTestsPage": "Open live test view",
+    "events": "Event log",
+    "eventsEmpty": "No events yet.",
+    "eventKinds": {
+      "created": "Created",
+      "updated": "Updated",
+      "state": "State change",
+      "intervention": "Human intervention"
+    }
+  },
+  "actions": {
+    "assignLabel": "Select worker",
+    "assignButton": "Assign",
+    "assignedToast": "Worker assigned.",
+    "reviewPass": "Pass review",
+    "reviewFail": "Send back for fixes",
+    "testPass": "Pass test",
+    "testFail": "Fail test",
+    "prUrlPlaceholder": "PR URL (optional)",
+    "integrate": "Mark integrated",
+    "integratedToast": "Work item marked integrated.",
+    "cancel": "Cancel item",
+    "cancelledToast": "Work item cancelled."
+  },
+  "verdict": {
+    "reviewTitle": "Review verdict: {{ref}}",
+    "testTitle": "Test verdict: {{ref}}",
+    "passHint": "The work item advances to the next stage.",
+    "failHint": "At least one blocking finding is required; the item returns to its worker.",
+    "note": "Note (optional)",
+    "findings": "Findings",
+    "addFinding": "Add finding",
+    "file": "File (optional)",
+    "line": "Line",
+    "ref": "Plan / rule reference (e.g. K1, §4.2)",
+    "reason": "Reason",
+    "severity": {
+      "blocking": "Blocking",
+      "suggested": "Suggested"
+    },
+    "submitPass": "Approve",
+    "submitFail": "Send back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "savedToast": "Verdict recorded."
+  },
+  "pacing": {
+    "title": "Subscription budget pacing",
+    "manage": "Manage",
+    "hide": "Hide",
+    "todayLine": "Today: {{used}}/{{allow}}% ({{rem}}% left)",
+    "overrunLine": "In-flight overrun: +{{overrun}}%",
+    "reasonPlaceholder": "Reason (optional)",
+    "add10": "+10% today",
+    "unlimitedToday": "Unlimited today",
+    "allowWeekend": "Allow weekend",
+    "suspendPlan": "Suspend 24h",
+    "weeklySplit": "Weekly split",
+    "saveSplit": "Save split",
+    "overrideSavedToast": "Budget override saved.",
+    "status": {
+      "ok": "OK",
+      "five_hour_wait": "5h window wait",
+      "daily_exhausted": "Daily cap reached",
+      "weekend": "Weekend pause",
+      "reserve_paused": "Reserve limit (90%)"
+    },
+    "waitLabel": {
+      "five_hour_wait": "Waiting for budget (5h)",
+      "daily": "Waiting for budget (daily)",
+      "weekend": "Waiting for budget (weekend)",
+      "reserve": "Waiting for budget (90%)"
+    }
+  }
+}

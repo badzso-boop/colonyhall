@@ -36,5 +36,37 @@
   "copied": "Copied",
   "saved": "Saved: version {{version}}",
   "read": "Read",
-  "skip": "… {{count}} unchanged lines …"
+  "skip": "… {{count}} unchanged lines …",
+  "tabs": {
+    "label": "Rule sections",
+    "shared": "Shared rules",
+    "roles": "Role rules"
+  },
+  "roleRules": {
+    "intro": "Role-specific rules appended after the shared rules, together with each role's execution constraints.",
+    "defaultVersion": "default",
+    "models": "Suggested models",
+    "tools": "Allowed tools",
+    "editTitle": "Edit role rules: {{role}}",
+    "resetDefault": "Reset to default",
+    "saved": "Saved ({{role}}): version {{version}}",
+    "git": {
+      "any": "any branch",
+      "none": "no git push",
+      "plan_branch": "plan branch",
+      "work_branch": "work branch",
+      "doc_branch": "doc branch"
+    },
+    "names": {
+      "general": "General",
+      "architect": "Architect",
+      "orchestrator": "Orchestrator",
+      "worker": "Worker",
+      "reviewer": "Reviewer",
+      "tester": "Tester",
+      "supervisor": "Supervisor",
+      "documenter": "Documenter",
+      "steward": "Steward"
+    }
+  }
 }

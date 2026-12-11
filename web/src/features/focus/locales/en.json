@@ -1,0 +1,65 @@
+{
+  "title": "Focus",
+  "disabled": "Focus mode is turned off on this server.",
+  "sidebar": {
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "attention": "Needs your attention",
+    "attentionEmpty": "Nothing waiting for your decision.",
+    "plans": "Plans",
+    "plansEmpty": "No plans yet.",
+    "filterLabel": "Plan state filter",
+    "filters": {
+      "all": "All",
+      "draft": "Draft",
+      "ready": "Ready",
+      "breakdown": "Breakdown",
+      "in_progress": "In progress",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    }
+  },
+  "attention": {
+    "delete_request": "Delete request ({{count}} block(s))",
+    "plan_ready_proposed": "Proposed Ready",
+    "breakdown_proposed": "Approve breakdown",
+    "work_review": "Review: {{ref}}",
+    "work_test": "Test: {{ref}}",
+    "work_integration": "Integrate: {{ref}}",
+    "work_rounds": "Fix limit: {{ref}}",
+    "work_blocked": "Blocked: {{ref}}",
+    "plan_paused": "Plan paused: only a human resumes it",
+    "work_final_pr": "Final PR waiting for merge",
+    "work_budget_exhausted": "Daily budget exhausted",
+    "budgetSummary": "Daily budget used ({{used}}/{{allow}}%): {{count}} task(s) waiting.",
+    "budgetAdd10": "+10% today",
+    "budgetUnlimited": "Unlimited today",
+    "budgetTomorrow": "Tomorrow",
+    "budgetUpdatedToast": "Budget updated."
+  },
+  "tabs": {
+    "label": "Focus panes",
+    "plan": "Plan",
+    "work": "Tasks",
+    "tests": "Tests",
+    "log": "Log",
+    "chat": "Chat",
+    "attention": "Attention"
+  },
+  "mobile": {
+    "fullscreen": "Fullscreen reading",
+    "exitFullscreen": "Exit fullscreen",
+    "navLabel": "Focus views"
+  },
+  "resize": "Resize split",
+  "empty": {
+    "title": "No plan selected",
+    "body": "Create a new plan to open the conversation alongside the living plan document.",
+    "notFound": "The requested plan could not be found."
+  },
+  "quoteInserted": "Quote inserted into chat composer",
+  "paneTitles": {
+    "conversation": "Conversation",
+    "document": "Plan document"
+  }
+}

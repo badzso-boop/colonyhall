@@ -44,6 +44,7 @@ type Service struct {
 	Tx           db.TxRunner
 	IDs          ids.Generator
 	Clock        clock.Clock
+	FeatureFocus bool
 }
 
 // ReportInput is an error an agent's run produced.
@@ -151,6 +152,8 @@ type ReportRunInput struct {
 	WebReads            []string
 	Steps               []Step
 	ReplyMessageID      ids.ID
+	AccountKey          string
+	WeeklyDeltaPct      *float64
 }
 
 // ReportRun records a finished run for the calling agent.
@@ -207,6 +210,19 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 	if len(in.Steps) > 200 {
 		in.Steps = in.Steps[:200]
 	}
+	in.AccountKey = textutil.Clip(strings.TrimSpace(in.AccountKey), 120)
+	var deltaPtr *float64
+	if in.WeeklyDeltaPct != nil {
+		v := min(max(*in.WeeklyDeltaPct, 0), 100)
+		deltaPtr = &v
+	}
+
+	nonConforming := false
+	if s.FeatureFocus && in.ReplyMessageID != ids.Nil && s.Conversation != nil {
+		if msg, err := s.Conversation.MessageByID(ctx, in.ReplyMessageID); err == nil {
+			nonConforming = !IsConformingReply(msg.Body)
+		}
+	}
 
 	r := Run{
 		ID:                  s.IDs.New(),
@@ -233,6 +249,9 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 		WebReads:            in.WebReads,
 		Steps:               in.Steps,
 		ReplyMessageID:      in.ReplyMessageID,
+		NonConformingReply:  nonConforming,
+		AccountKey:          in.AccountKey,
+		WeeklyDeltaPct:      deltaPtr,
 	}
 
 	var seq int64
@@ -259,6 +278,14 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 				TotalTokens: totalTokens,
 				DurationMS:  r.DurationMS,
 				Status:      r.Status,
+				ThreadRootID: func() string {
+					if r.ThreadRootID == ids.Nil {
+						return ""
+					}
+					return r.ThreadRootID.String()
+				}(),
+				AccountKey:     r.AccountKey,
+				WeeklyDeltaPct: r.WeeklyDeltaPct,
 			},
 			r.CreatedAt,
 		)
@@ -276,6 +303,11 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 	}
 	s.Bus.Notify(seq)
 	return r, nil
+}
+
+// MeasuredRunsSince lists recent runs with a measured weekly quota delta (Focus 7.7).
+func (s *Service) MeasuredRunsSince(ctx context.Context, workspaceID ids.ID, since time.Time) ([]MeasuredRun, error) {
+	return s.Store.MeasuredRunsSince(ctx, workspaceID, since)
 }
 
 // ListRuns returns recent runs for humans of the workspace, newest first.
@@ -368,6 +400,27 @@ func (s *Service) TokensToday(ctx context.Context, workspaceID, agentID ids.ID) 
 	now := s.Clock.Now().In(Budapest)
 	todayMidnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, Budapest)
 	return s.Store.TokensSince(ctx, workspaceID, agentID, todayMidnight)
+}
+
+// RunCreatedAt returns the timestamp of a run by UUID or the latest ok run for (agentID, threadRootID).
+func (s *Service) RunCreatedAt(ctx context.Context, workspaceID, agentID, threadRootID ids.ID, runRef string) (time.Time, error) {
+	list, err := s.Store.SearchRuns(ctx, workspaceID, RunFilter{AgentID: agentID, Limit: 50})
+	if err != nil {
+		return time.Time{}, err
+	}
+	if rid, err := ids.Parse(runRef); err == nil {
+		for _, r := range list {
+			if r.ID == rid {
+				return r.CreatedAt, nil
+			}
+		}
+	}
+	for _, r := range list {
+		if r.ThreadRootID == threadRootID && r.Status == StatusOk {
+			return r.CreatedAt, nil
+		}
+	}
+	return time.Time{}, db.ErrNotFound
 }
 
 // seesAgent answers db.ErrNotFound unless by may see the agent's runs,

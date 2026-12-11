@@ -182,6 +182,7 @@ func (s *Store) SearchRuns(_ context.Context, workspaceID ids.ID, f runs.RunFilt
 			f.AgentID != ids.Nil && r.AgentID != f.AgentID,
 			f.HostID != ids.Nil && r.HostID != f.HostID,
 			f.ChannelID != ids.Nil && r.ChannelID != f.ChannelID,
+			f.ThreadRootID != ids.Nil && r.ThreadRootID != f.ThreadRootID,
 			f.Status != "" && r.Status != f.Status,
 			f.AgentIDs != nil && !slices.Contains(f.AgentIDs, r.AgentID),
 			f.From != nil && r.CreatedAt.Before(*f.From),
@@ -264,4 +265,29 @@ func (s *Store) PutCurrency(_ context.Context, c runs.Currency) error {
 	defer s.mu.Unlock()
 	s.currency[c.WorkspaceID] = c
 	return nil
+}
+
+// MeasuredRunsSince lists runs with a measured weekly quota delta since a time.
+func (s *Store) MeasuredRunsSince(_ context.Context, workspaceID ids.ID, since time.Time) ([]runs.MeasuredRun, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []runs.MeasuredRun
+	for _, r := range s.runs {
+		if r.WorkspaceID == workspaceID && !r.CreatedAt.Before(since) && r.WeeklyDeltaPct != nil {
+			out = append(out, runs.MeasuredRun{
+				AgentID:        r.AgentID,
+				AccountKey:     r.AccountKey,
+				Client:         r.Client,
+				Model:          r.Model,
+				ThreadRootID:   r.ThreadRootID,
+				WeeklyDeltaPct: *r.WeeklyDeltaPct,
+				CreatedAt:      r.CreatedAt,
+			})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	if len(out) > 500 {
+		out = out[:500]
+	}
+	return out, nil
 }

@@ -241,7 +241,7 @@ func (s *Store) GetPreferences(ctx context.Context, workspaceID, ownerID ids.ID)
 	if err != nil {
 		return sidebar.Preferences{}, err
 	}
-	return sidebar.Preferences{HiddenPages: r.HiddenPages, UpdatedAt: r.UpdatedAt}, nil
+	return sidebar.Preferences{HiddenPages: r.HiddenPages, FocusEnabled: r.FocusEnabled, UpdatedAt: r.UpdatedAt}, nil
 }
 
 // SetPreferences replaces the owner's preferences.
@@ -251,6 +251,6 @@ func (s *Store) SetPreferences(ctx context.Context, workspaceID, ownerID ids.ID,
 		pages = []string{}
 	}
 	return s.q(ctx).UpsertPreference(ctx, sqlcgen.UpsertPreferenceParams{
-		WorkspaceID: workspaceID, OwnerID: ownerID, HiddenPages: pages, UpdatedAt: p.UpdatedAt,
+		WorkspaceID: workspaceID, OwnerID: ownerID, HiddenPages: pages, FocusEnabled: p.FocusEnabled, UpdatedAt: p.UpdatedAt,
 	})
 }

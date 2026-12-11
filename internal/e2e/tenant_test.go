@@ -32,6 +32,9 @@ func mtEnv(t *testing.T, change func(*server.Options)) (acme, beta *env) {
 	t.Helper()
 	e := newEnvWith(t, func(o *server.Options) {
 		o.Multitenant, o.BaseDomain = true, baseDomain
+		// The contract suites (cross-tenant, break-glass) walk every
+		// operation of api/openapi.yaml, the Focus ones too.
+		o.FeatureFocus = true
 		if change != nil {
 			change(o)
 		}

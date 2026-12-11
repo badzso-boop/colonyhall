@@ -214,6 +214,16 @@
     "handleHint": "Ezzel lehet megemlíteni: @handle.",
     "handleArchived": "Egy archivált agent neve volt, átveheted; a régi üzenetei a régi agenthez tartoznak.",
     "displayName": "Megjelenített név",
+    "role": "Szerep",
+    "roleHint": "Létrehozás után nem változtatható; csak a szerephez tartozó eszközöket és szabályokat kapja.",
+    "roleModelHint": "Javasolt modell ehhez a szerephez és klienshez: {{model}}",
+    "roleWarnings": {
+      "role_needs_host": "Ez a szerep gépen futó agentet igényel; API-kulcsosként nem kap fájl- és git-hozzáférést.",
+      "role_needs_full_access": "A tervező és a tesztelő teljes hozzáféréssel működik megfelelően.",
+      "role_architect_needs_plan_branch_push": "A tervezőnek push-jogra van szüksége a tervághoz (docs/plans/*).",
+      "role_worker_needs_code_write": "A kivitelező szerephez kódírási jogosultság szükséges.",
+      "role_readonly_no_preview": "Csak olvasó/felügyelő szerep mellett nem indokolt a Docker Compose előnézet."
+    },
     "emoji": "Avatar emoji",
     "color": "Szín",
     "hostColor": "a gép színe",
@@ -416,5 +426,16 @@
   "storagePaused": "Szünetel: megtelt a tárhely",
   "stopCommand": {
     "unknown": "Nincs @{{handle}} nevű agent."
+  },
+  "roles": {
+    "general": "Általános",
+    "architect": "Tervező",
+    "orchestrator": "Koordinátor",
+    "worker": "Kivitelező",
+    "reviewer": "Ellenőr",
+    "tester": "Tesztelő",
+    "supervisor": "Felügyelő",
+    "documenter": "Dokumentáló",
+    "steward": "Gazda"
   }
 }

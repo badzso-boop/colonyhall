@@ -436,6 +436,7 @@ type HostAgent struct {
 	AllowWebRead     bool    `json:"allow_web_read"`
 	WriteScope       string  `json:"write_scope"`
 	PartnerHandle    string  `json:"partner_handle"`
+	AgentRole        string  `json:"agent_role,omitempty"`
 }
 
 // HostPreview is one preview the guard needs to run or stop.
@@ -483,9 +484,10 @@ type HostReport struct {
 	ClaudeLimits    *apispec.ClaudeLimits `json:"claude_limits,omitempty"`
 	AgyLimits       []apispec.AgyLimit    `json:"agy_limits,omitempty"`
 	// StoragePaused: round 54, the agents wait for room in the storage.
-	StoragePaused  bool                    `json:"storage_paused,omitempty"`
-	AgyUsage       []apispec.AgyUsageGroup `json:"agy_usage,omitempty"`
-	UsageCheckedAt *time.Time              `json:"usage_checked_at,omitempty"`
+	StoragePaused  bool                        `json:"storage_paused,omitempty"`
+	AgyUsage       []apispec.AgyUsageGroup     `json:"agy_usage,omitempty"`
+	UsageCheckedAt *time.Time                  `json:"usage_checked_at,omitempty"`
+	BudgetAccounts []apispec.HostBudgetAccount `json:"budget_accounts,omitempty"`
 }
 
 // Worktree is an active git worktree on this machine.
@@ -584,6 +586,8 @@ type ReportRunInput struct {
 	WebReads            []string `json:"web_reads,omitempty"`
 	Steps               []Step   `json:"steps,omitempty"`
 	ReplyMessageID      string   `json:"reply_message_id,omitempty"`
+	AccountKey          string   `json:"account_key,omitempty"`
+	WeeklyDeltaPct      *float64 `json:"weekly_delta_pct,omitempty"`
 }
 
 // ReportRun reports a finished run with token counts and duration to the server.
@@ -830,4 +834,98 @@ func (c *Client) GetFsRequest(ctx context.Context, requestID string) (*apispec.A
 // PostFsResult delivers the result or error of an ephemeral filesystem request.
 func (c *Client) PostFsResult(ctx context.Context, requestID string, result any) error {
 	return c.do(ctx, "POST", "/api/v1/agent/fs/"+requestID+"/result", result, nil)
+}
+
+// GuardSession is the session metadata returned by the Focus sessions API.
+type GuardSession struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Unnamed        bool   `json:"unnamed"`
+	Status         string `json:"status"`
+	CurrentVersion int    `json:"current_version"`
+	Stale          bool   `json:"stale"`
+}
+
+// GuardSessionContext is returned by GET /api/v1/sessions/context.
+type GuardSessionContext struct {
+	Session     GuardSession `json:"session"`
+	PromptBlock string       `json:"prompt_block"`
+	ReadOnlyMD  string       `json:"read_only_md"`
+}
+
+// GuardWorkContext is returned by GET /api/v1/work/context.
+type GuardWorkContext struct {
+	WorkItemID    string `json:"work_item_id"`
+	Ref           string `json:"ref"`
+	State         string `json:"state"`
+	Branch        string `json:"branch"`
+	PlanID        string `json:"plan_id"`
+	PlanRef       string `json:"plan_ref"`
+	PlanBranch    string `json:"plan_branch"`
+	ProjectID     string `json:"project_id,omitempty"`
+	DefaultBranch string `json:"default_branch,omitempty"`
+}
+
+// WorkContext fetches the Focus work item and plan branch context for threadRootID.
+func (c *Client) WorkContext(ctx context.Context, threadRootID string) (GuardWorkContext, error) {
+	var out GuardWorkContext
+	if err := c.do(ctx, http.MethodGet, "/api/v1/work/context?thread_root_id="+url.QueryEscape(threadRootID), nil, &out); err != nil {
+		return GuardWorkContext{}, err
+	}
+	return out, nil
+}
+
+// FocusEnabled reports whether the server has COLONY_FEATURE_FOCUS active.
+func (c *Client) FocusEnabled(ctx context.Context) bool {
+	var v struct {
+		Features struct {
+			Focus bool `json:"focus"`
+		} `json:"features"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/api/v1/version", nil, &v); err != nil {
+		return false
+	}
+	return v.Features.Focus
+}
+
+// SessionContext fetches <colonyhall_session> context for the calling agent on a thread.
+func (c *Client) SessionContext(ctx context.Context, threadRootID, runRef string) (GuardSessionContext, error) {
+	path := "/api/v1/sessions/context?thread=" + url.QueryEscape(threadRootID)
+	if runRef != "" {
+		path += "&run=" + url.QueryEscape(runRef)
+	}
+	var out GuardSessionContext
+	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return GuardSessionContext{}, err
+	}
+	return out, nil
+}
+
+// EnsureSession ensures an open session exists for the calling agent on threadRootID.
+func (c *Client) EnsureSession(ctx context.Context, threadRootID, goal string) (GuardSession, error) {
+	in := map[string]any{"thread_root_id": threadRootID}
+	if goal != "" {
+		in["goal"] = goal
+	}
+	var out struct {
+		Session GuardSession `json:"session"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/api/v1/sessions/ensure", in, &out); err != nil {
+		return GuardSession{}, err
+	}
+	return out.Session, nil
+}
+
+// MarkSessionStale marks sessionID stale when a run finishes without updating state.
+func (c *Client) MarkSessionStale(ctx context.Context, sessionID string) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/sessions/"+url.PathEscape(sessionID)+"/stale", nil, nil)
+}
+
+// RecordSessionRunFailed appends a status_change entry on a failed run.
+func (c *Client) RecordSessionRunFailed(ctx context.Context, sessionID, errorID string) error {
+	in := map[string]any{}
+	if errorID != "" {
+		in["error_id"] = errorID
+	}
+	return c.do(ctx, http.MethodPost, "/api/v1/sessions/"+url.PathEscape(sessionID)+"/run-failed", in, nil)
 }
