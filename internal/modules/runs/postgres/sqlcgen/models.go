@@ -1295,6 +1295,8 @@ type WorkItem struct {
 	ReviewerID    *uuid.UUID
 	ReviewCommit  string
 	PrNumber      int32
+	Kind          string
+	DocImpact     string
 }
 
 type WorkItemEvent struct {
@@ -1332,6 +1334,7 @@ type WorkPlanRun struct {
 	ReviewerIds         []uuid.UUID
 	FinalPrNumber       int32
 	FinalPrUrl          string
+	DocumenterID        *uuid.UUID
 }
 
 type Workspace struct {

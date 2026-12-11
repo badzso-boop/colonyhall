@@ -44,6 +44,8 @@ type GitRepo interface {
 	// Merge merges the pull request when its head is still headSHA:
 	// ErrNotMergeable on a conflict, ErrHeadChanged when the head moved.
 	Merge(ctx context.Context, number int, style, title, message, headSHA string) error
+	// PullFiles lists the paths the pull request changes.
+	PullFiles(ctx context.Context, number int) ([]string, error)
 }
 
 // Pull is a pull request with its checks.
@@ -213,6 +215,20 @@ func (s *Service) integrateOne(ctx context.Context, it Item) (bool, error) {
 		return false, s.integrationFailed(ctx, by, p, r, it,
 			fmt.Sprintf("the checks of the pull request %s failed: %s", pr.URL, pr.ChecksURL),
 			map[string]any{"pr_url": pr.URL, "checks_url": pr.ChecksURL})
+	}
+	if it.Kind == ItemDocs { // only documentation paths reach the plan branch (9.5)
+		files, err := g.PullFiles(ctx, it.PRNumber)
+		if err != nil {
+			return false, err
+		}
+		_, patterns, err := s.docsRules(ctx, by, p, it)
+		if err != nil {
+			return false, err
+		}
+		if outside := OutsideDocs(patterns, files); len(outside) > 0 || len(patterns) == 0 {
+			return false, s.integrationFailed(ctx, by, p, r, it, docsPathsError(outside, patterns).Error()+
+				": take them out of the branch and submit again", map[string]any{"pr_url": pr.URL, "outside": outside})
+		}
 	}
 	title := ref + " · " + it.Title
 	msg := fmt.Sprintf("%s\n\nPlan: %s %s\nReviewed commit: %s", strings.TrimSpace(it.Summary), p.Ref(), p.Title, it.CommitSHA)
