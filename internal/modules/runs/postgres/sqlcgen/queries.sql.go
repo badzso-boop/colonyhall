@@ -139,12 +139,14 @@ INSERT INTO agent_run (
     id, workspace_id, agent_id, host_id, phase, client, model, session_id,
     channel_id, thread_root_id, items, input_tokens, output_tokens,
     cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at,
-    web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply
+    web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply,
+    account_key, weekly_delta_pct
 ) VALUES (
     $1, $2, $3, $20, $4, $5, $6, $7,
     $21, $22, $8, $9, $10,
     $11, $12, $13, $14, $23, $15,
-    $16, $17, $24, $18, $25, $19
+    $16, $17, $24, $18, $25, $19,
+    $26, $27
 )
 `
 
@@ -174,6 +176,8 @@ type InsertRunParams struct {
 	ErrorID             *uuid.UUID
 	ReplyMessageID      *uuid.UUID
 	InstructionsVersion *int32
+	AccountKey          *string
+	WeeklyDeltaPct      *float64
 }
 
 func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
@@ -203,12 +207,14 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 		arg.ErrorID,
 		arg.ReplyMessageID,
 		arg.InstructionsVersion,
+		arg.AccountKey,
+		arg.WeeklyDeltaPct,
 	)
 	return err
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply FROM agent_run
+SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply, account_key, weekly_delta_pct FROM agent_run
 WHERE workspace_id = $1
   AND ($3::uuid IS NULL OR agent_id = $3::uuid)
 ORDER BY created_at DESC
@@ -256,6 +262,61 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]AgentRun,
 			&i.ContextTokens,
 			&i.InstructionsVersion,
 			&i.NonConformingReply,
+			&i.AccountKey,
+			&i.WeeklyDeltaPct,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const measuredRunsSince = `-- name: MeasuredRunsSince :many
+SELECT agent_id, account_key, client, model, thread_root_id, weekly_delta_pct, created_at
+FROM agent_run
+WHERE workspace_id = $1
+  AND weekly_delta_pct IS NOT NULL
+  AND created_at >= $2
+ORDER BY created_at DESC
+LIMIT 500
+`
+
+type MeasuredRunsSinceParams struct {
+	WorkspaceID uuid.UUID
+	CreatedAt   time.Time
+}
+
+type MeasuredRunsSinceRow struct {
+	AgentID        uuid.UUID
+	AccountKey     *string
+	Client         string
+	Model          string
+	ThreadRootID   *uuid.UUID
+	WeeklyDeltaPct *float64
+	CreatedAt      time.Time
+}
+
+func (q *Queries) MeasuredRunsSince(ctx context.Context, arg MeasuredRunsSinceParams) ([]MeasuredRunsSinceRow, error) {
+	rows, err := q.db.Query(ctx, measuredRunsSince, arg.WorkspaceID, arg.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MeasuredRunsSinceRow
+	for rows.Next() {
+		var i MeasuredRunsSinceRow
+		if err := rows.Scan(
+			&i.AgentID,
+			&i.AccountKey,
+			&i.Client,
+			&i.Model,
+			&i.ThreadRootID,
+			&i.WeeklyDeltaPct,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -327,7 +388,7 @@ func (q *Queries) PutCurrency(ctx context.Context, arg PutCurrencyParams) error 
 }
 
 const searchRuns = `-- name: SearchRuns :many
-SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply FROM agent_run
+SELECT id, workspace_id, agent_id, host_id, phase, client, model, session_id, channel_id, thread_root_id, items, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, status, error_id, created_at, web_reads, steps, reply_message_id, context_tokens, instructions_version, non_conforming_reply, account_key, weekly_delta_pct FROM agent_run
 WHERE workspace_id = $1
   AND ($3::uuid IS NULL OR agent_id = $3::uuid)
   AND ($4::uuid IS NULL OR host_id = $4::uuid)
@@ -407,6 +468,8 @@ func (q *Queries) SearchRuns(ctx context.Context, arg SearchRunsParams) ([]Agent
 			&i.ContextTokens,
 			&i.InstructionsVersion,
 			&i.NonConformingReply,
+			&i.AccountKey,
+			&i.WeeklyDeltaPct,
 		); err != nil {
 			return nil, err
 		}

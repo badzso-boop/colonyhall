@@ -54,6 +54,9 @@
     "confirm": "Go (Ready)",
     "confirmGo": "Start (Go ▶)",
     "started": "Plan started: {{ref}} (Breakdown)",
+    "f2CostEstimate": "Estimated plan cost (§7.8): ~{{min}}–{{max}} runs (S ~3–6, M ~6–10 + ~4–8 plan runs).",
+    "f2CostMeasured": "Measured weekly cost estimate: ~{{pct}}% ({{s}}S + {{m}}M items).",
+    "f2AccountBudget": "{{label}}: today {{used}}/{{allow}}% ({{rem}}% left)",
     "cancel": "Cancel",
     "close": "Close"
   },
@@ -113,6 +116,17 @@
     "viewRaw": "Source",
     "hideRaw": "Hide",
     "loadingRaw": "Loading revision…",
-    "commit": "commit {{sha}}"
+    "commit": "commit {{sha}}",
+    "budgetOverridesTitle": "Budget overrides",
+    "emptyOverrides": "No budget overrides recorded for this plan.",
+    "overrideExtra": "+{{pct}}% today",
+    "overrideKinds": {
+      "today_extra": "Daily extra",
+      "unlimited_today": "Unlimited today",
+      "weekly_split": "Weekly split",
+      "allow_weekend": "Weekend allowed",
+      "suspend": "Suspended",
+      "dismiss_today": "Deferred to tomorrow"
+    }
   }
 }

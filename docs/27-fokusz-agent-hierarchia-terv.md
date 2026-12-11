@@ -795,7 +795,28 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Integrálás 
 - **A main beolvasztása a gyűjtőágba** továbbra is az őr dolga (13.8, `branch-sync`); a szerver nem frissíti a gyűjtőágat.
 - **Bundle-átadás nincs** (13.5): a kódoló a saját munkaágára pushol.
 
-### 13.11 A 7. rész első fele (7a) megvalósítása: eltérések (2026-12-11)
+### 13.11 A 17. rész megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Dokumentáló”. Ahol eltér a 9.5-től és a 3.2–3.4-től:
+
+- **Futási mód:** a dokumentáló nem `docsOnlyArgs`-szerű korlátozott módban fut, hanem a kódolóval azonos módon, a saját worktree-jében (az őr a feladat szálából hozza létre, 13.8). A csak-dokumentum korlátozás Bash nélkül a commitot és a pusht is tiltaná, a 9.3 szerint pedig a valódi védelem a szerveroldali ellenőrzés: a dokumentáló a `work_submit`-ben felsorolja a változott fájlokat, és ezeknek a „Dokumentáció” fejezet útvonalain belül kell lenniük; az integrálás (9.2) merge előtt a PR tényleges fájllistáját is ugyanígy ellenőrzi, és ha kódot talál, a feladat `Javítandó` lesz.
+- **Útvonalak:** a projektszabályok `documentation` (vagy „Dokumentáció”) fejezetének kódrészletei (`` `docs/` ``, `` `README.md` ``, `` `docs/**/*.md` ``): a `/`-re végződő minta mappa, a `*`/`?`/`[` glob (a teljes útvonalra, perjel nélkül a fájlnévre is), a többi egy fájl. Fejezet vagy minta nélkül dokumentációs feladat nem adható be.
+- **Számozás:** a dokumentációs feladat a többivel közös sorszámot kap (`P-12/7`, `kind: docs`), nem külön `D1`-et.
+- **„Mehet”:** a dokumentáló a `documenter_id` (0–1, `documenter` vagy `general` szerepű agent, olvassa a terv csatornáját, nem karmestere vagy kódolója a tervnek; reviewer lehet, de a saját feladatát nem reviewolja). A felületi „Mehet” párbeszéd a reviewerekhez hasonlóan még nem kérdezi, a REST-en és az API-n adható meg.
+- **Bontás:** dokumentálóval minden élő kódfeladatnak egy dokumentációs feladat függőségei között kell lennie, közvetlenül vagy közvetve (`docs_uncovered`); dokumentáló nélkül dokumentációs feladat nem vehető fel. A dokumentációs feladatnak nem kell `E`, a tesztlépése mindig kimarad, helyi tesztfutás sem kell hozzá.
+- **„Dokumentációs hatás”:** dokumentálóval a kódoló `work_submit`-je `doc_impact` nélkül elutasul (`work_item.doc_impact`); a dokumentáló keretében a függőségek összefoglalója, PR-je és ez a sor szerepel.
+- **Eltérésnapló:** a `work_submit` `deviations` listája rendszerüzenetként a karmesterhez megy (a tervhez kötött engedéllyel ébreszti); a karmester dönt a 10. fejezet kiegészítéséről.
+
+### 13.12 A 18. rész megvalósítása: előfizetéses keretütemezés (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Előfizetéses keretütemezés”. Ahol eltér a 7.7–7.8-tól és a 12.4 8.-tól:
+
+- **Fiókkulcsok és terhelésmérés:** a fiókok alapból `host:<hostID>:<client>` kulcson futnak az őr `HostReport.budget_accounts` (illetve visszafelé kompatibilisen a `claude_limits` és `agy_usage`) adataiból, és a munkaterület adminja `PUT /api/v1/focus/budget/agents/{agentId}` végponttal köthet át agenteket más fiókkulcsra. A napi fogyás minden `agent_run.weekly_delta_pct` méréséből (`POST /api/v1/agent/runs` utáni `run.reported` eseményből) adódik össze — így a nem-terves chat-futások is beleszámítanak.
+- **Éves helyett napi futás-becslő:** a §7.8 táblázat (S ~3–6, M ~6–10 + 4–8 tervszintű futás) mellett az elmúlt 30 nap `agent_run.weekly_delta_pct` méréseiből (`MeasuredRunsSince`) tanuló átlagbecslés dönt a kapuzott kiosztásban.
+- **5 órás jelzés és `WorkItem.budget_wait_reason`:** az OpenAPI `oapi-codegen` névtér-ütközés (`five_hour` a meglévő `RateLimitNoteRequestWindow`-ban) miatt az öt órás várakozás drótváz-azonosítója `five_hour_wait` (`work_item.budget_wait_reason` ∈ `{'', 'five_hour_wait', 'daily', 'weekend', 'reserve'}`).
+- **Felülírások és napló (`00087`):** `work_budget_override` append-only tábla (`colony_append_only`), a terv „Napló” fülén jelenik meg; a `budget_status` MCP-eszköz a karmester és az `orchestrator`/`supervisor` szerepű ellenőr számára nyitott. A `work_budget_daily` tábla gyűjti a napi metrikákat (#58 mérésekig és a #56 strukturált ellenőr-üzeneteket `TODO(#56)` eseménnyel készítjük elő).
+
+### 13.13 A 7. rész első fele (7a) megvalósítása: eltérések (2026-12-11)
 
 A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Kérdések egy Fókusz-terven belül”. A 7. rész két PR-ben készül: a 7a a szerveroldal (útválasztás, `refs`-ellenőrzés, eszkalálás, összevonás, időkorlát, `open_questions`), a 7b a Kérdések fül (12.3), a napi összesítő „rossz” gombbal (7.4/8., 12.4/9.) és az automatikus terv-bejegyzés (7.4/4.). Ahol a 7a eltér a 7.4-től:
 
@@ -886,7 +907,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
 | 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz). **Elkészült** (eltérések: 13.7) | 1, 3, 4 |
 | 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3). **Elkészült** (eltérések: 13.8) | 5 |
-| 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4). **7a elkészült** (szerveroldal, eltérések: 13.11); a 7b (`feature/fokusz-07b-questions-tab`) a Kérdések fül, a napi összesítő és a terv-bejegyzés | 3, 5 |
+| 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4). **7a elkészült** (szerveroldal, eltérések: 13.13); a 7b (`feature/fokusz-07b-questions-tab`) a Kérdések fül, a napi összesítő és a terv-bejegyzés | 3, 5 |
 | 8 | `feature/fokusz-08-reviewer` | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2). **Elkészült** (eltérések: 13.9) | 5 |
 | 9 | `feature/fokusz-09-integrator-handover` | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5). **Elkészült** (eltérések: 13.10) | 5, 8 |
 | 10 | `feature/fokusz-10-testruns-backend` | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |
@@ -896,8 +917,8 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 14 | `feature/fokusz-14-supervisor` | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
 | 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
-| 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5) | 5, 8, 9 |
-| 18 | `feature/fokusz-18-budget-pacing` | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
+| 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |
+| 18 | `feature/fokusz-18-budget-pacing` **Elkészült** (eltérések: 13.12) | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
 
 Később, külön döntéssel (nem része a 18 PR-nek): ideiglenes kódolók sablonból (7.3, 17. pont 7.), mobil- és asztali GUI-tesztkészletek (10.2), F1b (5.1).
 

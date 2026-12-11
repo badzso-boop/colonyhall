@@ -36,6 +36,13 @@ const (
 var States = []string{StateNew, StateAssigned, StateInProgress, StateBlocked, StateReview, StateFix,
 	StateTest, StateIntegration, StateIntegrated, StateCancelled}
 
+// Item kinds (9.5): a documentation item goes to the plan's documenter,
+// has no test step and may only touch the project's documentation paths.
+const (
+	ItemCode = "code"
+	ItemDocs = "docs"
+)
+
 // Sizes (7.1): S is at most 2 hours, M at most a day; L must be split.
 const (
 	SizeS = "S"
@@ -63,6 +70,36 @@ const (
 	HumanFixRounds = 6   // after this many a human must look at it
 	BudgetWarnPct  = 80  // the plan's run budget notice
 	BudgetPausePct = 100 // the plan pauses
+
+	DefaultTimezone           = "Europe/Budapest"
+	DefaultDailyShareCap      = 20.0
+	DefaultFiveHourStartLimit = 80
+	DefaultWeeklyReserve      = 90
+)
+
+// Budget wait reasons on a ready new work item (7.7).
+const (
+	WaitNone     = ""
+	WaitFiveHour = "five_hour_wait"
+	WaitDaily    = "daily"
+	WaitWeekend  = "weekend"
+	WaitReserve  = "reserve"
+)
+
+// Human budget override kinds (7.7).
+const (
+	OverrideTodayExtra     = "today_extra"
+	OverrideUnlimitedToday = "unlimited_today"
+	OverrideWeeklySplit    = "weekly_split"
+	OverrideAllowWeekend   = "allow_weekend"
+	OverrideSuspend        = "suspend"
+	OverrideDismissToday   = "dismiss_today"
+)
+
+// Supervisor budget alert kinds (7.7).
+const (
+	AlertMidweekOver60       = "midweek_weekly_over_60"
+	AlertConsecutiveCap3Days = "consecutive_cap_3_days"
 )
 
 // Limits.
@@ -78,6 +115,9 @@ const (
 	MaxWorkers      = 20
 	MaxItemsPerPlan = 200
 	MaxPattern      = 200
+	MaxDocImpact    = 2000
+	MaxFiles        = 500
+	MaxDeviations   = 50
 )
 
 // Errors.
@@ -99,6 +139,9 @@ var (
 	ErrBreakdownState    = errors.New("the breakdown is not waiting for this")
 	ErrStaleCommit       = errors.New("the item has a newer commit than the one you reviewed: call work_diff again")
 	ErrNotReviewer       = errors.New("the item went to another reviewer")
+	ErrNoDocumenter      = errors.New("the plan has no documenter: a documentation item needs one in \"Mehet\"")
+	ErrDocImpact         = errors.New("work_submit needs a documentation impact line (doc_impact): what changed for users, the API or operations, or \"none\"")
+	ErrDocsPaths         = errors.New("a documentation item may only change the paths of the project's Documentation rules")
 )
 
 // Run is a plan's "Mehet" (4.1, 7.3).
@@ -108,6 +151,7 @@ type Run struct {
 	OrchestratorID      ids.ID
 	WorkerIDs           []ids.ID
 	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
+	DocumenterID        *ids.ID  // the plan's documenter (9.5); nil: none
 	FinalPRNumber       int      // the plan's final pull request to the default branch (9.2); 0: none yet
 	FinalPRURL          string
 	Parallelism         int
@@ -132,52 +176,60 @@ func (r Run) HasWorker(id ids.ID) bool { return slices.Contains(r.WorkerIDs, id)
 // HasReviewer reports whether id is one of the plan's reviewers.
 func (r Run) HasReviewer(id ids.ID) bool { return slices.Contains(r.ReviewerIDs, id) }
 
-// Participant reports whether id is the orchestrator, a worker or a reviewer.
+// IsDocumenter reports whether id is the plan's documenter.
+func (r Run) IsDocumenter(id ids.ID) bool { return r.DocumenterID != nil && *r.DocumenterID == id }
+
+// Participant reports whether id is the orchestrator, a worker, a reviewer
+// or the documenter.
 func (r Run) Participant(id ids.ID) bool {
-	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id)
+	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id) || r.IsDocumenter(id)
 }
 
 // Item is a work item.
 type Item struct {
-	ID            ids.ID
-	WorkspaceID   ids.ID
-	PlanID        ids.ID
-	Number        int
-	Title         string
-	Description   string
-	ProjectID     *ids.ID
-	AssigneeID    *ids.ID
-	State         string
-	Size          string
-	Wave          int
-	SkipTest      bool
-	TestKind      string
-	Environment   string
-	Refs          []string
-	Areas         []string
-	RuleSections  []string
-	DependsOn     []ids.ID
-	RulesVersion  *int
-	Branch        string
-	PRURL         string
-	CommitSHA     string
-	ReviewerID    *ids.ID // the reviewer the item went to; a re-review goes to the same one
-	ReviewCommit  string  // the commit of the last review (9.1): a pass is bound to it
-	PRNumber      int     // the pull request to the plan branch (9.2); 0: none yet
-	Rounds        int
-	OpenQuestions int
-	HumanTouch    bool
-	BlockedReason string
-	Summary       string
-	Checklist     []CheckItem
-	Findings      []Finding
-	TestRunID     *ids.ID
-	ThreadRootID  *ids.ID
-	CreatedBy     ids.ID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	AssignedAt    *time.Time
-	StartedAt     *time.Time
+	ID               ids.ID
+	WorkspaceID      ids.ID
+	PlanID           ids.ID
+	Number           int
+	Title            string
+	Description      string
+	Kind             string // ItemCode or ItemDocs (9.5)
+	ProjectID        *ids.ID
+	AssigneeID       *ids.ID
+	State            string
+	Size             string
+	Wave             int
+	SkipTest         bool
+	TestKind         string
+	Environment      string
+	Refs             []string
+	Areas            []string
+	RuleSections     []string
+	DependsOn        []ids.ID
+	RulesVersion     *int
+	Branch           string
+	PRURL            string
+	CommitSHA        string
+	ReviewerID       *ids.ID // the reviewer the item went to; a re-review goes to the same one
+	ReviewCommit     string  // the commit of the last review (9.1): a pass is bound to it
+	PRNumber         int     // the pull request to the plan branch (9.2); 0: none yet
+	DocImpact        string  // the worker's documentation impact line (9.5)
+	Rounds           int
+	OpenQuestions    int
+	HumanTouch       bool
+	BlockedReason    string
+	Summary          string
+	Checklist        []CheckItem
+	Findings         []Finding
+	TestRunID        *ids.ID
+	ThreadRootID     *ids.ID
+	CreatedBy        ids.ID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	AssignedAt       *time.Time
+	StartedAt        *time.Time
+	BudgetWaitReason string
+	BudgetWaitUntil  *time.Time
 }
 
 // Ref is the item's display number: P-12/3.
@@ -323,4 +375,148 @@ func slugify(s string, max int) string {
 		}
 	}
 	return strings.Trim(sb.String(), "-")
+}
+
+// WorkspaceBudget holds workspace-level budget pacing defaults (4.3, 7.7).
+type WorkspaceBudget struct {
+	WorkspaceID        ids.ID
+	Timezone           string
+	DailyShareCap      float64
+	FiveHourStartLimit int
+	WeeklyReserve      int
+	UpdatedBy          *ids.ID
+	UpdatedAt          time.Time
+}
+
+// DefaultWorkspaceBudget returns the §4.3 / §7.7 workspace budget defaults.
+func DefaultWorkspaceBudget(wsID ids.ID, now time.Time) WorkspaceBudget {
+	return WorkspaceBudget{
+		WorkspaceID:        wsID,
+		Timezone:           DefaultTimezone,
+		DailyShareCap:      DefaultDailyShareCap,
+		FiveHourStartLimit: DefaultFiveHourStartLimit,
+		WeeklyReserve:      DefaultWeeklyReserve,
+		UpdatedAt:          now,
+	}
+}
+
+// AccountBudget tracks one CLI subscription account's 5h/weekly quotas and daily snapshot (7.7).
+type AccountBudget struct {
+	ID                  ids.ID
+	WorkspaceID         ids.ID
+	AccountKey          string
+	Client              string
+	Label               string
+	HostID              *ids.ID
+	FiveHourPct         float64
+	FiveHourResetsAt    *time.Time
+	SevenDayPct         float64
+	SevenDayResetsAt    *time.Time
+	WarnPct             int
+	ReservePct          int
+	Paused              bool
+	SnapshotDay         string
+	SnapshotSevenDayPct float64
+	DailyAllowancePct   float64
+	DailyUsedPct        float64
+	DailyOverrunPct     float64
+	ConsecutiveCapDays  int
+	LastCapDay          string
+	MidweekSignalDay    string
+	CapStreakSignalDay  string
+	UpdatedAt           time.Time
+}
+
+// AgentAccount maps an agent explicitly to a shared subscription account key.
+type AgentAccount struct {
+	AgentID     ids.ID
+	WorkspaceID ids.ID
+	AccountKey  string
+	UpdatedBy   *ids.ID
+	UpdatedAt   time.Time
+}
+
+// BudgetOverride records an append-only human override on budget pacing (7.7).
+type BudgetOverride struct {
+	ID           ids.ID
+	WorkspaceID  ids.ID
+	PlanID       *ids.ID
+	AccountKey   string
+	Kind         string
+	Day          string
+	ExtraPct     float64
+	DayShares    map[string]float64
+	AllowWeekend bool
+	Until        *time.Time
+	Reason       string
+	CreatedBy    ids.ID
+	CreatedAt    time.Time
+}
+
+// BudgetDaily stores daily spend, overrun, waited tasks and override metrics (7.7, 15.1).
+type BudgetDaily struct {
+	ID            ids.ID
+	WorkspaceID   ids.ID
+	Day           string
+	AccountKey    string
+	PlanKey       ids.ID
+	PlanID        *ids.ID
+	UsedPct       float64
+	OverrunPct    float64
+	WaitedItems   int
+	OverrideCount int
+	UpdatedAt     time.Time
+}
+
+// BudgetAlert describes one supervisor-facing budget anomaly (7.7).
+type BudgetAlert struct {
+	Kind       string
+	AccountKey string
+	Message    string
+	Day        string
+}
+
+// BudgetAccountView is the live pacing view of an account for UI and MCP.
+type BudgetAccountView struct {
+	AccountBudget
+	AgentIDs          []ids.ID
+	DailyAllowancePct float64
+	DailyRemainingPct float64
+	Status            string // ok | five_hour_wait | daily_exhausted | weekend | reserve_paused
+	WaitUntil         *time.Time
+}
+
+// PlanCostEstimate summarizes expected run count and weekly quota cost per §7.8.
+type PlanCostEstimate struct {
+	PlanID             ids.ID
+	SItems             int
+	MItems             int
+	EstimatedRunsMin   int
+	EstimatedRunsMax   int
+	EstimatedWeeklyPct float64
+	SItemPct           float64
+	MItemPct           float64
+}
+
+// BudgetWaitingItem is a ready item currently held by the budget gate.
+type BudgetWaitingItem struct {
+	ID         ids.ID
+	PlanID     ids.ID
+	PlanRef    string
+	Ref        string
+	Title      string
+	Size       string
+	WaitReason string
+	WaitUntil  *time.Time
+}
+
+// BudgetOverview bundles everything needed by GET /focus/budget and MCP budget_status.
+type BudgetOverview struct {
+	Settings     WorkspaceBudget
+	Accounts     []BudgetAccountView
+	Overrides    []BudgetOverride
+	DailyMetrics []BudgetDaily
+	Alerts       []BudgetAlert
+	WaitingItems []BudgetWaitingItem
+	PlanEstimate *PlanCostEstimate
 }

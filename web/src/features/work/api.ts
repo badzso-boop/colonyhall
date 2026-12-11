@@ -17,6 +17,11 @@ export type BreakdownDecisionInput = Schemas["FocusBreakdownDecision"];
 export type CreateWorkItemInput = Schemas["FocusCreateWorkItem"];
 export type WorkVerdictInput = Schemas["FocusWorkVerdict"];
 export type AgentRun = Schemas["Run"];
+export type BudgetOverview = Schemas["FocusBudgetOverview"];
+export type AccountBudget = Schemas["FocusAccountBudget"];
+export type BudgetOverride = Schemas["FocusBudgetOverride"];
+export type CreateBudgetOverrideInput = Schemas["FocusCreateBudgetOverride"];
+export type BudgetSettingsUpdateInput = Schemas["FocusBudgetSettingsUpdate"];
 
 export const workKeys = {
   all: ["work"] as const,
@@ -24,6 +29,7 @@ export const workKeys = {
   item: (id: string) => ["work", "item", id] as const,
   events: (id: string) => ["work", "events", id] as const,
   runs: (threadRootId: string) => ["work", "runs", threadRootId] as const,
+  budget: (planId?: string) => ["work", "budget", planId ?? ""] as const,
 };
 
 export function useWorkItems(planId: string | undefined, enabled = true) {
@@ -159,6 +165,49 @@ export function useCancelWorkItem() {
         await api.POST("/work/{workItemId}/cancel", {
           params: { path: { workItemId } },
           body: reason ? { reason } : {},
+        }),
+      ),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useFocusBudget(planId?: string, enabled = true) {
+  return useQuery({
+    queryKey: workKeys.budget(planId),
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/focus/budget", {
+          params: { query: planId ? { plan_id: planId } : {} },
+        }),
+      ),
+  });
+}
+
+export function useUpdateBudgetSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: BudgetSettingsUpdateInput) => unwrap(await api.PATCH("/focus/budget/settings", { body })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useCreateBudgetOverride() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateBudgetOverrideInput) => unwrap(await api.POST("/focus/budget/overrides", { body })),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export function useSetAgentBudgetAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ agentId, accountKey }: { agentId: string; accountKey: string }) =>
+      unwrap(
+        await api.PUT("/focus/budget/agents/{agentId}", {
+          params: { path: { agentId } },
+          body: { account_key: accountKey },
         }),
       ),
     onSettled: () => invalidateWorkAndPlans(qc),

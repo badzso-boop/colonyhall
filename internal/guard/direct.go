@@ -767,6 +767,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 	a.currentRunLeft = false
 	a.workMu.Unlock()
 	started := time.Now()
+	a.beginWeeklyRun(req.Model)
 	res, err := a.Adapter.Direct(rtc, req)
 	err = a.agyReason(err, started)
 	timedOut := rtc.Finish()

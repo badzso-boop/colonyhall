@@ -16,6 +16,9 @@ const workEvents = [
   "work.state_changed",
   "work.submitted",
   "work.budget",
+  "work.budget_override",
+  "work.budget_settings",
+  "work.budget_signal",
   "work.branch_sync",
 ] as const;
 

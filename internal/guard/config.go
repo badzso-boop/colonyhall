@@ -67,8 +67,9 @@ type Config struct {
 	// server's projects inside the roots, to report them.
 	Projects ProjectsConfig `yaml:"projects"`
 
-	RateLimitReserve int `yaml:"rate_limit_reserve"` // default 90 (%)
-	RateLimitWarn    int `yaml:"rate_limit_warn"`    // default 80 (%)
+	RateLimitReserve int               `yaml:"rate_limit_reserve"` // default 90 (%)
+	RateLimitWarn    int               `yaml:"rate_limit_warn"`    // default 80 (%)
+	BudgetAccounts   map[string]string `yaml:"budget_accounts"`    // optional client -> shared account key (Focus 7.7)
 }
 
 // tmuxSocketRe limits tmux_socket to a plain file name (tmux -L).

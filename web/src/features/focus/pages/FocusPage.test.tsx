@@ -195,3 +195,64 @@ test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and open
   fireEvent.click(screen.getByRole("button", { name: /Review: P-1\/1/ }));
   expect(await screen.findAllByText("Migráció")).toBeTruthy();
 });
+
+test("FocusPage renders work_budget_exhausted attention card with quick overrides", async () => {
+  const inProg = { ...plan1, state: "in_progress" as const, plan_branch: "plan/p1-elso-terv" };
+  const calls = stubApi(({ method, path }) => {
+    if (path === "/version") return json({ version: "dev", features: { focus: true } });
+    if (path === "/auth/session") return json({ actor: { id: "u1", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" }, csrf_token: "x" });
+    if (path === "/actors") return json({ actors: [] });
+    if (path === "/channels") return json({ channels: [] });
+    if (path === "/hosts") return json({ hosts: [] });
+    if (path === "/sessions") return json({ sessions: [] });
+    if (path === "/projects") return json({ projects: [] });
+    if (path === "/plans") return json({ plans: [inProg] });
+    if (path === "/focus/attention") {
+      return json({
+        items: [
+          {
+            id: "budget:p1",
+            kind: "work_budget_exhausted",
+            priority: 8,
+            plan_id: "p1",
+            plan_ref: "P-1",
+            plan_title: "Első terv",
+            account_key: "host:h1:claude-code",
+            budget_used_pct: 21,
+            budget_allowance_pct: 20,
+            waiting_count: 2,
+            created_at: "2026-12-10T10:00:00Z",
+          },
+        ],
+      });
+    }
+    if (path === "/plans/p1") return json({ plan: inProg, not_ready: [], pending_delete_requests: 0 });
+    if (path.endsWith("/document")) return json({ plan: inProg, revision: { revision: 1, commit_sha: "abc", valid: true, problems: [], submitted_by: "u1", created_at: "" }, header: "H", blocks: [] });
+    if (path.includes("/messages/") && path.endsWith("/thread")) {
+      return json({ root: { id: "m1", channel_id: "c1", author_id: "u1", kind: "system", type: "text", body: "Terv", mentions: [], reactions: [], attachments: [], created_at: "2026-12-10T10:00:00Z" }, replies: [] });
+    }
+    if (method === "POST" && path === "/focus/budget/overrides") return json({ id: "ov1", kind: "today_extra", extra_pct: 10 }, 201);
+    return undefined;
+  });
+
+  renderWithProviders(
+    <Routes>
+      <Route path="focus/:planId" element={<FocusPage />} />
+    </Routes>,
+    { path: "/focus/p1" },
+  );
+
+  expect(await screen.findByText(/Napi keret elfogyott \(21\/20%\): 2 feladat vár\./)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "+10% ma" }));
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "POST" &&
+          c.path === "/focus/budget/overrides" &&
+          (c.body as { kind?: string; extra_pct?: number })?.kind === "today_extra" &&
+          (c.body as { extra_pct?: number })?.extra_pct === 10,
+      ),
+    ).toBe(true),
+  );
+});

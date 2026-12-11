@@ -173,6 +173,7 @@ func (a *Agent) work(ctx context.Context, it PromptItem, task string) error {
 			}
 		}
 		started := time.Now()
+		a.beginWeeklyRun(a.Cfg.WorkModel)
 		res, err := a.Adapter.Work(rtc, WorkRequest{
 			Prompt:         WorkPromptWithTools(a.getMe().Handle, promptBranch, p.AllowWebRead, allowPlanner, it, task, p.Grants...),
 			Model:          a.Cfg.WorkModel,

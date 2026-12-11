@@ -843,6 +843,33 @@ func (e FinishTestRunRequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for FocusAccountBudgetStatus.
+const (
+	FocusAccountBudgetStatusDailyExhausted FocusAccountBudgetStatus = "daily_exhausted"
+	FocusAccountBudgetStatusFiveHourWait   FocusAccountBudgetStatus = "five_hour_wait"
+	FocusAccountBudgetStatusOk             FocusAccountBudgetStatus = "ok"
+	FocusAccountBudgetStatusReservePaused  FocusAccountBudgetStatus = "reserve_paused"
+	FocusAccountBudgetStatusWeekend        FocusAccountBudgetStatus = "weekend"
+)
+
+// Valid indicates whether the value is a known member of the FocusAccountBudgetStatus enum.
+func (e FocusAccountBudgetStatus) Valid() bool {
+	switch e {
+	case FocusAccountBudgetStatusDailyExhausted:
+		return true
+	case FocusAccountBudgetStatusFiveHourWait:
+		return true
+	case FocusAccountBudgetStatusOk:
+		return true
+	case FocusAccountBudgetStatusReservePaused:
+		return true
+	case FocusAccountBudgetStatusWeekend:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusAgentRole.
 const (
 	Architect    FocusAgentRole = "architect"
@@ -884,15 +911,16 @@ func (e FocusAgentRole) Valid() bool {
 
 // Defines values for FocusAttentionItemKind.
 const (
-	BreakdownProposed FocusAttentionItemKind = "breakdown_proposed"
-	DeleteRequest     FocusAttentionItemKind = "delete_request"
-	PlanReadyProposed FocusAttentionItemKind = "plan_ready_proposed"
-	WorkBlocked       FocusAttentionItemKind = "work_blocked"
-	WorkFinalPr       FocusAttentionItemKind = "work_final_pr"
-	WorkIntegration   FocusAttentionItemKind = "work_integration"
-	WorkReview        FocusAttentionItemKind = "work_review"
-	WorkRounds        FocusAttentionItemKind = "work_rounds"
-	WorkTest          FocusAttentionItemKind = "work_test"
+	BreakdownProposed   FocusAttentionItemKind = "breakdown_proposed"
+	DeleteRequest       FocusAttentionItemKind = "delete_request"
+	PlanReadyProposed   FocusAttentionItemKind = "plan_ready_proposed"
+	WorkBlocked         FocusAttentionItemKind = "work_blocked"
+	WorkBudgetExhausted FocusAttentionItemKind = "work_budget_exhausted"
+	WorkFinalPr         FocusAttentionItemKind = "work_final_pr"
+	WorkIntegration     FocusAttentionItemKind = "work_integration"
+	WorkReview          FocusAttentionItemKind = "work_review"
+	WorkRounds          FocusAttentionItemKind = "work_rounds"
+	WorkTest            FocusAttentionItemKind = "work_test"
 )
 
 // Valid indicates whether the value is a known member of the FocusAttentionItemKind enum.
@@ -905,6 +933,8 @@ func (e FocusAttentionItemKind) Valid() bool {
 	case PlanReadyProposed:
 		return true
 	case WorkBlocked:
+		return true
+	case WorkBudgetExhausted:
 		return true
 	case WorkFinalPr:
 		return true
@@ -933,6 +963,90 @@ func (e FocusBreakdownDecisionDecision) Valid() bool {
 	case FocusBreakdownDecisionDecisionApprove:
 		return true
 	case FocusBreakdownDecisionDecisionChanges:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBudgetAlertKind.
+const (
+	ConsecutiveCap3Days FocusBudgetAlertKind = "consecutive_cap_3_days"
+	MidweekWeeklyOver60 FocusBudgetAlertKind = "midweek_weekly_over_60"
+)
+
+// Valid indicates whether the value is a known member of the FocusBudgetAlertKind enum.
+func (e FocusBudgetAlertKind) Valid() bool {
+	switch e {
+	case ConsecutiveCap3Days:
+		return true
+	case MidweekWeeklyOver60:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBudgetOverrideKind.
+const (
+	AllowWeekend   FocusBudgetOverrideKind = "allow_weekend"
+	DismissToday   FocusBudgetOverrideKind = "dismiss_today"
+	Suspend        FocusBudgetOverrideKind = "suspend"
+	TodayExtra     FocusBudgetOverrideKind = "today_extra"
+	UnlimitedToday FocusBudgetOverrideKind = "unlimited_today"
+	WeeklySplit    FocusBudgetOverrideKind = "weekly_split"
+)
+
+// Valid indicates whether the value is a known member of the FocusBudgetOverrideKind enum.
+func (e FocusBudgetOverrideKind) Valid() bool {
+	switch e {
+	case AllowWeekend:
+		return true
+	case DismissToday:
+		return true
+	case Suspend:
+		return true
+	case TodayExtra:
+		return true
+	case UnlimitedToday:
+		return true
+	case WeeklySplit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBudgetWaitingItemSize.
+const (
+	FocusBudgetWaitingItemSizeM FocusBudgetWaitingItemSize = "M"
+	FocusBudgetWaitingItemSizeS FocusBudgetWaitingItemSize = "S"
+)
+
+// Valid indicates whether the value is a known member of the FocusBudgetWaitingItemSize enum.
+func (e FocusBudgetWaitingItemSize) Valid() bool {
+	switch e {
+	case FocusBudgetWaitingItemSizeM:
+		return true
+	case FocusBudgetWaitingItemSizeS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusCreateWorkItemKind.
+const (
+	FocusCreateWorkItemKindCode FocusCreateWorkItemKind = "code"
+	FocusCreateWorkItemKindDocs FocusCreateWorkItemKind = "docs"
+)
+
+// Valid indicates whether the value is a known member of the FocusCreateWorkItemKind enum.
+func (e FocusCreateWorkItemKind) Valid() bool {
+	switch e {
+	case FocusCreateWorkItemKindCode:
+		return true
+	case FocusCreateWorkItemKindDocs:
 		return true
 	default:
 		return false
@@ -1200,6 +1314,48 @@ func (e FocusWorkFindingSeverity) Valid() bool {
 	case Blocking:
 		return true
 	case Suggested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemBudgetWaitReason.
+const (
+	FocusWorkItemBudgetWaitReasonDaily        FocusWorkItemBudgetWaitReason = "daily"
+	FocusWorkItemBudgetWaitReasonFiveHourWait FocusWorkItemBudgetWaitReason = "five_hour_wait"
+	FocusWorkItemBudgetWaitReasonReserve      FocusWorkItemBudgetWaitReason = "reserve"
+	FocusWorkItemBudgetWaitReasonWeekend      FocusWorkItemBudgetWaitReason = "weekend"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemBudgetWaitReason enum.
+func (e FocusWorkItemBudgetWaitReason) Valid() bool {
+	switch e {
+	case FocusWorkItemBudgetWaitReasonDaily:
+		return true
+	case FocusWorkItemBudgetWaitReasonFiveHourWait:
+		return true
+	case FocusWorkItemBudgetWaitReasonReserve:
+		return true
+	case FocusWorkItemBudgetWaitReasonWeekend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemKind.
+const (
+	FocusWorkItemKindCode FocusWorkItemKind = "code"
+	FocusWorkItemKindDocs FocusWorkItemKind = "docs"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemKind enum.
+func (e FocusWorkItemKind) Valid() bool {
+	switch e {
+	case FocusWorkItemKindCode:
+		return true
+	case FocusWorkItemKindDocs:
 		return true
 	default:
 		return false
@@ -4699,24 +4855,62 @@ type FinishTestRunRequest struct {
 // FinishTestRunRequestStatus The runner's verdict; absent: derived from the exit code and the cases
 type FinishTestRunRequestStatus string
 
+// FocusAccountBudget defines model for FocusAccountBudget.
+type FocusAccountBudget struct {
+	AccountKey          string                   `json:"account_key"`
+	AgentIds            []openapi_types.UUID     `json:"agent_ids"`
+	Client              string                   `json:"client"`
+	ConsecutiveCapDays  int                      `json:"consecutive_cap_days"`
+	DailyAllowancePct   float64                  `json:"daily_allowance_pct"`
+	DailyOverrunPct     float64                  `json:"daily_overrun_pct"`
+	DailyRemainingPct   float64                  `json:"daily_remaining_pct"`
+	DailyUsedPct        float64                  `json:"daily_used_pct"`
+	FiveHourPct         float64                  `json:"five_hour_pct"`
+	FiveHourResetsAt    *time.Time               `json:"five_hour_resets_at,omitempty"`
+	HostId              *openapi_types.UUID      `json:"host_id,omitempty"`
+	Label               string                   `json:"label"`
+	Paused              bool                     `json:"paused"`
+	ReservePct          int                      `json:"reserve_pct"`
+	SevenDayPct         float64                  `json:"seven_day_pct"`
+	SevenDayResetsAt    *time.Time               `json:"seven_day_resets_at,omitempty"`
+	SnapshotDay         string                   `json:"snapshot_day"`
+	SnapshotSevenDayPct float64                  `json:"snapshot_seven_day_pct"`
+	Status              FocusAccountBudgetStatus `json:"status"`
+	UpdatedAt           time.Time                `json:"updated_at"`
+	WaitUntil           *time.Time               `json:"wait_until,omitempty"`
+	WarnPct             int                      `json:"warn_pct"`
+}
+
+// FocusAccountBudgetStatus defines model for FocusAccountBudget.Status.
+type FocusAccountBudgetStatus string
+
+// FocusAgentBudgetAccountRequest defines model for FocusAgentBudgetAccountRequest.
+type FocusAgentBudgetAccountRequest struct {
+	AccountKey string `json:"account_key"`
+}
+
 // FocusAgentRole defines model for FocusAgentRole.
 type FocusAgentRole string
 
 // FocusAttentionItem defines model for FocusAttentionItem.
 type FocusAttentionItem struct {
-	BlockIds        *[]string              `json:"block_ids,omitempty"`
-	CreatedAt       time.Time              `json:"created_at"`
-	DeleteRequestId *openapi_types.UUID    `json:"delete_request_id,omitempty"`
-	Id              string                 `json:"id"`
-	Kind            FocusAttentionItemKind `json:"kind"`
-	PlanId          openapi_types.UUID     `json:"plan_id"`
-	PlanRef         string                 `json:"plan_ref"`
-	PlanTitle       string                 `json:"plan_title"`
-	Priority        int                    `json:"priority"`
+	AccountKey         *string                `json:"account_key,omitempty"`
+	BlockIds           *[]string              `json:"block_ids,omitempty"`
+	BudgetAllowancePct *float64               `json:"budget_allowance_pct,omitempty"`
+	BudgetUsedPct      *float64               `json:"budget_used_pct,omitempty"`
+	CreatedAt          time.Time              `json:"created_at"`
+	DeleteRequestId    *openapi_types.UUID    `json:"delete_request_id,omitempty"`
+	Id                 string                 `json:"id"`
+	Kind               FocusAttentionItemKind `json:"kind"`
+	PlanId             openapi_types.UUID     `json:"plan_id"`
+	PlanRef            string                 `json:"plan_ref"`
+	PlanTitle          string                 `json:"plan_title"`
+	Priority           int                    `json:"priority"`
 
 	// Reason A block reason; for work_final_pr the pull request's link
-	Reason     *string             `json:"reason,omitempty"`
-	WorkItemId *openapi_types.UUID `json:"work_item_id,omitempty"`
+	Reason       *string             `json:"reason,omitempty"`
+	WaitingCount *int                `json:"waiting_count,omitempty"`
+	WorkItemId   *openapi_types.UUID `json:"work_item_id,omitempty"`
 
 	// WorkItemRef P-12/3
 	WorkItemRef   *string `json:"work_item_ref,omitempty"`
@@ -4741,6 +4935,102 @@ type FocusBreakdownDecision struct {
 
 // FocusBreakdownDecisionDecision defines model for FocusBreakdownDecision.Decision.
 type FocusBreakdownDecisionDecision string
+
+// FocusBudgetAlert defines model for FocusBudgetAlert.
+type FocusBudgetAlert struct {
+	AccountKey string               `json:"account_key"`
+	Day        string               `json:"day"`
+	Kind       FocusBudgetAlertKind `json:"kind"`
+	Message    string               `json:"message"`
+}
+
+// FocusBudgetAlertKind defines model for FocusBudgetAlert.Kind.
+type FocusBudgetAlertKind string
+
+// FocusBudgetDailyMetric defines model for FocusBudgetDailyMetric.
+type FocusBudgetDailyMetric struct {
+	AccountKey    string              `json:"account_key"`
+	Day           string              `json:"day"`
+	OverrideCount int                 `json:"override_count"`
+	OverrunPct    float64             `json:"overrun_pct"`
+	PlanId        *openapi_types.UUID `json:"plan_id,omitempty"`
+	UsedPct       float64             `json:"used_pct"`
+	WaitedItems   int                 `json:"waited_items"`
+}
+
+// FocusBudgetOverride defines model for FocusBudgetOverride.
+type FocusBudgetOverride struct {
+	AccountKey   string                  `json:"account_key"`
+	AllowWeekend bool                    `json:"allow_weekend"`
+	CreatedAt    time.Time               `json:"created_at"`
+	CreatedBy    openapi_types.UUID      `json:"created_by"`
+	Day          string                  `json:"day"`
+	DayShares    *map[string]float64     `json:"day_shares,omitempty"`
+	ExtraPct     float64                 `json:"extra_pct"`
+	Id           openapi_types.UUID      `json:"id"`
+	Kind         FocusBudgetOverrideKind `json:"kind"`
+	PlanId       *openapi_types.UUID     `json:"plan_id,omitempty"`
+	Reason       string                  `json:"reason"`
+	Until        *time.Time              `json:"until,omitempty"`
+}
+
+// FocusBudgetOverrideKind defines model for FocusBudgetOverrideKind.
+type FocusBudgetOverrideKind string
+
+// FocusBudgetOverview defines model for FocusBudgetOverview.
+type FocusBudgetOverview struct {
+	Accounts     []FocusAccountBudget     `json:"accounts"`
+	Alerts       []FocusBudgetAlert       `json:"alerts"`
+	DailyMetrics []FocusBudgetDailyMetric `json:"daily_metrics"`
+	Overrides    []FocusBudgetOverride    `json:"overrides"`
+	PlanEstimate *FocusPlanCostEstimate   `json:"plan_estimate,omitempty"`
+	Settings     FocusBudgetSettings      `json:"settings"`
+	WaitingItems []FocusBudgetWaitingItem `json:"waiting_items"`
+}
+
+// FocusBudgetSettings defines model for FocusBudgetSettings.
+type FocusBudgetSettings struct {
+	DailyShareCap      float64             `json:"daily_share_cap"`
+	FiveHourStartLimit int                 `json:"five_hour_start_limit"`
+	Timezone           string              `json:"timezone"`
+	UpdatedAt          time.Time           `json:"updated_at"`
+	UpdatedBy          *openapi_types.UUID `json:"updated_by,omitempty"`
+	WeeklyReserve      int                 `json:"weekly_reserve"`
+}
+
+// FocusBudgetSettingsUpdate defines model for FocusBudgetSettingsUpdate.
+type FocusBudgetSettingsUpdate struct {
+	DailyShareCap      *float64 `json:"daily_share_cap,omitempty"`
+	FiveHourStartLimit *int     `json:"five_hour_start_limit,omitempty"`
+	WeeklyReserve      *int     `json:"weekly_reserve,omitempty"`
+}
+
+// FocusBudgetWaitingItem defines model for FocusBudgetWaitingItem.
+type FocusBudgetWaitingItem struct {
+	Id         openapi_types.UUID         `json:"id"`
+	PlanId     openapi_types.UUID         `json:"plan_id"`
+	PlanRef    string                     `json:"plan_ref"`
+	Ref        string                     `json:"ref"`
+	Size       FocusBudgetWaitingItemSize `json:"size"`
+	Title      string                     `json:"title"`
+	WaitReason string                     `json:"wait_reason"`
+	WaitUntil  *time.Time                 `json:"wait_until,omitempty"`
+}
+
+// FocusBudgetWaitingItemSize defines model for FocusBudgetWaitingItem.Size.
+type FocusBudgetWaitingItemSize string
+
+// FocusCreateBudgetOverride defines model for FocusCreateBudgetOverride.
+type FocusCreateBudgetOverride struct {
+	AccountKey   *string                 `json:"account_key,omitempty"`
+	AllowWeekend *bool                   `json:"allow_weekend,omitempty"`
+	DayShares    *map[string]float64     `json:"day_shares,omitempty"`
+	ExtraPct     *float64                `json:"extra_pct,omitempty"`
+	Kind         FocusBudgetOverrideKind `json:"kind"`
+	PlanId       *openapi_types.UUID     `json:"plan_id,omitempty"`
+	Reason       *string                 `json:"reason,omitempty"`
+	Until        *time.Time              `json:"until,omitempty"`
+}
 
 // FocusCreatePlanDeleteRequest defines model for FocusCreatePlanDeleteRequest.
 type FocusCreatePlanDeleteRequest struct {
@@ -4769,10 +5059,13 @@ type FocusCreateWorkItem struct {
 	Areas *[]string `json:"areas,omitempty"`
 
 	// DependsOn Item numbers (3), P-12/3 or ids
-	DependsOn   *[]string          `json:"depends_on,omitempty"`
-	Description *string            `json:"description,omitempty"`
-	Environment *string            `json:"environment,omitempty"`
-	PlanId      openapi_types.UUID `json:"plan_id"`
+	DependsOn   *[]string `json:"depends_on,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	Environment *string   `json:"environment,omitempty"`
+
+	// Kind docs: a documentation item for the plan's documenter (9.5)
+	Kind   *FocusCreateWorkItemKind `json:"kind,omitempty"`
+	PlanId openapi_types.UUID       `json:"plan_id"`
 
 	// Project The project's name or id; the plan's project when absent
 	Project *string `json:"project,omitempty"`
@@ -4785,6 +5078,9 @@ type FocusCreateWorkItem struct {
 	TestKind     *string                 `json:"test_kind,omitempty"`
 	Title        string                  `json:"title"`
 }
+
+// FocusCreateWorkItemKind docs: a documentation item for the plan's documenter (9.5)
+type FocusCreateWorkItemKind string
 
 // FocusCreateWorkItemSize defines model for FocusCreateWorkItem.Size.
 type FocusCreateWorkItemSize string
@@ -4804,6 +5100,9 @@ type FocusGoRequest struct {
 
 	// BudgetRuns The plan's run budget (14); none when absent
 	BudgetRuns *int `json:"budget_runs,omitempty"`
+
+	// DocumenterId An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items
+	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
 
 	// OrchestratorId An agent with the orchestrator (or general) role
 	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
@@ -4911,6 +5210,18 @@ type FocusPlanChange struct {
 // FocusPlanChangeKind defines model for FocusPlanChange.Kind.
 type FocusPlanChangeKind string
 
+// FocusPlanCostEstimate defines model for FocusPlanCostEstimate.
+type FocusPlanCostEstimate struct {
+	EstimatedRunsMax   int                `json:"estimated_runs_max"`
+	EstimatedRunsMin   int                `json:"estimated_runs_min"`
+	EstimatedWeeklyPct float64            `json:"estimated_weekly_pct"`
+	MItemPct           float64            `json:"m_item_pct"`
+	MItems             int                `json:"m_items"`
+	PlanId             openapi_types.UUID `json:"plan_id"`
+	SItemPct           float64            `json:"s_item_pct"`
+	SItems             int                `json:"s_items"`
+}
+
 // FocusPlanCreated defines model for FocusPlanCreated.
 type FocusPlanCreated struct {
 	// File The template plan file to commit at file_path
@@ -5008,6 +5319,9 @@ type FocusPlanRun struct {
 	BreakdownState      FocusPlanRunBreakdownState `json:"breakdown_state"`
 	BudgetRuns          *int                       `json:"budget_runs,omitempty"`
 	CreatedAt           time.Time                  `json:"created_at"`
+
+	// DocumenterId The plan's documenter (9.5); absent: none
+	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
 
 	// FinalPrUrl The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it
 	FinalPrUrl     *string            `json:"final_pr_url,omitempty"`
@@ -5124,10 +5438,14 @@ type FocusWorkItem struct {
 	AssignedAt *time.Time `json:"assigned_at,omitempty"`
 
 	// AssigneeId The worker; on a new item the preferred worker
-	AssigneeId    *openapi_types.UUID  `json:"assignee_id,omitempty"`
-	BlockedReason string               `json:"blocked_reason"`
-	Branch        string               `json:"branch"`
-	Checklist     []FocusWorkCheckItem `json:"checklist"`
+	AssigneeId    *openapi_types.UUID `json:"assignee_id,omitempty"`
+	BlockedReason string              `json:"blocked_reason"`
+	Branch        string              `json:"branch"`
+
+	// BudgetWaitReason Focus (7.7): reason a ready new item is waiting for budget
+	BudgetWaitReason *FocusWorkItemBudgetWaitReason `json:"budget_wait_reason,omitempty"`
+	BudgetWaitUntil  *time.Time                     `json:"budget_wait_until,omitempty"`
+	Checklist        []FocusWorkCheckItem           `json:"checklist"`
 
 	// CommitSha The submitted commit
 	CommitSha   string               `json:"commit_sha"`
@@ -5135,12 +5453,18 @@ type FocusWorkItem struct {
 	CreatedBy   openapi_types.UUID   `json:"created_by"`
 	DependsOn   []openapi_types.UUID `json:"depends_on"`
 	Description string               `json:"description"`
-	Environment string               `json:"environment"`
-	Findings    []FocusWorkFinding   `json:"findings"`
+
+	// DocImpact The worker's documentation impact line (9.5)
+	DocImpact   *string            `json:"doc_impact,omitempty"`
+	Environment string             `json:"environment"`
+	Findings    []FocusWorkFinding `json:"findings"`
 
 	// HumanTouch A human wrote in the item's thread
-	HumanTouch    bool               `json:"human_touch"`
-	Id            openapi_types.UUID `json:"id"`
+	HumanTouch bool               `json:"human_touch"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Kind docs: a documentation item for the plan's documenter (9.5); absent: code
+	Kind          *FocusWorkItemKind `json:"kind,omitempty"`
 	Number        int                `json:"number"`
 	OpenQuestions int                `json:"open_questions"`
 	PlanId        openapi_types.UUID `json:"plan_id"`
@@ -5184,6 +5508,12 @@ type FocusWorkItem struct {
 	UpdatedAt    time.Time           `json:"updated_at"`
 	Wave         int                 `json:"wave"`
 }
+
+// FocusWorkItemBudgetWaitReason Focus (7.7): reason a ready new item is waiting for budget
+type FocusWorkItemBudgetWaitReason string
+
+// FocusWorkItemKind docs: a documentation item for the plan's documenter (9.5); absent: code
+type FocusWorkItemKind string
 
 // FocusWorkItemSize defines model for FocusWorkItem.Size.
 type FocusWorkItemSize string
@@ -5396,6 +5726,20 @@ type HostAgentMode string
 // HostAgentWriteScope docs: a full-access Claude Code planner that may write only Markdown and hands code changes to its sandboxed partner (enforced by Claude Code permission rules on the guard)
 type HostAgentWriteScope string
 
+// HostBudgetAccount defines model for HostBudgetAccount.
+type HostBudgetAccount struct {
+	AccountKey          string     `json:"account_key"`
+	Client              string     `json:"client"`
+	FiveHourResetsAt    *time.Time `json:"five_hour_resets_at,omitempty"`
+	FiveHourUtilization *float64   `json:"five_hour_utilization,omitempty"`
+	Label               *string    `json:"label,omitempty"`
+	Paused              *bool      `json:"paused,omitempty"`
+	ReservePct          *int       `json:"reserve_pct,omitempty"`
+	SevenDayResetsAt    *time.Time `json:"seven_day_resets_at,omitempty"`
+	SevenDayUtilization *float64   `json:"seven_day_utilization,omitempty"`
+	WarnPct             *int       `json:"warn_pct,omitempty"`
+}
+
 // HostClaudeLoginRequest defines model for HostClaudeLoginRequest.
 type HostClaudeLoginRequest struct {
 	Op        HostClaudeLoginRequestOp `json:"op"`
@@ -5564,8 +5908,11 @@ type HostReport struct {
 	AgyUsage *[]AgyUsageGroup `json:"agy_usage,omitempty"`
 
 	// AllowUnsandboxed True when guard.yaml permits agents with sandbox: false
-	AllowUnsandboxed *bool         `json:"allow_unsandboxed,omitempty"`
-	ClaudeLimits     *ClaudeLimits `json:"claude_limits,omitempty"`
+	AllowUnsandboxed *bool `json:"allow_unsandboxed,omitempty"`
+
+	// BudgetAccounts Focus (7.7): normalized per-subscription account quotas reported by this guard.
+	BudgetAccounts *[]HostBudgetAccount `json:"budget_accounts,omitempty"`
+	ClaudeLimits   *ClaudeLimits        `json:"claude_limits,omitempty"`
 
 	// ClaudeLoginConfigured Round 38: guard.yaml names a claude_token_file, so the Claude login can be set from the PWA
 	ClaudeLoginConfigured *bool `json:"claude_login_configured,omitempty"`
@@ -6615,6 +6962,8 @@ type ReplyOrigin struct {
 
 // ReportRunRequest defines model for ReportRunRequest.
 type ReportRunRequest struct {
+	// AccountKey Focus (7.7): subscription account key used by this run.
+	AccountKey       *string             `json:"account_key,omitempty"`
 	CacheReadTokens  int64               `json:"cache_read_tokens"`
 	CacheWriteTokens int64               `json:"cache_write_tokens"`
 	ChannelId        *openapi_types.UUID `json:"channel_id,omitempty"`
@@ -6645,6 +6994,9 @@ type ReportRunRequest struct {
 
 	// WebReads Public web URLs read during this run.
 	WebReads *[]string `json:"web_reads,omitempty"`
+
+	// WeeklyDeltaPct Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard).
+	WeeklyDeltaPct *float64 `json:"weekly_delta_pct,omitempty"`
 }
 
 // ReportRunRequestPhase defines model for ReportRunRequest.Phase.
@@ -6724,6 +7076,7 @@ type RoutineWebhook struct {
 
 // Run defines model for Run.
 type Run struct {
+	AccountKey       *string             `json:"account_key,omitempty"`
 	AgentId          openapi_types.UUID  `json:"agent_id"`
 	Billing          *RunBilling         `json:"billing,omitempty"`
 	CacheReadTokens  int64               `json:"cache_read_tokens"`
@@ -6758,6 +7111,7 @@ type Run struct {
 	Steps              *[]AgentStep        `json:"steps,omitempty"`
 	ThreadRootId       *openapi_types.UUID `json:"thread_root_id,omitempty"`
 	WebReads           *[]string           `json:"web_reads,omitempty"`
+	WeeklyDeltaPct     *float64            `json:"weekly_delta_pct,omitempty"`
 	WorkspaceId        openapi_types.UUID  `json:"workspace_id"`
 }
 
@@ -8048,6 +8402,11 @@ type ListDelegationsParams struct {
 // ListDelegationsParamsState defines parameters for ListDelegations.
 type ListDelegationsParamsState string
 
+// GetFocusBudgetParams defines parameters for GetFocusBudget.
+type GetFocusBudgetParams struct {
+	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+}
+
 // ReceiveRoutineWebhookJSONBody defines parameters for ReceiveRoutineWebhook.
 type ReceiveRoutineWebhookJSONBody map[string]interface{}
 
@@ -8434,6 +8793,15 @@ type UpdateDelegationSettingsJSONRequestBody = UpdateDelegationSettingsRequest
 
 // OpenDMJSONRequestBody defines body for OpenDM for application/json ContentType.
 type OpenDMJSONRequestBody = OpenDMRequest
+
+// SetFocusAgentBudgetAccountJSONRequestBody defines body for SetFocusAgentBudgetAccount for application/json ContentType.
+type SetFocusAgentBudgetAccountJSONRequestBody = FocusAgentBudgetAccountRequest
+
+// CreateFocusBudgetOverrideJSONRequestBody defines body for CreateFocusBudgetOverride for application/json ContentType.
+type CreateFocusBudgetOverrideJSONRequestBody = FocusCreateBudgetOverride
+
+// UpdateFocusBudgetSettingsJSONRequestBody defines body for UpdateFocusBudgetSettings for application/json ContentType.
+type UpdateFocusBudgetSettingsJSONRequestBody = FocusBudgetSettingsUpdate
 
 // SetGitMappingJSONRequestBody defines body for SetGitMapping for application/json ContentType.
 type SetGitMappingJSONRequestBody = SetGitRepoMappingRequest

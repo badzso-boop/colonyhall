@@ -23,7 +23,7 @@ func init() {
 	httpx.RegisterStatus(http.StatusConflict, work.ErrState, work.ErrPlanState, work.ErrRunExists, work.ErrBreakdownState,
 		work.ErrStaleCommit)
 	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrNotInChannel, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
-		work.ErrBreakdownProblems)
+		work.ErrBreakdownProblems, work.ErrNoDocumenter, work.ErrDocImpact, work.ErrDocsPaths)
 }
 
 // Register mounts the work endpoints on mux (only with the Focus switch on).
@@ -47,6 +47,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		if in.ReviewerIds != nil {
 			gi.ReviewerIDs = *in.ReviewerIds
 		}
+		gi.DocumenterID = in.DocumenterId
 		if in.Parallelism != nil {
 			gi.Parallelism = *in.Parallelism
 		}
@@ -170,6 +171,9 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		if in.SkipTest != nil {
 			ii.SkipTest = *in.SkipTest
 		}
+		if in.Kind != nil {
+			ii.Kind = string(*in.Kind)
+		}
 		c, err := svc.Create(r.Context(), by, in.PlanId.String(), ii)
 		if err != nil {
 			httpx.Error(w, r, err)
@@ -292,18 +296,37 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 		return svc.Integrated(r.Context(), by, id, deref(in.PrUrl))
 	})
 
-	item("POST /api/v1/work/{workItemId}/cancel", func(r *http.Request, by identity.Actor, id ids.ID) (work.Item, error) {
+	mux.Handle("POST /api/v1/work/{workItemId}/cancel", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "workItemId")
+		if !ok {
+			return
+		}
 		var in apispec.FocusWorkCancel
 		if r.ContentLength != 0 {
 			if err := httpx.Decode(r, &in); err != nil {
-				return work.Item{}, err
+				httpx.Error(w, r, err)
+				return
 			}
 		}
+		by := httpx.Actor(r)
 		if by.Kind != identity.KindHuman {
-			return work.Item{}, work.ErrForbidden
+			httpx.Error(w, r, work.ErrForbidden)
+			return
 		}
-		return svc.Cancel(r.Context(), by, id.String(), ids.Nil, deref(in.Reason))
-	})
+		it, err := svc.Cancel(r.Context(), by, id.String(), ids.Nil, deref(in.Reason))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		_, p, err := svc.Get(r.Context(), by, it.ID)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, ToItem(p, it))
+	}))
+
+	registerBudgetRoutes(mux, svc, wrap)
 }
 
 func deref(s *string) string {
@@ -330,7 +353,7 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BudgetRuns: r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		FinalPrUrl: opt(r.FinalPRURL), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		FinalPrUrl: opt(r.FinalPRURL), DocumenterId: r.DocumenterID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // ToItem converts a work item.
@@ -342,8 +365,17 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		Branch: it.Branch, PrUrl: it.PRURL, CommitSha: it.CommitSHA, ReviewerId: it.ReviewerID, ReviewCommit: it.ReviewCommit, Rounds: it.Rounds, OpenQuestions: it.OpenQuestions,
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, TestRunId: it.TestRunID,
 		ThreadRootId: it.ThreadRootID, CreatedBy: it.CreatedBy, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
-		AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
+		AssignedAt: it.AssignedAt, StartedAt: it.StartedAt, BudgetWaitUntil: it.BudgetWaitUntil,
 		Checklist: make([]apispec.FocusWorkCheckItem, len(it.Checklist)), Findings: make([]apispec.FocusWorkFinding, len(it.Findings))}
+	if it.BudgetWaitReason != "" {
+		wr := apispec.FocusWorkItemBudgetWaitReason(it.BudgetWaitReason)
+		out.BudgetWaitReason = &wr
+	}
+	if it.Kind == work.ItemDocs {
+		k := apispec.FocusWorkItemKind(it.Kind)
+		out.Kind = &k
+	}
+	out.DocImpact = opt(it.DocImpact)
 	if it.PRNumber > 0 {
 		n := it.PRNumber
 		out.PrNumber = &n

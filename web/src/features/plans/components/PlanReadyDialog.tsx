@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2, Play } from "lucide-react";
 import { useActors } from "@/features/identity";
 import { Button, Checkbox, Dialog, Input, Notice, Select, Switch, toast } from "@/shared/ui";
-import { usePlanTransition, useStartPlanWork, type PlanDetail } from "../api";
+import { usePlanBudget, usePlanTransition, useStartPlanWork, type PlanDetail } from "../api";
 
 /** "Mehet ▶" dialog: checks readiness and transitions draft -> ready, or launches F2 breakdown via POST /plans/{id}/go. */
 export function PlanReadyDialog({
@@ -22,6 +22,7 @@ export function PlanReadyDialog({
 }) {
   const { t } = useTranslation("plans");
   const actors = useActors().data;
+  const budgetQuery = usePlanBudget(detail.plan.id, open);
   const transition = usePlanTransition();
   const startWork = useStartPlanWork();
 
@@ -229,6 +230,36 @@ export function PlanReadyDialog({
             <span className="font-medium text-fg">{t("ready.f2ApproveBreakdown")}</span>
             <Switch checked={approveBreakdown} onCheckedChange={setApproveBreakdown} />
           </label>
+
+          {budgetQuery.data && (budgetQuery.data.plan_estimate || (budgetQuery.data.accounts?.length ?? 0) > 0) ? (
+            <div className="flex flex-col gap-1 rounded-md border border-border bg-surface p-2.5 text-meta text-fg-muted">
+              <p>
+                {t("ready.f2CostEstimate", {
+                  min: budgetQuery.data.plan_estimate?.estimated_runs_min ?? 4,
+                  max: budgetQuery.data.plan_estimate?.estimated_runs_max ?? 8,
+                })}
+              </p>
+              {budgetQuery.data.plan_estimate && budgetQuery.data.plan_estimate.estimated_weekly_pct > 0 ? (
+                <p>
+                  {t("ready.f2CostMeasured", {
+                    pct: budgetQuery.data.plan_estimate.estimated_weekly_pct.toFixed(1),
+                    s: budgetQuery.data.plan_estimate.s_items,
+                    m: budgetQuery.data.plan_estimate.m_items,
+                  })}
+                </p>
+              ) : null}
+              {(budgetQuery.data.accounts ?? []).map((acc) => (
+                <p key={acc.account_key} className="font-mono">
+                  {t("ready.f2AccountBudget", {
+                    label: acc.label || acc.account_key,
+                    used: acc.daily_used_pct.toFixed(0),
+                    allow: acc.daily_allowance_pct.toFixed(0),
+                    rem: acc.daily_remaining_pct.toFixed(0),
+                  })}
+                </p>
+              ))}
+            </div>
+          ) : null}
         </fieldset>
       </div>
     </Dialog>

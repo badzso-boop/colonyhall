@@ -5241,6 +5241,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Focus (7.7, 7.8). Workspace subscription budget pacing status, daily usage/allowance per account, active overrides, waiting tasks and plan cost estimate. */
+        get: operations["getFocusBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/focus/budget/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Focus (4.3, 7.7). Admin only. Updates workspace budget pacing defaults (daily_share_cap, five_hour_start_limit, weekly_reserve). */
+        patch: operations["updateFocusBudgetSettings"];
+        trace?: never;
+    };
+    "/focus/budget/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (7.7). Humans only. Records a budget pacing override (today +N%, unlimited today, weekly split, weekend, suspend plan pacing) and reschedules waiting tasks. */
+        post: operations["createFocusBudgetOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/focus/budget/agents/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Focus (7.7). Humans only. Assigns an agent to a shared subscription account key (empty clears the explicit override). */
+        put: operations["setFocusAgentBudgetAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6549,6 +6619,24 @@ export interface components {
              * @description When the guard last asked the clients for their usage (`/usage`)
              */
             usage_checked_at?: string;
+            /** @description Focus (7.7): normalized per-subscription account quotas reported by this guard. */
+            budget_accounts?: components["schemas"]["HostBudgetAccount"][];
+        };
+        HostBudgetAccount: {
+            account_key: string;
+            client: string;
+            label?: string;
+            /** Format: double */
+            five_hour_utilization?: number;
+            /** Format: date-time */
+            five_hour_resets_at?: string;
+            /** Format: double */
+            seven_day_utilization?: number;
+            /** Format: date-time */
+            seven_day_resets_at?: string;
+            warn_pct?: number;
+            reserve_pct?: number;
+            paused?: boolean;
         };
         FolderGrant: {
             /** Format: uuid */
@@ -6873,6 +6961,13 @@ export interface components {
              * @description Message ID of the reply posted by the agent.
              */
             reply_message_id?: string;
+            /** @description Focus (7.7): subscription account key used by this run. */
+            account_key?: string;
+            /**
+             * Format: double
+             * @description Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard).
+             */
+            weekly_delta_pct?: number;
         };
         RunRef: {
             /** Format: uuid */
@@ -6932,6 +7027,9 @@ export interface components {
             estimated_usd?: number | null;
             /** @enum {string} */
             billing?: "subscription" | "api";
+            account_key?: string;
+            /** Format: double */
+            weekly_delta_pct?: number | null;
         };
         RunList: {
             next_cursor?: string;
@@ -9560,6 +9658,11 @@ export interface components {
             worker_ids: string[];
             /** @description Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews */
             reviewer_ids?: string[];
+            /**
+             * Format: uuid
+             * @description An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items
+             */
+            documenter_id?: string;
             /** @description At most this many items keep workers busy; default: the number of workers */
             parallelism?: number;
             /** @description The plan's run budget (14); none when absent */
@@ -9579,6 +9682,11 @@ export interface components {
             worker_ids: string[];
             /** @description The plan's code reviewers; empty: a human reviews */
             reviewer_ids: string[];
+            /**
+             * Format: uuid
+             * @description The plan's documenter (9.5); absent: none
+             */
+            documenter_id?: string;
             parallelism: number;
             budget_runs?: number;
             runs_used: number;
@@ -9639,6 +9747,11 @@ export interface components {
             number: number;
             title: string;
             description: string;
+            /**
+             * @description docs: a documentation item for the plan's documenter (9.5); absent: code
+             * @enum {string}
+             */
+            kind?: "code" | "docs";
             /** Format: uuid */
             project_id?: string;
             /**
@@ -9668,6 +9781,8 @@ export interface components {
             pr_number?: number;
             /** @description The submitted commit */
             commit_sha: string;
+            /** @description The worker's documentation impact line (9.5) */
+            doc_impact?: string;
             /**
              * Format: uuid
              * @description The plan's reviewer the item went to (9.1); absent: a human reviews
@@ -9701,6 +9816,13 @@ export interface components {
             assigned_at?: string;
             /** Format: date-time */
             started_at?: string;
+            /**
+             * @description Focus (7.7): reason a ready new item is waiting for budget
+             * @enum {string}
+             */
+            budget_wait_reason?: "five_hour_wait" | "daily" | "weekend" | "reserve";
+            /** Format: date-time */
+            budget_wait_until?: string;
         };
         FocusCreateWorkItem: {
             /** Format: uuid */
@@ -9720,6 +9842,12 @@ export interface components {
             skip_test?: boolean;
             test_kind?: string;
             environment?: string;
+            /**
+             * @description docs: a documentation item for the plan's documenter (9.5)
+             * @default code
+             * @enum {string}
+             */
+            kind: "code" | "docs";
         };
         FocusWorkItemList: {
             run?: components["schemas"]["FocusPlanRun"];
@@ -9797,7 +9925,7 @@ export interface components {
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -9813,11 +9941,169 @@ export interface components {
             /** @description P-12/3 */
             work_item_ref?: string;
             work_item_title?: string;
+            account_key?: string;
+            /** Format: double */
+            budget_used_pct?: number;
+            /** Format: double */
+            budget_allowance_pct?: number;
+            waiting_count?: number;
             /** Format: date-time */
             created_at: string;
         };
         FocusAttentionList: {
             items: components["schemas"]["FocusAttentionItem"][];
+        };
+        FocusBudgetSettings: {
+            timezone: string;
+            /** Format: double */
+            daily_share_cap: number;
+            five_hour_start_limit: number;
+            weekly_reserve: number;
+            /** Format: uuid */
+            updated_by?: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FocusBudgetSettingsUpdate: {
+            /** Format: double */
+            daily_share_cap?: number;
+            five_hour_start_limit?: number;
+            weekly_reserve?: number;
+        };
+        FocusAccountBudget: {
+            account_key: string;
+            client: string;
+            label: string;
+            /** Format: uuid */
+            host_id?: string;
+            agent_ids: string[];
+            /** Format: double */
+            five_hour_pct: number;
+            /** Format: date-time */
+            five_hour_resets_at?: string;
+            /** Format: double */
+            seven_day_pct: number;
+            /** Format: date-time */
+            seven_day_resets_at?: string;
+            warn_pct: number;
+            reserve_pct: number;
+            paused: boolean;
+            snapshot_day: string;
+            /** Format: double */
+            snapshot_seven_day_pct: number;
+            /** Format: double */
+            daily_allowance_pct: number;
+            /** Format: double */
+            daily_used_pct: number;
+            /** Format: double */
+            daily_remaining_pct: number;
+            /** Format: double */
+            daily_overrun_pct: number;
+            consecutive_cap_days: number;
+            /** @enum {string} */
+            status: "ok" | "five_hour_wait" | "daily_exhausted" | "weekend" | "reserve_paused";
+            /** Format: date-time */
+            wait_until?: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @enum {string} */
+        FocusBudgetOverrideKind: "today_extra" | "unlimited_today" | "weekly_split" | "allow_weekend" | "suspend" | "dismiss_today";
+        FocusBudgetOverride: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id?: string;
+            account_key: string;
+            kind: components["schemas"]["FocusBudgetOverrideKind"];
+            day: string;
+            /** Format: double */
+            extra_pct: number;
+            day_shares?: {
+                [key: string]: number;
+            };
+            allow_weekend: boolean;
+            /** Format: date-time */
+            until?: string;
+            reason: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusCreateBudgetOverride: {
+            /** Format: uuid */
+            plan_id?: string;
+            account_key?: string;
+            kind: components["schemas"]["FocusBudgetOverrideKind"];
+            /** Format: double */
+            extra_pct?: number;
+            day_shares?: {
+                [key: string]: number;
+            };
+            allow_weekend?: boolean;
+            /** Format: date-time */
+            until?: string;
+            reason?: string;
+        };
+        FocusBudgetDailyMetric: {
+            day: string;
+            account_key: string;
+            /** Format: uuid */
+            plan_id?: string;
+            /** Format: double */
+            used_pct: number;
+            /** Format: double */
+            overrun_pct: number;
+            waited_items: number;
+            override_count: number;
+        };
+        FocusBudgetAlert: {
+            /** @enum {string} */
+            kind: "midweek_weekly_over_60" | "consecutive_cap_3_days";
+            account_key: string;
+            message: string;
+            day: string;
+        };
+        FocusBudgetWaitingItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            plan_ref: string;
+            ref: string;
+            title: string;
+            /** @enum {string} */
+            size: "S" | "M";
+            wait_reason: string;
+            /** Format: date-time */
+            wait_until?: string;
+        };
+        FocusPlanCostEstimate: {
+            /** Format: uuid */
+            plan_id: string;
+            s_items: number;
+            m_items: number;
+            estimated_runs_min: number;
+            estimated_runs_max: number;
+            /** Format: double */
+            estimated_weekly_pct: number;
+            /** Format: double */
+            s_item_pct: number;
+            /** Format: double */
+            m_item_pct: number;
+        };
+        FocusBudgetOverview: {
+            settings: components["schemas"]["FocusBudgetSettings"];
+            accounts: components["schemas"]["FocusAccountBudget"][];
+            overrides: components["schemas"]["FocusBudgetOverride"][];
+            daily_metrics: components["schemas"]["FocusBudgetDailyMetric"][];
+            alerts: components["schemas"]["FocusBudgetAlert"][];
+            waiting_items: components["schemas"]["FocusBudgetWaitingItem"][];
+            plan_estimate?: components["schemas"]["FocusPlanCostEstimate"];
+        };
+        FocusAgentBudgetAccountRequest: {
+            account_key: string;
         };
     };
     responses: {
@@ -18466,6 +18752,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FocusWorkItem"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFocusBudget: {
+        parameters: {
+            query?: {
+                plan_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusBudgetOverview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateFocusBudgetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusBudgetSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusBudgetSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createFocusBudgetOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusCreateBudgetOverride"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusBudgetOverride"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setFocusAgentBudgetAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusAgentBudgetAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

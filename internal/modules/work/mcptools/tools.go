@@ -41,6 +41,11 @@ type ListInput struct {
 	Plan string `json:"plan,omitempty" jsonschema:"the plan: P-12, 12 or its id; your own open items when empty"`
 }
 
+// BudgetStatusInput is the input of budget_status (7.6, 7.7).
+type BudgetStatusInput struct {
+	Plan string `json:"plan,omitempty" jsonschema:"optional plan: P-12, 12 or its id for plan overrides and cost estimate"`
+}
+
 // ItemFields are the fields of a work item (7.1).
 type ItemFields struct {
 	Title        string   `json:"title" jsonschema:"what the item delivers, in one line"`
@@ -56,10 +61,16 @@ type ItemFields struct {
 	Environment  string   `json:"environment,omitempty" jsonschema:"the environment it is tried in (local-preview, staging)"`
 }
 
+// CreateFields are the fields only work_create takes.
+type CreateFields struct {
+	Kind string `json:"kind,omitempty" jsonschema:"docs for a documentation item of the plan's documenter (no E needed, no test step; it depends on the code items it documents); code (default) otherwise"`
+}
+
 // CreateInput is the input of work_create.
 type CreateInput struct {
 	Plan string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
 	ItemFields
+	CreateFields
 }
 
 // UpdateInput is the input of work_update.
@@ -93,11 +104,14 @@ type StatusInput struct {
 
 // SubmitInput is the input of work_submit.
 type SubmitInput struct {
-	Task      string           `json:"task" jsonschema:"the work item: P-12/3 or its id"`
-	Summary   string           `json:"summary" jsonschema:"what you changed and how you checked it"`
-	Checklist []work.CheckItem `json:"checklist" jsonschema:"every Definition of Done point: item, status ok or n.a., note (required for n.a.)"`
-	Commit    string           `json:"commit" jsonschema:"the commit you pushed to your task branch (git rev-parse HEAD)"`
-	TestRun   string           `json:"test_run" jsonschema:"the id of your passed local test run (colony test -level unit with the project's ci_quick)"`
+	Task       string           `json:"task" jsonschema:"the work item: P-12/3 or its id"`
+	Summary    string           `json:"summary" jsonschema:"what you changed and how you checked it"`
+	Checklist  []work.CheckItem `json:"checklist" jsonschema:"every Definition of Done point: item, status ok or n.a., note (required for n.a.)"`
+	Commit     string           `json:"commit" jsonschema:"the commit you pushed to your task branch (git rev-parse HEAD)"`
+	TestRun    string           `json:"test_run,omitempty" jsonschema:"the id of your passed local test run (colony test -level unit with the project's ci_quick); not for a documentation item"`
+	DocImpact  string           `json:"doc_impact,omitempty" jsonschema:"one line: what changed for users, the API or operations, or none (required when the plan has a documenter)"`
+	Files      []string         `json:"files,omitempty" jsonschema:"documentation item: every file you changed (only the project's documentation paths)"`
+	Deviations []string         `json:"deviations,omitempty" jsonschema:"documentation item: each place where the code deviates from the plan; the orchestrator gets them"`
 }
 
 // ReviewPassInput is the input of review_pass.
@@ -232,13 +246,16 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 		Name: "work_create",
 		Description: "Orchestrator: add a work item to a plan in breakdown (or in progress). One item is a vertical slice no larger " +
 			"than a day, citing its § blocks and at least one E; a migration is its own item and comes first; items touching the " +
-			"same shared files depend on each other.",
+			"same shared files depend on each other. With a documenter on the plan, add documentation items (kind docs) " +
+			"that depend on the code items they document.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CreateInput) (*mcp.CallToolResult, any, error) {
 		by, err := current(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
-		c, err := svc.Create(ctx, by, in.Plan, in.input())
+		ii := in.input()
+		ii.Kind = in.Kind
+		c, err := svc.Create(ctx, by, in.Plan, ii)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -390,18 +407,22 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "work_submit",
-		Description: "Worker: hand the item over for review: a summary, the Definition of Done checklist (each point ok, or n.a. " +
-			"with a reason), the commit you pushed to your task branch and your passed local test run (ci_quick).",
+		Description: "Worker or documenter: hand the item over for review: a summary, the Definition of Done checklist (each point ok, or n.a. " +
+			"with a reason), the commit you pushed to your task branch and your passed local test run (ci_quick); with a documenter on the " +
+			"plan also doc_impact. A documentation item gives the files it changed and the deviations from the plan instead of a test run.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SubmitInput) (*mcp.CallToolResult, any, error) {
 		by, err := current(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
-		run, err := ids.Parse(strings.TrimSpace(in.TestRun))
-		if err != nil {
-			return nil, nil, work.ErrTestRun
+		var run ids.ID
+		if t := strings.TrimSpace(in.TestRun); t != "" {
+			if run, err = ids.Parse(t); err != nil {
+				return nil, nil, work.ErrTestRun
+			}
 		}
-		it, err := svc.Submit(ctx, by, in.Task, work.SubmitInput{Summary: in.Summary, Checklist: in.Checklist, Commit: in.Commit, TestRunID: run})
+		it, err := svc.Submit(ctx, by, in.Task, work.SubmitInput{Summary: in.Summary, Checklist: in.Checklist, Commit: in.Commit, TestRunID: run,
+			DocImpact: in.DocImpact, Files: in.Files, Deviations: in.Deviations})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -413,6 +434,53 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 	})
 
 	registerReview(s, svc, current)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "budget_status",
+		Description: "Orchestrator/Supervisor: subscription 5-hour and weekly budget pacing status per account (daily used/allowed/remaining, " +
+			"overrun, resets, waiting items, and optional plan cost estimate).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in BudgetStatusInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		var planPtr *ids.ID
+		if strings.TrimSpace(in.Plan) != "" {
+			pid, err := findPlan(ctx, svc, by, in.Plan)
+			if err != nil {
+				return nil, nil, err
+			}
+			planPtr = &pid
+		}
+		ov, err := svc.BudgetOverview(ctx, by, planPtr)
+		if err != nil {
+			return nil, nil, err
+		}
+		var lines []string
+		lines = append(lines, fmt.Sprintf("Settings: daily_cap=%.0f%%, 5h_limit=%d%%, reserve=%d%% (%s)",
+			ov.Settings.DailyShareCap, ov.Settings.FiveHourStartLimit, ov.Settings.WeeklyReserve, ov.Settings.Timezone))
+		for _, a := range ov.Accounts {
+			line := fmt.Sprintf("- %s (%s): today %.1f/%.1f%% (left %.1f%%, overrun %.1f%%), 5h %.0f%%, week %.0f%% [%s]",
+				a.Label, a.AccountKey, a.DailyUsedPct, a.DailyAllowancePct, a.DailyRemainingPct, a.DailyOverrunPct,
+				a.FiveHourPct, a.SevenDayPct, a.Status)
+			if a.WaitUntil != nil {
+				line += " until " + a.WaitUntil.Format("2006-01-02T15:04Z07:00")
+			}
+			lines = append(lines, line)
+		}
+		if len(ov.WaitingItems) > 0 {
+			lines = append(lines, fmt.Sprintf("Waiting items (%d):", len(ov.WaitingItems)))
+			for _, w := range ov.WaitingItems {
+				lines = append(lines, fmt.Sprintf("- %s %s (%s): %s", w.Ref, w.Title, w.Size, w.WaitReason))
+			}
+		}
+		if ov.PlanEstimate != nil {
+			e := ov.PlanEstimate
+			lines = append(lines, fmt.Sprintf("Plan estimate: %dS+%dM items -> %d-%d runs (~%.1f%% weekly)",
+				e.SItems, e.MItems, e.EstimatedRunsMin, e.EstimatedRunsMax, e.EstimatedWeeklyPct))
+		}
+		return mcpx.Text(strings.Join(lines, "\n")), nil, nil
+	})
 }
 
 func registerReview(s *mcp.Server, svc *work.Service, current CurrentActor) {

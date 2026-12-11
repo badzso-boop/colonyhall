@@ -44,7 +44,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (11)
 - [wiki](#wiki) (8)
-- [work](#work) (14)
+- [work](#work) (18)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -4565,6 +4565,60 @@ Any actor. List all revisions of a wiki page.
 
 ## work
 
+### `GET /focus/budget`
+
+`getFocusBudget` · Auth: signed in
+
+Focus (7.7, 7.8). Workspace subscription budget pacing status, daily usage/allowance per account, active overrides, waiting tasks and plan cost estimate.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `plan_id` | query | string (uuid) |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusBudgetOverview](#focusbudgetoverview) (`application/json`) |
+
+### `PUT /focus/budget/agents/{agentId}`
+
+`setFocusAgentBudgetAccount` · Auth: signed in
+
+Focus (7.7). Humans only. Assigns an agent to a shared subscription account key (empty clears the explicit override).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `agentId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusAgentBudgetAccountRequest](#focusagentbudgetaccountrequest)
+
+| Response | Body |
+| --- | --- |
+| 204 | No Content |
+
+### `POST /focus/budget/overrides`
+
+`createFocusBudgetOverride` · Auth: signed in
+
+Focus (7.7). Humans only. Records a budget pacing override (today +N%, unlimited today, weekly split, weekend, suspend plan pacing) and reschedules waiting tasks.
+
+Request body (`application/json`, required): [FocusCreateBudgetOverride](#focuscreatebudgetoverride)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusBudgetOverride](#focusbudgetoverride) (`application/json`) |
+
+### `PATCH /focus/budget/settings`
+
+`updateFocusBudgetSettings` · Auth: signed in
+
+Focus (4.3, 7.7). Admin only. Updates workspace budget pacing defaults (daily_share_cap, five_hour_start_limit, weekly_reserve).
+
+Request body (`application/json`, required): [FocusBudgetSettingsUpdate](#focusbudgetsettingsupdate)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusBudgetSettings](#focusbudgetsettings) (`application/json`) |
+
 ### `POST /plans/{planId}/branch-sync`
 
 `syncPlanBranch` · Auth: signed in
@@ -6855,6 +6909,39 @@ Optional features of this server, switched on by its configuration
 | `exit_code` | integer |  |  |
 | `status` | string |  | The runner's verdict; absent: derived from the exit code and the cases One of: `passed`, `failed`, `error`, `cancelled`. |
 
+### FocusAccountBudget
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `account_key` | string | yes |  |
+| `agent_ids` | string (uuid)[] | yes |  |
+| `client` | string | yes |  |
+| `consecutive_cap_days` | integer | yes |  |
+| `daily_allowance_pct` | number (double) | yes |  |
+| `daily_overrun_pct` | number (double) | yes |  |
+| `daily_remaining_pct` | number (double) | yes |  |
+| `daily_used_pct` | number (double) | yes |  |
+| `five_hour_pct` | number (double) | yes |  |
+| `five_hour_resets_at` | string (date-time) |  |  |
+| `host_id` | string (uuid) |  |  |
+| `label` | string | yes |  |
+| `paused` | boolean | yes |  |
+| `reserve_pct` | integer | yes |  |
+| `seven_day_pct` | number (double) | yes |  |
+| `seven_day_resets_at` | string (date-time) |  |  |
+| `snapshot_day` | string | yes |  |
+| `snapshot_seven_day_pct` | number (double) | yes |  |
+| `status` | string | yes | One of: `ok`, `five_hour_wait`, `daily_exhausted`, `weekend`, `reserve_paused`. |
+| `updated_at` | string (date-time) | yes |  |
+| `wait_until` | string (date-time) |  |  |
+| `warn_pct` | integer | yes |  |
+
+### FocusAgentBudgetAccountRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `account_key` | string | yes |  |
+
 ### FocusAgentRole
 
 One of: `general`, `architect`, `orchestrator`, `worker`, `reviewer`, `tester`, `supervisor`, `documenter`, `steward`
@@ -6865,16 +6952,20 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `account_key` | string |  |  |
 | `block_ids` | string[] |  |  |
+| `budget_allowance_pct` | number (double) |  |  |
+| `budget_used_pct` | number (double) |  |  |
 | `created_at` | string (date-time) | yes |  |
 | `delete_request_id` | string (uuid) |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
 | `priority` | integer | yes |  |
 | `reason` | string |  | A block reason; for work_final_pr the pull request's link |
+| `waiting_count` | integer |  |  |
 | `work_item_id` | string (uuid) |  |  |
 | `work_item_ref` | string |  | P-12/3 |
 | `work_item_title` | string |  |  |
@@ -6891,6 +6982,107 @@ Type: string
 | --- | --- | --- | --- |
 | `decision` | string | yes | One of: `approve`, `changes`. |
 | `note` | string |  | Required for changes: what the orchestrator should change |
+
+### FocusBudgetAlert
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `account_key` | string | yes |  |
+| `day` | string | yes |  |
+| `kind` | string | yes | One of: `midweek_weekly_over_60`, `consecutive_cap_3_days`. |
+| `message` | string | yes |  |
+
+### FocusBudgetDailyMetric
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `account_key` | string | yes |  |
+| `day` | string | yes |  |
+| `override_count` | integer | yes |  |
+| `overrun_pct` | number (double) | yes |  |
+| `plan_id` | string (uuid) |  |  |
+| `used_pct` | number (double) | yes |  |
+| `waited_items` | integer | yes |  |
+
+### FocusBudgetOverride
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `account_key` | string | yes |  |
+| `allow_weekend` | boolean | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `day` | string | yes |  |
+| `day_shares` | object |  |  |
+| `extra_pct` | number (double) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | [FocusBudgetOverrideKind](#focusbudgetoverridekind) | yes | One of: `today_extra`, `unlimited_today`, `weekly_split`, `allow_weekend`, `suspend`, `dismiss_today`. |
+| `plan_id` | string (uuid) |  |  |
+| `reason` | string | yes |  |
+| `until` | string (date-time) |  |  |
+
+### FocusBudgetOverrideKind
+
+One of: `today_extra`, `unlimited_today`, `weekly_split`, `allow_weekend`, `suspend`, `dismiss_today`
+
+Type: string
+
+### FocusBudgetOverview
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accounts` | [FocusAccountBudget](#focusaccountbudget)[] | yes |  |
+| `alerts` | [FocusBudgetAlert](#focusbudgetalert)[] | yes |  |
+| `daily_metrics` | [FocusBudgetDailyMetric](#focusbudgetdailymetric)[] | yes |  |
+| `overrides` | [FocusBudgetOverride](#focusbudgetoverride)[] | yes |  |
+| `plan_estimate` | [FocusPlanCostEstimate](#focusplancostestimate) |  |  |
+| `settings` | [FocusBudgetSettings](#focusbudgetsettings) | yes |  |
+| `waiting_items` | [FocusBudgetWaitingItem](#focusbudgetwaitingitem)[] | yes |  |
+
+### FocusBudgetSettings
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `daily_share_cap` | number (double) | yes |  |
+| `five_hour_start_limit` | integer | yes |  |
+| `timezone` | string | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `updated_by` | string (uuid) |  |  |
+| `weekly_reserve` | integer | yes |  |
+
+### FocusBudgetSettingsUpdate
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `daily_share_cap` | number (double) |  |  |
+| `five_hour_start_limit` | integer |  |  |
+| `weekly_reserve` | integer |  |  |
+
+### FocusBudgetWaitingItem
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `plan_ref` | string | yes |  |
+| `ref` | string | yes |  |
+| `size` | string | yes | One of: `S`, `M`. |
+| `title` | string | yes |  |
+| `wait_reason` | string | yes |  |
+| `wait_until` | string (date-time) |  |  |
+
+### FocusCreateBudgetOverride
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `account_key` | string |  |  |
+| `allow_weekend` | boolean |  |  |
+| `day_shares` | object |  |  |
+| `extra_pct` | number (double) |  |  |
+| `kind` | [FocusBudgetOverrideKind](#focusbudgetoverridekind) | yes | One of: `today_extra`, `unlimited_today`, `weekly_split`, `allow_weekend`, `suspend`, `dismiss_today`. |
+| `plan_id` | string (uuid) |  |  |
+| `reason` | string |  |  |
+| `until` | string (date-time) |  |  |
 
 ### FocusCreatePlanDeleteRequest
 
@@ -6918,6 +7110,7 @@ Type: string
 | `depends_on` | string[] |  | Item numbers (3), P-12/3 or ids |
 | `description` | string |  |  |
 | `environment` | string |  |  |
+| `kind` | string |  | docs: a documentation item for the plan's documenter (9.5) One of: `code`, `docs`. |
 | `plan_id` | string (uuid) | yes |  |
 | `project` | string |  | The project's name or id; the plan's project when absent |
 | `refs` | string[] |  | Plan blocks (4.2 or ids) and K/E ids; at least one E |
@@ -6939,6 +7132,7 @@ Type: string
 | --- | --- | --- | --- |
 | `approve_breakdown` | boolean |  | A human approves the breakdown before assignment (open question 1) |
 | `budget_runs` | integer |  | The plan's run budget (14); none when absent |
+| `documenter_id` | string (uuid) |  | An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items |
 | `orchestrator_id` | string (uuid) | yes | An agent with the orchestrator (or general) role |
 | `parallelism` | integer |  | At most this many items keep workers busy; default: the number of workers |
 | `reviewer_ids` | string (uuid)[] |  | Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews |
@@ -7008,6 +7202,19 @@ Type: string
 | `before` | string |  | The earlier text of an appended block |
 | `block` | [FocusPlanBlock](#focusplanblock) | yes |  |
 | `kind` | string | yes | One of: `added`, `appended`, `superseded`, `deleted`. |
+
+### FocusPlanCostEstimate
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `estimated_runs_max` | integer | yes |  |
+| `estimated_runs_min` | integer | yes |  |
+| `estimated_weekly_pct` | number (double) | yes |  |
+| `m_item_pct` | number (double) | yes |  |
+| `m_items` | integer | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `s_item_pct` | number (double) | yes |  |
+| `s_items` | integer | yes |  |
 
 ### FocusPlanCreated
 
@@ -7103,6 +7310,7 @@ Type: string
 | `breakdown_state` | string | yes | One of: `open`, `proposed`, `approved`. |
 | `budget_runs` | integer |  |  |
 | `created_at` | string (date-time) | yes |  |
+| `documenter_id` | string (uuid) |  | The plan's documenter (9.5); absent: none |
 | `final_pr_url` | string |  | The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it |
 | `orchestrator_id` | string (uuid) | yes |  |
 | `parallelism` | integer | yes |  |
@@ -7207,16 +7415,20 @@ Type: string
 | `assignee_id` | string (uuid) |  | The worker; on a new item the preferred worker |
 | `blocked_reason` | string | yes |  |
 | `branch` | string | yes |  |
+| `budget_wait_reason` | string |  | Focus (7.7): reason a ready new item is waiting for budget One of: `five_hour_wait`, `daily`, `weekend`, `reserve`. |
+| `budget_wait_until` | string (date-time) |  |  |
 | `checklist` | [FocusWorkCheckItem](#focusworkcheckitem)[] | yes |  |
 | `commit_sha` | string | yes | The submitted commit |
 | `created_at` | string (date-time) | yes |  |
 | `created_by` | string (uuid) | yes |  |
 | `depends_on` | string (uuid)[] | yes |  |
 | `description` | string | yes |  |
+| `doc_impact` | string |  | The worker's documentation impact line (9.5) |
 | `environment` | string | yes |  |
 | `findings` | [FocusWorkFinding](#focusworkfinding)[] | yes |  |
 | `human_touch` | boolean | yes | A human wrote in the item's thread |
 | `id` | string (uuid) | yes |  |
+| `kind` | string |  | docs: a documentation item for the plan's documenter (9.5); absent: code One of: `code`, `docs`. |
 | `number` | integer | yes |  |
 | `open_questions` | integer | yes |  |
 | `plan_id` | string (uuid) | yes |  |
@@ -7423,6 +7635,21 @@ Type: string
 | `worktree_repo` | string | yes |  |
 | `write_scope` | string |  | docs: a full-access Claude Code planner that may write only Markdown and hands code changes to its sandboxed partner (enforced by Claude Code permission rules on the guard) One of: `all`, `docs`. |
 
+### HostBudgetAccount
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `account_key` | string | yes |  |
+| `client` | string | yes |  |
+| `five_hour_resets_at` | string (date-time) |  |  |
+| `five_hour_utilization` | number (double) |  |  |
+| `label` | string |  |  |
+| `paused` | boolean |  |  |
+| `reserve_pct` | integer |  |  |
+| `seven_day_resets_at` | string (date-time) |  |  |
+| `seven_day_utilization` | number (double) |  |  |
+| `warn_pct` | integer |  |  |
+
 ### HostClaudeLoginRequest
 
 | Field | Type | Required | Description |
@@ -7552,6 +7779,7 @@ Folders only. With an empty `path` the entries are the guard.yaml roots
 | `agy_limits` | [AgyLimit](#agylimit)[] |  | Antigravity models paused on this machine after a quota error. |
 | `agy_usage` | [AgyUsageGroup](#agyusagegroup)[] |  | The Antigravity quota groups, from `agy -p /usage` (no model call). |
 | `allow_unsandboxed` | boolean |  | True when guard.yaml permits agents with sandbox: false |
+| `budget_accounts` | [HostBudgetAccount](#hostbudgetaccount)[] |  | Focus (7.7): normalized per-subscription account quotas reported by this guard. |
 | `claude_limits` | [ClaudeLimits](#claudelimits) |  |  |
 | `claude_login_configured` | boolean |  | Round 38: guard.yaml names a claude_token_file, so the Claude login can be set from the PWA |
 | `claude_login_set_at` | string (date-time) |  | Round 38: when the Claude login token (claude setup-token) was set; absent when there is none. The token itself never leaves the machine. |
@@ -8501,6 +8729,7 @@ Agents only. The server builds the silent rate limit note text.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `account_key` | string |  | Focus (7.7): subscription account key used by this run. |
 | `cache_read_tokens` | integer (int64) | yes |  |
 | `cache_write_tokens` | integer (int64) | yes |  |
 | `channel_id` | string (uuid) |  |  |
@@ -8521,6 +8750,7 @@ Agents only. The server builds the silent rate limit note text.
 | `steps` | [AgentStep](#agentstep)[] |  | Steps executed during this run, capped at 200. |
 | `thread_root_id` | string (uuid) |  |  |
 | `web_reads` | string[] |  | Public web URLs read during this run. |
+| `weekly_delta_pct` | number (double) |  | Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard). |
 
 ### ReportTestCasesRequest
 
@@ -8595,6 +8825,7 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `account_key` | string |  |  |
 | `agent_id` | string (uuid) | yes |  |
 | `billing` | string |  | One of: `subscription`, `api`. |
 | `cache_read_tokens` | integer (int64) | yes |  |
@@ -8621,6 +8852,7 @@ Type: string
 | `steps` | [AgentStep](#agentstep)[] |  |  |
 | `thread_root_id` | string (uuid) |  |  |
 | `web_reads` | string[] |  |  |
+| `weekly_delta_pct` | number (double), nullable |  |  |
 | `workspace_id` | string (uuid) | yes |  |
 
 ### RunError
