@@ -128,7 +128,7 @@ func (g *GiteaProvider) call(ctx context.Context, method, endpoint string, in, o
 	}
 	resp, err := g.client.Do(req)
 	if err != nil {
-		return 0, fmt.Errorf("%w: %s %s: %v", ErrWriteFailed, method, endpoint, err)
+		return 0, fmt.Errorf("%w: %s %s: %w", ErrWriteFailed, method, endpoint, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	for _, code := range ok {
