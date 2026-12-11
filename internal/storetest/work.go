@@ -37,7 +37,8 @@ func testWork(t *testing.T, b Backend) {
 		t.Fatalf("no run yet: %v", err)
 	}
 	budget := 40
-	r := work.Run{PlanID: p.ID, WorkspaceID: f.ws.ID, OrchestratorID: f.agent.ID, WorkerIDs: []ids.ID{f.agent.ID}, Parallelism: 1,
+	r := work.Run{PlanID: p.ID, WorkspaceID: f.ws.ID, OrchestratorID: f.agent.ID, WorkerIDs: []ids.ID{f.agent.ID},
+		ReviewerIDs: []ids.ID{f.human.ID}, Parallelism: 1,
 		BudgetRuns: &budget, ApproveBreakdown: true, BreakdownState: work.BreakdownOpen, ApprovedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0}
 	must(t, st.InsertRun(ctx, r))
 	if err := st.InsertRun(ctx, r); !errors.Is(err, db.ErrConflict) {
@@ -50,13 +51,17 @@ func testWork(t *testing.T, b Backend) {
 	must(t, st.UpdateRun(ctx, r))
 	got, err := st.GetRun(ctx, f.ws.ID, p.ID)
 	if err != nil || got.BreakdownState != work.BreakdownApproved || got.RunsUsed != 33 || !got.BudgetWarned || got.Parallelism != 1 ||
-		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 {
+		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 ||
+		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID {
 		t.Fatalf("run: %+v %v", got, err)
 	}
 	if runs, err := st.RunsWithAgent(ctx, f.ws.ID, f.agent.ID); err != nil || len(runs) != 1 {
 		t.Fatalf("RunsWithAgent: %v %v", runs, err)
 	}
-	if runs, _ := st.RunsWithAgent(ctx, f.ws.ID, f.human.ID); len(runs) != 0 {
+	if runs, err := st.RunsWithAgent(ctx, f.ws.ID, f.human.ID); err != nil || len(runs) != 1 {
+		t.Fatalf("RunsWithAgent of a reviewer: %v %v", runs, err)
+	}
+	if runs, _ := st.RunsWithAgent(ctx, f.ws.ID, gen.New()); len(runs) != 0 {
 		t.Fatalf("RunsWithAgent of someone else: %v", runs)
 	}
 
@@ -86,6 +91,7 @@ func testWork(t *testing.T, b Backend) {
 	ver := 4
 	a.State, a.AssigneeID, a.AssignedAt, a.StartedAt, a.Branch, a.RulesVersion = work.StateReview, &f.agent.ID, &at, &at, "colony/bot/p1-1-migration", &ver
 	a.ThreadRootID, a.CommitSHA, a.Summary, a.Rounds, a.HumanTouch, a.UpdatedAt = &itemRoot.ID, "abc1234", "done", 2, true, at
+	a.ReviewerID, a.ReviewCommit = &f.human.ID, "0123abc"
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
 	must(t, st.UpdateItem(ctx, a))
@@ -93,7 +99,8 @@ func testWork(t *testing.T, b Backend) {
 	if err != nil || ga.State != work.StateReview || ga.AssigneeID == nil || *ga.AssigneeID != f.agent.ID || ga.RulesVersion == nil ||
 		*ga.RulesVersion != 4 || ga.ThreadRootID == nil || *ga.ThreadRootID != itemRoot.ID || ga.CommitSHA != "abc1234" || ga.Rounds != 2 ||
 		!ga.HumanTouch || len(ga.Checklist) != 2 || ga.Checklist[1].Note != "no docs" || len(ga.Findings) != 1 || ga.Findings[0].Line != 3 ||
-		len(ga.Refs) != 2 || ga.Areas[0] != "migrations/" || ga.Description != "Add the table." {
+		len(ga.Refs) != 2 || ga.Areas[0] != "migrations/" || ga.Description != "Add the table." ||
+		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" {
 		t.Fatalf("item: %+v %v", ga, err)
 	}
 	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil {

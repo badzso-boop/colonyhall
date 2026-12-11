@@ -4716,7 +4716,7 @@ Request body (`application/json`): [FocusWorkIntegrated](#focusworkintegrated)
 
 `reviewWorkItem` · Auth: signed in
 
-Focus (4.2, manual in F2). A human (or a reviewer agent) reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker.
+Focus (4.2, 9.1). A human, or the plan's reviewer the item went to, reviews the submitted commit: pass goes to testing or integration; blocking findings send the item back to its worker. Agents use review_pass / review_fail.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -6909,6 +6909,7 @@ Type: string
 | `budget_runs` | integer |  | The plan's run budget (14); none when absent |
 | `orchestrator_id` | string (uuid) | yes | An agent with the orchestrator (or general) role |
 | `parallelism` | integer |  | At most this many items keep workers busy; default: the number of workers |
+| `reviewer_ids` | string (uuid)[] |  | Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews |
 | `target_environment` | string |  |  |
 | `worker_ids` | string (uuid)[] | yes | Agents with the worker (or general) role, in order of preference |
 
@@ -7055,6 +7056,7 @@ Type: string
 | `orchestrator_id` | string (uuid) | yes |  |
 | `parallelism` | integer | yes |  |
 | `plan_id` | string (uuid) | yes |  |
+| `reviewer_ids` | string (uuid)[] | yes | The plan's code reviewers; empty: a human reviews |
 | `runs_used` | integer | yes |  |
 | `target_environment` | string | yes |  |
 | `updated_at` | string (date-time) | yes |  |
@@ -7157,6 +7159,8 @@ Type: string
 | `project_id` | string (uuid) |  |  |
 | `ref` | string | yes | P-12/3 |
 | `refs` | string[] | yes | Cited plan blocks and K/E ids |
+| `review_commit` | string | yes | The commit of the item's last review; a pass is bound to it |
+| `reviewer_id` | string (uuid) |  | The plan's reviewer the item went to (9.1); absent: a human reviews |
 | `rounds` | integer | yes | How many times it came back to fix |
 | `rule_sections` | string[] | yes |  |
 | `rules_version` | integer |  | The project rules version in force when it was assigned |
@@ -7202,6 +7206,7 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `commit` | string |  | The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it |
 | `findings` | [FocusWorkFinding](#focusworkfinding)[] |  | A fail needs at least one blocking finding |
 | `note` | string |  |  |
 | `pass` | boolean | yes |  |

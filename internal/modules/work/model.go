@@ -97,6 +97,8 @@ var (
 	ErrChecklist         = errors.New("the checklist needs every Definition of Done point as ok or n.a. with a reason")
 	ErrBreakdownProblems = errors.New("the breakdown does not pass the checks")
 	ErrBreakdownState    = errors.New("the breakdown is not waiting for this")
+	ErrStaleCommit       = errors.New("the item has a newer commit than the one you reviewed: call work_diff again")
+	ErrNotReviewer       = errors.New("the item went to another reviewer")
 )
 
 // Run is a plan's "Mehet" (4.1, 7.3).
@@ -105,6 +107,7 @@ type Run struct {
 	WorkspaceID         ids.ID
 	OrchestratorID      ids.ID
 	WorkerIDs           []ids.ID
+	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
 	Parallelism         int
 	BudgetRuns          *int
 	RunsUsed            int
@@ -124,8 +127,13 @@ type Run struct {
 // HasWorker reports whether id is one of the plan's workers.
 func (r Run) HasWorker(id ids.ID) bool { return slices.Contains(r.WorkerIDs, id) }
 
-// Participant reports whether id is the orchestrator or a worker.
-func (r Run) Participant(id ids.ID) bool { return id == r.OrchestratorID || r.HasWorker(id) }
+// HasReviewer reports whether id is one of the plan's reviewers.
+func (r Run) HasReviewer(id ids.ID) bool { return slices.Contains(r.ReviewerIDs, id) }
+
+// Participant reports whether id is the orchestrator, a worker or a reviewer.
+func (r Run) Participant(id ids.ID) bool {
+	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id)
+}
 
 // Item is a work item.
 type Item struct {
@@ -151,6 +159,8 @@ type Item struct {
 	Branch        string
 	PRURL         string
 	CommitSHA     string
+	ReviewerID    *ids.ID // the reviewer the item went to; a re-review goes to the same one
+	ReviewCommit  string  // the commit of the last review (9.1): a pass is bound to it
 	Rounds        int
 	OpenQuestions int
 	HumanTouch    bool

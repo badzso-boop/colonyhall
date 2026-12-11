@@ -112,6 +112,8 @@ func workAttention(r *http.Request, actor identity.Actor, wkSvc *work.Service, p
 		switch {
 		case it.Rounds >= work.HumanFixRounds && !it.Done():
 			kind, prio = apispec.WorkRounds, 1
+		case it.State == work.StateReview && it.ReviewerID != nil:
+			continue // the plan's reviewer has it (9.1); no human card
 		case it.State == work.StateReview:
 			kind = apispec.WorkReview
 		case it.State == work.StateTest:

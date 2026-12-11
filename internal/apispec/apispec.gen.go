@@ -4762,8 +4762,11 @@ type FocusGoRequest struct {
 	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
 
 	// Parallelism At most this many items keep workers busy; default: the number of workers
-	Parallelism       *int    `json:"parallelism,omitempty"`
-	TargetEnvironment *string `json:"target_environment,omitempty"`
+	Parallelism *int `json:"parallelism,omitempty"`
+
+	// ReviewerIds Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews
+	ReviewerIds       *[]openapi_types.UUID `json:"reviewer_ids,omitempty"`
+	TargetEnvironment *string               `json:"target_environment,omitempty"`
 
 	// WorkerIds Agents with the worker (or general) role, in order of preference
 	WorkerIds []openapi_types.UUID `json:"worker_ids"`
@@ -4939,10 +4942,13 @@ type FocusPlanRun struct {
 	OrchestratorId      openapi_types.UUID         `json:"orchestrator_id"`
 	Parallelism         int                        `json:"parallelism"`
 	PlanId              openapi_types.UUID         `json:"plan_id"`
-	RunsUsed            int                        `json:"runs_used"`
-	TargetEnvironment   string                     `json:"target_environment"`
-	UpdatedAt           time.Time                  `json:"updated_at"`
-	WorkerIds           []openapi_types.UUID       `json:"worker_ids"`
+
+	// ReviewerIds The plan's code reviewers; empty: a human reviews
+	ReviewerIds       []openapi_types.UUID `json:"reviewer_ids"`
+	RunsUsed          int                  `json:"runs_used"`
+	TargetEnvironment string               `json:"target_environment"`
+	UpdatedAt         time.Time            `json:"updated_at"`
+	WorkerIds         []openapi_types.UUID `json:"worker_ids"`
 }
 
 // FocusPlanRunBreakdownState defines model for FocusPlanRun.BreakdownState.
@@ -5056,6 +5062,12 @@ type FocusWorkItem struct {
 	// Refs Cited plan blocks and K/E ids
 	Refs []string `json:"refs"`
 
+	// ReviewCommit The commit of the item's last review; a pass is bound to it
+	ReviewCommit string `json:"review_commit"`
+
+	// ReviewerId The plan's reviewer the item went to (9.1); absent: a human reviews
+	ReviewerId *openapi_types.UUID `json:"reviewer_id,omitempty"`
+
 	// Rounds How many times it came back to fix
 	Rounds       int      `json:"rounds"`
 	RuleSections []string `json:"rule_sections"`
@@ -5111,6 +5123,9 @@ type FocusWorkItemList struct {
 
 // FocusWorkVerdict defines model for FocusWorkVerdict.
 type FocusWorkVerdict struct {
+	// Commit The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it
+	Commit *string `json:"commit,omitempty"`
+
 	// Findings A fail needs at least one blocking finding
 	Findings *[]FocusWorkFinding `json:"findings,omitempty"`
 	Note     *string             `json:"note,omitempty"`

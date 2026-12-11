@@ -20,6 +20,7 @@ import (
 
 // HandleEvent reacts to the other modules (13.1, 14):
 //   - an archived worker's open items go back to new and are reassigned;
+//     an archived reviewer's items go to another reviewer (or a human);
 //   - a human's message in an item's thread flags the item ("human
 //     intervention" on the Tasks tab);
 //   - a cancelled plan cancels its open items; a resumed plan schedules.
@@ -97,6 +98,9 @@ func (s *Service) onArchived(ctx context.Context, ev eventlog.Event, agentID ids
 			}
 			evs = append(evs, more...)
 			touched[p.ID] = true
+		}
+		if err := s.rerouteReviews(ctx, by, agentID); err != nil {
+			return nil, err
 		}
 		for planID := range touched {
 			p, err := s.Plans.Get(ctx, by, planID)
