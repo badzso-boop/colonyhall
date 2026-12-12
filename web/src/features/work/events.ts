@@ -28,6 +28,9 @@ export function registerWorkEvents(qc: QueryClient): () => void {
     void qc.invalidateQueries({ queryKey: workKeys.all });
     void qc.invalidateQueries({ queryKey: planKeys.all });
   };
-  const offs = [...workEvents.map((ev) => onUntypedEvent(ev, refetch)), onResync(refetch)];
+  const offs = [
+    ...workEvents.map((ev) => onUntypedEvent(ev, refetch)),
+    onResync(refetch),
+  ];
   return () => offs.forEach((off) => off());
 }

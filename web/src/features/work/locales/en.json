@@ -174,5 +174,32 @@
       "weekend": "Waiting for budget (weekend)",
       "reserve": "Waiting for budget (90%)"
     }
+  },
+  "acceptance": {
+    "intro": "Mark what works and what does not, point by point, then accept the plan or send it back to the orchestrator.",
+    "closed": "The plan is closed: accepted, and the final pull request is merged.",
+    "waitingMerge": "Accepted: the plan closes once the final pull request is merged.",
+    "finalPr": "Open the final pull request",
+    "noPoints": "The plan has no E points",
+    "noPointsBody": "You can accept it with a note, or send it back.",
+    "testerOk": "Tester: works ({{env}})",
+    "testerFailed": "Tester: failed ({{env}})",
+    "testerNone": "Not tried by a tester",
+    "ok": "OK",
+    "problem": "Problem",
+    "pointNote": "Note on {{ref}}",
+    "pointNotePlaceholder": "e.g. The button overflows on a phone.",
+    "noteLabel": "Note to the orchestrator (optional)",
+    "accept": "Accept",
+    "sendBack_one": "Send back ({{count}} point)",
+    "sendBack_other": "Send back ({{count}} points)",
+    "acceptedToast": "The plan is accepted.",
+    "sentBackToast": "The plan is sent back to the orchestrator.",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "{{n}} / {{total}}",
+    "history": "Earlier decisions",
+    "decisionAccepted": "Accepted",
+    "decisionSentBack": "Sent back"
   }
 }

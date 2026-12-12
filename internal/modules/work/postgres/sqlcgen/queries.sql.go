@@ -12,6 +12,63 @@ import (
 	"github.com/google/uuid"
 )
 
+const acceptedWorkRuns = `-- name: AcceptedWorkRuns :many
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids, accepted_at, accepted_by, closed_at FROM work_plan_run WHERE accepted_at IS NOT NULL AND closed_at IS NULL
+ORDER BY accepted_at, plan_id LIMIT $1
+`
+
+// Every workspace's accepted runs not closed yet (10.4): the final pull
+// request is not merged yet (the server's loop, system mode).
+func (q *Queries) AcceptedWorkRuns(ctx context.Context, maxRows int32) ([]WorkPlanRun, error) {
+	rows, err := q.db.Query(ctx, acceptedWorkRuns, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkPlanRun
+	for rows.Next() {
+		var i WorkPlanRun
+		if err := rows.Scan(
+			&i.PlanID,
+			&i.WorkspaceID,
+			&i.OrchestratorID,
+			&i.WorkerIds,
+			&i.Parallelism,
+			&i.BudgetRuns,
+			&i.RunsUsed,
+			&i.BudgetWarned,
+			&i.TargetEnvironment,
+			&i.ApproveBreakdown,
+			&i.BreakdownState,
+			&i.BreakdownNote,
+			&i.ApprovedBy,
+			&i.BreakdownProposedAt,
+			&i.BreakdownApprovedBy,
+			&i.BreakdownApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ReviewerIds,
+			&i.FinalPrNumber,
+			&i.FinalPrUrl,
+			&i.DocumenterID,
+			&i.SupervisorID,
+			&i.DigestAt,
+			&i.Version,
+			&i.TesterIds,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.ClosedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeWorkItems = `-- name: ActiveWorkItems :many
 SELECT id, workspace_id, plan_id, number, title, description, project_id, assignee_id, state, size, wave, skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha, rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id, created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number, kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs, version, tester_id FROM work_item
 WHERE workspace_id = $1 AND state NOT IN ('new', 'integrated', 'cancelled')
@@ -330,7 +387,7 @@ func (q *Queries) GetWorkItemByThread(ctx context.Context, arg GetWorkItemByThre
 }
 
 const getWorkRun = `-- name: GetWorkRun :one
-SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids FROM work_plan_run WHERE workspace_id = $1 AND plan_id = $2
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids, accepted_at, accepted_by, closed_at FROM work_plan_run WHERE workspace_id = $1 AND plan_id = $2
 `
 
 type GetWorkRunParams struct {
@@ -368,6 +425,9 @@ func (q *Queries) GetWorkRun(ctx context.Context, arg GetWorkRunParams) (WorkPla
 		&i.DigestAt,
 		&i.Version,
 		&i.TesterIds,
+		&i.AcceptedAt,
+		&i.AcceptedBy,
+		&i.ClosedAt,
 	)
 	return i, err
 }
@@ -470,6 +530,36 @@ func (q *Queries) InsertBudgetOverride(ctx context.Context, arg InsertBudgetOver
 		arg.Until,
 		arg.Reason,
 		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertWorkAcceptance = `-- name: InsertWorkAcceptance :exec
+INSERT INTO work_acceptance (id, workspace_id, plan_id, decided_by, accept, note, points, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertWorkAcceptanceParams struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+	DecidedBy   uuid.UUID
+	Accept      bool
+	Note        string
+	Points      []byte
+	CreatedAt   time.Time
+}
+
+func (q *Queries) InsertWorkAcceptance(ctx context.Context, arg InsertWorkAcceptanceParams) error {
+	_, err := q.db.Exec(ctx, insertWorkAcceptance,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.PlanID,
+		arg.DecidedBy,
+		arg.Accept,
+		arg.Note,
+		arg.Points,
 		arg.CreatedAt,
 	)
 	return err
@@ -850,7 +940,7 @@ func (q *Queries) ListAccountBudgets(ctx context.Context, workspaceID uuid.UUID)
 }
 
 const listActiveRunsForSchedule = `-- name: ListActiveRunsForSchedule :many
-SELECT wpr.plan_id, wpr.workspace_id, wpr.orchestrator_id, wpr.worker_ids, wpr.parallelism, wpr.budget_runs, wpr.runs_used, wpr.budget_warned, wpr.target_environment, wpr.approve_breakdown, wpr.breakdown_state, wpr.breakdown_note, wpr.approved_by, wpr.breakdown_proposed_at, wpr.breakdown_approved_by, wpr.breakdown_approved_at, wpr.created_at, wpr.updated_at, wpr.reviewer_ids, wpr.final_pr_number, wpr.final_pr_url, wpr.documenter_id, wpr.supervisor_id, wpr.digest_at, wpr.version, wpr.tester_ids
+SELECT wpr.plan_id, wpr.workspace_id, wpr.orchestrator_id, wpr.worker_ids, wpr.parallelism, wpr.budget_runs, wpr.runs_used, wpr.budget_warned, wpr.target_environment, wpr.approve_breakdown, wpr.breakdown_state, wpr.breakdown_note, wpr.approved_by, wpr.breakdown_proposed_at, wpr.breakdown_approved_by, wpr.breakdown_approved_at, wpr.created_at, wpr.updated_at, wpr.reviewer_ids, wpr.final_pr_number, wpr.final_pr_url, wpr.documenter_id, wpr.supervisor_id, wpr.digest_at, wpr.version, wpr.tester_ids, wpr.accepted_at, wpr.accepted_by, wpr.closed_at
 FROM work_plan_run wpr
 JOIN focus_plan fp ON fp.id = wpr.plan_id AND fp.workspace_id = wpr.workspace_id
 WHERE wpr.workspace_id = $1
@@ -895,6 +985,9 @@ func (q *Queries) ListActiveRunsForSchedule(ctx context.Context, workspaceID uui
 			&i.DigestAt,
 			&i.Version,
 			&i.TesterIds,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.ClosedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1143,6 +1236,45 @@ func (q *Queries) ListBudgetOverridesByPlan(ctx context.Context, arg ListBudgetO
 	return items, nil
 }
 
+const listWorkAcceptances = `-- name: ListWorkAcceptances :many
+SELECT id, workspace_id, plan_id, decided_by, accept, note, points, created_at FROM work_acceptance WHERE workspace_id = $1 AND plan_id = $2 ORDER BY created_at, id
+`
+
+type ListWorkAcceptancesParams struct {
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+}
+
+// A plan's acceptance decisions, oldest first.
+func (q *Queries) ListWorkAcceptances(ctx context.Context, arg ListWorkAcceptancesParams) ([]WorkAcceptance, error) {
+	rows, err := q.db.Query(ctx, listWorkAcceptances, arg.WorkspaceID, arg.PlanID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkAcceptance
+	for rows.Next() {
+		var i WorkAcceptance
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.PlanID,
+			&i.DecidedBy,
+			&i.Accept,
+			&i.Note,
+			&i.Points,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkItemEvents = `-- name: ListWorkItemEvents :many
 SELECT id, workspace_id, item_id, kind, from_state, to_state, actor_id, note, details, created_at FROM work_item_event WHERE workspace_id = $1 AND item_id = $2 ORDER BY created_at, id
 `
@@ -1304,7 +1436,7 @@ func (q *Queries) ListWorkPlanEvents(ctx context.Context, arg ListWorkPlanEvents
 }
 
 const listWorkRuns = `-- name: ListWorkRuns :many
-SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids FROM work_plan_run WHERE workspace_id = $1 ORDER BY created_at DESC
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids, accepted_at, accepted_by, closed_at FROM work_plan_run WHERE workspace_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) ListWorkRuns(ctx context.Context, workspaceID uuid.UUID) ([]WorkPlanRun, error) {
@@ -1343,6 +1475,9 @@ func (q *Queries) ListWorkRuns(ctx context.Context, workspaceID uuid.UUID) ([]Wo
 			&i.DigestAt,
 			&i.Version,
 			&i.TesterIds,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.ClosedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1643,8 +1778,9 @@ UPDATE work_plan_run SET runs_used = $1, budget_warned = $2, breakdown_state = $
     breakdown_note = $4, breakdown_proposed_at = $5,
     breakdown_approved_by = $6, breakdown_approved_at = $7,
     final_pr_number = $8, final_pr_url = $9, digest_at = $10, updated_at = $11,
+    accepted_at = $12, accepted_by = $13, closed_at = $14,
     version = version + 1
-WHERE workspace_id = $12 AND plan_id = $13 AND version = $14
+WHERE workspace_id = $15 AND plan_id = $16 AND version = $17
 `
 
 type UpdateWorkRunParams struct {
@@ -1659,6 +1795,9 @@ type UpdateWorkRunParams struct {
 	FinalPrUrl          string
 	DigestAt            *time.Time
 	UpdatedAt           time.Time
+	AcceptedAt          *time.Time
+	AcceptedBy          *uuid.UUID
+	ClosedAt            *time.Time
 	WorkspaceID         uuid.UUID
 	PlanID              uuid.UUID
 	Version             int64
@@ -1678,6 +1817,9 @@ func (q *Queries) UpdateWorkRun(ctx context.Context, arg UpdateWorkRunParams) (i
 		arg.FinalPrUrl,
 		arg.DigestAt,
 		arg.UpdatedAt,
+		arg.AcceptedAt,
+		arg.AcceptedBy,
+		arg.ClosedAt,
 		arg.WorkspaceID,
 		arg.PlanID,
 		arg.Version,
@@ -1958,7 +2100,7 @@ func (q *Queries) WatchedWorkItems(ctx context.Context, maxRows int32) ([]WorkIt
 }
 
 const workDigestDue = `-- name: WorkDigestDue :many
-SELECT r.plan_id, r.workspace_id, r.orchestrator_id, r.worker_ids, r.parallelism, r.budget_runs, r.runs_used, r.budget_warned, r.target_environment, r.approve_breakdown, r.breakdown_state, r.breakdown_note, r.approved_by, r.breakdown_proposed_at, r.breakdown_approved_by, r.breakdown_approved_at, r.created_at, r.updated_at, r.reviewer_ids, r.final_pr_number, r.final_pr_url, r.documenter_id, r.supervisor_id, r.digest_at, r.version, r.tester_ids FROM work_plan_run r
+SELECT r.plan_id, r.workspace_id, r.orchestrator_id, r.worker_ids, r.parallelism, r.budget_runs, r.runs_used, r.budget_warned, r.target_environment, r.approve_breakdown, r.breakdown_state, r.breakdown_note, r.approved_by, r.breakdown_proposed_at, r.breakdown_approved_by, r.breakdown_approved_at, r.created_at, r.updated_at, r.reviewer_ids, r.final_pr_number, r.final_pr_url, r.documenter_id, r.supervisor_id, r.digest_at, r.version, r.tester_ids, r.accepted_at, r.accepted_by, r.closed_at FROM work_plan_run r
 WHERE (r.digest_at IS NULL OR r.digest_at < $1)
   AND EXISTS (SELECT 1 FROM work_signal s
               WHERE s.workspace_id = r.workspace_id AND s.plan_id = r.plan_id AND s.target = 'human'
@@ -2008,6 +2150,9 @@ func (q *Queries) WorkDigestDue(ctx context.Context, arg WorkDigestDueParams) ([
 			&i.DigestAt,
 			&i.Version,
 			&i.TesterIds,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.ClosedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2170,7 +2315,7 @@ func (q *Queries) WorkItemsOf(ctx context.Context, arg WorkItemsOfParams) ([]Wor
 }
 
 const workRunsWithAgent = `-- name: WorkRunsWithAgent :many
-SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids FROM work_plan_run
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids, accepted_at, accepted_by, closed_at FROM work_plan_run
 WHERE workspace_id = $1
   AND (orchestrator_id = $2 OR $2::uuid = ANY (worker_ids) OR $2::uuid = ANY (reviewer_ids)
        OR $2::uuid = ANY (tester_ids) OR documenter_id = $2 OR supervisor_id = $2)
@@ -2218,6 +2363,9 @@ func (q *Queries) WorkRunsWithAgent(ctx context.Context, arg WorkRunsWithAgentPa
 			&i.DigestAt,
 			&i.Version,
 			&i.TesterIds,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.ClosedAt,
 		); err != nil {
 			return nil, err
 		}

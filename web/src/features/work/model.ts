@@ -3,10 +3,12 @@
 
 import type { Actor } from "@/features/identity";
 import type { PlanBlock } from "@/features/plans";
-import type { WorkItem, WorkItemState } from "./api";
+import type { TestReport, WorkItem, WorkItemState } from "./api";
 
 /** Design-token Badge tone per work item state. */
-export function workStateTone(state: WorkItemState): "neutral" | "info" | "success" | "warning" | "danger" {
+export function workStateTone(
+  state: WorkItemState,
+): "neutral" | "info" | "success" | "warning" | "danger" {
   switch (state) {
     case "integrated":
       return "success";
@@ -73,7 +75,11 @@ export function reviewSummary(item: WorkItem): ReviewSummary {
   if (item.state === "fix" && blockingCount > 0) {
     return { status: "failed", blockingCount, suggestedCount };
   }
-  if (item.state === "test" || item.state === "integration" || item.state === "integrated") {
+  if (
+    item.state === "test" ||
+    item.state === "integration" ||
+    item.state === "integrated"
+  ) {
     return { status: "passed", blockingCount, suggestedCount };
   }
   return { status: "none", blockingCount, suggestedCount };
@@ -95,7 +101,10 @@ export function testSummary(item: WorkItem): TestSummary {
   if (item.state === "integration" || item.state === "integrated") {
     return { status: "passed", kind };
   }
-  if (item.state === "fix" && item.findings.some((f) => f.severity === "blocking")) {
+  if (
+    item.state === "fix" &&
+    item.findings.some((f) => f.severity === "blocking")
+  ) {
     return { status: "failed", kind };
   }
   return { status: "pending", kind };
@@ -107,20 +116,32 @@ export interface ResolvedPlanRef {
 }
 
 /** Resolves item.refs (§N.M, K1, E1, or block UUID) against the plan document's blocks. */
-export function resolveRefBlocks(refs: string[], blocks: PlanBlock[]): ResolvedPlanRef[] {
+export function resolveRefBlocks(
+  refs: string[],
+  blocks: PlanBlock[],
+): ResolvedPlanRef[] {
   return refs.map((raw) => {
     const trimmed = raw.trim();
     const num = trimmed.replace(/^§/, "");
     const lower = trimmed.toLowerCase();
     const match = blocks.find(
-      (b) => b.id === trimmed || (b.ref && b.ref.toLowerCase() === lower) || b.number === num,
+      (b) =>
+        b.id === trimmed ||
+        (b.ref && b.ref.toLowerCase() === lower) ||
+        b.number === num,
     );
     return { ref: trimmed, block: match };
   });
 }
 
 /** Formats elapsed time since an ISO timestamp (e.g. "12m", "3h", "2d"). */
-export function formatElapsed(iso?: string, nowMs = Date.now(), unitMin = "p", unitHour = "ó", unitDay = "n"): string {
+export function formatElapsed(
+  iso?: string,
+  nowMs = Date.now(),
+  unitMin = "p",
+  unitHour = "ó",
+  unitDay = "n",
+): string {
   if (!iso) return "—";
   const ms = Date.parse(iso);
   if (Number.isNaN(ms)) return "—";
@@ -142,9 +163,45 @@ export function formatDurationMs(ms: number): string {
 }
 
 /** Resolves an actor handle or display name from the actors map. */
-export function actorLabel(actors: Map<string, Actor> | undefined, id?: string): string {
+export function actorLabel(
+  actors: Map<string, Actor> | undefined,
+  id?: string,
+): string {
   if (!id) return "—";
   const a = actors?.get(id);
   if (!a) return id.slice(0, 8);
   return a.kind === "agent" ? `@${a.handle}` : a.display_name || `@${a.handle}`;
+}
+
+/** The tester's latest result for an E point (docs/27 10.1): the plan branch's integration test wins over an item's test. */
+export interface TesterResult {
+  ok: boolean;
+  actual?: string;
+  environment: string;
+  planLevel: boolean;
+}
+
+export function testerResults(
+  reports: TestReport[],
+): Map<string, TesterResult> {
+  const out = new Map<string, TesterResult>();
+  const ordered = [...reports].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at),
+  );
+  // Items first, then the plan branch: a later write wins, so the plan's latest report is the last word.
+  for (const planLevel of [false, true]) {
+    for (const r of ordered) {
+      if (!r.work_item_id !== planLevel) continue;
+      for (const st of r.steps) {
+        if (!st.ref) continue;
+        out.set(st.ref.toUpperCase(), {
+          ok: st.ok,
+          actual: st.actual ?? undefined,
+          environment: r.environment,
+          planLevel,
+        });
+      }
+    }
+  }
+  return out;
 }

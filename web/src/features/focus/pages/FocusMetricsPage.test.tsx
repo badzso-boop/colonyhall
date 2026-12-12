@@ -140,10 +140,28 @@ const metricsPayload = {
 
 test("FocusMetricsPage renders §16.0 gate, §15 A/B comparison, per-plan row, §19.13 sessions, and creates baseline", async () => {
   const calls = stubApi(({ method, path }) => {
-    if (path === "/version") return json({ version: "dev", features: { focus: true } });
-    if (path === "/auth/session") return json({ actor: { id: "u1", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" }, csrf_token: "x" });
-    if (method === "GET" && path === "/focus/metrics") return json(metricsPayload);
-    if (method === "POST" && path === "/focus/ab-baselines") return json({ ...metricsPayload.ab.baselines[0], id: "b2", title: "Új baseline" }, 201);
+    if (path === "/version")
+      return json({ version: "dev", features: { focus: true } });
+    if (path === "/auth/session")
+      return json({
+        actor: {
+          id: "u1",
+          kind: "human",
+          handle: "norbi",
+          display_name: "Norbi",
+          role: "owner",
+          state: "active",
+          created_at: "",
+        },
+        csrf_token: "x",
+      });
+    if (method === "GET" && path === "/focus/metrics")
+      return json(metricsPayload);
+    if (method === "POST" && path === "/focus/ab-baselines")
+      return json(
+        { ...metricsPayload.ab.baselines[0], id: "b2", title: "Új baseline" },
+        201,
+      );
     return undefined;
   });
 
@@ -161,8 +179,12 @@ test("FocusMetricsPage renders §16.0 gate, §15 A/B comparison, per-plan row, �
   expect(screen.getByText("Kvíz eredmények")).toBeTruthy();
   expect(screen.getByText("4200 tok")).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Új csatornás mérőpont" }));
-  fireEvent.change(screen.getByLabelText("Funkció / szál címe"), { target: { value: "Új baseline" } });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Új csatornás mérőpont" }),
+  );
+  fireEvent.change(screen.getByLabelText("Funkció / szál címe"), {
+    target: { value: "Új baseline" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Rögzítés" }));
 
   await waitFor(() =>
@@ -179,11 +201,28 @@ test("FocusMetricsPage renders §16.0 gate, §15 A/B comparison, per-plan row, �
 
 test("FocusMetricsPage renders disabled notice when COLONY_FEATURE_FOCUS is off", async () => {
   stubApi(({ path }) => {
-    if (path === "/version") return json({ version: "dev", features: { focus: false } });
-    if (path === "/auth/session") return json({ actor: { id: "u1", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" }, csrf_token: "x" });
+    if (path === "/version")
+      return json({ version: "dev", features: { focus: false } });
+    if (path === "/auth/session")
+      return json({
+        actor: {
+          id: "u1",
+          kind: "human",
+          handle: "norbi",
+          display_name: "Norbi",
+          role: "owner",
+          state: "active",
+          created_at: "",
+        },
+        csrf_token: "x",
+      });
     return undefined;
   });
 
   renderWithProviders(<FocusMetricsPage />, { path: "/focus/metrics" });
-  expect(await screen.findByText("A Fókusz felület ezen a szerveren ki van kapcsolva.")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "A Fókusz felület ezen a szerveren ki van kapcsolva.",
+    ),
+  ).toBeTruthy();
 });

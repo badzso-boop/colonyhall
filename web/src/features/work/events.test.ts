@@ -15,7 +15,13 @@ test("registerWorkEvents invalidates work and plan queries on work.* events", ()
     dispatch({
       type: "event",
       event_type: "work.state_changed",
-      data: { item_id: "w1", plan_id: "p1", ref: "P-1/1", title: "Task", state: "review" },
+      data: {
+        item_id: "w1",
+        plan_id: "p1",
+        ref: "P-1/1",
+        title: "Task",
+        state: "review",
+      },
     });
     expect(spy).toHaveBeenCalledWith({ queryKey: workKeys.all });
     expect(spy).toHaveBeenCalledWith({ queryKey: planKeys.all });

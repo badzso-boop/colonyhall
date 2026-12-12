@@ -301,4 +301,39 @@ func TestWorkIntegrationAsCode(t *testing.T) {
 	if len(fw.pulls) != 3 || len(fw.merged) != 2 {
 		t.Fatalf("the server never merges the final pull request: %+v", fw.merged)
 	}
+
+	// The acceptance (part 12b): the plan closes once the human merged the
+	// final pull request; until then it waits, with the merge card.
+	if st := e.do("POST", base+"/acceptances", owner, map[string]any{"accept": true}, nil); st != http.StatusCreated {
+		t.Fatalf("accept: %d", st)
+	}
+	closeDue := func() int {
+		t.Helper()
+		n, err := e.app.Work.CloseDue(ctx, t.Logf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := closeDue(); n != 0 {
+		t.Fatalf("closed before the merge: %d", n)
+	}
+	if att := e.attentionItems(t, "work_final_pr"); len(att) != 1 || len(e.attentionItems(t, "plan_acceptance")) != 0 {
+		t.Fatalf("an accepted plan waits for the merge: %+v", att)
+	}
+	if st := e.do("GET", base, owner, nil, &pl); st != http.StatusOK || pl.Plan.State != apispec.FocusPlanStateAcceptance {
+		t.Fatalf("accepted, not merged: %d %s", st, pl.Plan.State)
+	}
+	fw.mu.Lock()
+	fw.pulls[2].State, fw.pulls[2].Merged = "closed", true
+	fw.mu.Unlock()
+	if n := closeDue(); n != 1 {
+		t.Fatalf("closed after the merge: %d", n)
+	}
+	if st := e.do("GET", base, owner, nil, &pl); st != http.StatusOK || pl.Plan.State != apispec.FocusPlanStateClosed {
+		t.Fatalf("the plan after the merge: %d %s", st, pl.Plan.State)
+	}
+	if n := closeDue(); n != 0 || len(e.attentionItems(t, "work_final_pr")) != 0 {
+		t.Fatalf("a closed plan is no longer watched: %d", n)
+	}
 }

@@ -32,6 +32,7 @@ type Store struct {
 	sigs         []work.Signal
 	baselines    []work.ABBaseline
 	reports      []work.TestReport
+	acceptances  []work.Acceptance
 }
 
 var _ work.Store = (*Store)(nil)
@@ -110,6 +111,7 @@ func (s *Store) UpdateRun(_ context.Context, r *work.Run) error {
 	o.RunsUsed, o.BudgetWarned, o.BreakdownState, o.BreakdownNote = r.RunsUsed, r.BudgetWarned, r.BreakdownState, r.BreakdownNote
 	o.BreakdownProposedAt, o.BreakdownApprovedBy, o.BreakdownApprovedAt, o.UpdatedAt = r.BreakdownProposedAt, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.UpdatedAt
 	o.FinalPRNumber, o.FinalPRURL, o.DigestAt = r.FinalPRNumber, r.FinalPRURL, r.DigestAt
+	o.AcceptedAt, o.AcceptedBy, o.ClosedAt = r.AcceptedAt, r.AcceptedBy, r.ClosedAt
 	o.Version++
 	r.Version = o.Version
 	s.runs[r.PlanID] = o
@@ -769,4 +771,49 @@ func (s *Store) ListTestReports(_ context.Context, ws, planID ids.ID) ([]work.Te
 		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID.String(), b.ID.String()))
 	})
 	return out, nil
+}
+
+// InsertAcceptance implements work.Store.
+func (s *Store) InsertAcceptance(_ context.Context, a work.Acceptance) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a.Points = slices.Clone(a.Points)
+	s.acceptances = append(s.acceptances, a)
+	return nil
+}
+
+// ListAcceptances implements work.Store.
+func (s *Store) ListAcceptances(_ context.Context, ws, planID ids.ID) ([]work.Acceptance, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Acceptance{}
+	for _, a := range s.acceptances {
+		if a.WorkspaceID == ws && a.PlanID == planID {
+			a.Points = slices.Clone(a.Points)
+			if a.Points == nil {
+				a.Points = []work.AcceptancePoint{}
+			}
+			out = append(out, a)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b work.Acceptance) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID.String(), b.ID.String()))
+	})
+	return out, nil
+}
+
+// AcceptedRuns implements work.Store.
+func (s *Store) AcceptedRuns(_ context.Context, limit int) ([]work.Run, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Run{}
+	for _, r := range s.runs {
+		if r.AcceptedAt != nil && r.ClosedAt == nil {
+			out = append(out, cloneRun(r))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Run) int {
+		return cmp.Or(a.AcceptedAt.Compare(*b.AcceptedAt), strings.Compare(a.PlanID.String(), b.PlanID.String()))
+	})
+	return out[:min(len(out), limit)], nil
 }

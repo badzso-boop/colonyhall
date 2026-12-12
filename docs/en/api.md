@@ -45,7 +45,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
-- [work](#work) (22)
+- [work](#work) (24)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -4928,6 +4928,36 @@ Focus (15.1-15.3, 16.0, 19.13). Humans only. Per-plan execution metrics computed
 | --- | --- |
 | 200 | OK: [FocusMetricsOverview](#focusmetricsoverview) (`application/json`) |
 
+### `GET /plans/{planId}/acceptances`
+
+`listPlanAcceptances` · Auth: signed in
+
+Focus (10.4). The plan's acceptance decisions, oldest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusAcceptanceList](#focusacceptancelist) (`application/json`) |
+
+### `POST /plans/{planId}/acceptances`
+
+`decidePlanAcceptance` · Auth: signed in
+
+Focus (10.4, 4.1). Humans only, while the plan waits for its acceptance (else 409). Accept: the plan closes once its final pull request is merged (at once when the server watches none). Send back: the plan goes back to in progress, and the orchestrator gets the failed points to break into fix items.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusAcceptanceInput](#focusacceptanceinput)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [FocusAcceptance](#focusacceptance) (`application/json`) |
+
 ### `POST /plans/{planId}/branch-sync`
 
 `syncPlanBranch` · Auth: signed in
@@ -7398,6 +7428,40 @@ Optional features of this server, switched on by its configuration
 | `channels` | [FocusCohortSummary](#focuscohortsummary) | yes |  |
 | `focus` | [FocusCohortSummary](#focuscohortsummary) | yes |  |
 
+### FocusAcceptance
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accept` | boolean | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `decided_by` | string (uuid) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `note` | string | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `points` | [FocusAcceptancePoint](#focusacceptancepoint)[] | yes |  |
+
+### FocusAcceptanceInput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accept` | boolean | yes | true: accept (no point may fail); false: send back (a failed point or a note is needed) |
+| `note` | string |  |  |
+| `points` | [FocusAcceptancePoint](#focusacceptancepoint)[] |  |  |
+
+### FocusAcceptanceList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | [FocusAcceptance](#focusacceptance)[] | yes |  |
+
+### FocusAcceptancePoint
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string |  | The human's note ("the button overflows on a phone") |
+| `ok` | boolean | yes |  |
+| `ref` | string | yes | An E point of the plan (E3) |
+
 ### FocusAccountBudget
 
 | Field | Type | Required | Description |
@@ -7911,6 +7975,8 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `accepted_at` | string (date-time) |  | The human's acceptance (10.4); the plan closes once the final pull request is merged |
+| `accepted_by` | string (uuid) |  |  |
 | `approve_breakdown` | boolean | yes |  |
 | `approved_by` | string (uuid) | yes | The human who said "Mehet" |
 | `breakdown_approved_at` | string (date-time) |  |  |
@@ -7919,6 +7985,7 @@ Type: string
 | `breakdown_proposed_at` | string (date-time) |  |  |
 | `breakdown_state` | string | yes | One of: `open`, `proposed`, `approved`. |
 | `budget_runs` | integer |  |  |
+| `closed_at` | string (date-time) |  | When the accepted plan closed |
 | `created_at` | string (date-time) | yes |  |
 | `documenter_id` | string (uuid) |  | The plan's documenter (9.5); absent: none |
 | `final_pr_url` | string |  | The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it |

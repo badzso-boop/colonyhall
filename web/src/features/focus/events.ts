@@ -40,6 +40,9 @@ export function registerFocusEvents(qc: QueryClient): () => void {
     void qc.invalidateQueries({ queryKey: focusKeys.metricsRoot });
     void qc.invalidateQueries({ queryKey: ["work", "budget"] });
   };
-  const offs = [...focusInvalidatingEvents.map((ev) => onUntypedEvent(ev, refetch)), onResync(refetch)];
+  const offs = [
+    ...focusInvalidatingEvents.map((ev) => onUntypedEvent(ev, refetch)),
+    onResync(refetch),
+  ];
   return () => offs.forEach((off) => off());
 }

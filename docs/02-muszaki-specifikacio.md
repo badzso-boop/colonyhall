@@ -1806,6 +1806,18 @@ A Fókusz-terv 10.1 és 4.1 pontja (F4); a tervtől való eltérések: `docs/27`
 - **Kártya:** `plan_acceptance` (5-ös prioritás) az `acceptance` állapotú tervre, a záró PR címével (ha van); ilyenkor a „Záró PR merge-re vár” kártya nem jelenik meg külön.
 - **Törölt tesztelő:** a nála várakozó feladatok a terv másik tesztelőjéhez kerülnek (új kéréssel), ha nincs ilyen, emberhez. A terv integrációs tesztjét a terv bármelyik tesztelője vagy ember lezárhatja.
 
+### Átvétel és lezárás (Fókusz 12b rész, `00102_work_acceptance.sql`)
+
+A Fókusz-terv 10.4 és 4.1 pontja (F4); a tervtől való eltérések: `docs/27` 13.20. Csak `COLONY_FEATURE_FOCUS=1` mellett; a migráció mindig lefut (oszlopokat és egy táblát ad hozzá).
+
+- **Döntés:** `POST /api/v1/plans/{id}/acceptances` (csak ember, csak `acceptance` állapotú, még el nem fogadott tervre, különben 409): `accept`, `note`, `points[]` (`ref` E-pont, `ok`, `note`; legfeljebb 100, egy pont egyszer). Elfogadásnál nem lehet bukott pont; visszaküldéshez bukott pont vagy megjegyzés kell. A döntések: `work_acceptance` (append-only, RLS), `GET /api/v1/plans/{id}/acceptances`, időrendben.
+- **Visszaküldés:** a terv `in_progress`, a karmester a terv szálában megemlítve megkapja a bukott pontokat a megjegyzésekkel, és `work_create`-tel javító feladatokat bont; azok utolsójának integrálása után a terv újra integrációs tesztre (tesztelővel) vagy egyből átvételre megy. Esemény: `work.plan_sent_back`.
+- **Elfogadás:** `work_plan_run.accepted_at` / `accepted_by`; esemény `work.plan_accepted`. Ha a szerver nem figyel záró PR-t (nincs git-írás, vagy a záró PR-t nem ő nyitotta), vagy a záró PR már merge-elve van, a terv azonnal `closed`. Különben a terv `acceptance` marad, a kártya a „Záró PR merge-re vár”, és az integráló hurok (`CloseDue`, 30 mp-enként) a merge után lezárja (`closed_at`, `work.plan_closed`, üzenet a terv szálában). Ha az elfogadott terv közben más úton hagyja el az átvételt (megszakítás, vissza vázlatba), a hurok törli az elfogadást; szüneteltetett tervnél vár.
+- **Lezárva:** a terv nem fut (`Running()` hamis), így a tervhez kötött engedélyek megszűnnek; nem szüneteltethető, nem szakítható meg, nem vihető vissza vázlatba.
+- **Kártyák:** `plan_acceptance` csak a még el nem fogadott tervre; elfogadás után `work_final_pr` a záró PR címével.
+- **Mérőszám:** `acceptance_sendbacks` = a visszaküldött E pontok száma (a csak megjegyzéssel visszaküldött átvétel egynek számít).
+- **PWA:** a terv „Átvétel” füle (`acceptance` és `closed` állapotban; az átvételi kártya ezt nyitja): E pontonként a terv szövege, a tesztelő utolsó eredménye (a gyűjtőág tesztje felülírja a feladatét), OK / Hiba + megjegyzés, a végén Elfogad / Visszaküld, alatta a korábbi döntések; telefonon pontonként lapozható. A „Mehet” párbeszéd a kódolók mellett a reviewereket, tesztelőket, a dokumentálót és az ellenőrt is felkínálja, a szerver szerepszabályai szerint szűrve.
+
 ### Integrálás kódként (Fókusz 9. rész, `00085_work_integration.sql`)
 
 A Fókusz-terv 9.2–9.4 pontja (F3); a tervtől való eltérések: `docs/27` 13.10. Csak `COLONY_FEATURE_FOCUS=1` és `COLONY_GITEA_WRITE_TOKEN` mellett; nélkülük az integrálás az F2 kézi lépése (`POST /work/{id}/integrated`). A migráció csak oszlopokat és egy részleges indexet ad hozzá.

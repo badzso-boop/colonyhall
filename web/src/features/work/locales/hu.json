@@ -174,5 +174,32 @@
       "weekend": "Keretre vár (hétvége)",
       "reserve": "Keretre vár (90%)"
     }
+  },
+  "acceptance": {
+    "intro": "Pontonként jelöld, mi működik és mi nem, aztán fogadd el a tervet vagy küldd vissza a karmesternek.",
+    "closed": "A terv lezárva: elfogadva, a záró PR merge-elve.",
+    "waitingMerge": "Elfogadva: a terv lezárul, amint a záró PR merge-elve van.",
+    "finalPr": "Záró PR megnyitása",
+    "noPoints": "A tervben nincs E pont",
+    "noPointsBody": "Elfogadhatod egy megjegyzéssel, vagy visszaküldheted.",
+    "testerOk": "Tesztelő: rendben ({{env}})",
+    "testerFailed": "Tesztelő: hibás ({{env}})",
+    "testerNone": "Tesztelő nem próbálta",
+    "ok": "OK",
+    "problem": "Hiba",
+    "pointNote": "Megjegyzés a(z) {{ref}} ponthoz",
+    "pointNotePlaceholder": "pl. A gomb mobilon kilóg.",
+    "noteLabel": "Megjegyzés a karmesternek (nem kötelező)",
+    "accept": "Elfogad",
+    "sendBack_one": "Visszaküld ({{count}} pont)",
+    "sendBack_other": "Visszaküld ({{count}} pont)",
+    "acceptedToast": "A terv elfogadva.",
+    "sentBackToast": "A terv visszaküldve a karmesternek.",
+    "prev": "Előző",
+    "next": "Következő",
+    "page": "{{n}} / {{total}}",
+    "history": "Korábbi döntések",
+    "decisionAccepted": "Elfogadva",
+    "decisionSentBack": "Visszaküldve"
   }
 }

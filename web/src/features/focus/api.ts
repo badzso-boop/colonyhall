@@ -41,7 +41,8 @@ export function useFocusMetrics(planId?: string, enabled = true) {
 export function useCreateABBaseline() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: CreateABBaselineInput) => unwrap(await api.POST("/focus/ab-baselines", { body })),
+    mutationFn: async (body: CreateABBaselineInput) =>
+      unwrap(await api.POST("/focus/ab-baselines", { body })),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: focusKeys.metricsRoot });
     },
@@ -51,10 +52,26 @@ export function useCreateABBaseline() {
 export function useDecideDeployApproval() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ deployId, approve }: { deployId: string; approve: boolean }) =>
+    mutationFn: async ({
+      deployId,
+      approve,
+    }: {
+      deployId: string;
+      approve: boolean;
+    }) =>
       approve
-        ? unwrap(await api.POST("/deploys/{deployId}/approve", { params: { path: { deployId } }, body: {} }))
-        : unwrap(await api.POST("/deploys/{deployId}/reject", { params: { path: { deployId } }, body: {} })),
+        ? unwrap(
+            await api.POST("/deploys/{deployId}/approve", {
+              params: { path: { deployId } },
+              body: {},
+            }),
+          )
+        : unwrap(
+            await api.POST("/deploys/{deployId}/reject", {
+              params: { path: { deployId } },
+              body: {},
+            }),
+          ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: focusKeys.attention });
       void qc.invalidateQueries({ queryKey: ["projects", "deploys"] });

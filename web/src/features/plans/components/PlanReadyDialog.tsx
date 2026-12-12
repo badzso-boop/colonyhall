@@ -5,8 +5,22 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle2, Play } from "lucide-react";
 import { useActors } from "@/features/identity";
-import { Button, Checkbox, Dialog, Input, Notice, Select, Switch, toast } from "@/shared/ui";
-import { usePlanBudget, usePlanTransition, useStartPlanWork, type PlanDetail } from "../api";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  Input,
+  Notice,
+  Select,
+  Switch,
+  toast,
+} from "@/shared/ui";
+import {
+  usePlanBudget,
+  usePlanTransition,
+  useStartPlanWork,
+  type PlanDetail,
+} from "../api";
 
 /** "Mehet ▶" dialog: checks readiness and transitions draft -> ready, or launches F2 breakdown via POST /plans/{id}/go. */
 export function PlanReadyDialog({
@@ -32,6 +46,10 @@ export function PlanReadyDialog({
   const [budgetRuns, setBudgetRuns] = useState("");
   const [targetEnvironment, setTargetEnvironment] = useState("");
   const [approveBreakdown, setApproveBreakdown] = useState(true);
+  const [reviewerIds, setReviewerIds] = useState<string[]>([]);
+  const [testerIds, setTesterIds] = useState<string[]>([]);
+  const [documenterId, setDocumenterId] = useState("");
+  const [supervisorId, setSupervisorId] = useState("");
 
   const activeAgents = useMemo(
     () =>
@@ -41,28 +59,85 @@ export function PlanReadyDialog({
     [actors],
   );
   const orchestrators = useMemo(
-    () => activeAgents.filter((a) => !a.agent_role || a.agent_role === "orchestrator" || a.agent_role === "general"),
+    () =>
+      activeAgents.filter(
+        (a) =>
+          !a.agent_role ||
+          a.agent_role === "orchestrator" ||
+          a.agent_role === "general",
+      ),
     [activeAgents],
   );
   const workers = useMemo(
     () =>
       activeAgents.filter(
-        (a) => a.id !== orchestratorId && (!a.agent_role || a.agent_role === "worker" || a.agent_role === "general"),
+        (a) =>
+          a.id !== orchestratorId &&
+          (!a.agent_role ||
+            a.agent_role === "worker" ||
+            a.agent_role === "general"),
       ),
     [activeAgents, orchestratorId],
   );
 
+  // The roles of docs/27 3.1, as the server checks them: a reviewer is no worker; the documenter may review but
+  // neither orchestrates nor codes; a tester and the supervisor have no other role in the plan.
+  const fits = (a: { agent_role?: string | null }, role: string) =>
+    !a.agent_role || a.agent_role === "general" || a.agent_role === role;
+  const coding = (id: string) =>
+    id === orchestratorId || workerIds.includes(id);
+  const reviewers = activeAgents.filter(
+    (a) =>
+      fits(a, "reviewer") &&
+      !coding(a.id) &&
+      !testerIds.includes(a.id) &&
+      a.id !== supervisorId,
+  );
+  const testers = activeAgents.filter(
+    (a) =>
+      fits(a, "tester") &&
+      !coding(a.id) &&
+      !reviewerIds.includes(a.id) &&
+      a.id !== documenterId &&
+      a.id !== supervisorId,
+  );
+  const documenters = activeAgents.filter(
+    (a) =>
+      fits(a, "documenter") &&
+      !coding(a.id) &&
+      !testerIds.includes(a.id) &&
+      a.id !== supervisorId,
+  );
+  const supervisors = activeAgents.filter(
+    (a) =>
+      fits(a, "supervisor") &&
+      !coding(a.id) &&
+      !reviewerIds.includes(a.id) &&
+      !testerIds.includes(a.id) &&
+      a.id !== documenterId,
+  );
+
   const blocked = detail.not_ready;
-  const readyOk = detail.plan.state === "ready" || (detail.plan.state === "draft" && blocked.length === 0);
+  const readyOk =
+    detail.plan.state === "ready" ||
+    (detail.plan.state === "draft" && blocked.length === 0);
   const isGoMode = Boolean(orchestratorId) || detail.plan.state === "ready";
   const canGo = readyOk && Boolean(orchestratorId) && workerIds.length > 0;
-  const canReadyOnly = detail.plan.state === "draft" && blocked.length === 0 && !orchestratorId && workerIds.length === 0;
+  const canReadyOnly =
+    detail.plan.state === "draft" &&
+    blocked.length === 0 &&
+    !orchestratorId &&
+    workerIds.length === 0;
   const canConfirm = isGoMode ? canGo : canReadyOnly;
   const pending = transition.isPending || startWork.isPending;
 
-  function toggleWorker(id: string) {
-    setWorkerIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }
+  const toggle =
+    (set: (f: (prev: string[]) => string[]) => void) => (id: string) =>
+      set((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+      );
+  const inList = (list: { id: string }[]) => (id: string) =>
+    list.some((a) => a.id === id);
 
   function confirm() {
     if (isGoMode) {
@@ -79,6 +154,16 @@ export function PlanReadyDialog({
             budget_runs: Number.isFinite(bud) && bud >= 1 ? bud : undefined,
             target_environment: targetEnvironment.trim() || undefined,
             approve_breakdown: approveBreakdown,
+            reviewer_ids: reviewerIds.filter(inList(reviewers)),
+            tester_ids: testerIds.filter(inList(testers)),
+            documenter_id:
+              documenterId && inList(documenters)(documenterId)
+                ? documenterId
+                : undefined,
+            supervisor_id:
+              supervisorId && inList(supervisors)(supervisorId)
+                ? supervisorId
+                : undefined,
           },
         },
         {
@@ -87,7 +172,10 @@ export function PlanReadyDialog({
             onOpenChange(false);
             onStarted?.();
           },
-          onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+          onError: (err) =>
+            toast(err instanceof Error ? err.message : String(err), {
+              tone: "danger",
+            }),
         },
       );
       return;
@@ -100,7 +188,10 @@ export function PlanReadyDialog({
           toast(t("actions.updated", { state: t(`states.${p.state}`) }));
           onOpenChange(false);
         },
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
@@ -115,8 +206,16 @@ export function PlanReadyDialog({
       size="lg"
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)}>{t("ready.cancel")}</Button>
-          <Button variant="primary" icon={<Play className="size-4" />} disabled={!canConfirm} loading={pending} onClick={confirm}>
+          <Button onClick={() => onOpenChange(false)}>
+            {t("ready.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            icon={<Play className="size-4" />}
+            disabled={!canConfirm}
+            loading={pending}
+            onClick={confirm}
+          >
             {isGoMode ? t("ready.confirmGo") : t("ready.confirm")}
           </Button>
         </>
@@ -146,11 +245,15 @@ export function PlanReadyDialog({
         )}
 
         <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-surface-sunken p-3">
-          <legend className="px-1 text-meta font-semibold text-fg-muted">{t("ready.f2Section")}</legend>
+          <legend className="px-1 text-meta font-semibold text-fg-muted">
+            {t("ready.f2Section")}
+          </legend>
           <p className="text-meta text-fg-subtle">{t("ready.f2Hint")}</p>
 
           <label className="flex flex-col gap-1 text-meta">
-            <span className="font-medium text-fg">{t("ready.f2Orchestrator")}</span>
+            <span className="font-medium text-fg">
+              {t("ready.f2Orchestrator")}
+            </span>
             <Select
               value={orchestratorId}
               onChange={(e) => {
@@ -170,31 +273,81 @@ export function PlanReadyDialog({
 
           <div className="flex flex-col gap-1.5 text-meta">
             <span className="font-medium text-fg">{t("ready.f2Workers")}</span>
-            {workers.length === 0 ? (
-              <p className="text-meta text-fg-subtle">{t("ready.f2WorkersEmpty")}</p>
-            ) : (
-              <div className="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-                {workers.map((w) => {
-                  const checked = workerIds.includes(w.id);
-                  const id = `plan-ready-worker-${w.id}`;
-                  return (
-                    <label
-                      key={w.id}
-                      htmlFor={id}
-                      className="flex cursor-pointer items-center gap-2 rounded border border-border bg-surface px-2.5 py-1.5 text-ui"
-                    >
-                      <Checkbox id={id} checked={checked} onCheckedChange={() => toggleWorker(w.id)} />
-                      <span className="truncate font-mono text-meta">@{w.handle}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
+            <AgentChecks
+              agents={workers}
+              selected={workerIds}
+              onToggle={toggle(setWorkerIds)}
+              idPrefix="plan-ready-worker"
+              empty={t("ready.f2WorkersEmpty")}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-meta">
+            <span className="font-medium text-fg">
+              {t("ready.f2Reviewers")}
+            </span>
+            <span className="text-fg-subtle">{t("ready.f2ReviewersHint")}</span>
+            <AgentChecks
+              agents={reviewers}
+              selected={reviewerIds}
+              onToggle={toggle(setReviewerIds)}
+              idPrefix="plan-ready-reviewer"
+              empty={t("ready.f2RoleEmpty")}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-meta">
+            <span className="font-medium text-fg">{t("ready.f2Testers")}</span>
+            <span className="text-fg-subtle">{t("ready.f2TestersHint")}</span>
+            <AgentChecks
+              agents={testers}
+              selected={testerIds}
+              onToggle={toggle(setTesterIds)}
+              idPrefix="plan-ready-tester"
+              empty={t("ready.f2RoleEmpty")}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-meta">
+              <span className="font-medium text-fg">
+                {t("ready.f2Documenter")}
+              </span>
+              <Select
+                value={documenterId}
+                onChange={(e) => setDocumenterId(e.target.value)}
+              >
+                <option value="">{t("ready.f2None")}</option>
+                {documenters.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    @{a.handle}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex flex-col gap-1 text-meta">
+              <span className="font-medium text-fg">
+                {t("ready.f2Supervisor")}
+              </span>
+              <Select
+                value={supervisorId}
+                onChange={(e) => setSupervisorId(e.target.value)}
+              >
+                <option value="">{t("ready.f2None")}</option>
+                {supervisors.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    @{a.handle}
+                  </option>
+                ))}
+              </Select>
+            </label>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">{t("ready.f2Parallelism")}</span>
+              <span className="font-medium text-fg">
+                {t("ready.f2Parallelism")}
+              </span>
               <Input
                 type="number"
                 min={1}
@@ -215,7 +368,9 @@ export function PlanReadyDialog({
               />
             </label>
             <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">{t("ready.f2Environment")}</span>
+              <span className="font-medium text-fg">
+                {t("ready.f2Environment")}
+              </span>
               <Input
                 type="text"
                 maxLength={100}
@@ -227,11 +382,18 @@ export function PlanReadyDialog({
           </div>
 
           <label className="flex items-center justify-between gap-2 text-meta">
-            <span className="font-medium text-fg">{t("ready.f2ApproveBreakdown")}</span>
-            <Switch checked={approveBreakdown} onCheckedChange={setApproveBreakdown} />
+            <span className="font-medium text-fg">
+              {t("ready.f2ApproveBreakdown")}
+            </span>
+            <Switch
+              checked={approveBreakdown}
+              onCheckedChange={setApproveBreakdown}
+            />
           </label>
 
-          {budgetQuery.data && (budgetQuery.data.plan_estimate || (budgetQuery.data.accounts?.length ?? 0) > 0) ? (
+          {budgetQuery.data &&
+          (budgetQuery.data.plan_estimate ||
+            (budgetQuery.data.accounts?.length ?? 0) > 0) ? (
             <div className="flex flex-col gap-1 rounded-md border border-border bg-surface p-2.5 text-meta text-fg-muted">
               <p>
                 {t("ready.f2CostEstimate", {
@@ -239,10 +401,13 @@ export function PlanReadyDialog({
                   max: budgetQuery.data.plan_estimate?.estimated_runs_max ?? 8,
                 })}
               </p>
-              {budgetQuery.data.plan_estimate && budgetQuery.data.plan_estimate.estimated_weekly_pct > 0 ? (
+              {budgetQuery.data.plan_estimate &&
+              budgetQuery.data.plan_estimate.estimated_weekly_pct > 0 ? (
                 <p>
                   {t("ready.f2CostMeasured", {
-                    pct: budgetQuery.data.plan_estimate.estimated_weekly_pct.toFixed(1),
+                    pct: budgetQuery.data.plan_estimate.estimated_weekly_pct.toFixed(
+                      1,
+                    ),
                     s: budgetQuery.data.plan_estimate.s_items,
                     m: budgetQuery.data.plan_estimate.m_items,
                   })}
@@ -263,5 +428,44 @@ export function PlanReadyDialog({
         </fieldset>
       </div>
     </Dialog>
+  );
+}
+
+/** A checkbox list of agents for one role of the "Mehet" dialog. */
+function AgentChecks({
+  agents,
+  selected,
+  onToggle,
+  idPrefix,
+  empty,
+}: {
+  agents: { id: string; handle: string }[];
+  selected: string[];
+  onToggle: (id: string) => void;
+  idPrefix: string;
+  empty: string;
+}) {
+  if (agents.length === 0)
+    return <p className="text-meta text-fg-subtle">{empty}</p>;
+  return (
+    <div className="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+      {agents.map((a) => {
+        const id = `${idPrefix}-${a.id}`;
+        return (
+          <label
+            key={a.id}
+            htmlFor={id}
+            className="flex cursor-pointer items-center gap-2 rounded border border-border bg-surface px-2.5 py-1.5 text-ui"
+          >
+            <Checkbox
+              id={id}
+              checked={selected.includes(a.id)}
+              onCheckedChange={() => onToggle(a.id)}
+            />
+            <span className="truncate font-mono text-meta">@{a.handle}</span>
+          </label>
+        );
+      })}
+    </div>
   );
 }

@@ -32,13 +32,16 @@ export function CreatePlanDialog({
   const [architectId, setArchitectId] = useState("");
 
   const activeChannels = useMemo(
-    () => (channels.data ?? []).filter((c) => !c.archived_at && c.kind !== "dm"),
+    () =>
+      (channels.data ?? []).filter((c) => !c.archived_at && c.kind !== "dm"),
     [channels.data],
   );
   const effectiveChannelId = channelId || activeChannels[0]?.id || "";
 
   const agentOptions = useMemo(() => {
-    const all = [...(actors.data?.values() ?? [])].filter((a) => a.kind === "agent" && a.state !== "archived");
+    const all = [...(actors.data?.values() ?? [])].filter(
+      (a) => a.kind === "agent" && a.state !== "archived",
+    );
     return all.sort((a, b) => {
       const aArch = a.agent_role === "architect" ? 0 : 1;
       const bArch = b.agent_role === "architect" ? 0 : 1;
@@ -64,7 +67,10 @@ export function CreatePlanDialog({
           onOpenChange(false);
           onCreated(res.plan);
         },
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
@@ -77,14 +83,26 @@ export function CreatePlanDialog({
       closeLabel={t("create.close")}
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)}>{t("create.cancel")}</Button>
-          <Button type="submit" form="create-plan-form" variant="primary" disabled={!title.trim() || !effectiveChannelId} loading={create.isPending}>
+          <Button onClick={() => onOpenChange(false)}>
+            {t("create.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="create-plan-form"
+            variant="primary"
+            disabled={!title.trim() || !effectiveChannelId}
+            loading={create.isPending}
+          >
             {t("create.submit")}
           </Button>
         </>
       }
     >
-      <form id="create-plan-form" onSubmit={submit} className="flex flex-col gap-3">
+      <form
+        id="create-plan-form"
+        onSubmit={submit}
+        className="flex flex-col gap-3"
+      >
         <label className="flex flex-col gap-1 text-ui">
           <span className="font-medium">{t("create.name")}</span>
           <Input
@@ -96,8 +114,13 @@ export function CreatePlanDialog({
         </label>
         <label className="flex flex-col gap-1 text-ui">
           <span className="font-medium">{t("create.channel")}</span>
-          <Select value={effectiveChannelId} onChange={(e) => setChannelId(e.target.value)}>
-            {activeChannels.length === 0 ? <option value="">{t("create.channelPlaceholder")}</option> : null}
+          <Select
+            value={effectiveChannelId}
+            onChange={(e) => setChannelId(e.target.value)}
+          >
+            {activeChannels.length === 0 ? (
+              <option value="">{t("create.channelPlaceholder")}</option>
+            ) : null}
             {activeChannels.map((c) => (
               <option key={c.id} value={c.id}>
                 {conversationTitle(c, actors.data ?? new Map(), meId)}
@@ -107,7 +130,10 @@ export function CreatePlanDialog({
         </label>
         <label className="flex flex-col gap-1 text-ui">
           <span className="font-medium">{t("create.project")}</span>
-          <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <Select
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
             <option value="">{t("create.projectNone")}</option>
             {(projects.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
@@ -118,12 +144,17 @@ export function CreatePlanDialog({
         </label>
         <label className="flex flex-col gap-1 text-ui">
           <span className="font-medium">{t("create.architect")}</span>
-          <Select value={architectId} onChange={(e) => setArchitectId(e.target.value)}>
+          <Select
+            value={architectId}
+            onChange={(e) => setArchitectId(e.target.value)}
+          >
             <option value="">{t("create.architectNone")}</option>
             {agentOptions.map((a) => (
               <option key={a.id} value={a.id}>
                 @{a.handle}
-                {a.agent_role && a.agent_role !== "general" ? ` (${a.agent_role})` : ""}
+                {a.agent_role && a.agent_role !== "general"
+                  ? ` (${a.agent_role})`
+                  : ""}
               </option>
             ))}
           </Select>

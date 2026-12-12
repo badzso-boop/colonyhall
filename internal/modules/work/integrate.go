@@ -98,6 +98,13 @@ func (s *Service) IntegrationLoop(ctx context.Context, interval time.Duration, l
 		} else if n > 0 {
 			logf("work: items integrated", "count", n)
 		}
+		if s.Git != nil {
+			if n, err := s.CloseDue(ctx, logf); err != nil && ctx.Err() == nil {
+				logf("work: closing round failed", "err", err)
+			} else if n > 0 {
+				logf("work: accepted plans closed", "count", n)
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return

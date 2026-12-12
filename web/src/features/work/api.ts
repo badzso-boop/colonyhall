@@ -22,6 +22,10 @@ export type AccountBudget = Schemas["FocusAccountBudget"];
 export type BudgetOverride = Schemas["FocusBudgetOverride"];
 export type CreateBudgetOverrideInput = Schemas["FocusCreateBudgetOverride"];
 export type BudgetSettingsUpdateInput = Schemas["FocusBudgetSettingsUpdate"];
+export type TestReport = Schemas["FocusTestReport"];
+export type Acceptance = Schemas["FocusAcceptance"];
+export type AcceptancePoint = Schemas["FocusAcceptancePoint"];
+export type AcceptanceInput = Schemas["FocusAcceptanceInput"];
 
 export const workKeys = {
   all: ["work"] as const,
@@ -30,6 +34,8 @@ export const workKeys = {
   events: (id: string) => ["work", "events", id] as const,
   runs: (threadRootId: string) => ["work", "runs", threadRootId] as const,
   budget: (planId?: string) => ["work", "budget", planId ?? ""] as const,
+  testReports: (planId: string) => ["work", "test-reports", planId] as const,
+  acceptances: (planId: string) => ["work", "acceptances", planId] as const,
 };
 
 export function useWorkItems(planId: string | undefined, enabled = true) {
@@ -58,7 +64,10 @@ export function useWorkItem(workItemId: string | undefined, enabled = true) {
   });
 }
 
-export function useWorkItemEvents(workItemId: string | undefined, enabled = true) {
+export function useWorkItemEvents(
+  workItemId: string | undefined,
+  enabled = true,
+) {
   return useQuery({
     queryKey: workKeys.events(workItemId ?? ""),
     enabled: Boolean(workItemId) && enabled,
@@ -71,7 +80,10 @@ export function useWorkItemEvents(workItemId: string | undefined, enabled = true
   });
 }
 
-export function useWorkItemRuns(threadRootId: string | undefined, enabled = true) {
+export function useWorkItemRuns(
+  threadRootId: string | undefined,
+  enabled = true,
+) {
   return useQuery({
     queryKey: workKeys.runs(threadRootId ?? ""),
     enabled: Boolean(threadRootId) && enabled,
@@ -93,8 +105,19 @@ function invalidateWorkAndPlans(qc: ReturnType<typeof useQueryClient>) {
 export function useGoPlan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ planId, body }: { planId: string; body: GoPlanInput }) =>
-      unwrap(await api.POST("/plans/{planId}/go", { params: { path: { planId } }, body })),
+    mutationFn: async ({
+      planId,
+      body,
+    }: {
+      planId: string;
+      body: GoPlanInput;
+    }) =>
+      unwrap(
+        await api.POST("/plans/{planId}/go", {
+          params: { path: { planId } },
+          body,
+        }),
+      ),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -102,8 +125,19 @@ export function useGoPlan() {
 export function useDecideBreakdown() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ planId, body }: { planId: string; body: BreakdownDecisionInput }) =>
-      unwrap(await api.POST("/plans/{planId}/breakdown/decision", { params: { path: { planId } }, body })),
+    mutationFn: async ({
+      planId,
+      body,
+    }: {
+      planId: string;
+      body: BreakdownDecisionInput;
+    }) =>
+      unwrap(
+        await api.POST("/plans/{planId}/breakdown/decision", {
+          params: { path: { planId } },
+          body,
+        }),
+      ),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -111,7 +145,8 @@ export function useDecideBreakdown() {
 export function useCreateWorkItem() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: CreateWorkItemInput) => unwrap(await api.POST("/work", { body })),
+    mutationFn: async (body: CreateWorkItemInput) =>
+      unwrap(await api.POST("/work", { body })),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -119,8 +154,19 @@ export function useCreateWorkItem() {
 export function useAssignWorkItem() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ workItemId, workerId }: { workItemId: string; workerId: string }) =>
-      unwrap(await api.POST("/work/{workItemId}/assign", { params: { path: { workItemId } }, body: { worker_id: workerId } })),
+    mutationFn: async ({
+      workItemId,
+      workerId,
+    }: {
+      workItemId: string;
+      workerId: string;
+    }) =>
+      unwrap(
+        await api.POST("/work/{workItemId}/assign", {
+          params: { path: { workItemId } },
+          body: { worker_id: workerId },
+        }),
+      ),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -128,8 +174,19 @@ export function useAssignWorkItem() {
 export function useReviewWorkItem() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ workItemId, body }: { workItemId: string; body: WorkVerdictInput }) =>
-      unwrap(await api.POST("/work/{workItemId}/review", { params: { path: { workItemId } }, body })),
+    mutationFn: async ({
+      workItemId,
+      body,
+    }: {
+      workItemId: string;
+      body: WorkVerdictInput;
+    }) =>
+      unwrap(
+        await api.POST("/work/{workItemId}/review", {
+          params: { path: { workItemId } },
+          body,
+        }),
+      ),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -137,8 +194,19 @@ export function useReviewWorkItem() {
 export function useTestWorkItem() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ workItemId, body }: { workItemId: string; body: WorkVerdictInput }) =>
-      unwrap(await api.POST("/work/{workItemId}/test", { params: { path: { workItemId } }, body })),
+    mutationFn: async ({
+      workItemId,
+      body,
+    }: {
+      workItemId: string;
+      body: WorkVerdictInput;
+    }) =>
+      unwrap(
+        await api.POST("/work/{workItemId}/test", {
+          params: { path: { workItemId } },
+          body,
+        }),
+      ),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -146,7 +214,13 @@ export function useTestWorkItem() {
 export function useIntegrateWorkItem() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ workItemId, prUrl }: { workItemId: string; prUrl?: string }) =>
+    mutationFn: async ({
+      workItemId,
+      prUrl,
+    }: {
+      workItemId: string;
+      prUrl?: string;
+    }) =>
       unwrap(
         await api.POST("/work/{workItemId}/integrated", {
           params: { path: { workItemId } },
@@ -160,7 +234,13 @@ export function useIntegrateWorkItem() {
 export function useCancelWorkItem() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ workItemId, reason }: { workItemId: string; reason?: string }) =>
+    mutationFn: async ({
+      workItemId,
+      reason,
+    }: {
+      workItemId: string;
+      reason?: string;
+    }) =>
       unwrap(
         await api.POST("/work/{workItemId}/cancel", {
           params: { path: { workItemId } },
@@ -187,7 +267,8 @@ export function useFocusBudget(planId?: string, enabled = true) {
 export function useUpdateBudgetSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: BudgetSettingsUpdateInput) => unwrap(await api.PATCH("/focus/budget/settings", { body })),
+    mutationFn: async (body: BudgetSettingsUpdateInput) =>
+      unwrap(await api.PATCH("/focus/budget/settings", { body })),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -195,7 +276,8 @@ export function useUpdateBudgetSettings() {
 export function useCreateBudgetOverride() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: CreateBudgetOverrideInput) => unwrap(await api.POST("/focus/budget/overrides", { body })),
+    mutationFn: async (body: CreateBudgetOverrideInput) =>
+      unwrap(await api.POST("/focus/budget/overrides", { body })),
     onSettled: () => invalidateWorkAndPlans(qc),
   });
 }
@@ -203,11 +285,66 @@ export function useCreateBudgetOverride() {
 export function useSetAgentBudgetAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ agentId, accountKey }: { agentId: string; accountKey: string }) =>
+    mutationFn: async ({
+      agentId,
+      accountKey,
+    }: {
+      agentId: string;
+      accountKey: string;
+    }) =>
       unwrap(
         await api.PUT("/focus/budget/agents/{agentId}", {
           params: { path: { agentId } },
           body: { account_key: accountKey },
+        }),
+      ),
+    onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+/** A plan's test reports, oldest first: its items' and the plan branch's (docs/27 10.1). */
+export function usePlanTestReports(planId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workKeys.testReports(planId ?? ""),
+    enabled: Boolean(planId) && enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/plans/{planId}/test-reports", {
+          params: { path: { planId: planId! } },
+        }),
+      ).items,
+  });
+}
+
+/** A plan's acceptance decisions, oldest first (docs/27 10.4). */
+export function usePlanAcceptances(planId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workKeys.acceptances(planId ?? ""),
+    enabled: Boolean(planId) && enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/plans/{planId}/acceptances", {
+          params: { path: { planId: planId! } },
+        }),
+      ).items,
+  });
+}
+
+/** Accept a plan, or send it back with the failed E points (docs/27 10.4). */
+export function useDecideAcceptance() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      planId,
+      body,
+    }: {
+      planId: string;
+      body: AcceptanceInput;
+    }) =>
+      unwrap(
+        await api.POST("/plans/{planId}/acceptances", {
+          params: { path: { planId } },
+          body,
         }),
       ),
     onSettled: () => invalidateWorkAndPlans(qc),

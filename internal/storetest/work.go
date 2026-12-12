@@ -155,6 +155,38 @@ func testWork(t *testing.T, b Backend) {
 	if other, _ := st.ListTestReports(ctx, f.ws.ID, gen.New()); len(other) != 0 {
 		t.Fatalf("another plan's reports: %+v", other)
 	}
+
+	// Acceptance (10.4): the decisions, oldest first, and the accepted run
+	// the loop watches until it is closed.
+	sentBack := work.Acceptance{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, DecidedBy: f.human.ID, Note: "Almost.",
+		Points: []work.AcceptancePoint{{Ref: "E1", OK: true}, {Ref: "E2", Note: "overflows"}}, CreatedAt: at}
+	accepted := work.Acceptance{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, DecidedBy: f.human.ID, Accept: true, CreatedAt: at.Add(time.Hour)}
+	must(t, st.InsertAcceptance(ctx, accepted))
+	must(t, st.InsertAcceptance(ctx, sentBack))
+	accs, err := st.ListAcceptances(ctx, f.ws.ID, p.ID)
+	if err != nil || len(accs) != 2 || accs[0].ID != sentBack.ID || accs[0].Accept || accs[0].Note != "Almost." || len(accs[0].Points) != 2 ||
+		accs[0].Points[1] != sentBack.Points[1] || accs[0].Failed() != 1 || !accs[1].Accept || accs[1].Points == nil {
+		t.Fatalf("acceptances, oldest first: %+v %v", accs, err)
+	}
+	if waiting, err := st.AcceptedRuns(ctx, 10); err != nil || len(waiting) != 0 {
+		t.Fatalf("no accepted run yet: %+v %v", waiting, err)
+	}
+	r, _ = st.GetRun(ctx, f.ws.ID, p.ID)
+	r.AcceptedAt, r.AcceptedBy = &at, &f.human.ID
+	must(t, st.UpdateRun(ctx, &r))
+	if waiting, err := st.AcceptedRuns(ctx, 10); err != nil || len(waiting) != 1 || waiting[0].AcceptedBy == nil ||
+		*waiting[0].AcceptedBy != f.human.ID || !waiting[0].AcceptedAt.Equal(at) {
+		t.Fatalf("the accepted run: %+v %v", waiting, err)
+	}
+	closedAt := at.Add(2 * time.Hour)
+	r.ClosedAt = &closedAt
+	must(t, st.UpdateRun(ctx, &r))
+	if waiting, _ := st.AcceptedRuns(ctx, 10); len(waiting) != 0 {
+		t.Fatalf("a closed run is not watched: %+v", waiting)
+	}
+	if got, _ := st.GetRun(ctx, f.ws.ID, p.ID); got.ClosedAt == nil || !got.ClosedAt.Equal(closedAt) {
+		t.Fatalf("closed_at: %+v", got.ClosedAt)
+	}
 	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil ||
 		gb.Kind != work.ItemDocs {
 		t.Fatalf("dependencies and empty lists: %+v", gb)

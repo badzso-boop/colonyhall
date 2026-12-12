@@ -55,7 +55,15 @@ const item = {
   blocked_reason: "",
   summary: "Kész az API végpont",
   checklist: [{ item: "Helyi tesztek", status: "ok" as const }],
-  findings: [{ file: "quiz.go", line: 42, severity: "blocking" as const, reason: "Hiányzó RLS", ref: "K1" }],
+  findings: [
+    {
+      file: "quiz.go",
+      line: 42,
+      severity: "blocking" as const,
+      reason: "Hiányzó RLS",
+      ref: "K1",
+    },
+  ],
   thread_root_id: "th1",
   created_by: "o1",
   created_at: "2026-12-10T10:00:00Z",
@@ -64,31 +72,77 @@ const item = {
 
 test("WorkItemPage renders block text references, findings, runs, test reports, events, and submits review verdict", async () => {
   const calls = stubApi(({ method, path }) => {
-    if (path === "/version") return json({ version: "dev", features: { focus: true } });
+    if (path === "/version")
+      return json({ version: "dev", features: { focus: true } });
     if (path === "/auth/session") {
       return json({
-        actor: { id: "u1", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" },
+        actor: {
+          id: "u1",
+          kind: "human",
+          handle: "norbi",
+          display_name: "Norbi",
+          role: "owner",
+          state: "active",
+          created_at: "",
+        },
         csrf_token: "x",
       });
     }
     if (path === "/actors") {
       return json({
         actors: [
-          { id: "u1", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" },
-          { id: "w1", kind: "agent", handle: "coder-1", display_name: "Coder 1", role: "member", state: "active", created_at: "" },
+          {
+            id: "u1",
+            kind: "human",
+            handle: "norbi",
+            display_name: "Norbi",
+            role: "owner",
+            state: "active",
+            created_at: "",
+          },
+          {
+            id: "w1",
+            kind: "agent",
+            handle: "coder-1",
+            display_name: "Coder 1",
+            role: "member",
+            state: "active",
+            created_at: "",
+          },
         ],
       });
     }
     if (path === "/work/wi1") return json(item);
-    if (path === "/plans/p1") return json({ plan, not_ready: [], pending_delete_requests: 0 });
+    if (path === "/plans/p1")
+      return json({ plan, not_ready: [], pending_delete_requests: 0 });
     if (path === "/plans/p1/document") {
       return json({
         plan,
-        revision: { revision: 1, commit_sha: "abc", valid: true, problems: [], submitted_by: "u1", created_at: "" },
+        revision: {
+          revision: 1,
+          commit_sha: "abc",
+          valid: true,
+          problems: [],
+          submitted_by: "u1",
+          created_at: "",
+        },
         header: "Header",
         blocks: [
-          { id: "b1", kind: "requirement", number: "3.1", chapter: 3, ref: "K1", text: "A kvíz eredménye mentődik." },
-          { id: "b2", kind: "paragraph", number: "4.1", chapter: 4, text: "quiz_result tábla + RLS." },
+          {
+            id: "b1",
+            kind: "requirement",
+            number: "3.1",
+            chapter: 3,
+            ref: "K1",
+            text: "A kvíz eredménye mentődik.",
+          },
+          {
+            id: "b2",
+            kind: "paragraph",
+            number: "4.1",
+            chapter: 4,
+            text: "quiz_result tábla + RLS.",
+          },
         ],
       });
     }
@@ -166,7 +220,10 @@ test("WorkItemPage renders block text references, findings, runs, test reports, 
 
   renderWithProviders(
     <Routes>
-      <Route path="/focus/:planId/work/:workItemId" element={<WorkItemPage />} />
+      <Route
+        path="/focus/:planId/work/:workItemId"
+        element={<WorkItemPage />}
+      />
     </Routes>,
     { path: "/focus/p1/work/wi1" },
   );
@@ -179,8 +236,16 @@ test("WorkItemPage renders block text references, findings, runs, test reports, 
   expect(await screen.findByText("Közvetlen emberi üzenet")).toBeTruthy();
   expect(await screen.findByText("sonnet")).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Visszaküldés javításra" }));
-  fireEvent.change(screen.getByLabelText("Indoklás"), { target: { value: "Hiányzik a teszt" } });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Visszaküldés javításra" }),
+  );
+  fireEvent.change(screen.getByLabelText("Indoklás"), {
+    target: { value: "Hiányzik a teszt" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Visszaküldés" }));
-  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/work/wi1/review")).toBe(true));
+  await waitFor(() =>
+    expect(
+      calls.some((c) => c.method === "POST" && c.path === "/work/wi1/review"),
+    ).toBe(true),
+  );
 });

@@ -16,7 +16,11 @@ export interface PlanSidebarProps {
   plans: Plan[];
   attention: AttentionItem[];
   selectedPlanId: string | undefined;
-  onSelectPlan: (planId: string, preferredTab?: "plan" | "work" | "questions" | "tests" | "log") => void;
+  onSelectPlan: (
+    planId: string,
+    preferredTab?:
+      "plan" | "work" | "questions" | "acceptance" | "tests" | "log",
+  ) => void;
   onCreatePlan: () => void;
   onCollapse?: () => void;
   className?: string;
@@ -25,7 +29,9 @@ export interface PlanSidebarProps {
 function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
   switch (item.kind) {
     case "delete_request":
-      return t("attention.delete_request", { count: item.block_ids?.length ?? 1 });
+      return t("attention.delete_request", {
+        count: item.block_ids?.length ?? 1,
+      });
     case "breakdown_proposed":
       return t("attention.breakdown_proposed");
     case "work_review":
@@ -47,7 +53,9 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
     case "work_budget_exhausted":
       return t("attention.work_budget_exhausted");
     case "deploy_approval":
-      return t("attention.deploy_approval", { env: item.environment_name ?? "" });
+      return t("attention.deploy_approval", {
+        env: item.environment_name ?? "",
+      });
     case "question_digest":
       return t("attention.question_digest");
     case "plan_ready_proposed":
@@ -56,10 +64,14 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
   }
 }
 
-function attentionTab(item: AttentionItem): "plan" | "work" | "questions" {
+function attentionTab(
+  item: AttentionItem,
+): "plan" | "work" | "questions" | "acceptance" {
   if (item.kind === "question_digest") return "questions";
-  return item.kind === "delete_request" || item.kind === "plan_ready_proposed" || item.kind === "plan_paused" ||
-    item.kind === "plan_acceptance"
+  if (item.kind === "plan_acceptance") return "acceptance";
+  return item.kind === "delete_request" ||
+    item.kind === "plan_ready_proposed" ||
+    item.kind === "plan_paused"
     ? "plan"
     : "work";
 }
@@ -87,27 +99,55 @@ export function PlanSidebar({
       { deployId: item.deploy_id, approve },
       {
         onSuccess: () => toast(t("attention.deployDecidedToast")),
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
 
-  function budgetAction(item: AttentionItem, kind: "today_extra" | "unlimited_today" | "dismiss_today", extraPct?: number) {
+  function budgetAction(
+    item: AttentionItem,
+    kind: "today_extra" | "unlimited_today" | "dismiss_today",
+    extraPct?: number,
+  ) {
     overrideMut.mutate(
-      { plan_id: item.plan_id, account_key: item.account_key, kind, extra_pct: extraPct },
+      {
+        plan_id: item.plan_id,
+        account_key: item.account_key,
+        kind,
+        extra_pct: extraPct,
+      },
       {
         onSuccess: () => toast(t("attention.budgetUpdatedToast")),
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
 
-  const filteredPlans = stateFilter === "all" ? plans : plans.filter((p) => p.state === stateFilter);
+  const filteredPlans =
+    stateFilter === "all"
+      ? plans
+      : plans.filter((p) => p.state === stateFilter);
 
   return (
-    <div className={cn("flex h-full flex-col gap-3 overflow-y-auto bg-surface p-3", className)}>
+    <div
+      className={cn(
+        "flex h-full flex-col gap-3 overflow-y-auto bg-surface p-3",
+        className,
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
-        <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={onCreatePlan}>
+        <Button
+          size="sm"
+          variant="primary"
+          icon={<Plus className="size-3.5" />}
+          onClick={onCreatePlan}
+        >
           {tp("create.button")}
         </Button>
         <div className="flex items-center gap-1">
@@ -119,17 +159,29 @@ export function PlanSidebar({
           >
             <BarChart3 className="size-4" aria-hidden />
           </Link>
-          {onCollapse ? <IconButton label={t("sidebar.collapse")} icon={<PanelLeftClose className="size-4" />} onClick={onCollapse} /> : null}
+          {onCollapse ? (
+            <IconButton
+              label={t("sidebar.collapse")}
+              icon={<PanelLeftClose className="size-4" />}
+              onClick={onCollapse}
+            />
+          ) : null}
         </div>
       </div>
 
       <section aria-label={t("sidebar.attention")}>
         <div className="mb-1.5 flex items-center justify-between gap-1">
-          <h2 className="text-meta font-semibold tracking-wide text-fg-subtle uppercase">{t("sidebar.attention")}</h2>
-          {attention.length > 0 ? <Badge tone="warning">{attention.length}</Badge> : null}
+          <h2 className="text-meta font-semibold tracking-wide text-fg-subtle uppercase">
+            {t("sidebar.attention")}
+          </h2>
+          {attention.length > 0 ? (
+            <Badge tone="warning">{attention.length}</Badge>
+          ) : null}
         </div>
         {attention.length === 0 ? (
-          <p className="text-meta text-fg-subtle">{t("sidebar.attentionEmpty")}</p>
+          <p className="text-meta text-fg-subtle">
+            {t("sidebar.attentionEmpty")}
+          </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {attention.map((item) => (
@@ -137,7 +189,9 @@ export function PlanSidebar({
                 <div
                   className={cn(
                     "flex w-full flex-col gap-1.5 rounded-md border px-2.5 py-2 text-left text-ui transition-colors",
-                    selectedPlanId === item.plan_id ? "border-warning bg-warning-soft" : "border-border bg-surface hover:bg-surface-sunken",
+                    selectedPlanId === item.plan_id
+                      ? "border-warning bg-warning-soft"
+                      : "border-border bg-surface hover:bg-surface-sunken",
                   )}
                 >
                   <button
@@ -153,12 +207,17 @@ export function PlanSidebar({
                   >
                     <div className="flex items-center justify-between gap-1 text-meta font-medium">
                       <span className="flex items-center gap-1 text-warning">
-                        <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+                        <AlertCircle
+                          className="size-3.5 shrink-0"
+                          aria-hidden
+                        />
                         {item.plan_ref}
                       </span>
                       <span>{attentionLabel(t, item)}</span>
                     </div>
-                    <span className="truncate font-medium text-fg">{item.work_item_title || item.plan_title}</span>
+                    <span className="truncate font-medium text-fg">
+                      {item.work_item_title || item.plan_title}
+                    </span>
                     {item.kind === "work_budget_exhausted" ? (
                       <span className="text-meta text-fg-muted">
                         {t("attention.budgetSummary", {
@@ -168,9 +227,15 @@ export function PlanSidebar({
                         })}
                       </span>
                     ) : item.kind === "question_digest" ? (
-                      <span className="text-meta text-fg-muted">{t("attention.questionDigestSummary", { count: item.waiting_count ?? 0 })}</span>
+                      <span className="text-meta text-fg-muted">
+                        {t("attention.questionDigestSummary", {
+                          count: item.waiting_count ?? 0,
+                        })}
+                      </span>
                     ) : item.reason ? (
-                      <span className="truncate text-meta text-fg-muted">{item.reason}</span>
+                      <span className="truncate text-meta text-fg-muted">
+                        {item.reason}
+                      </span>
                     ) : null}
                   </button>
                   {item.kind === "work_budget_exhausted" ? (
@@ -228,22 +293,35 @@ export function PlanSidebar({
         )}
       </section>
 
-      <section aria-label={t("sidebar.plans")} className="flex min-h-0 flex-1 flex-col gap-2">
+      <section
+        aria-label={t("sidebar.plans")}
+        className="flex min-h-0 flex-1 flex-col gap-2"
+      >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-meta font-semibold tracking-wide text-fg-subtle uppercase">{t("sidebar.plans")}</h2>
+          <h2 className="text-meta font-semibold tracking-wide text-fg-subtle uppercase">
+            {t("sidebar.plans")}
+          </h2>
           <Select
             aria-label={t("sidebar.filterLabel")}
             className="h-7 w-auto text-meta"
             value={stateFilter}
-            onChange={(e) => setStateFilter(e.target.value as "all" | PlanState)}
+            onChange={(e) =>
+              setStateFilter(e.target.value as "all" | PlanState)
+            }
           >
             <option value="all">{t("sidebar.filters.all")}</option>
             <option value="draft">{t("sidebar.filters.draft")}</option>
             <option value="ready">{t("sidebar.filters.ready")}</option>
             <option value="breakdown">{t("sidebar.filters.breakdown")}</option>
-            <option value="in_progress">{t("sidebar.filters.in_progress")}</option>
-            <option value="integration_test">{t("sidebar.filters.integration_test")}</option>
-            <option value="acceptance">{t("sidebar.filters.acceptance")}</option>
+            <option value="in_progress">
+              {t("sidebar.filters.in_progress")}
+            </option>
+            <option value="integration_test">
+              {t("sidebar.filters.integration_test")}
+            </option>
+            <option value="acceptance">
+              {t("sidebar.filters.acceptance")}
+            </option>
             <option value="closed">{t("sidebar.filters.closed")}</option>
             <option value="paused">{t("sidebar.filters.paused")}</option>
             <option value="cancelled">{t("sidebar.filters.cancelled")}</option>
@@ -264,14 +342,22 @@ export function PlanSidebar({
                     aria-current={selected ? "page" : undefined}
                     className={cn(
                       "flex w-full flex-col gap-1 rounded-md border px-2.5 py-2 text-left transition-colors",
-                      selected ? "border-accent bg-accent-soft" : "border-transparent hover:bg-surface-sunken",
+                      selected
+                        ? "border-accent bg-accent-soft"
+                        : "border-transparent hover:bg-surface-sunken",
                     )}
                   >
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="font-mono text-meta font-semibold text-fg-muted">{p.ref}</span>
-                      <Badge tone={planStateTone(p.state)}>{tp(`states.${p.state}`)}</Badge>
+                      <span className="font-mono text-meta font-semibold text-fg-muted">
+                        {p.ref}
+                      </span>
+                      <Badge tone={planStateTone(p.state)}>
+                        {tp(`states.${p.state}`)}
+                      </Badge>
                     </div>
-                    <span className="truncate text-ui font-medium text-fg">{p.title}</span>
+                    <span className="truncate text-ui font-medium text-fg">
+                      {p.title}
+                    </span>
                   </button>
                 </li>
               );

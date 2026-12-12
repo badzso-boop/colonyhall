@@ -6,7 +6,13 @@ import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, toast } from "@/shared/ui";
 import { useCreateABBaseline } from "../api";
 
-export function BaselineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export function BaselineDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
   const { t } = useTranslation("focus");
   const { t: tc } = useTranslation("common");
   const mut = useCreateABBaseline();
@@ -42,7 +48,10 @@ export function BaselineDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           setNote("");
           onOpenChange(false);
         },
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
@@ -55,21 +64,42 @@ export function BaselineDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       closeLabel={tc("close")}
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)}>{t("metrics.dialog.cancel")}</Button>
-          <Button type="submit" form="ab-baseline-form" variant="primary" disabled={!title.trim()} loading={mut.isPending}>
+          <Button onClick={() => onOpenChange(false)}>
+            {t("metrics.dialog.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            form="ab-baseline-form"
+            variant="primary"
+            disabled={!title.trim()}
+            loading={mut.isPending}
+          >
             {t("metrics.dialog.save")}
           </Button>
         </>
       }
     >
-      <form id="ab-baseline-form" onSubmit={submit} className="flex flex-col gap-3 text-meta">
+      <form
+        id="ab-baseline-form"
+        onSubmit={submit}
+        className="flex flex-col gap-3 text-meta"
+      >
         <label className="flex flex-col gap-1">
-          <span className="font-medium text-fg">{t("metrics.dialog.nameLabel")}</span>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={140} />
+          <span className="font-medium text-fg">
+            {t("metrics.dialog.nameLabel")}
+          </span>
+          <Input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            maxLength={140}
+          />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-fg">{t("metrics.dialog.sizeLabel")}</span>
+            <span className="font-medium text-fg">
+              {t("metrics.dialog.sizeLabel")}
+            </span>
             <Select value={size} onChange={(e) => setSize(e.target.value)}>
               <option value="S">S</option>
               <option value="M">M</option>
@@ -77,33 +107,82 @@ export function BaselineDialog({ open, onOpenChange }: { open: boolean; onOpenCh
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-fg">{t("metrics.dialog.humanMessages")}</span>
-            <Input type="number" min={0} value={humanMsgs} onChange={(e) => setHumanMsgs(e.target.value)} />
+            <span className="font-medium text-fg">
+              {t("metrics.dialog.humanMessages")}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              value={humanMsgs}
+              onChange={(e) => setHumanMsgs(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-fg">{t("metrics.dialog.interruptions")}</span>
-            <Input type="number" min={0} value={interruptions} onChange={(e) => setInterruptions(e.target.value)} />
+            <span className="font-medium text-fg">
+              {t("metrics.dialog.interruptions")}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              value={interruptions}
+              onChange={(e) => setInterruptions(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-fg">{t("metrics.dialog.runsCount")}</span>
-            <Input type="number" min={0} value={runsCount} onChange={(e) => setRunsCount(e.target.value)} />
+            <span className="font-medium text-fg">
+              {t("metrics.dialog.runsCount")}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              value={runsCount}
+              onChange={(e) => setRunsCount(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-fg">{t("metrics.dialog.leadMinutes")}</span>
-            <Input type="number" min={0} value={leadMinutes} onChange={(e) => setLeadMinutes(e.target.value)} />
+            <span className="font-medium text-fg">
+              {t("metrics.dialog.leadMinutes")}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              value={leadMinutes}
+              onChange={(e) => setLeadMinutes(e.target.value)}
+            />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-fg">{t("metrics.dialog.repairPRs")}</span>
-            <Input type="number" min={0} value={repairs} onChange={(e) => setRepairs(e.target.value)} />
+            <span className="font-medium text-fg">
+              {t("metrics.dialog.repairPRs")}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              value={repairs}
+              onChange={(e) => setRepairs(e.target.value)}
+            />
           </label>
         </div>
         <label className="flex flex-col gap-1">
-          <span className="font-medium text-fg">{t("metrics.dialog.costUsd")}</span>
-          <Input type="number" min={0} step="0.01" value={costUsd} onChange={(e) => setCostUsd(e.target.value)} />
+          <span className="font-medium text-fg">
+            {t("metrics.dialog.costUsd")}
+          </span>
+          <Input
+            type="number"
+            min={0}
+            step="0.01"
+            value={costUsd}
+            onChange={(e) => setCostUsd(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="font-medium text-fg">{t("metrics.dialog.note")}</span>
-          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+          <span className="font-medium text-fg">
+            {t("metrics.dialog.note")}
+          </span>
+          <Input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+          />
         </label>
       </form>
     </Dialog>

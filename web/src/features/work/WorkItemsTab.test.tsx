@@ -86,13 +86,30 @@ test("WorkItemsTab renders wave-grouped items, human_touch marker, and breakdown
     if (path === "/actors") {
       return json({
         actors: [
-          { id: "o1", kind: "agent", handle: "orch", display_name: "Orch", role: "member", state: "active", created_at: "" },
-          { id: "w1", kind: "agent", handle: "coder-1", display_name: "Coder 1", role: "member", state: "active", created_at: "" },
+          {
+            id: "o1",
+            kind: "agent",
+            handle: "orch",
+            display_name: "Orch",
+            role: "member",
+            state: "active",
+            created_at: "",
+          },
+          {
+            id: "w1",
+            kind: "agent",
+            handle: "coder-1",
+            display_name: "Coder 1",
+            role: "member",
+            state: "active",
+            created_at: "",
+          },
         ],
       });
     }
     if (method === "GET" && path === "/work") return json({ run, items });
-    if (method === "POST" && path === "/plans/p1/breakdown/decision") return json({ ...run, breakdown_state: "approved" });
+    if (method === "POST" && path === "/plans/p1/breakdown/decision")
+      return json({ ...run, breakdown_state: "approved" });
     return undefined;
   });
 
@@ -110,16 +127,25 @@ test("WorkItemsTab renders wave-grouped items, human_touch marker, and breakdown
 
   // Request changes validates non-empty note and submits POST /breakdown/decision.
   fireEvent.click(screen.getByRole("button", { name: "Módosítás kérése" }));
-  fireEvent.change(screen.getByLabelText("Módosítási kérés a karmesternek"), { target: { value: "Vond össze" } });
+  fireEvent.change(screen.getByLabelText("Módosítási kérés a karmesternek"), {
+    target: { value: "Vond össze" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Visszaküldés" }));
-  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/plans/p1/breakdown/decision")).toBe(true));
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (c) => c.method === "POST" && c.path === "/plans/p1/breakdown/decision",
+      ),
+    ).toBe(true),
+  );
 });
 
 test("BreakdownApprovalCard approves breakdown on click", async () => {
   const calls = stubApi(({ method, path }) => {
     if (path === "/actors") return json({ actors: [] });
     if (method === "GET" && path === "/work") return json({ run, items });
-    if (method === "POST" && path === "/plans/p1/breakdown/decision") return json({ ...run, breakdown_state: "approved" });
+    if (method === "POST" && path === "/plans/p1/breakdown/decision")
+      return json({ ...run, breakdown_state: "approved" });
     return undefined;
   });
 
@@ -130,7 +156,7 @@ test("BreakdownApprovalCard approves breakdown on click", async () => {
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Jóváhagyás" }));
-    await waitFor(() =>
+  await waitFor(() =>
     expect(
       calls.some(
         (c) =>
@@ -154,7 +180,13 @@ test("WorkItemsTab renders budget wait badge and BudgetPacingPanel overrides", a
     budget_wait_until: "2026-12-10T15:00:00Z",
   };
   const budgetOverview = {
-    settings: { timezone: "Europe/Budapest", daily_share_cap: 20, five_hour_start_limit: 80, weekly_reserve: 90, updated_at: "2026-12-10T10:00:00Z" },
+    settings: {
+      timezone: "Europe/Budapest",
+      daily_share_cap: 20,
+      five_hour_start_limit: 80,
+      weekly_reserve: 90,
+      updated_at: "2026-12-10T10:00:00Z",
+    },
     accounts: [
       {
         id: "acc1",
@@ -179,15 +211,25 @@ test("WorkItemsTab renders budget wait badge and BudgetPacingPanel overrides", a
       },
     ],
     overrides: [],
-    alerts: [{ kind: "midweek_weekly_over_60", account_key: "host:h1:claude-code", message: "Midweek >60%", day: "2026-12-10" }],
+    alerts: [
+      {
+        kind: "midweek_weekly_over_60",
+        account_key: "host:h1:claude-code",
+        message: "Midweek >60%",
+        day: "2026-12-10",
+      },
+    ],
     daily_metrics: [],
     waiting_items: [],
   };
   const calls = stubApi(({ method, path }) => {
     if (path === "/actors") return json({ actors: [] });
-    if (method === "GET" && path === "/work") return json({ run, items: [waitingItem] });
-    if (method === "GET" && path.startsWith("/focus/budget")) return json(budgetOverview);
-    if (method === "POST" && path === "/focus/budget/overrides") return json({ id: "ov1", kind: "today_extra", extra_pct: 10 }, 201);
+    if (method === "GET" && path === "/work")
+      return json({ run, items: [waitingItem] });
+    if (method === "GET" && path.startsWith("/focus/budget"))
+      return json(budgetOverview);
+    if (method === "POST" && path === "/focus/budget/overrides")
+      return json({ id: "ov1", kind: "today_extra", extra_pct: 10 }, 201);
     return undefined;
   });
 
@@ -197,7 +239,9 @@ test("WorkItemsTab renders budget wait badge and BudgetPacingPanel overrides", a
     </Routes>,
   );
 
-  expect((await screen.findAllByText("Keretre vár (5ó)")).length).toBeGreaterThan(0);
+  expect(
+    (await screen.findAllByText("Keretre vár (5ó)")).length,
+  ).toBeGreaterThan(0);
   expect(await screen.findByText("Előfizetéses keretütemezés")).toBeTruthy();
   expect(screen.getByText("Midweek >60%")).toBeTruthy();
 
@@ -209,7 +253,8 @@ test("WorkItemsTab renders budget wait badge and BudgetPacingPanel overrides", a
         (c) =>
           c.method === "POST" &&
           c.path === "/focus/budget/overrides" &&
-          (c.body as { kind?: string; extra_pct?: number })?.kind === "today_extra" &&
+          (c.body as { kind?: string; extra_pct?: number })?.kind ===
+            "today_extra" &&
           (c.body as { extra_pct?: number })?.extra_pct === 10,
       ),
     ).toBe(true),

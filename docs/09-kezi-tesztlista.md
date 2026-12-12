@@ -365,6 +365,13 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren; egy terv karmesterrel, egy 
 - [ ] **K-194** **Feladat a tesztelőnél:** a review után a tesztlépéses feladat a tesztelőhöz kerül (a feladat szálában „is waiting for your test” üzenet), a „Figyelmed kell” listában nem jelenik meg emberi „Teszt” kártya; a tesztelő `test_fail`-je után a kódoló a bukott lépést („…: expected …, got …”) blokkoló kifogásként kapja, a javítás után pedig ugyanaz a tesztelő teszteli újra.
 - [ ] **K-195** **Integrációs teszt és átvétel:** az utolsó feladat integrálása után a terv állapota „Integrációs teszt”, a tesztelő a terv szálában kérést kap; a `test_fail(plan=…)` után a terv „Folyamatban” lesz, és a karmester megkapja a bukott lépést; a javító feladat integrálása után újra „Integrációs teszt”, a `test_pass(plan=…)` után „Átvételre vár”, és a „Figyelmed kell” listában megjelenik az „Átvételre vár” kártya. Tesztelő nélküli tervnél az utolsó integrálás után a terv egyből „Átvételre vár”.
 
+## 37. Átvétel és lezárás (Fókusz 12b rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: a 36. pont terve „Átvételre vár” állapotban (vagy egy tesztelő nélküli terv az utolsó integrálás után); ember felhasználó, telefon is.
+
+- [ ] **K-196** **Visszaküldés:** az „Átvételre vár” kártya az Átvétel fület nyitja; az E pontok mellett a tesztelő eredménye látszik. Egy pontot „Hiba”-ra jelölve, megjegyzéssel a „Visszaküld (1 pont)” után a terv „Folyamatban” lesz, a karmester a terv szálában megkapja a pontot a megjegyzéssel, a Fókusz mérőszámainál az átvételi visszaküldés 1. Telefonon a pontok egyenként lapozhatók („Előző” / „Következő”).
+- [ ] **K-197** **Elfogadás és lezárás:** a javítás után újra „Átvételre vár”; minden pont OK, „Elfogad”. Figyelt záró PR-nél a fül „Elfogadva: a terv lezárul, amint a záró PR merge-elve van” jelzést ad, a „Figyelmed kell” listában a „Záró PR merge-re vár” kártya áll; a PR merge-e után legfeljebb fél percen belül a terv „Lezárva”, a kártya eltűnik, a Szünet és az Elvetés gomb nincs. Git nélkül az „Elfogad” azonnal lezár. A „Mehet” párbeszédben a reviewer, tesztelő, dokumentáló és ellenőr választható; egy tesztelőként kijelölt agent nem jelenik meg az ellenőrök között.
+
 ---
 
 ## Futások

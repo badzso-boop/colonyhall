@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { changeKindByBlock, chaptersOf, filterChangedBlocks, invalidTailRevision, planStateTone, quoteReference } from "./model";
+import {
+  changeKindByBlock,
+  chaptersOf,
+  filterChangedBlocks,
+  invalidTailRevision,
+  planStateTone,
+  quoteReference,
+} from "./model";
 import type { PlanBlock, PlanDetail } from "./api";
 
-const blk = (id: string, number: string, kind: PlanBlock["kind"] = "paragraph", chapter = 1, text = "Hello world"): PlanBlock => ({
+const blk = (
+  id: string,
+  number: string,
+  kind: PlanBlock["kind"] = "paragraph",
+  chapter = 1,
+  text = "Hello world",
+): PlanBlock => ({
   id,
   number,
   kind,
@@ -13,7 +26,13 @@ const blk = (id: string, number: string, kind: PlanBlock["kind"] = "paragraph", 
 });
 
 test("quoteReference formats block ref and truncates long snippets", () => {
-  expect(quoteReference("P-12", { number: "4.2", ref: "K1", text: "Line   one\nline two" })).toBe("> [P-12 §4.2 (K1)] Line one line two\n\n");
+  expect(
+    quoteReference("P-12", {
+      number: "4.2",
+      ref: "K1",
+      text: "Line   one\nline two",
+    }),
+  ).toBe("> [P-12 §4.2 (K1)] Line one line two\n\n");
   const longText = "a".repeat(200);
   const q = quoteReference("P-3", { number: "1.1", text: longText }, 20);
   expect(q).toBe(`> [P-3 §1.1] ${"a".repeat(19)}…\n\n`);
@@ -34,14 +53,47 @@ test("changeKindByBlock and filterChangedBlocks keep changed blocks with their c
 });
 
 test("invalidTailRevision returns latest invalid revision only when newer than valid", () => {
-  const rev = (revision: number, valid: boolean) => ({ revision, commit_sha: "abc", valid, problems: [], submitted_by: "u1", created_at: "" });
+  const rev = (revision: number, valid: boolean) => ({
+    revision,
+    commit_sha: "abc",
+    valid,
+    problems: [],
+    submitted_by: "u1",
+    created_at: "",
+  });
   const base: PlanDetail = {
-    plan: { id: "p1", number: 1, ref: "P-1", title: "Plan", slug: "plan", state: "draft", channel_id: "c1", thread_root_id: "m1", file_path: "f", plan_branch: "b", created_by: "u1", created_at: "", updated_at: "" },
+    plan: {
+      id: "p1",
+      number: 1,
+      ref: "P-1",
+      title: "Plan",
+      slug: "plan",
+      state: "draft",
+      channel_id: "c1",
+      thread_root_id: "m1",
+      file_path: "f",
+      plan_branch: "b",
+      created_by: "u1",
+      created_at: "",
+      updated_at: "",
+    },
     not_ready: [],
     pending_delete_requests: 0,
   };
-  expect(invalidTailRevision({ ...base, last_revision: rev(2, false), valid_revision: rev(1, true) })?.revision).toBe(2);
-  expect(invalidTailRevision({ ...base, last_revision: rev(2, true), valid_revision: rev(2, true) })).toBeUndefined();
+  expect(
+    invalidTailRevision({
+      ...base,
+      last_revision: rev(2, false),
+      valid_revision: rev(1, true),
+    })?.revision,
+  ).toBe(2);
+  expect(
+    invalidTailRevision({
+      ...base,
+      last_revision: rev(2, true),
+      valid_revision: rev(2, true),
+    }),
+  ).toBeUndefined();
 });
 
 test("planStateTone maps lifecycle states to design tokens", () => {

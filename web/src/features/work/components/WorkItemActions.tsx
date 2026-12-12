@@ -6,26 +6,47 @@ import { useTranslation } from "react-i18next";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { useActors } from "@/features/identity";
 import { Button, Input, Select, toast } from "@/shared/ui";
-import { useAssignWorkItem, useCancelWorkItem, useIntegrateWorkItem, type WorkItem } from "../api";
+import {
+  useAssignWorkItem,
+  useCancelWorkItem,
+  useIntegrateWorkItem,
+  type WorkItem,
+} from "../api";
 import { WorkVerdictDialog } from "./WorkVerdictDialog";
 import { actorLabel } from "../model";
 
-export function WorkItemActions({ item, workerIds }: { item: WorkItem; workerIds: string[] }) {
+export function WorkItemActions({
+  item,
+  workerIds,
+}: {
+  item: WorkItem;
+  workerIds: string[];
+}) {
   const { t } = useTranslation("work");
   const actors = useActors().data;
   const assign = useAssignWorkItem();
   const integrate = useIntegrateWorkItem();
   const cancel = useCancelWorkItem();
 
-  const [selectedWorker, setSelectedWorker] = useState(item.assignee_id ?? workerIds[0] ?? "");
+  const [selectedWorker, setSelectedWorker] = useState(
+    item.assignee_id ?? workerIds[0] ?? "",
+  );
   const [prUrl, setPrUrl] = useState(item.pr_url ?? "");
-  const [verdict, setVerdict] = useState<{ mode: "review" | "test"; pass: boolean } | null>(null);
+  const [verdict, setVerdict] = useState<{
+    mode: "review" | "test";
+    pass: boolean;
+  } | null>(null);
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface-sunken p-3">
       {item.state === "new" && workerIds.length > 0 ? (
         <>
-          <Select aria-label={t("actions.assignLabel")} className="w-auto" value={selectedWorker} onChange={(e) => setSelectedWorker(e.target.value)}>
+          <Select
+            aria-label={t("actions.assignLabel")}
+            className="w-auto"
+            value={selectedWorker}
+            onChange={(e) => setSelectedWorker(e.target.value)}
+          >
             {workerIds.map((id) => (
               <option key={id} value={id}>
                 {actorLabel(actors, id)}
@@ -42,7 +63,10 @@ export function WorkItemActions({ item, workerIds }: { item: WorkItem; workerIds
                 { workItemId: item.id, workerId: selectedWorker },
                 {
                   onSuccess: () => toast(t("actions.assignedToast")),
-                  onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+                  onError: (err) =>
+                    toast(err instanceof Error ? err.message : String(err), {
+                      tone: "danger",
+                    }),
                 },
               )
             }
@@ -54,10 +78,20 @@ export function WorkItemActions({ item, workerIds }: { item: WorkItem; workerIds
 
       {item.state === "review" ? (
         <>
-          <Button size="sm" variant="primary" icon={<CheckCircle2 className="size-3.5" />} onClick={() => setVerdict({ mode: "review", pass: true })}>
+          <Button
+            size="sm"
+            variant="primary"
+            icon={<CheckCircle2 className="size-3.5" />}
+            onClick={() => setVerdict({ mode: "review", pass: true })}
+          >
             {t("actions.reviewPass")}
           </Button>
-          <Button size="sm" variant="danger" icon={<XCircle className="size-3.5" />} onClick={() => setVerdict({ mode: "review", pass: false })}>
+          <Button
+            size="sm"
+            variant="danger"
+            icon={<XCircle className="size-3.5" />}
+            onClick={() => setVerdict({ mode: "review", pass: false })}
+          >
             {t("actions.reviewFail")}
           </Button>
         </>
@@ -65,10 +99,20 @@ export function WorkItemActions({ item, workerIds }: { item: WorkItem; workerIds
 
       {item.state === "test" ? (
         <>
-          <Button size="sm" variant="primary" icon={<CheckCircle2 className="size-3.5" />} onClick={() => setVerdict({ mode: "test", pass: true })}>
+          <Button
+            size="sm"
+            variant="primary"
+            icon={<CheckCircle2 className="size-3.5" />}
+            onClick={() => setVerdict({ mode: "test", pass: true })}
+          >
             {t("actions.testPass")}
           </Button>
-          <Button size="sm" variant="danger" icon={<XCircle className="size-3.5" />} onClick={() => setVerdict({ mode: "test", pass: false })}>
+          <Button
+            size="sm"
+            variant="danger"
+            icon={<XCircle className="size-3.5" />}
+            onClick={() => setVerdict({ mode: "test", pass: false })}
+          >
             {t("actions.testFail")}
           </Button>
         </>
@@ -92,7 +136,10 @@ export function WorkItemActions({ item, workerIds }: { item: WorkItem; workerIds
                 { workItemId: item.id, prUrl: prUrl.trim() || undefined },
                 {
                   onSuccess: () => toast(t("actions.integratedToast")),
-                  onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+                  onError: (err) =>
+                    toast(err instanceof Error ? err.message : String(err), {
+                      tone: "danger",
+                    }),
                 },
               )
             }
@@ -111,7 +158,10 @@ export function WorkItemActions({ item, workerIds }: { item: WorkItem; workerIds
             { workItemId: item.id },
             {
               onSuccess: () => toast(t("actions.cancelledToast")),
-              onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+              onError: (err) =>
+                toast(err instanceof Error ? err.message : String(err), {
+                  tone: "danger",
+                }),
             },
           )
         }

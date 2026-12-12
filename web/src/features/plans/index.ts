@@ -26,7 +26,14 @@ export {
   type PlanTransitionAction,
 } from "./api";
 export { registerPlanEvents } from "./events";
-export { changeKindByBlock, chaptersOf, filterChangedBlocks, invalidTailRevision, planStateTone, quoteReference } from "./model";
+export {
+  changeKindByBlock,
+  chaptersOf,
+  filterChangedBlocks,
+  invalidTailRevision,
+  planStateTone,
+  quoteReference,
+} from "./model";
 export { CreatePlanDialog } from "./components/CreatePlanDialog";
 export { DeleteRequestCard } from "./components/DeleteRequestCard";
 export { PlanDocumentView } from "./components/PlanDocumentView";

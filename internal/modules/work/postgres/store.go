@@ -38,7 +38,8 @@ func toRun(r sqlcgen.WorkPlanRun) work.Run {
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		ReviewerIDs: orEmpty(r.ReviewerIds), FinalPRNumber: int(r.FinalPrNumber), FinalPRURL: r.FinalPrUrl,
-		DocumenterID: r.DocumenterID, SupervisorID: r.SupervisorID, DigestAt: r.DigestAt, TesterIDs: orEmpty(r.TesterIds)}
+		DocumenterID: r.DocumenterID, SupervisorID: r.SupervisorID, DigestAt: r.DigestAt, TesterIDs: orEmpty(r.TesterIds),
+		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt}
 }
 
 func toItem(r sqlcgen.WorkItem) (work.Item, error) {
@@ -108,7 +109,7 @@ func (s *Store) UpdateRun(ctx context.Context, r *work.Run) error {
 		BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, UpdatedAt: r.UpdatedAt,
 		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, DigestAt: r.DigestAt, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID,
-		Version: r.Version})
+		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt, Version: r.Version})
 	if err != nil {
 		return err
 	}
@@ -214,6 +215,19 @@ func (s *Store) updateItem(ctx context.Context, it *work.Item, from *string) err
 // InIntegration implements work.Store.
 func (s *Store) InIntegration(ctx context.Context, limit int) ([]work.Item, error) {
 	return toItems(s.q(ctx).WorkItemsInIntegration(ctx, int32(limit)))
+}
+
+// AcceptedRuns implements work.Store.
+func (s *Store) AcceptedRuns(ctx context.Context, limit int) ([]work.Run, error) {
+	rows, err := s.q(ctx).AcceptedWorkRuns(ctx, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Run, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRun(r))
+	}
+	return out, nil
 }
 
 // Watched implements work.Store.
@@ -732,6 +746,34 @@ func (s *Store) ListTestReports(ctx context.Context, ws, planID ids.ID) ([]work.
 			return nil, err
 		}
 		out = append(out, t)
+	}
+	return out, nil
+}
+
+// InsertAcceptance implements work.Store.
+func (s *Store) InsertAcceptance(ctx context.Context, a work.Acceptance) error {
+	points, err := json.Marshal(orEmpty(a.Points))
+	if err != nil {
+		return err
+	}
+	return s.q(ctx).InsertWorkAcceptance(ctx, sqlcgen.InsertWorkAcceptanceParams{ID: a.ID, WorkspaceID: a.WorkspaceID, PlanID: a.PlanID,
+		DecidedBy: a.DecidedBy, Accept: a.Accept, Note: a.Note, Points: points, CreatedAt: a.CreatedAt})
+}
+
+// ListAcceptances implements work.Store.
+func (s *Store) ListAcceptances(ctx context.Context, ws, planID ids.ID) ([]work.Acceptance, error) {
+	rows, err := s.q(ctx).ListWorkAcceptances(ctx, sqlcgen.ListWorkAcceptancesParams{WorkspaceID: ws, PlanID: planID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Acceptance, 0, len(rows))
+	for _, r := range rows {
+		a := work.Acceptance{ID: r.ID, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID, DecidedBy: r.DecidedBy, Accept: r.Accept,
+			Note: r.Note, CreatedAt: r.CreatedAt, Points: []work.AcceptancePoint{}}
+		if err := json.Unmarshal(r.Points, &a.Points); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
 	}
 	return out, nil
 }

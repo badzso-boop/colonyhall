@@ -4728,6 +4728,26 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusTestReportList" } } } }
+  /plans/{planId}/acceptances:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPlanAcceptances
+      tags: [work]
+      description: "Focus (10.4). The plan's acceptance decisions, oldest first."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusAcceptanceList" } } } }
+    post:
+      operationId: decidePlanAcceptance
+      tags: [work]
+      description: "Focus (10.4, 4.1). Humans only, while the plan waits for its acceptance (else 409). Accept: the plan closes once its final pull request is merged (at once when the server watches none). Send back: the plan goes back to in progress, and the orchestrator gets the failed points to break into fix items."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusAcceptanceInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusAcceptance" } } } }
   /plans/{planId}/breakdown/decision:
     parameters:
       - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9463,6 +9483,9 @@ components:
         breakdown_approved_by: { type: string, format: uuid }
         breakdown_approved_at: { type: string, format: date-time }
         final_pr_url: { type: string, description: "The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it" }
+        accepted_at: { type: string, format: date-time, description: "The human's acceptance (10.4); the plan closes once the final pull request is merged" }
+        accepted_by: { type: string, format: uuid }
+        closed_at: { type: string, format: date-time, description: "When the accepted plan closed" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     FocusBreakdownDecision:
@@ -9635,6 +9658,36 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/FocusTestReport" } }
+    FocusAcceptancePoint:
+      type: object
+      required: [ref, ok]
+      properties:
+        ref: { type: string, minLength: 1, maxLength: 20, description: "An E point of the plan (E3)" }
+        ok: { type: boolean }
+        note: { type: string, maxLength: 2000, description: "The human's note (\"the button overflows on a phone\")" }
+    FocusAcceptanceInput:
+      type: object
+      required: [accept]
+      properties:
+        accept: { type: boolean, description: "true: accept (no point may fail); false: send back (a failed point or a note is needed)" }
+        note: { type: string, maxLength: 4000 }
+        points: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/FocusAcceptancePoint" } }
+    FocusAcceptance:
+      type: object
+      required: [id, plan_id, decided_by, accept, note, points, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        decided_by: { type: string, format: uuid }
+        accept: { type: boolean }
+        note: { type: string }
+        points: { type: array, items: { $ref: "#/components/schemas/FocusAcceptancePoint" } }
+        created_at: { type: string, format: date-time }
+    FocusAcceptanceList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FocusAcceptance" } }
     FocusWorkIntegrated:
       type: object
       properties:
