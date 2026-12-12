@@ -94,8 +94,8 @@ func TestCreateABBaselineValidationAndRoleCheck(t *testing.T) {
 	}
 
 	agent := identity.Actor{ID: gen.New(), WorkspaceID: ws, Kind: identity.KindAgent, Role: identity.RoleMember}
-	if _, err := svc.CreateABBaseline(ctx, agent, CreateABBaselineInput{Title: "agent"}); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("agent CreateABBaseline err = %v, want ErrForbidden", err)
+	if _, err := svc.CreateABBaseline(ctx, agent, CreateABBaselineInput{Title: "agent"}); !errors.Is(err, identity.ErrHumansOnly) {
+		t.Fatalf("agent CreateABBaseline err = %v, want ErrHumansOnly", err)
 	}
 	member := identity.Actor{ID: gen.New(), WorkspaceID: ws, Kind: identity.KindHuman, Role: identity.RoleMember}
 	if _, err := svc.CreateABBaseline(ctx, member, CreateABBaselineInput{Title: "member"}); !errors.Is(err, ErrForbidden) {

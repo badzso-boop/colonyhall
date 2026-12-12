@@ -24,7 +24,7 @@ func init() {
 		identity.ErrInvalidDescription, identity.ErrInvalidStatusText, identity.ErrInvalidDisplayName, identity.ErrInvalidAvatarEmoji, identity.ErrInvalidColor, identity.ErrInvalidEmoji)
 	httpx.RegisterStatus(http.StatusUnauthorized, identity.ErrBadCredentials)
 	httpx.RegisterStatus(http.StatusTooManyRequests, identity.ErrTooManyAttempts)
-	httpx.RegisterForbidden(identity.ErrHalted, identity.ErrEmojiForbidden)
+	httpx.RegisterForbidden(identity.ErrHalted, identity.ErrHumansOnly, identity.ErrEmojiForbidden)
 	// Round 51: workspaces, invites and suspension.
 	httpx.RegisterProblemType(http.StatusGone, "invite_invalid", identity.ErrInviteInvalid)
 	httpx.RegisterProblemType(http.StatusGone, "break_glass_invalid", identity.ErrBreakGlassInvalid)

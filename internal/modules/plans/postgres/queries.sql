@@ -59,3 +59,7 @@ SELECT * FROM focus_plan_delete_request WHERE workspace_id = @workspace_id AND i
 -- name: ListPlanDeleteRequests :many
 SELECT * FROM focus_plan_delete_request WHERE workspace_id = @workspace_id AND plan_id = @plan_id
 ORDER BY created_at, id;
+
+-- name: ListPendingPlanDeleteRequests :many
+SELECT * FROM focus_plan_delete_request WHERE workspace_id = @workspace_id AND state = 'pending'
+ORDER BY created_at, id;

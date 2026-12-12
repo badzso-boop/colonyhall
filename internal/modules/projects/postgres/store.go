@@ -22,13 +22,6 @@ var _ projects.Store = (*Store)(nil)
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
 
-func conflict(err error) error {
-	if db.IsUniqueViolation(err) {
-		return db.ErrConflict
-	}
-	return err
-}
-
 func toProject(r sqlcgen.Project) (projects.Project, error) {
 	p := projects.Project{ID: r.ID, WorkspaceID: r.WorkspaceID, Name: r.Name, Description: r.Description, Types: r.Types,
 		ChannelID: r.ChannelID, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ArchivedAt: r.ArchivedAt,
@@ -80,20 +73,18 @@ func (s *Store) writeRepos(ctx context.Context, p projects.Project) error {
 	for i, r := range p.Repos {
 		if err := q.InsertProjectRepo(ctx, sqlcgen.InsertProjectRepoParams{ID: r.ID, WorkspaceID: p.WorkspaceID, ProjectID: p.ID,
 			Url: r.URL, DefaultBranch: r.DefaultBranch, Provider: r.Provider, Position: int32(i)}); err != nil {
-			return conflict(err)
+			return db.Conflict(err)
 		}
 	}
 	return nil
 }
 
-func jsonOf(v any) ([]byte, error) { return json.Marshal(v) }
-
 func (s *Store) Insert(ctx context.Context, p projects.Project) error {
-	cmds, err := jsonOf(p.Commands)
+	cmds, err := json.Marshal(p.Commands)
 	if err != nil {
 		return err
 	}
-	tcs, err := jsonOf(p.TestCommands)
+	tcs, err := json.Marshal(p.TestCommands)
 	if err != nil {
 		return err
 	}
@@ -104,17 +95,17 @@ func (s *Store) Insert(ctx context.Context, p projects.Project) error {
 	if err := s.q(ctx).InsertProject(ctx, sqlcgen.InsertProjectParams{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name,
 		Description: p.Description, Types: types, Commands: cmds, TestCommands: tcs, ChannelID: p.ChannelID, CreatedBy: p.CreatedBy,
 		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}); err != nil {
-		return conflict(err)
+		return db.Conflict(err)
 	}
 	return s.writeRepos(ctx, p)
 }
 
 func (s *Store) Update(ctx context.Context, p projects.Project) error {
-	cmds, err := jsonOf(p.Commands)
+	cmds, err := json.Marshal(p.Commands)
 	if err != nil {
 		return err
 	}
-	tcs, err := jsonOf(p.TestCommands)
+	tcs, err := json.Marshal(p.TestCommands)
 	if err != nil {
 		return err
 	}
@@ -187,11 +178,11 @@ func toVersion(r sqlcgen.ProjectRulesVersion) (projects.RulesVersion, error) {
 }
 
 func (s *Store) InsertRulesVersion(ctx context.Context, v projects.RulesVersion) error {
-	secs, err := jsonOf(v.Sections)
+	secs, err := json.Marshal(v.Sections)
 	if err != nil {
 		return err
 	}
-	return conflict(s.q(ctx).InsertRulesVersion(ctx, sqlcgen.InsertRulesVersionParams{ID: v.ID, WorkspaceID: v.WorkspaceID,
+	return db.Conflict(s.q(ctx).InsertRulesVersion(ctx, sqlcgen.InsertRulesVersionParams{ID: v.ID, WorkspaceID: v.WorkspaceID,
 		ProjectID: v.ProjectID, Version: int32(v.Version), Sections: secs, Note: v.Note, AuthorID: v.AuthorID, CreatedAt: v.CreatedAt}))
 }
 
@@ -278,13 +269,13 @@ func secretNames(e projects.Environment) []string {
 }
 
 func (s *Store) InsertEnvironment(ctx context.Context, e projects.Environment) error {
-	return conflict(s.q(ctx).InsertEnvironment(ctx, sqlcgen.InsertEnvironmentParams{ID: e.ID, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID,
+	return db.Conflict(s.q(ctx).InsertEnvironment(ctx, sqlcgen.InsertEnvironmentParams{ID: e.ID, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID,
 		Name: e.Name, Kind: e.Kind, Production: e.Production, HostID: e.HostID, Ref: e.Ref, Url: e.URL, Approval: e.Approval,
 		Lease: e.Lease, TtlMinutes: int32(e.TTLMinutes), SecretNames: secretNames(e), CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt}))
 }
 
 func (s *Store) UpdateEnvironment(ctx context.Context, e projects.Environment) error {
-	return conflict(db.Affected(s.q(ctx).UpdateEnvironment(ctx, sqlcgen.UpdateEnvironmentParams{WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID,
+	return db.Conflict(db.Affected(s.q(ctx).UpdateEnvironment(ctx, sqlcgen.UpdateEnvironmentParams{WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID,
 		ID: e.ID, Name: e.Name, Kind: e.Kind, Production: e.Production, HostID: e.HostID, Ref: e.Ref, Url: e.URL, Approval: e.Approval,
 		Lease: e.Lease, TtlMinutes: int32(e.TTLMinutes), SecretNames: secretNames(e), UpdatedAt: e.UpdatedAt})))
 }
@@ -314,7 +305,7 @@ func (s *Store) ListEnvironments(ctx context.Context, workspaceID, projectID ids
 }
 
 func (s *Store) InsertTestSuite(ctx context.Context, t projects.TestSuite) error {
-	return conflict(s.q(ctx).InsertTestSuite(ctx, sqlcgen.InsertTestSuiteParams{ID: t.ID, WorkspaceID: t.WorkspaceID, ProjectID: t.ProjectID,
+	return db.Conflict(s.q(ctx).InsertTestSuite(ctx, sqlcgen.InsertTestSuiteParams{ID: t.ID, WorkspaceID: t.WorkspaceID, ProjectID: t.ProjectID,
 		Kind: t.Kind, Path: t.Path, Command: t.Command, CreatedAt: t.CreatedAt}))
 }
 

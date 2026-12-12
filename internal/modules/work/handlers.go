@@ -35,7 +35,7 @@ func (s *Service) countFailed(ctx context.Context, by identity.Actor, p plans.Pl
 	default:
 		it.FailedRuns = 0
 	}
-	if err := s.Store.UpdateItem(ctx, it); err != nil {
+	if err := s.Store.UpdateItem(ctx, &it); err != nil {
 		return err
 	}
 	if !failed || it.FailedRuns != FailedRunsSignal {
@@ -183,7 +183,7 @@ func (s *Service) onMessage(ctx context.Context, ev eventlog.Event, p conversati
 	}
 	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		it.HumanTouch, it.UpdatedAt = true, s.Clock.Now()
-		if err := s.Store.UpdateItem(ctx, it); err != nil {
+		if err := s.Store.UpdateItem(ctx, &it); err != nil {
 			return nil, err
 		}
 		return nil, s.log(ctx, author, it, KindIntervention, "", "", "@"+author.Handle+" wrote in the item's thread",
@@ -354,7 +354,7 @@ func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, 
 				note = fmt.Sprintf("%s used %d%% of its run budget (%d/%d runs).", p.Ref(), pct, r.RunsUsed, *r.BudgetRuns)
 			}
 		}
-		if err := s.Store.UpdateRun(ctx, r); err != nil {
+		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
 		if item != nil && item.AssigneeID != nil && *item.AssigneeID == agentID {

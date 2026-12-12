@@ -269,7 +269,7 @@ func (s *Service) digest(ctx context.Context, r Run) (bool, error) {
 		}
 		now := s.Clock.Now()
 		r.DigestAt, r.UpdatedAt = &now, now
-		if err := s.Store.UpdateRun(ctx, r); err != nil {
+		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
 		ev, err := s.runEvent(by, EventSupervisor, p, r, fmt.Sprintf("%d signal(s)", len(pending)))
@@ -354,7 +354,7 @@ func MissingStep(it Item, evs []Event) string {
 
 // supervisorRun returns the plan and run of a plan the caller supervises.
 func (s *Service) supervisorRun(ctx context.Context, by identity.Actor, planRef string) (plans.Plan, Run, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return plans.Plan{}, Run{}, err
 	}
 	p, err := s.Plans.Find(ctx, by, planRef)

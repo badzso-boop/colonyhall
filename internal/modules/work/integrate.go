@@ -273,7 +273,7 @@ func (s *Service) openItemPull(ctx context.Context, by identity.Actor, p plans.P
 			return nil, nil // changed meanwhile
 		}
 		cur.PRNumber, cur.PRURL, cur.UpdatedAt = pr.Number, pr.URL, s.Clock.Now()
-		if err := s.Store.UpdateItem(ctx, cur); err != nil {
+		if err := s.Store.UpdateItem(ctx, &cur); err != nil {
 			return nil, err
 		}
 		note := fmt.Sprintf("pull request to %s: %s", p.PlanBranch, pr.URL)
@@ -401,7 +401,7 @@ func (s *Service) finalPR(ctx context.Context, by identity.Actor, p plans.Plan, 
 			return nil, err
 		}
 		r.FinalPRNumber, r.FinalPRURL, r.UpdatedAt = pr.Number, pr.URL, s.Clock.Now()
-		if err := s.Store.UpdateRun(ctx, r); err != nil {
+		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
 		body := fmt.Sprintf("%s: every work item is in `%s`. The final pull request to `%s` waits for a human merge: %s",

@@ -1457,6 +1457,7 @@ type WorkItem struct {
 	BudgetWaitReason string
 	BudgetWaitUntil  *time.Time
 	FailedRuns       int32
+	Version          int64
 }
 
 type WorkItemEvent struct {
@@ -1497,6 +1498,7 @@ type WorkPlanRun struct {
 	DocumenterID        *uuid.UUID
 	SupervisorID        *uuid.UUID
 	DigestAt            *time.Time
+	Version             int64
 }
 
 type WorkSignal struct {

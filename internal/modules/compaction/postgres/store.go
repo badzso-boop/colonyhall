@@ -15,6 +15,8 @@ import (
 	"colonyhall/internal/modules/compaction/postgres/sqlcgen"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
+	"colonyhall/internal/platform/textutil"
 )
 
 // Store implements compaction.Store on PostgreSQL.
@@ -27,22 +29,6 @@ func fromUUIDPtr(u *uuid.UUID) ids.ID {
 		return ids.Nil
 	}
 	return ids.ID(*u)
-}
-
-func int32Ptr(n *int) *int32 {
-	if n == nil {
-		return nil
-	}
-	v := int32(*n)
-	return &v
-}
-
-func fromInt32Ptr(n *int32) *int {
-	if n == nil {
-		return nil
-	}
-	v := int(*n)
-	return &v
 }
 
 func (s *Store) GetSettings(ctx context.Context, workspaceID ids.ID) (compaction.Settings, error) {
@@ -81,13 +67,13 @@ func (s *Store) GetChannelThreshold(ctx context.Context, channelID ids.ID) (*int
 	if err != nil {
 		return nil, err
 	}
-	return fromInt32Ptr(val), nil
+	return ptr.Int(val), nil
 }
 
 func (s *Store) SetChannelThreshold(ctx context.Context, channelID ids.ID, threshold *int) error {
 	return s.q(ctx).SetChannelThreshold(ctx, sqlcgen.SetChannelThresholdParams{
 		ID:                     uuid.UUID(channelID),
-		CompactThresholdTokens: int32Ptr(threshold),
+		CompactThresholdTokens: ptr.Int32(threshold),
 	})
 }
 
@@ -219,24 +205,10 @@ func toDomainCompaction(row sqlcgen.Compaction) compaction.Compaction {
 		MessagesCount:        int(row.MessagesCount),
 		ApproxTokensIn:       int(row.ApproxTokensIn),
 		SummaryTokens:        int(row.SummaryTokens),
-		ErrorCode:            stringFromPtr(row.ErrorCode),
+		ErrorCode:            ptr.Value(row.ErrorCode),
 		CreatedAt:            row.CreatedAt,
 		CompletedAt:          row.CompletedAt,
 	}
-}
-
-func stringPtr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-func stringFromPtr(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 func (s *Store) InsertCompaction(ctx context.Context, c compaction.Compaction) error {
@@ -256,7 +228,7 @@ func (s *Store) InsertCompaction(ctx context.Context, c compaction.Compaction) e
 		MessagesCount:        int32(c.MessagesCount),
 		ApproxTokensIn:       int32(c.ApproxTokensIn),
 		SummaryTokens:        int32(c.SummaryTokens),
-		ErrorCode:            stringPtr(c.ErrorCode),
+		ErrorCode:            textutil.EmptyAsNull(c.ErrorCode),
 		CreatedAt:            c.CreatedAt,
 		CompletedAt:          c.CompletedAt,
 	})
@@ -312,7 +284,7 @@ func (s *Store) CompactionCounts(ctx context.Context, workspaceID ids.ID, since 
 func (s *Store) FailPendingCompaction(ctx context.Context, id ids.ID, errorCode string, completedAt time.Time) error {
 	return s.q(ctx).FailPendingCompaction(ctx, sqlcgen.FailPendingCompactionParams{
 		ID:          uuid.UUID(id),
-		ErrorCode:   stringPtr(errorCode),
+		ErrorCode:   textutil.EmptyAsNull(errorCode),
 		CompletedAt: &completedAt,
 	})
 }
