@@ -6044,6 +6044,7 @@ Type: string
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `answer` | string | yes |  |
+| `refs` | [QuestionRef](#questionref)[] |  | Plan questions only: the plan blocks the answer cites. |
 
 ### AppendWikiPageRequest
 
@@ -9257,18 +9258,25 @@ Type: string
 | `deadline` | string (date-time), nullable |  |  |
 | `default_option` | string, nullable |  |  |
 | `escalated_at` | string (date-time), nullable |  |  |
+| `escalation_note` | string |  | The orchestrator's summary for the human, or why it was escalated. |
 | `expired_at` | string (date-time), nullable |  |  |
 | `formatted_number` | string | yes |  |
+| `from_plan` | boolean |  | The orchestrator answered from the plan with checked quotes. |
 | `id` | string (uuid) | yes |  |
+| `merged_into` | string (uuid), nullable |  |  |
 | `number` | integer | yes |  |
 | `options` | string[] | yes |  |
-| `state` | [QuestionState](#questionstate) | yes | One of: `open`, `answered`, `escalated`, `withdrawn`, `expired`. |
+| `plan_id` | string (uuid), nullable |  | Focus plan the question belongs to (COLONY_FEATURE_FOCUS). |
+| `refs` | [QuestionRef](#questionref)[] |  |  |
+| `routed` | boolean |  | The asker addressed humans; the server sent it to the plan's orchestrator. |
+| `state` | [QuestionState](#questionstate) | yes | merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4). One of: `open`, `answered`, `escalated`, `withdrawn`, `expired`, `merged`. |
 | `text` | string | yes |  |
 | `thread_root_id` | string (uuid) | yes |  |
 | `to_actor_handle` | string, nullable |  |  |
 | `to_actor_id` | string (uuid), nullable |  |  |
 | `to_human` | boolean | yes |  |
 | `withdrawn_at` | string (date-time), nullable |  |  |
+| `work_item_id` | string (uuid), nullable |  |  |
 | `workspace_id` | string (uuid) | yes |  |
 
 ### QuestionList
@@ -9277,9 +9285,21 @@ Type: string
 | --- | --- | --- | --- |
 | `questions` | [Question](#question)[] | yes |  |
 
+### QuestionRef
+
+A plan block an answer cites, with a verbatim quote the server checked (docs/27 7.4).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `block` | string | yes | Block id, K/E ref (K3) or display number (4.2); the server returns the block id. |
+| `number` | string |  | Display number of the block, e.g. 4.2. |
+| `quote` | string | yes |  |
+
 ### QuestionState
 
-One of: `open`, `answered`, `escalated`, `withdrawn`, `expired`
+merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4).
+
+One of: `open`, `answered`, `escalated`, `withdrawn`, `expired`, `merged`
 
 Type: string
 

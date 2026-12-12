@@ -33,7 +33,7 @@ export function useAnsweredQuestions(enabled: boolean) {
 
 export function registerQuestionEvents(qc: QueryClient): () => void {
   const refetch = () => void qc.invalidateQueries({ queryKey: questionKeys.all });
-  const offs = ["question.asked", "question.answered", "question.escalated", "question.expired", "question.withdrawn"].map((t) =>
+  const offs = ["question.asked", "question.answered", "question.escalated", "question.expired", "question.withdrawn", "question.merged"].map((t) =>
     onUntypedEvent(t, refetch),
   );
   offs.push(onResync(refetch));

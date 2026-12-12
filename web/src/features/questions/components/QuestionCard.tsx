@@ -56,6 +56,7 @@ export function QuestionCard({ question, highlight, onNavigate, onAnswered }: { 
         {question.state === "answered" ? <Badge tone="success">{t("state.answered")}</Badge> : null}
         {question.state === "expired" ? <Badge>{t("state.expired")}</Badge> : null}
         {question.state === "withdrawn" ? <Badge>{t("state.withdrawn")}</Badge> : null}
+        {question.state === "merged" ? <Badge>{t("state.merged")}</Badge> : null}
         <time className="text-fg-subtle" dateTime={question.created_at} title={fullTime(question.created_at, locale)}>
           {messageTime(question.created_at, now, locale)}
         </time>

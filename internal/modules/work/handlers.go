@@ -54,6 +54,8 @@ func (s *Service) countFailed(ctx context.Context, by identity.Actor, p plans.Pl
 //   - a cancelled plan cancels its open items; a resumed plan schedules.
 func (s *Service) HandleEvent(ctx context.Context, ev eventlog.Event) error {
 	switch ev.Type {
+	case questionAsked, questionAnswered, questionWithdrawn, questionExpired:
+		return s.onQuestion(ctx, ev)
 	case identity.EventActorArchived:
 		var p identity.ActorArchived
 		if err := json.Unmarshal(ev.Payload, &p); err != nil {

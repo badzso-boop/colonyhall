@@ -2420,6 +2420,7 @@ const (
 	QuestionStateAnswered  QuestionState = "answered"
 	QuestionStateEscalated QuestionState = "escalated"
 	QuestionStateExpired   QuestionState = "expired"
+	QuestionStateMerged    QuestionState = "merged"
 	QuestionStateOpen      QuestionState = "open"
 	QuestionStateWithdrawn QuestionState = "withdrawn"
 )
@@ -2432,6 +2433,8 @@ func (e QuestionState) Valid() bool {
 	case QuestionStateEscalated:
 		return true
 	case QuestionStateExpired:
+		return true
+	case QuestionStateMerged:
 		return true
 	case QuestionStateOpen:
 		return true
@@ -3995,6 +3998,9 @@ type AgyUsageWindow struct {
 // AnswerQuestionRequest defines model for AnswerQuestionRequest.
 type AnswerQuestionRequest struct {
 	Answer string `json:"answer"`
+
+	// Refs Plan questions only: the plan blocks the answer cites.
+	Refs *[]QuestionRef `json:"refs,omitempty"`
 }
 
 // AppendWikiPageRequest defines model for AppendWikiPageRequest.
@@ -7374,21 +7380,38 @@ type Question struct {
 	Deadline         *time.Time          `json:"deadline,omitempty"`
 	DefaultOption    *string             `json:"default_option,omitempty"`
 	EscalatedAt      *time.Time          `json:"escalated_at,omitempty"`
-	ExpiredAt        *time.Time          `json:"expired_at,omitempty"`
+
+	// EscalationNote The orchestrator's summary for the human, or why it was escalated.
+	EscalationNote *string    `json:"escalation_note,omitempty"`
+	ExpiredAt      *time.Time `json:"expired_at,omitempty"`
 
 	// FormattedNumber Example: Q-12
-	FormattedNumber string              `json:"formatted_number"`
-	Id              openapi_types.UUID  `json:"id"`
-	Number          int                 `json:"number"`
-	Options         []string            `json:"options"`
-	State           QuestionState       `json:"state"`
-	Text            string              `json:"text"`
-	ThreadRootId    openapi_types.UUID  `json:"thread_root_id"`
-	ToActorHandle   *string             `json:"to_actor_handle,omitempty"`
-	ToActorId       *openapi_types.UUID `json:"to_actor_id,omitempty"`
-	ToHuman         bool                `json:"to_human"`
-	WithdrawnAt     *time.Time          `json:"withdrawn_at,omitempty"`
-	WorkspaceId     openapi_types.UUID  `json:"workspace_id"`
+	FormattedNumber string `json:"formatted_number"`
+
+	// FromPlan The orchestrator answered from the plan with checked quotes.
+	FromPlan   *bool               `json:"from_plan,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	MergedInto *openapi_types.UUID `json:"merged_into,omitempty"`
+	Number     int                 `json:"number"`
+	Options    []string            `json:"options"`
+
+	// PlanId Focus plan the question belongs to (COLONY_FEATURE_FOCUS).
+	PlanId *openapi_types.UUID `json:"plan_id,omitempty"`
+	Refs   *[]QuestionRef      `json:"refs,omitempty"`
+
+	// Routed The asker addressed humans; the server sent it to the plan's orchestrator.
+	Routed *bool `json:"routed,omitempty"`
+
+	// State merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4).
+	State         QuestionState       `json:"state"`
+	Text          string              `json:"text"`
+	ThreadRootId  openapi_types.UUID  `json:"thread_root_id"`
+	ToActorHandle *string             `json:"to_actor_handle,omitempty"`
+	ToActorId     *openapi_types.UUID `json:"to_actor_id,omitempty"`
+	ToHuman       bool                `json:"to_human"`
+	WithdrawnAt   *time.Time          `json:"withdrawn_at,omitempty"`
+	WorkItemId    *openapi_types.UUID `json:"work_item_id,omitempty"`
+	WorkspaceId   openapi_types.UUID  `json:"workspace_id"`
 }
 
 // QuestionList defines model for QuestionList.
@@ -7396,7 +7419,17 @@ type QuestionList struct {
 	Questions []Question `json:"questions"`
 }
 
-// QuestionState defines model for QuestionState.
+// QuestionRef A plan block an answer cites, with a verbatim quote the server checked (docs/27 7.4).
+type QuestionRef struct {
+	// Block Block id, K/E ref (K3) or display number (4.2); the server returns the block id.
+	Block string `json:"block"`
+
+	// Number Display number of the block, e.g. 4.2.
+	Number *string `json:"number,omitempty"`
+	Quote  string  `json:"quote"`
+}
+
+// QuestionState merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4).
 type QuestionState string
 
 // RateLimitNoteRequest Agents only. The server builds the silent rate limit note text.

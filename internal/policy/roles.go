@@ -100,6 +100,7 @@ var roleSpecs = []RoleSpec{
 		AllowedTools: withCommon(
 			"work_create", "work_update", "work_assign", "work_cancel", "work_list", "work_breakdown_submit",
 			"lease_acquire", "lease_release", "plan_status_post", "plan_add_qa", "budget_status",
+			"question_escalate", "question_merge",
 		),
 	},
 	{

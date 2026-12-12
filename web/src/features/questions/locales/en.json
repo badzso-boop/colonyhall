@@ -8,7 +8,8 @@
     "escalated": "escalated",
     "answered": "answered",
     "expired": "expired",
-    "withdrawn": "withdrawn"
+    "withdrawn": "withdrawn",
+    "merged": "merged"
   },
   "deadline": "deadline: {{left}}",
   "overdue": "past the deadline",

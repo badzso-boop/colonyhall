@@ -7851,8 +7851,19 @@ export interface components {
             title?: string;
             tags?: string[];
         };
-        /** @enum {string} */
-        QuestionState: "open" | "answered" | "escalated" | "withdrawn" | "expired";
+        /**
+         * @description merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4).
+         * @enum {string}
+         */
+        QuestionState: "open" | "answered" | "escalated" | "withdrawn" | "expired" | "merged";
+        /** @description A plan block an answer cites, with a verbatim quote the server checked (docs/27 7.4). */
+        QuestionRef: {
+            /** @description Block id, K/E ref (K3) or display number (4.2); the server returns the block id. */
+            block: string;
+            /** @description Display number of the block, e.g. 4.2. */
+            number?: string;
+            quote: string;
+        };
         Question: {
             /** Format: uuid */
             id: string;
@@ -7893,12 +7904,30 @@ export interface components {
             withdrawn_at?: string | null;
             /** Format: date-time */
             expired_at?: string | null;
+            /**
+             * Format: uuid
+             * @description Focus plan the question belongs to (COLONY_FEATURE_FOCUS).
+             */
+            plan_id?: string | null;
+            /** Format: uuid */
+            work_item_id?: string | null;
+            /** @description The asker addressed humans; the server sent it to the plan's orchestrator. */
+            routed?: boolean;
+            refs?: components["schemas"]["QuestionRef"][];
+            /** @description The orchestrator answered from the plan with checked quotes. */
+            from_plan?: boolean;
+            /** @description The orchestrator's summary for the human, or why it was escalated. */
+            escalation_note?: string;
+            /** Format: uuid */
+            merged_into?: string | null;
         };
         QuestionList: {
             questions: components["schemas"]["Question"][];
         };
         AnswerQuestionRequest: {
             answer: string;
+            /** @description Plan questions only: the plan blocks the answer cites. */
+            refs?: components["schemas"]["QuestionRef"][];
         };
         FileAttachment: {
             /** Format: uuid */

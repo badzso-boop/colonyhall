@@ -8,7 +8,8 @@
     "escalated": "eszkalálva",
     "answered": "megválaszolva",
     "expired": "lejárt",
-    "withdrawn": "visszavonva"
+    "withdrawn": "visszavonva",
+    "merged": "összevonva"
   },
   "deadline": "határidő: {{left}}",
   "overdue": "lejárt a határidő",
