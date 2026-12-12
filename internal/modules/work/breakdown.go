@@ -306,7 +306,7 @@ func (s *Service) SubmitBreakdown(ctx context.Context, by identity.Actor, planRe
 		for i := range items {
 			if w := waves[items[i].ID]; w > 0 && w != items[i].Wave {
 				items[i].Wave = w
-				if err := s.Store.UpdateItem(ctx, items[i]); err != nil {
+				if err := s.Store.UpdateItem(ctx, &items[i]); err != nil {
 					return nil, err
 				}
 			}
@@ -316,7 +316,7 @@ func (s *Service) SubmitBreakdown(ctx context.Context, by identity.Actor, planRe
 		}
 		now := s.Clock.Now()
 		r.BreakdownState, r.BreakdownProposedAt, r.BreakdownNote, r.UpdatedAt = BreakdownProposed, &now, "", now
-		if err := s.Store.UpdateRun(ctx, r); err != nil {
+		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
 		ev, err := s.runEvent(by, EventBreakdownProposed, p, r, "")
@@ -356,7 +356,7 @@ func (s *Service) SubmitBreakdown(ctx context.Context, by identity.Actor, planRe
 func (s *Service) approve(ctx context.Context, by identity.Actor, p *plans.Plan, r *Run) ([]eventlog.Event, error) {
 	now := s.Clock.Now()
 	r.BreakdownState, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.UpdatedAt = BreakdownApproved, &by.ID, &now, now
-	if err := s.Store.UpdateRun(ctx, *r); err != nil {
+	if err := s.Store.UpdateRun(ctx, r); err != nil {
 		return nil, err
 	}
 	np, err := s.Plans.Advance(ctx, by, p.ID, plans.StateBreakdown, plans.StateInProgress)
@@ -399,7 +399,7 @@ func (s *Service) DecideBreakdown(ctx context.Context, by identity.Actor, planID
 		}
 		now := s.Clock.Now()
 		r.BreakdownState, r.BreakdownProposedAt, r.BreakdownNote, r.UpdatedAt = BreakdownOpen, nil, note, now
-		if err := s.Store.UpdateRun(ctx, r); err != nil {
+		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
 		orch, err := s.Actors.ActorByID(ctx, r.OrchestratorID)

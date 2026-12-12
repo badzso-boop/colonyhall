@@ -32,7 +32,7 @@ func orEmpty[T any](l []T) []T {
 }
 
 func toRun(r sqlcgen.WorkPlanRun) work.Run {
-	return work.Run{PlanID: r.PlanID, WorkspaceID: r.WorkspaceID, OrchestratorID: r.OrchestratorID, WorkerIDs: orEmpty(r.WorkerIds),
+	return work.Run{PlanID: r.PlanID, WorkspaceID: r.WorkspaceID, Version: r.Version, OrchestratorID: r.OrchestratorID, WorkerIDs: orEmpty(r.WorkerIds),
 		Parallelism: int(r.Parallelism), BudgetRuns: ptr.Int(r.BudgetRuns), RunsUsed: int(r.RunsUsed), BudgetWarned: r.BudgetWarned,
 		TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState,
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
@@ -42,7 +42,7 @@ func toRun(r sqlcgen.WorkPlanRun) work.Run {
 }
 
 func toItem(r sqlcgen.WorkItem) (work.Item, error) {
-	it := work.Item{ID: r.ID, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID, Number: int(r.Number), Title: r.Title,
+	it := work.Item{ID: r.ID, WorkspaceID: r.WorkspaceID, Version: r.Version, PlanID: r.PlanID, Number: int(r.Number), Title: r.Title,
 		Description: r.Description, ProjectID: r.ProjectID, AssigneeID: r.AssigneeID, State: r.State, Size: r.Size, Wave: int(r.Wave),
 		SkipTest: r.SkipTest, TestKind: r.TestKind, Environment: r.Environment, Refs: orEmpty(r.Refs), Areas: orEmpty(r.Areas),
 		RuleSections: orEmpty(r.RuleSections), DependsOn: orEmpty(r.DependsOn), RulesVersion: ptr.Int(r.RulesVersion), Branch: r.Branch,
@@ -103,15 +103,24 @@ func (s *Store) InsertRun(ctx context.Context, r work.Run) error {
 }
 
 // UpdateRun implements work.Store.
-func (s *Store) UpdateRun(ctx context.Context, r work.Run) error {
+func (s *Store) UpdateRun(ctx context.Context, r *work.Run) error {
 	n, err := s.q(ctx).UpdateWorkRun(ctx, sqlcgen.UpdateWorkRunParams{RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned,
 		BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, UpdatedAt: r.UpdatedAt,
-		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, DigestAt: r.DigestAt, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID})
-	if err == nil && n == 0 {
-		return db.ErrNotFound
+		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, DigestAt: r.DigestAt, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID,
+		Version: r.Version})
+	if err != nil {
+		return err
 	}
-	return err
+	if n == 0 {
+		// Gone, or another write got there first.
+		if _, err := s.q(ctx).GetWorkRun(ctx, sqlcgen.GetWorkRunParams{WorkspaceID: r.WorkspaceID, PlanID: r.PlanID}); err != nil {
+			return db.NotFound(err)
+		}
+		return db.ErrConflict
+	}
+	r.Version++
+	return nil
 }
 
 // GetRun implements work.Store.
@@ -160,33 +169,25 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 }
 
 // UpdateItem implements work.Store.
-func (s *Store) UpdateItem(ctx context.Context, it work.Item) error {
-	n, err := s.updateItem(ctx, it, nil)
-	if err == nil && n == 0 {
-		return db.ErrNotFound
-	}
-	return err
+func (s *Store) UpdateItem(ctx context.Context, it *work.Item) error {
+	return s.updateItem(ctx, it, nil)
 }
 
 // MoveItem implements work.Store.
-func (s *Store) MoveItem(ctx context.Context, it work.Item, from string) error {
-	n, err := s.updateItem(ctx, it, &from)
-	if err == nil && n == 0 {
-		return db.ErrConflict
-	}
-	return err
+func (s *Store) MoveItem(ctx context.Context, it *work.Item, from string) error {
+	return s.updateItem(ctx, it, &from)
 }
 
-func (s *Store) updateItem(ctx context.Context, it work.Item, from *string) (int64, error) {
+func (s *Store) updateItem(ctx context.Context, it *work.Item, from *string) error {
 	cl, err := json.Marshal(orEmpty(it.Checklist))
 	if err != nil {
-		return 0, err
+		return err
 	}
 	fs, err := json.Marshal(orEmpty(it.Findings))
 	if err != nil {
-		return 0, err
+		return err
 	}
-	return s.q(ctx).UpdateWorkItem(ctx, sqlcgen.UpdateWorkItemParams{Title: it.Title, Description: it.Description,
+	n, err := s.q(ctx).UpdateWorkItem(ctx, sqlcgen.UpdateWorkItemParams{Title: it.Title, Description: it.Description,
 		ProjectID: it.ProjectID, AssigneeID: it.AssigneeID, State: it.State, Size: it.Size, Wave: int32(it.Wave), SkipTest: it.SkipTest,
 		TestKind: it.TestKind, Environment: it.Environment, Refs: orEmpty(it.Refs), Areas: orEmpty(it.Areas),
 		RuleSections: orEmpty(it.RuleSections), DependsOn: orEmpty(it.DependsOn), RulesVersion: ptr.Int32(it.RulesVersion), Branch: it.Branch,
@@ -195,7 +196,19 @@ func (s *Store) updateItem(ctx context.Context, it work.Item, from *string) (int
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,
 		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
 		DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns), BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
-		WorkspaceID: it.WorkspaceID, ID: it.ID, FromState: from})
+		WorkspaceID: it.WorkspaceID, ID: it.ID, Version: it.Version, FromState: from})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		// Gone, or another write got there first.
+		if _, err := s.q(ctx).GetWorkItem(ctx, sqlcgen.GetWorkItemParams{WorkspaceID: it.WorkspaceID, ID: it.ID}); err != nil {
+			return db.NotFound(err)
+		}
+		return db.ErrConflict
+	}
+	it.Version++
+	return nil
 }
 
 // InIntegration implements work.Store.

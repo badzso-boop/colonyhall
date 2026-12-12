@@ -41,7 +41,7 @@ func (s *Service) Assign(ctx context.Context, by identity.Actor, itemRef string,
 	}
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		it.AssigneeID, it.UpdatedAt = &workerID, s.Clock.Now()
-		if err := s.Store.UpdateItem(ctx, it); err != nil {
+		if err := s.Store.UpdateItem(ctx, &it); err != nil {
 			return nil, err
 		}
 		if err := s.log(ctx, by, it, KindUpdated, "", "", "preferred worker set", nil); err != nil {
@@ -135,7 +135,7 @@ func (s *Service) schedule(ctx context.Context, p plans.Plan, r Run, by identity
 			if waitReason != it.BudgetWaitReason || !samePtrTime(waitUntil, it.BudgetWaitUntil) {
 				prevReason := it.BudgetWaitReason
 				it.BudgetWaitReason, it.BudgetWaitUntil, it.UpdatedAt = waitReason, waitUntil, s.Clock.Now()
-				if err := s.Store.UpdateItem(ctx, it); err != nil {
+				if err := s.Store.UpdateItem(ctx, &it); err != nil {
 					return nil, err
 				}
 				if waitReason != WaitNone && prevReason == WaitNone {
@@ -208,7 +208,7 @@ func (s *Service) assign(ctx context.Context, p plans.Plan, r Run, it Item, work
 		return nil, err
 	}
 	it.ThreadRootID = &m.ID
-	if err := s.Store.UpdateItem(ctx, it); err != nil {
+	if err := s.Store.UpdateItem(ctx, &it); err != nil {
 		return nil, err
 	}
 	if err := s.wake(ctx, r, m, r.ApprovedBy, worker.ID); err != nil {

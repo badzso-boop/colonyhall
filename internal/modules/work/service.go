@@ -168,7 +168,7 @@ func (s *Service) moved(ctx context.Context, by identity.Actor, p plans.Plan, it
 	// Compare-and-set on the state: the caller read the item before its
 	// transaction, so a concurrent change (a cancel racing an integration,
 	// two reviewers) must not be overwritten.
-	if err := s.Store.MoveItem(ctx, it, from); err != nil {
+	if err := s.Store.MoveItem(ctx, &it, from); err != nil {
 		if errors.Is(err, db.ErrConflict) {
 			return nil, ErrState
 		}

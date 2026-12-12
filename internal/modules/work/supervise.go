@@ -269,7 +269,7 @@ func (s *Service) digest(ctx context.Context, r Run) (bool, error) {
 		}
 		now := s.Clock.Now()
 		r.DigestAt, r.UpdatedAt = &now, now
-		if err := s.Store.UpdateRun(ctx, r); err != nil {
+		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
 		ev, err := s.runEvent(by, EventSupervisor, p, r, fmt.Sprintf("%d signal(s)", len(pending)))

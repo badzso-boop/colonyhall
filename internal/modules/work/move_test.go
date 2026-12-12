@@ -16,7 +16,7 @@ import (
 // staleStore answers every state change as if another one got there first.
 type staleStore struct{ Store }
 
-func (staleStore) MoveItem(context.Context, Item, string) error { return db.ErrConflict }
+func (staleStore) MoveItem(context.Context, *Item, string) error { return db.ErrConflict }
 
 // A state change read before its transaction must not overwrite a
 // concurrent one (a cancel racing an integration, two reviewers): the

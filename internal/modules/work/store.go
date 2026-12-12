@@ -14,18 +14,22 @@ import (
 // return db.ErrNotFound for a missing row.
 type Store interface {
 	InsertRun(ctx context.Context, r Run) error
-	UpdateRun(ctx context.Context, r Run) error
+	// UpdateRun writes r when the stored version is still r.Version and
+	// bumps r.Version; db.ErrConflict when another write got there first.
+	UpdateRun(ctx context.Context, r *Run) error
 	GetRun(ctx context.Context, workspaceID, planID ids.ID) (Run, error)
 	// RunsWithAgent lists the runs the agent orchestrates, works in or
 	// supervises.
 	RunsWithAgent(ctx context.Context, workspaceID, agentID ids.ID) ([]Run, error)
 
 	InsertItem(ctx context.Context, it Item) error
-	UpdateItem(ctx context.Context, it Item) error
-	// MoveItem is UpdateItem for a state change: it writes only while the
-	// stored state is still from, and returns db.ErrConflict when another
-	// change got there first (or the item is gone).
-	MoveItem(ctx context.Context, it Item, from string) error
+	// UpdateItem writes it when the stored version is still it.Version and
+	// bumps it.Version; db.ErrConflict when another write got there first,
+	// db.ErrNotFound when the item is gone.
+	UpdateItem(ctx context.Context, it *Item) error
+	// MoveItem is UpdateItem for a state change: it also needs the stored
+	// state to be from (db.ErrConflict otherwise).
+	MoveItem(ctx context.Context, it *Item, from string) error
 	GetItem(ctx context.Context, workspaceID, id ids.ID) (Item, error)
 	GetItemByNumber(ctx context.Context, workspaceID, planID ids.ID, number int) (Item, error)
 	GetItemByThread(ctx context.Context, workspaceID, threadRootID ids.ID) (Item, error)

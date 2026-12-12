@@ -186,7 +186,7 @@ func (s *Service) breakdownChanged(ctx context.Context, r *Run) error {
 		return nil
 	}
 	r.BreakdownState, r.BreakdownProposedAt, r.UpdatedAt = BreakdownOpen, nil, s.Clock.Now()
-	return s.Store.UpdateRun(ctx, *r)
+	return s.Store.UpdateRun(ctx, r)
 }
 
 // Create adds an item to a plan in breakdown or in progress.
@@ -297,7 +297,7 @@ func (s *Service) Update(ctx context.Context, by identity.Actor, itemRef string,
 			it.Wave = w
 		}
 		it.UpdatedAt = s.Clock.Now()
-		if err := s.Store.UpdateItem(ctx, it); err != nil {
+		if err := s.Store.UpdateItem(ctx, &it); err != nil {
 			return nil, err
 		}
 		if err := s.log(ctx, by, it, KindUpdated, "", "", "", nil); err != nil {

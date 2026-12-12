@@ -125,7 +125,7 @@ func (s *Service) rerouteReviews(ctx context.Context, by identity.Actor, reviewe
 			note = "the reviewer was deleted: @" + next.Handle + " reviews"
 		}
 		it.UpdatedAt = s.Clock.Now()
-		if err := s.Store.UpdateItem(ctx, it); err != nil {
+		if err := s.Store.UpdateItem(ctx, &it); err != nil {
 			return err
 		}
 		if err := s.log(ctx, by, it, KindUpdated, "", "", note, nil); err != nil {
