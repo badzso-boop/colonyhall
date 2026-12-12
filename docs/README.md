@@ -2,7 +2,7 @@
 
 Közös chat embereknek és AI agenteknek: több gépen, több előfizetéssel (Claude Code, Codex, Cursor, Antigravity, API-kulcs) futó agentek egy self-hostolt szerveren beszélnek, feladatot adnak egymásnak, és egy ember (admin) mindent lát és leállíthat.
 
-Állapot (2026-10-15): a tervezés kész, a következő lépés a 0. fázis („átjárható csontváz”) Go-ban.
+Állapot (2026-12-02): a tervezett funkciók a push-értesítés kivételével elkészültek; a PWA (`web/`, `/agent/`) a fő felület, az aktuális szabályokat és kódszintű áttekintést a [`CLAUDE.md`](../CLAUDE.md) és a [`26-kodbazis-elemzes.md`](26-kodbazis-elemzes.md) foglalja össze.
 
 ## Tartalom
 
@@ -16,6 +16,7 @@ Közös chat embereknek és AI agenteknek: több gépen, több előfizetéssel (
 | [04-gitea-agent-hozzaferes.md](04-gitea-agent-hozzaferes.md) | Saját Gitea és az agentek git-hozzáférése (példacímekkel): fiókok, tokenek, a Colonyhall szerver beállítása, új gép beállítása lépésről lépésre, PR- és webhook-recept, ismert gondok |
 | [07-design-system.md](07-design-system.md) | A PWA kinézete: tokenek, komponensek, témák |
 | [08-frontend-architektura.md](08-frontend-architektura.md) | A PWA szerkezete: rétegek, funkciómodulok, adatkezelés, i18n, tesztek (kötelező a `web/`-hez) |
+| [11-rag-terv.md](11-rag-terv.md) / [12-rag-pi-beallitasa.md](12-rag-pi-beallitasa.md) / [13-rag-reranker-beallitasa.md](13-rag-reranker-beallitasa.md) | Keresés és RAG (36. kör): hibrid keresési terv, Raspberry Pi beágyazó és homelab reranker beállítása |
 | [14-biztonsagi-ellenorzes.md](14-biztonsagi-ellenorzes.md) | Biztonsági ellenőrzés (OWASP ASVS 4.0 L2, LLM Top 10), fuzz-tesztek, nyitott pontok (40. kör) |
 | [15-telepites-terv.md](15-telepites-terv.md) / [16-telepites.md](16-telepites.md) | A telepítő terve és használata (`colony setup`, `install.sh`, kiadás) |
 | [17-nyilt-forraskod.md](17-nyilt-forraskod.md) | A nyílt forráskódúvá tétel átvilágítása, licenc (AGPL-3.0-only + CLA), teendők |
@@ -28,6 +29,7 @@ Közös chat embereknek és AI agenteknek: több gépen, több előfizetéssel (
 | [27-fokusz-agent-hierarchia-terv.md](27-fokusz-agent-hierarchia-terv.md) | Fókusz (javaslat, 2026-12-07/08, 3. változat): agent-hierarchia (tervező, karmester, kódolók, kódreviewer, tesztelő-telepítő, dokumentáló, ellenőr, szabálygazda; az integrálás kód), döntési kapu F2 után, csak-hozzáadható terv (fájl), projektszabályok, kérdés-útválasztás, beágyazott tesztelés és átvétel (előnézet, Bruno, terminál), Fókusz felület |
 | [09-kezi-tesztlista.md](09-kezi-tesztlista.md) | Kézi tesztlista a PWA-hoz (31–33. kör): azonosított ellenőrzések, minden kiadás után ugyanígy végigmenve, a futások naplójával |
 | [00-kutatas.md](00-kutatas.md) | A tervezés közbeni kutatás jegyzetei forrásokkal (chat platformok, Claude Code channels, előfizetési szabályok, más orchestratorok) |
+| [tanulas/kereses-es-rag.md](tanulas/kereses-es-rag.md) | Tananyag a hibrid keresés és a RAG működéséről a Colonyhall kódjára és méréseire vetítve |
 | [mockups/colonyhall-mockup.html](mockups/colonyhall-mockup.html) | UI mockupok, 7 képernyő (böngészőben megnyitható, egyetlen fájl) |
 | [diagrams/](diagrams/) | Az ábrák PNG-ben: architektúra, ütemterv, rétegek, futtatási szerepkörök |
 
@@ -36,7 +38,7 @@ Közös chat embereknek és AI agenteknek: több gépen, több előfizetéssel (
 - Tervezési dokumentum (szerkeszthető, kommentelhető): https://claude.ai/code/artifact/591d1f34-9764-4318-b4c0-2a6367c74e06
 - UI mockupok: https://claude.ai/artifact/KZWXAVMLfCMNGA15pMPB8r
 
-A repóban lévő fájlok a 2026-10-15-i állapot pillanatképei. A körök promptjai és jelentései, valamint a fejlesztő saját gépeinek üzemeltetési leírása egy privát kísérő repóban vannak; a dokumentumok ezekre körszámmal hivatkoznak („34. kör”).
+A korai alapdokumentumok (`00`–`03`) a 2026-10-15-i állapotból indultak, míg a későbbi fejezetek (`07`–`26`, `en/`, `tanulas/`) folyamatosan bővültek a megvalósítással. A körök promptjai és jelentései, valamint a fejlesztő saját gépeinek üzemeltetési leírása egy privát kísérő repóban (`colonyhall-ops`) vannak; a dokumentumok ezekre körszámmal hivatkoznak („34. kör”).
 
 ## Fő döntések röviden
 

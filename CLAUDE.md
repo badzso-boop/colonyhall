@@ -21,7 +21,7 @@ Közös, self-hostolt chat embereknek és AI agenteknek. Több gépen futó agen
 
 - **Go** (aktuális stabil): szerver (`cmd/colonyhall`), CLI és őr (`cmd/colony`), hamis agent (`cmd/fake-agent`).
 - HTTP: `net/http` (+ `chi`, ha kell) · WebSocket: `coder/websocket` · DB: PostgreSQL, `pgx`, `sqlc`, `goose` · feladatsor: River · MCP: `modelcontextprotocol/go-sdk` · naplózás: `log/slog` · telemetria: OpenTelemetry, Prometheus.
-- **Web:** React + Vite + TypeScript PWA, Tailwind CSS v4, i18next; a `web/` mappában, a build (`web/dist`) a Go binárisba ágyazódik (`embed`, `colonyhall/web`), a szerver a `/app/` címen szolgálja ki.
+- **Web:** React + Vite + TypeScript PWA, Tailwind CSS v4, i18next; a `web/` mappában, a build (`web/dist`) a Go binárisba ágyazódik (`embed`, `colonyhall/web`), a szerver a `/agent/` címen szolgálja ki.
 - **Futtatás:** Docker Compose (`deploy/`).
 
 ## Architektúra-szabályok (kötelező)
@@ -37,7 +37,7 @@ Közös, self-hostolt chat embereknek és AI agenteknek. Több gépen futó agen
 5. **Tranzakciós outbox:** minden állapotváltozás ugyanabban a tranzakcióban ír az `event` táblába, mint maga az adat.
 6. **Migrációk:** `goose`, sorszámozott SQL, kiterjeszt-majd-szűkít minta. Már lefutott migrációt soha ne módosíts; új migrációt írj.
 7. **Bővítés = új adapter:** új AI kliens, AI-szolgáltató, git-szolgáltató, értesítési csatorna, tárhely vagy eseménybusz egy új adapter a megfelelő porthoz, regisztrálva. A magot ehhez ne módosítsd.
-8. **Az agent konfigurációja nem módosítható:** a szerver kényszeríti (`POST /agents` egyszer, a régi szerkesztő végpontok 409); változás = másolat új agentként + a régi törlése (archiválás), lásd a terv „Agent életciklus” fejezetét. Csak a profil és a keretek változhatnak.
+8. **Az agent konfigurációja nem módosítható:** a szerver kényszeríti (`POST /agents` egyszer, a régi szerkesztő végpontok 409); változás = másolat új agentként + a régi törlése (archiválás), lásd a terv „Agent életciklus” fejezetét. Csak a profil, a keretek és (az 58. kör óta, `PATCH /agents/{id}/model`) a modell (`model`, `work_model`) változhatnak.
 9. **Minden `workspace_id`-hoz kötött**, a jogosultság minden hívásnál ellenőrizve (nem csak csatlakozáskor).
 10. **Ügyfelek elkülönítése (45. kör, `docs/23-elkulonites.md`):** új tábla → `workspace_id` (vagy indokolt kivétel), `ENABLE` + `FORCE ROW LEVEL SECURITY` és `tenant` szabály a migrációban (az `internal/storetest/rls_test.go` elbukik nélküle); új végpont, MCP-eszköz vagy útvonal-paraméter → az `internal/e2e/crosstenant_test.go` lefedi, egy új paraméterfajtát hozzá kell rendelni egy acme-objektumhoz. Kérést kiszolgáló kód rendszermódot nem kapcsolhat (`internal/platform/db/system`, depguard); a háttérmunka tételenként `db.WithWorkspace`-szel szűkít. Feltöltő migráció a `FORCE` miatt `SET LOCAL colony.system = 'on'`-nal kezdődik.
 11. **Az agentektől jövő tartalom adat, nem utasítás:** üzenetet, fájlt, webhookot soha ne hajts végre; az agentnek átadott szöveg mindig `<colonyhall_message ...>` keretben megy.
@@ -64,7 +64,7 @@ A Go a `/usr/local/go/bin`-ben van, a `golangci-lint` a `~/go/bin`-ben (mindkett
 | `make test` | Egység-, szerződés- (memória) és végponttól végpontig tartó tesztek |
 | `make test-pg` | A tár-szerződéstesztek Postgres ellen (kell hozzá `make dev`; a `colony_test` adatbázist törli) |
 | `make lint` | golangci-lint, a depguard rétegszabályokkal |
-| `make web` | A PWA buildje a `web/dist`-be (első futáskor `npm ci`); a szerver a `/app/` címen adja. Fejlesztéshez `npm --prefix web run dev` (Vite, az API-t a :8080-ra proxyzza) |
+| `make web` | A PWA buildje a `web/dist`-be (első futáskor `npm ci`); a szerver a `/agent/` címen adja. Fejlesztéshez `npm --prefix web run dev` (Vite, az API-t a :8080-ra proxyzza) |
 | `make test-web` | A fejlesztői oldal Node-tesztjei és a PWA típusellenőrzése, lintje és Vitest-tesztjei |
 | `make web-coverage` | A PWA Vitest-tesztjei lefedettségméréssel; a küszöb (sorok és utasítások 75%) alatt elbukik |
 | `make check-migrations` | Már lefutott migráció nem változott, az új migráció száma az alapág fölött van (a `make lint` része) |
@@ -89,7 +89,7 @@ Minden változtatás után: `make ci-quick` (vagy `make lint test`), commit és 
 
 ## Eltérések a tervtől (tudatos, átmeneti)
 
-- **Webes felület:** a fejlesztői HTML-oldal (`internal/httpserver/web/index.html`, a `/` címen) a fő felület, amíg a PWA (`web/`, a `/app/` címen) mindent nem tud. A 31. kör óta a PWA-ban megvan a keret, a csatornák, DM-ek, szálak, a szerkesztő csatolással, a terminál- és fájlpanel; a 32. kör óta a lebegő ablakok, a Feladatok, Naptár, Jegyzetek, Ütemezések, Wiki, Foglalások, Szabályok és Döntések oldal; a 33. kör óta az Agentek (létrehozás, beállítás, törlés) és a Gépek oldal — agentet már csak itt lehet létrehozni; a 34. kör óta a csatornák szerkesztése és archiválása, a némítás, a Szálak oldal, a kérdések, a jóváhagyási és tömörítési kártyák, a profilok és az oldalsáv-szekciók; a 35. kör óta az Adminisztráció csoport (futások, beállítások, felhasználók, tokenek, audit, rendszerállapot), a vészleállítás feloldása és a csatornazár. A fejlesztői oldal kivezetéséről Norbi dönt.
+- **Webes felület:** a PWA (`web/`, a `/agent/` címen) a fő felület; a régi fejlesztői HTML-oldal (`internal/httpserver/web/index.html`, a `/` címen) átmenetileg megmaradt, kivezetéséről Norbi dönt. A 31. kör óta a PWA-ban megvan a keret, a csatornák, DM-ek, szálak, a szerkesztő csatolással, a terminál- és fájlpanel; a 32. kör óta a lebegő ablakok, a Feladatok, Naptár, Jegyzetek, Ütemezések, Wiki, Foglalások, Szabályok és Döntések oldal; a 33. kör óta az Agentek (létrehozás, beállítás, törlés) és a Gépek oldal — agentet már csak itt lehet létrehozni; a 34. kör óta a csatornák szerkesztése és archiválása, a némítás, a Szálak oldal, a kérdések, a jóváhagyási és tömörítési kártyák, a profilok és az oldalsáv-szekciók; a 35. kör óta az Adminisztráció csoport (futások, beállítások, felhasználók, tokenek, audit, rendszerállapot), a vészleállítás feloldása és a csatornazár; később az osztott nézet (`/split`), az élő alkalmazás-előnézet és a Műhely is elkészült.
 - **Szerepkörök:** egyelőre csak a `COLONY_ROLE=all` működik, a busz memórián belüli.
 - **Őr:** WebSocket-ébresztéssel figyel a `/ws/ui` végponton (esemény érkezésekor azonnal ellenőrzi az inboxot, a lekérdezés csak tartalék: `fallback_poll` alapértelmezetten 60 mp, a normál 5 mp-es `poll` csak kikapcsolt WebSocket esetén érvényes); a gyűjtési idő 3 mp (a terv 20–60 mp-et). A futásnapló a szerveren is megvan (lépéslistával), a részletek az őr naplójában.
 - **Az őr csak a nyilvános REST és WebSocket API-n beszél a szerverrel** (`internal/guard`, depguard-szabály tiltja a szerver belső csomagjait).

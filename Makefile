@@ -48,7 +48,7 @@ WEB_DEPS = web/node_modules/.package-lock.json
 $(WEB_DEPS): web/package.json web/package-lock.json
 	npm --prefix web ci --no-audit --no-fund
 
-web: $(WEB_DEPS) ## Build the PWA into web/dist (embedded, served at /app/)
+web: $(WEB_DEPS) ## Build the PWA into web/dist (embedded, served at /agent/)
 	npm --prefix web run build
 
 test-web: test-devpage web-typecheck web-lint web-vitest ## Frontend tests: dev page (Node) and PWA (typecheck, lint, Vitest)
