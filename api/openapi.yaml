@@ -3412,6 +3412,20 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "201": { description: Requested, content: { application/json: { schema: { $ref: "#/components/schemas/Preview" } } } }
 
+  /previews/{previewId}/send:
+    parameters:
+      - { name: previewId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: sendPreviewRequest
+      tags: [previews]
+      description: "Focus API panel (docs/27 10.2). Whoever may open the preview: the server sends one request to the running preview (under its proxy base path, from the same allowed networks as the proxy) and returns the answer as data, for the panel to show as text. The request is built from these fields only: the person's Colonyhall session never reaches the preview, and the preview's cookies never come back. 502 when the preview is not running or does not answer within 30 s."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PreviewSendRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: The preview's answer, content: { application/json: { schema: { $ref: "#/components/schemas/PreviewSendResponse" } } } }
+
   /previews/{previewId}/proxy:
     parameters:
       - { name: previewId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4728,6 +4742,50 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusTestReportList" } } } }
+  /plans/{planId}/api/collection:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPlanApiCollection
+      tags: [work]
+      description: "Focus API panel (docs/27 10.2). The Bruno collection (bruno/, at most 300 requests, 4 levels) and CLI scenarios (tests/cli/*.yaml) of the plan's repository, read with the server's git token from the open API edit's branch, else the plan branch, else the default branch. 409 when the server cannot read the repository."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiCollection" } } } }
+  /plans/{planId}/api/request:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPlanApiRequest
+      tags: [work]
+      description: "Focus API panel. One request of the collection: parsed, with its text and blob."
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string, maxLength: 300 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiRequest" } } } }
+    put:
+      operationId: savePlanApiRequest
+      tags: [work]
+      description: "Focus API panel (17/8). Humans only, while the plan runs or waits (not draft, closed or cancelled; 409). The edit (method, URL, headers, body, assertions; the other blocks of the file stay) is committed with the server's token on its own branch from the plan branch (colony-api/pNN-<slug>-<n>), with a pull request to the plan branch that the server merges once its checks pass and it changes only bruno/; later edits go on top of the open one. 409 when the file changed since sha."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiRequestEdit" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Committed, content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiSaved" } } } }
+  /plans/{planId}/api/scenario:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPlanCliScenario
+      tags: [work]
+      description: "Focus CLI panel (docs/27 10.2). One CLI scenario (tests/cli/*.yaml) with its steps."
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string, maxLength: 300 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusCliScenario" } } } }
   /plans/{planId}/acceptances:
     parameters:
       - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -8058,6 +8116,31 @@ components:
         expires_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    PreviewSendHeader:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        value: { type: string, maxLength: 2000 }
+    PreviewSendRequest:
+      type: object
+      required: [method, path]
+      properties:
+        method: { type: string, enum: [GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD] }
+        path: { type: string, maxLength: 2000, description: "The path and query in the preview, starting with /" }
+        headers: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/PreviewSendHeader" } }
+        body: { type: string, maxLength: 1048576 }
+    PreviewSendResponse:
+      type: object
+      required: [status, duration_ms, headers, body, binary, truncated, size]
+      properties:
+        status: { type: integer }
+        duration_ms: { type: integer, format: int64 }
+        headers: { type: array, items: { $ref: "#/components/schemas/PreviewSendHeader" }, description: "Without Set-Cookie" }
+        body: { type: string, description: "The body as text (at most 1 MiB); empty when binary" }
+        binary: { type: boolean }
+        truncated: { type: boolean }
+        size: { type: integer }
     PreviewList:
       type: object
       required: [previews]
@@ -9486,6 +9569,7 @@ components:
         accepted_at: { type: string, format: date-time, description: "The human's acceptance (10.4); the plan closes once the final pull request is merged" }
         accepted_by: { type: string, format: uuid }
         closed_at: { type: string, format: date-time, description: "When the accepted plan closed" }
+        api_pr_url: { type: string, description: "The open pull request of the API panel's edits (10.2)" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     FocusBreakdownDecision:
@@ -9658,6 +9742,82 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/FocusTestReport" } }
+    FocusApiPair:
+      type: object
+      required: [name, value, enabled]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 2000 }
+        value: { type: string, maxLength: 2000 }
+        enabled: { type: boolean }
+    FocusApiEnvironment:
+      type: object
+      required: [name, vars, secrets]
+      properties:
+        name: { type: string }
+        vars: { type: array, items: { $ref: "#/components/schemas/FocusApiPair" } }
+        secrets: { type: array, items: { type: string }, description: "The names of the secret variables; their values are never in the repository" }
+    FocusApiCollection:
+      type: object
+      required: [ref, requests, environments, scenarios, truncated]
+      properties:
+        ref: { type: string, description: "The branch read" }
+        requests: { type: array, items: { type: string }, description: "Request files (bruno/…/*.bru)" }
+        environments: { type: array, items: { $ref: "#/components/schemas/FocusApiEnvironment" } }
+        scenarios: { type: array, items: { type: string }, description: "CLI scenarios (tests/cli/*.yaml)" }
+        pull_url: { type: string, description: "The open pull request of the panel's edits" }
+        truncated: { type: boolean }
+    FocusApiRequest:
+      type: object
+      required: [path, ref, sha, raw, name, seq, method, url, body_mode, body, headers, asserts, docs]
+      properties:
+        path: { type: string }
+        ref: { type: string }
+        sha: { type: string, description: "The file's blob: send it back with an edit" }
+        raw: { type: string }
+        name: { type: string }
+        seq: { type: integer }
+        method: { type: string }
+        url: { type: string }
+        body_mode: { type: string }
+        body: { type: string }
+        headers: { type: array, items: { $ref: "#/components/schemas/FocusApiPair" } }
+        asserts: { type: array, items: { $ref: "#/components/schemas/FocusApiPair" } }
+        docs: { type: string }
+    FocusApiRequestEdit:
+      type: object
+      required: [path, sha, method, url, body_mode]
+      properties:
+        path: { type: string, maxLength: 300 }
+        sha: { type: string, maxLength: 64 }
+        method: { type: string, enum: [get, post, put, patch, delete, options, head] }
+        url: { type: string, minLength: 1, maxLength: 2000 }
+        body_mode: { type: string, enum: [none, json, text, xml] }
+        body: { type: string, maxLength: 262144 }
+        headers: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/FocusApiPair" } }
+        asserts: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/FocusApiPair" } }
+    FocusApiSaved:
+      type: object
+      required: [commit, branch, pull_url]
+      properties:
+        commit: { type: string }
+        branch: { type: string }
+        pull_url: { type: string }
+    FocusCliStep:
+      type: object
+      required: [name, run, exit]
+      properties:
+        name: { type: string }
+        run: { type: string }
+        expect: { type: string }
+        exit: { type: integer }
+    FocusCliScenario:
+      type: object
+      required: [path, ref, name, steps]
+      properties:
+        path: { type: string }
+        ref: { type: string }
+        name: { type: string }
+        steps: { type: array, items: { $ref: "#/components/schemas/FocusCliStep" } }
     FocusAcceptancePoint:
       type: object
       required: [ref, ok]

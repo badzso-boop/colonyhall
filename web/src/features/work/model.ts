@@ -205,3 +205,50 @@ export function testerResults(
   }
   return out;
 }
+
+/** Replaces Bruno's {{name}} variables; returns the text and the names without a value. */
+export function substituteVars(
+  text: string,
+  vars: Record<string, string>,
+): { text: string; missing: string[] } {
+  const missing = new Set<string>();
+  const out = text.replace(
+    /\{\{\s*([\w.-]+)\s*\}\}/g,
+    (whole, name: string) => {
+      if (Object.hasOwn(vars, name)) return vars[name]!;
+      missing.add(name);
+      return whole;
+    },
+  );
+  return { text: out, missing: [...missing] };
+}
+
+/** The path and query a request URL has in the preview: an absolute URL's own, else the URL with a leading slash. */
+export function previewPath(url: string): string {
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      return u.pathname + u.search;
+    } catch {
+      return "/";
+    }
+  }
+  return trimmed.startsWith("/") ? trimmed : "/" + trimmed;
+}
+
+/**
+ * The case of a test report about a file of the repository: Bruno names its requests relative to the collection
+ * (results/save.bru for bruno/results/save.bru).
+ */
+export function caseForFile<T extends { file: string; name: string }>(
+  cases: T[],
+  path: string,
+  name?: string,
+): T | undefined {
+  return cases.find(
+    (c) =>
+      (c.file === path || (c.file !== "" && path.endsWith("/" + c.file))) &&
+      (name === undefined || c.name === name),
+  );
+}

@@ -39,7 +39,8 @@ func toRun(r sqlcgen.WorkPlanRun) work.Run {
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		ReviewerIDs: orEmpty(r.ReviewerIds), FinalPRNumber: int(r.FinalPrNumber), FinalPRURL: r.FinalPrUrl,
 		DocumenterID: r.DocumenterID, SupervisorID: r.SupervisorID, DigestAt: r.DigestAt, TesterIDs: orEmpty(r.TesterIds),
-		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt}
+		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt,
+		APIBranch: r.ApiBranch, APIPRNumber: int(r.ApiPrNumber), APIPRURL: r.ApiPrUrl, APIPRReported: r.ApiPrReported}
 }
 
 func toItem(r sqlcgen.WorkItem) (work.Item, error) {
@@ -109,7 +110,8 @@ func (s *Store) UpdateRun(ctx context.Context, r *work.Run) error {
 		BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, UpdatedAt: r.UpdatedAt,
 		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, DigestAt: r.DigestAt, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID,
-		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt, Version: r.Version})
+		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt,
+		ApiBranch: r.APIBranch, ApiPrNumber: int32(r.APIPRNumber), ApiPrUrl: r.APIPRURL, ApiPrReported: r.APIPRReported, Version: r.Version})
 	if err != nil {
 		return err
 	}
@@ -215,6 +217,19 @@ func (s *Store) updateItem(ctx context.Context, it *work.Item, from *string) err
 // InIntegration implements work.Store.
 func (s *Store) InIntegration(ctx context.Context, limit int) ([]work.Item, error) {
 	return toItems(s.q(ctx).WorkItemsInIntegration(ctx, int32(limit)))
+}
+
+// APIPullRuns implements work.Store.
+func (s *Store) APIPullRuns(ctx context.Context, limit int) ([]work.Run, error) {
+	rows, err := s.q(ctx).APIPullWorkRuns(ctx, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Run, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRun(r))
+	}
+	return out, nil
 }
 
 // AcceptedRuns implements work.Store.

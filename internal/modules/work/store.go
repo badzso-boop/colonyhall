@@ -76,6 +76,9 @@ type Store interface {
 	// AcceptedRuns lists up to limit accepted runs of every workspace that
 	// are not closed yet, oldest acceptance first (system mode).
 	AcceptedRuns(ctx context.Context, limit int) ([]Run, error)
+	// APIPullRuns lists up to limit runs of every workspace with an open
+	// API-panel pull request (system mode).
+	APIPullRuns(ctx context.Context, limit int) ([]Run, error)
 
 	// Budget pacing (part 18, 7.7).
 	GetWorkspaceBudget(ctx context.Context, workspaceID ids.ID) (WorkspaceBudget, error)

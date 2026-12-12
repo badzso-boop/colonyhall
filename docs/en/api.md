@@ -34,7 +34,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [operator](#operator) (20)
 - [planner](#planner) (11)
 - [plans](#plans) (17)
-- [previews](#previews) (11)
+- [previews](#previews) (12)
 - [projects](#projects) (21)
 - [question](#question) (3)
 - [runs](#runs) (10)
@@ -45,7 +45,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
-- [work](#work) (24)
+- [work](#work) (28)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -3465,6 +3465,22 @@ Humans: an admin, or a person who manages the agent. Round 57: asks the agent's 
 | --- | --- |
 | 201 | Requested: [Preview](#preview) (`application/json`) |
 
+### `POST /previews/{previewId}/send`
+
+`sendPreviewRequest` · Auth: signed in
+
+Focus API panel (docs/27 10.2). Whoever may open the preview: the server sends one request to the running preview (under its proxy base path, from the same allowed networks as the proxy) and returns the answer as data, for the panel to show as text. The request is built from these fields only: the person's Colonyhall session never reaches the preview, and the preview's cookies never come back. 502 when the preview is not running or does not answer within 30 s.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `previewId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [PreviewSendRequest](#previewsendrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | The preview's answer: [PreviewSendResponse](#previewsendresponse) (`application/json`) |
+
 ### `POST /previews/{previewId}/stop`
 
 `stopPreview` · Auth: signed in
@@ -4957,6 +4973,66 @@ Request body (`application/json`, required): [FocusAcceptanceInput](#focusaccept
 | Response | Body |
 | --- | --- |
 | 201 | Created: [FocusAcceptance](#focusacceptance) (`application/json`) |
+
+### `GET /plans/{planId}/api/collection`
+
+`getPlanApiCollection` · Auth: signed in
+
+Focus API panel (docs/27 10.2). The Bruno collection (bruno/, at most 300 requests, 4 levels) and CLI scenarios (tests/cli/*.yaml) of the plan's repository, read with the server's git token from the open API edit's branch, else the plan branch, else the default branch. 409 when the server cannot read the repository.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusApiCollection](#focusapicollection) (`application/json`) |
+
+### `GET /plans/{planId}/api/request`
+
+`getPlanApiRequest` · Auth: signed in
+
+Focus API panel. One request of the collection: parsed, with its text and blob.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `path` | query | string | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusApiRequest](#focusapirequest) (`application/json`) |
+
+### `PUT /plans/{planId}/api/request`
+
+`savePlanApiRequest` · Auth: signed in
+
+Focus API panel (17/8). Humans only, while the plan runs or waits (not draft, closed or cancelled; 409). The edit (method, URL, headers, body, assertions; the other blocks of the file stay) is committed with the server's token on its own branch from the plan branch (colony-api/pNN-<slug>-<n>), with a pull request to the plan branch that the server merges once its checks pass and it changes only bruno/; later edits go on top of the open one. 409 when the file changed since sha.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusApiRequestEdit](#focusapirequestedit)
+
+| Response | Body |
+| --- | --- |
+| 200 | Committed: [FocusApiSaved](#focusapisaved) (`application/json`) |
+
+### `GET /plans/{planId}/api/scenario`
+
+`getPlanCliScenario` · Auth: signed in
+
+Focus CLI panel (docs/27 10.2). One CLI scenario (tests/cli/*.yaml) with its steps.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `path` | query | string | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusCliScenario](#focuscliscenario) (`application/json`) |
 
 ### `POST /plans/{planId}/branch-sync`
 
@@ -7501,6 +7577,72 @@ One of: `general`, `architect`, `orchestrator`, `worker`, `reviewer`, `tester`, 
 
 Type: string
 
+### FocusApiCollection
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `environments` | [FocusApiEnvironment](#focusapienvironment)[] | yes |  |
+| `pull_url` | string |  | The open pull request of the panel's edits |
+| `ref` | string | yes | The branch read |
+| `requests` | string[] | yes | Request files (bruno/…/*.bru) |
+| `scenarios` | string[] | yes | CLI scenarios (tests/cli/*.yaml) |
+| `truncated` | boolean | yes |  |
+
+### FocusApiEnvironment
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+| `secrets` | string[] | yes | The names of the secret variables; their values are never in the repository |
+| `vars` | [FocusApiPair](#focusapipair)[] | yes |  |
+
+### FocusApiPair
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | boolean | yes |  |
+| `name` | string | yes |  |
+| `value` | string | yes |  |
+
+### FocusApiRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asserts` | [FocusApiPair](#focusapipair)[] | yes |  |
+| `body` | string | yes |  |
+| `body_mode` | string | yes |  |
+| `docs` | string | yes |  |
+| `headers` | [FocusApiPair](#focusapipair)[] | yes |  |
+| `method` | string | yes |  |
+| `name` | string | yes |  |
+| `path` | string | yes |  |
+| `raw` | string | yes |  |
+| `ref` | string | yes |  |
+| `seq` | integer | yes |  |
+| `sha` | string | yes | The file's blob: send it back with an edit |
+| `url` | string | yes |  |
+
+### FocusApiRequestEdit
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asserts` | [FocusApiPair](#focusapipair)[] |  |  |
+| `body` | string |  |  |
+| `body_mode` | string | yes | One of: `none`, `json`, `text`, `xml`. |
+| `headers` | [FocusApiPair](#focusapipair)[] |  |  |
+| `method` | string | yes | One of: `get`, `post`, `put`, `patch`, `delete`, `options`, `head`. |
+| `path` | string | yes |  |
+| `sha` | string | yes |  |
+| `url` | string | yes |  |
+
+### FocusApiSaved
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `branch` | string | yes |  |
+| `commit` | string | yes |  |
+| `pull_url` | string | yes |  |
+
 ### FocusAttentionItem
 
 | Field | Type | Required | Description |
@@ -7644,6 +7786,24 @@ Type: string
 | `started_at` | string (date-time) | yes |  |
 | `thread_root_id` | string (uuid) | yes |  |
 | `title` | string | yes |  |
+
+### FocusCliScenario
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+| `path` | string | yes |  |
+| `ref` | string | yes |  |
+| `steps` | [FocusCliStep](#focusclistep)[] | yes |  |
+
+### FocusCliStep
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `exit` | integer | yes |  |
+| `expect` | string |  |  |
+| `name` | string | yes |  |
+| `run` | string | yes |  |
 
 ### FocusCohortSummary
 
@@ -7977,6 +8137,7 @@ Type: string
 | --- | --- | --- | --- |
 | `accepted_at` | string (date-time) |  | The human's acceptance (10.4); the plan closes once the final pull request is merged |
 | `accepted_by` | string (uuid) |  |  |
+| `api_pr_url` | string |  | The open pull request of the API panel's edits (10.2) |
 | `approve_breakdown` | boolean | yes |  |
 | `approved_by` | string (uuid) | yes | The human who said "Mehet" |
 | `breakdown_approved_at` | string (date-time) |  |  |
@@ -9198,6 +9359,34 @@ Type: string
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `previews` | [Preview](#preview)[] | yes |  |
+
+### PreviewSendHeader
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+| `value` | string | yes |  |
+
+### PreviewSendRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string |  |  |
+| `headers` | [PreviewSendHeader](#previewsendheader)[] |  |  |
+| `method` | string | yes | One of: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `HEAD`. |
+| `path` | string | yes | The path and query in the preview, starting with / |
+
+### PreviewSendResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `binary` | boolean | yes |  |
+| `body` | string | yes | The body as text (at most 1 MiB); empty when binary |
+| `duration_ms` | integer (int64) | yes |  |
+| `headers` | [PreviewSendHeader](#previewsendheader)[] | yes | Without Set-Cookie |
+| `size` | integer | yes |  |
+| `status` | integer | yes |  |
+| `truncated` | boolean | yes |  |
 
 ### PriceList
 

@@ -36,6 +36,11 @@ export const workKeys = {
   budget: (planId?: string) => ["work", "budget", planId ?? ""] as const,
   testReports: (planId: string) => ["work", "test-reports", planId] as const,
   acceptances: (planId: string) => ["work", "acceptances", planId] as const,
+  apiCollection: (planId: string) => ["work", "api", planId] as const,
+  apiRequest: (planId: string, path: string) =>
+    ["work", "api", planId, "request", path] as const,
+  cliScenario: (planId: string, path: string) =>
+    ["work", "api", planId, "scenario", path] as const,
 };
 
 export function useWorkItems(planId: string | undefined, enabled = true) {
@@ -348,5 +353,93 @@ export function useDecideAcceptance() {
         }),
       ),
     onSettled: () => invalidateWorkAndPlans(qc),
+  });
+}
+
+export type ApiCollection = Schemas["FocusApiCollection"];
+export type ApiEnvironment = Schemas["FocusApiEnvironment"];
+export type ApiPair = Schemas["FocusApiPair"];
+export type ApiRequest = Schemas["FocusApiRequest"];
+export type ApiRequestEdit = Schemas["FocusApiRequestEdit"];
+export type CliScenario = Schemas["FocusCliScenario"];
+export type PreviewSendRequest = Schemas["PreviewSendRequest"];
+export type PreviewSendResponse = Schemas["PreviewSendResponse"];
+
+/** The plan's Bruno collection and CLI scenarios (docs/27 10.2), read by the server from the plan's branch. */
+export function usePlanApiCollection(
+  planId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: workKeys.apiCollection(planId ?? ""),
+    enabled: Boolean(planId) && enabled,
+    retry: false,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/plans/{planId}/api/collection", {
+          params: { path: { planId: planId! } },
+        }),
+      ),
+  });
+}
+
+export function usePlanApiRequest(planId: string, path: string | undefined) {
+  return useQuery({
+    queryKey: workKeys.apiRequest(planId, path ?? ""),
+    enabled: Boolean(path),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/plans/{planId}/api/request", {
+          params: { path: { planId }, query: { path: path! } },
+        }),
+      ),
+  });
+}
+
+export function usePlanCliScenario(planId: string, path: string | undefined) {
+  return useQuery({
+    queryKey: workKeys.cliScenario(planId, path ?? ""),
+    enabled: Boolean(path),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/plans/{planId}/api/scenario", {
+          params: { path: { planId }, query: { path: path! } },
+        }),
+      ),
+  });
+}
+
+/** Commit a request's edit (17/8): the server's own branch and a pull request to the plan branch. */
+export function useSaveApiRequest(planId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: ApiRequestEdit) =>
+      unwrap(
+        await api.PUT("/plans/{planId}/api/request", {
+          params: { path: { planId } },
+          body,
+        }),
+      ),
+    onSettled: () =>
+      void qc.invalidateQueries({ queryKey: workKeys.apiCollection(planId) }),
+  });
+}
+
+/** Send one request to a running preview through the server (the answer is shown as text). */
+export function useSendToPreview() {
+  return useMutation({
+    mutationFn: async ({
+      previewId,
+      body,
+    }: {
+      previewId: string;
+      body: PreviewSendRequest;
+    }) =>
+      unwrap(
+        await api.POST("/previews/{previewId}/send", {
+          params: { path: { previewId } },
+          body,
+        }),
+      ),
   });
 }

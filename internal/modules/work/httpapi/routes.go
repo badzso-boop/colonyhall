@@ -331,6 +331,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 	registerBudgetRoutes(mux, svc, wrap)
 	registerTestRoutes(mux, svc, wrap)
 	registerAcceptanceRoutes(mux, svc, wrap)
+	registerAPIPanelRoutes(mux, svc, wrap)
 	registerMetricsRoutes(mux, svc, wrap)
 }
 
@@ -349,7 +350,8 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
 		FinalPrUrl: textutil.EmptyAsNull(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID,
-		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt, ApiPrUrl: textutil.EmptyAsNull(r.APIPRURL),
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // ToItem converts a work item.

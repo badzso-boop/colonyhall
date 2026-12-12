@@ -18,7 +18,12 @@ import { ThreadPane } from "@/features/conversation";
 import { PlanQuestionsTab } from "@/features/questions";
 import { useFeature } from "@/features/identity";
 import { TestRunsView } from "@/features/testruns";
-import { AcceptanceTab, WorkItemsTab } from "@/features/work";
+import {
+  AcceptanceTab,
+  ApiPanel,
+  CliPanel,
+  WorkItemsTab,
+} from "@/features/work";
 import {
   CreatePlanDialog,
   PlanDocumentView,
@@ -50,6 +55,8 @@ import { PlanSidebar } from "../components/PlanSidebar";
 
 type RightTab = "plan" | "work" | "questions" | "acceptance" | "tests" | "log";
 type MobileTab = "chat" | "plan" | "attention";
+type TestsView = "runs" | "api" | "cli";
+const testsViews: TestsView[] = ["runs", "api", "cli"];
 const rightTabs: RightTab[] = [
   "plan",
   "work",
@@ -78,6 +85,7 @@ export default function FocusPage() {
 
   const [sidebarOpen, setSidebarOpen] = useState(() => width === "wide");
   const [rightTab, setRightTab] = useState<RightTab>("plan");
+  const [testsView, setTestsView] = useState<TestsView>("runs");
   // Opened from the daily digest card: the Questions tab shows the digest's rows first (docs/27 7.4/8).
   const [digestFirst, setDigestFirst] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>("plan");
@@ -240,13 +248,39 @@ export default function FocusPage() {
           </TabPanel>
         ) : null}
         <TabPanel value="tests" className="min-h-0 flex-1 overflow-y-auto p-3">
-          <TestRunsView
-            planId={activeDetail.plan.id}
-            projectId={activeDetail.plan.project_id ?? undefined}
-            defaultRef={activeDetail.plan.plan_branch}
-            channelId={activeDetail.plan.channel_id}
-            standaloneHref={`/focus/plans/${activeDetail.plan.ref}/tests`}
-          />
+          <div
+            role="group"
+            aria-label={t("tabs.tests")}
+            className="mb-3 flex gap-1"
+          >
+            {testsViews.map((v) => (
+              <Button
+                key={v}
+                size="sm"
+                variant={testsView === v ? "secondary" : "ghost"}
+                aria-pressed={testsView === v}
+                onClick={() => setTestsView(v)}
+              >
+                {t(`testsView.${v}`)}
+              </Button>
+            ))}
+          </div>
+          {testsView === "api" ? (
+            <ApiPanel
+              planId={activeDetail.plan.id}
+              channelId={activeDetail.plan.channel_id}
+            />
+          ) : testsView === "cli" ? (
+            <CliPanel planId={activeDetail.plan.id} />
+          ) : (
+            <TestRunsView
+              planId={activeDetail.plan.id}
+              projectId={activeDetail.plan.project_id ?? undefined}
+              defaultRef={activeDetail.plan.plan_branch}
+              channelId={activeDetail.plan.channel_id}
+              standaloneHref={`/focus/plans/${activeDetail.plan.ref}/tests`}
+            />
+          )}
         </TabPanel>
         <TabPanel value="log" className="min-h-0 flex-1 overflow-y-auto p-3">
           <PlanLogView planId={activeDetail.plan.id} />

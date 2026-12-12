@@ -1535,6 +1535,10 @@ type WorkPlanRun struct {
 	AcceptedAt          *time.Time
 	AcceptedBy          *uuid.UUID
 	ClosedAt            *time.Time
+	ApiBranch           string
+	ApiPrNumber         int32
+	ApiPrUrl            string
+	ApiPrReported       string
 }
 
 type WorkSignal struct {

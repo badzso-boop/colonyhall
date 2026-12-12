@@ -746,6 +746,14 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		}
 	}
 	previewhttp.Register(mux, prSvc, idSvc, hoSvc, previewLinks)
+	{
+		// The Focus API panel's sender (docs/27 10.2): the proxy's networks.
+		nets := opt.PreviewNets
+		if len(nets) == 0 {
+			nets = previewhttp.DefaultNets
+		}
+		previewhttp.RegisterSend(mux, prSvc, func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(idSvc, h) }, opt.Logger, nets)
+	}
 	schedhttp.Register(mux, scSvc, idSvc)
 	trSvc := testruns.NewService(trStore, events, b, tx, opt.Clock, opt.IDs)
 	trSvc.Hosts = testruns.HostLookupFunc(func(ctx context.Context, id ids.ID) (ids.ID, error) {

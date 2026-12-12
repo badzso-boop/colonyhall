@@ -145,5 +145,10 @@
       "save": "Save",
       "savedToast": "Baseline recorded."
     }
+  },
+  "testsView": {
+    "runs": "Runs",
+    "api": "API",
+    "cli": "CLI"
   }
 }

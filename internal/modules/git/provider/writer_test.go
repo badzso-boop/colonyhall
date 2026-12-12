@@ -117,3 +117,62 @@ func TestGiteaWriter(t *testing.T) {
 		t.Fatalf("a server error: %v", err)
 	}
 }
+
+// The API panel's file access (docs/27 10.2): a directory listing keeps
+// files and directories only, a file is read with its blob, an update is
+// committed on a new branch with the blob it was made on, and Gitea's
+// refusal of a moved file is ErrHeadChanged; a missing path is ErrNotFound.
+func TestGiteaFiles(t *testing.T) {
+	var updates []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		p := strings.TrimPrefix(r.URL.EscapedPath(), "/api/v1/repos/acme/quiz")
+		switch {
+		case r.Method == "GET" && p == "/contents/bruno" && r.URL.Query().Get("ref") == "plan/p1-quiz":
+			_, _ = w.Write([]byte(`[{"path":"bruno/users","type":"dir","size":0},{"path":"bruno/get%20user.bru","type":"file","size":42},{"path":"bruno/link","type":"symlink"}]`))
+		case r.Method == "GET" && p == "/contents/bruno/get%2520user.bru":
+			_, _ = w.Write([]byte(`{"path":"bruno/get%20user.bru","type":"file","sha":"blob1","encoding":"base64","content":"bWV0YSB7\nfQ=="}`))
+		case r.Method == "PUT" && p == "/contents/bruno/get%2520user.bru":
+			updates = append(updates, in)
+			if in["sha"] != "blob1" {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			_, _ = w.Write([]byte(`{"commit":{"sha":"c0ffee"}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	g, err := NewGiteaWriter(srv.URL, "write-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	list, err := g.ListDir(ctx, "acme", "quiz", "plan/p1-quiz", "bruno")
+	if err != nil || len(list) != 2 || !list[0].Dir || list[1].Path != "bruno/get%20user.bru" || list[1].Size != 42 {
+		t.Fatalf("ListDir: %+v %v", list, err)
+	}
+	if _, err := g.ListDir(ctx, "acme", "quiz", "main", "bruno"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a missing directory: %v", err)
+	}
+	f, err := g.GetFile(ctx, "acme", "quiz", "plan/p1-quiz", "bruno/get%20user.bru")
+	if err != nil || string(f.Content) != "meta {}" || f.SHA != "blob1" {
+		t.Fatalf("GetFile: %+v %v", f, err)
+	}
+	if _, err := g.GetFile(ctx, "acme", "quiz", "main", "nope.bru"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a missing file: %v", err)
+	}
+	u := FileUpdate{Path: "bruno/get%20user.bru", Content: "meta {}\n", SHA: "blob1", Message: "Edit", Branch: "plan/p1-quiz", NewBranch: "colony-api/p1-quiz-1"}
+	if sha, err := g.UpdateFile(ctx, "acme", "quiz", u); err != nil || sha != "c0ffee" {
+		t.Fatalf("UpdateFile: %s %v", sha, err)
+	}
+	if updates[0]["new_branch"] != "colony-api/p1-quiz-1" || updates[0]["content"] != "bWV0YSB7fQo=" || updates[0]["branch"] != "plan/p1-quiz" {
+		t.Fatalf("the update: %+v", updates[0])
+	}
+	u.SHA = "old"
+	if _, err := g.UpdateFile(ctx, "acme", "quiz", u); !errors.Is(err, ErrHeadChanged) {
+		t.Fatalf("a moved file: %v", err)
+	}
+}

@@ -76,3 +76,38 @@ func (r focusRepo) Merge(ctx context.Context, number int, style, title, message,
 func (r focusRepo) PullFiles(ctx context.Context, number int) ([]string, error) {
 	return r.w.PullFiles(ctx, r.owner, r.repo, number)
 }
+
+func (r focusRepo) ListDir(ctx context.Context, ref, dir string) ([]work.GitEntry, error) {
+	list, err := r.w.ListDir(ctx, r.owner, r.repo, ref, dir)
+	if errors.Is(err, provider.ErrNotFound) {
+		return nil, work.ErrGitNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.GitEntry, len(list))
+	for i, e := range list {
+		out[i] = work.GitEntry{Path: e.Path, Dir: e.Dir, Size: e.Size}
+	}
+	return out, nil
+}
+
+func (r focusRepo) ReadFile(ctx context.Context, ref, path string) (work.GitFile, error) {
+	f, err := r.w.GetFile(ctx, r.owner, r.repo, ref, path)
+	if errors.Is(err, provider.ErrNotFound) {
+		return work.GitFile{}, work.ErrGitNotFound
+	}
+	if err != nil {
+		return work.GitFile{}, err
+	}
+	return work.GitFile{Content: string(f.Content), SHA: f.SHA}, nil
+}
+
+func (r focusRepo) UpdateFile(ctx context.Context, branch, newBranch, path, content, sha, message string) (string, error) {
+	commit, err := r.w.UpdateFile(ctx, r.owner, r.repo, provider.FileUpdate{Path: path, Content: content, SHA: sha, Message: message,
+		Branch: branch, NewBranch: newBranch})
+	if errors.Is(err, provider.ErrHeadChanged) {
+		return "", work.ErrHeadChanged
+	}
+	return commit, err
+}

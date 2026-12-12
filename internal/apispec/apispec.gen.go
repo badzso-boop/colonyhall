@@ -1017,6 +1017,63 @@ func (e FocusAgentRole) Valid() bool {
 	}
 }
 
+// Defines values for FocusApiRequestEditBodyMode.
+const (
+	FocusApiRequestEditBodyModeJson FocusApiRequestEditBodyMode = "json"
+	FocusApiRequestEditBodyModeNone FocusApiRequestEditBodyMode = "none"
+	FocusApiRequestEditBodyModeText FocusApiRequestEditBodyMode = "text"
+	FocusApiRequestEditBodyModeXml  FocusApiRequestEditBodyMode = "xml"
+)
+
+// Valid indicates whether the value is a known member of the FocusApiRequestEditBodyMode enum.
+func (e FocusApiRequestEditBodyMode) Valid() bool {
+	switch e {
+	case FocusApiRequestEditBodyModeJson:
+		return true
+	case FocusApiRequestEditBodyModeNone:
+		return true
+	case FocusApiRequestEditBodyModeText:
+		return true
+	case FocusApiRequestEditBodyModeXml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusApiRequestEditMethod.
+const (
+	FocusApiRequestEditMethodDelete  FocusApiRequestEditMethod = "delete"
+	FocusApiRequestEditMethodGet     FocusApiRequestEditMethod = "get"
+	FocusApiRequestEditMethodHead    FocusApiRequestEditMethod = "head"
+	FocusApiRequestEditMethodOptions FocusApiRequestEditMethod = "options"
+	FocusApiRequestEditMethodPatch   FocusApiRequestEditMethod = "patch"
+	FocusApiRequestEditMethodPost    FocusApiRequestEditMethod = "post"
+	FocusApiRequestEditMethodPut     FocusApiRequestEditMethod = "put"
+)
+
+// Valid indicates whether the value is a known member of the FocusApiRequestEditMethod enum.
+func (e FocusApiRequestEditMethod) Valid() bool {
+	switch e {
+	case FocusApiRequestEditMethodDelete:
+		return true
+	case FocusApiRequestEditMethodGet:
+		return true
+	case FocusApiRequestEditMethodHead:
+		return true
+	case FocusApiRequestEditMethodOptions:
+		return true
+	case FocusApiRequestEditMethodPatch:
+		return true
+	case FocusApiRequestEditMethodPost:
+		return true
+	case FocusApiRequestEditMethodPut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusAttentionItemKind.
 const (
 	BreakdownProposed   FocusAttentionItemKind = "breakdown_proposed"
@@ -2127,6 +2184,39 @@ func (e PreviewState) Valid() bool {
 	case PreviewStateRunning:
 		return true
 	case PreviewStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreviewSendRequestMethod.
+const (
+	DELETE  PreviewSendRequestMethod = "DELETE"
+	GET     PreviewSendRequestMethod = "GET"
+	HEAD    PreviewSendRequestMethod = "HEAD"
+	OPTIONS PreviewSendRequestMethod = "OPTIONS"
+	PATCH   PreviewSendRequestMethod = "PATCH"
+	POST    PreviewSendRequestMethod = "POST"
+	PUT     PreviewSendRequestMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the PreviewSendRequestMethod enum.
+func (e PreviewSendRequestMethod) Valid() bool {
+	switch e {
+	case DELETE:
+		return true
+	case GET:
+		return true
+	case HEAD:
+		return true
+	case OPTIONS:
+		return true
+	case PATCH:
+		return true
+	case POST:
+		return true
+	case PUT:
 		return true
 	default:
 		return false
@@ -5283,6 +5373,84 @@ type FocusAgentBudgetAccountRequest struct {
 // FocusAgentRole defines model for FocusAgentRole.
 type FocusAgentRole string
 
+// FocusApiCollection defines model for FocusApiCollection.
+type FocusApiCollection struct {
+	Environments []FocusApiEnvironment `json:"environments"`
+
+	// PullUrl The open pull request of the panel's edits
+	PullUrl *string `json:"pull_url,omitempty"`
+
+	// Ref The branch read
+	Ref string `json:"ref"`
+
+	// Requests Request files (bruno/…/*.bru)
+	Requests []string `json:"requests"`
+
+	// Scenarios CLI scenarios (tests/cli/*.yaml)
+	Scenarios []string `json:"scenarios"`
+	Truncated bool     `json:"truncated"`
+}
+
+// FocusApiEnvironment defines model for FocusApiEnvironment.
+type FocusApiEnvironment struct {
+	Name string `json:"name"`
+
+	// Secrets The names of the secret variables; their values are never in the repository
+	Secrets []string       `json:"secrets"`
+	Vars    []FocusApiPair `json:"vars"`
+}
+
+// FocusApiPair defines model for FocusApiPair.
+type FocusApiPair struct {
+	Enabled bool   `json:"enabled"`
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+}
+
+// FocusApiRequest defines model for FocusApiRequest.
+type FocusApiRequest struct {
+	Asserts  []FocusApiPair `json:"asserts"`
+	Body     string         `json:"body"`
+	BodyMode string         `json:"body_mode"`
+	Docs     string         `json:"docs"`
+	Headers  []FocusApiPair `json:"headers"`
+	Method   string         `json:"method"`
+	Name     string         `json:"name"`
+	Path     string         `json:"path"`
+	Raw      string         `json:"raw"`
+	Ref      string         `json:"ref"`
+	Seq      int            `json:"seq"`
+
+	// Sha The file's blob: send it back with an edit
+	Sha string `json:"sha"`
+	Url string `json:"url"`
+}
+
+// FocusApiRequestEdit defines model for FocusApiRequestEdit.
+type FocusApiRequestEdit struct {
+	Asserts  *[]FocusApiPair             `json:"asserts,omitempty"`
+	Body     *string                     `json:"body,omitempty"`
+	BodyMode FocusApiRequestEditBodyMode `json:"body_mode"`
+	Headers  *[]FocusApiPair             `json:"headers,omitempty"`
+	Method   FocusApiRequestEditMethod   `json:"method"`
+	Path     string                      `json:"path"`
+	Sha      string                      `json:"sha"`
+	Url      string                      `json:"url"`
+}
+
+// FocusApiRequestEditBodyMode defines model for FocusApiRequestEdit.BodyMode.
+type FocusApiRequestEditBodyMode string
+
+// FocusApiRequestEditMethod defines model for FocusApiRequestEdit.Method.
+type FocusApiRequestEditMethod string
+
+// FocusApiSaved defines model for FocusApiSaved.
+type FocusApiSaved struct {
+	Branch  string `json:"branch"`
+	Commit  string `json:"commit"`
+	PullUrl string `json:"pull_url"`
+}
+
 // FocusAttentionItem defines model for FocusAttentionItem.
 type FocusAttentionItem struct {
 	AccountKey         *string                `json:"account_key,omitempty"`
@@ -5433,6 +5601,22 @@ type FocusChannelBaselineThread struct {
 	StartedAt     time.Time          `json:"started_at"`
 	ThreadRootId  openapi_types.UUID `json:"thread_root_id"`
 	Title         string             `json:"title"`
+}
+
+// FocusCliScenario defines model for FocusCliScenario.
+type FocusCliScenario struct {
+	Name  string         `json:"name"`
+	Path  string         `json:"path"`
+	Ref   string         `json:"ref"`
+	Steps []FocusCliStep `json:"steps"`
+}
+
+// FocusCliStep defines model for FocusCliStep.
+type FocusCliStep struct {
+	Exit   int     `json:"exit"`
+	Expect *string `json:"expect,omitempty"`
+	Name   string  `json:"name"`
+	Run    string  `json:"run"`
 }
 
 // FocusCohortSummary defines model for FocusCohortSummary.
@@ -5821,9 +6005,12 @@ type FocusPlanRevisionList struct {
 // FocusPlanRun defines model for FocusPlanRun.
 type FocusPlanRun struct {
 	// AcceptedAt The human's acceptance (10.4); the plan closes once the final pull request is merged
-	AcceptedAt       *time.Time          `json:"accepted_at,omitempty"`
-	AcceptedBy       *openapi_types.UUID `json:"accepted_by,omitempty"`
-	ApproveBreakdown bool                `json:"approve_breakdown"`
+	AcceptedAt *time.Time          `json:"accepted_at,omitempty"`
+	AcceptedBy *openapi_types.UUID `json:"accepted_by,omitempty"`
+
+	// ApiPrUrl The open pull request of the API panel's edits (10.2)
+	ApiPrUrl         *string `json:"api_pr_url,omitempty"`
+	ApproveBreakdown bool    `json:"approve_breakdown"`
 
 	// ApprovedBy The human who said "Mehet"
 	ApprovedBy          openapi_types.UUID  `json:"approved_by"`
@@ -7248,6 +7435,40 @@ type PreviewState string
 // PreviewList defines model for PreviewList.
 type PreviewList struct {
 	Previews []Preview `json:"previews"`
+}
+
+// PreviewSendHeader defines model for PreviewSendHeader.
+type PreviewSendHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// PreviewSendRequest defines model for PreviewSendRequest.
+type PreviewSendRequest struct {
+	Body    *string                  `json:"body,omitempty"`
+	Headers *[]PreviewSendHeader     `json:"headers,omitempty"`
+	Method  PreviewSendRequestMethod `json:"method"`
+
+	// Path The path and query in the preview, starting with /
+	Path string `json:"path"`
+}
+
+// PreviewSendRequestMethod defines model for PreviewSendRequest.Method.
+type PreviewSendRequestMethod string
+
+// PreviewSendResponse defines model for PreviewSendResponse.
+type PreviewSendResponse struct {
+	Binary bool `json:"binary"`
+
+	// Body The body as text (at most 1 MiB); empty when binary
+	Body       string `json:"body"`
+	DurationMs int64  `json:"duration_ms"`
+
+	// Headers Without Set-Cookie
+	Headers   []PreviewSendHeader `json:"headers"`
+	Size      int                 `json:"size"`
+	Status    int                 `json:"status"`
+	Truncated bool                `json:"truncated"`
 }
 
 // PriceList defines model for PriceList.
@@ -9230,6 +9451,16 @@ type ListFocusPlansParams struct {
 // ListFocusPlansParamsState defines parameters for ListFocusPlans.
 type ListFocusPlansParamsState string
 
+// GetPlanApiRequestParams defines parameters for GetPlanApiRequest.
+type GetPlanApiRequestParams struct {
+	Path string `form:"path" json:"path"`
+}
+
+// GetPlanCliScenarioParams defines parameters for GetPlanCliScenario.
+type GetPlanCliScenarioParams struct {
+	Path string `form:"path" json:"path"`
+}
+
 // GetPlanDocumentParams defines parameters for GetPlanDocument.
 type GetPlanDocumentParams struct {
 	Since *int `form:"since,omitempty" json:"since,omitempty"`
@@ -9687,6 +9918,9 @@ type CreateFocusPlanJSONRequestBody = FocusCreatePlanRequest
 // DecidePlanAcceptanceJSONRequestBody defines body for DecidePlanAcceptance for application/json ContentType.
 type DecidePlanAcceptanceJSONRequestBody = FocusAcceptanceInput
 
+// SavePlanApiRequestJSONRequestBody defines body for SavePlanApiRequest for application/json ContentType.
+type SavePlanApiRequestJSONRequestBody = FocusApiRequestEdit
+
 // SyncPlanBranchJSONRequestBody defines body for SyncPlanBranch for application/json ContentType.
 type SyncPlanBranchJSONRequestBody = FocusPlanBranchSyncRequest
 
@@ -9707,6 +9941,9 @@ type ReportPlanIntegrationTestJSONRequestBody = FocusPlanTest
 
 // SubmitPlanRevisionJSONRequestBody defines body for SubmitPlanRevision for application/json ContentType.
 type SubmitPlanRevisionJSONRequestBody = FocusSubmitPlanRevisionRequest
+
+// SendPreviewRequestJSONRequestBody defines body for SendPreviewRequest for application/json ContentType.
+type SendPreviewRequestJSONRequestBody = PreviewSendRequest
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = CreateProjectRequest
