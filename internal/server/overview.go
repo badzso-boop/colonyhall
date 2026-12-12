@@ -25,15 +25,10 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/textutil"
+
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
-
-func strPtr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
 
 func registerOverview(
 	mux *http.ServeMux,
@@ -185,12 +180,12 @@ func registerOverview(
 			}
 			overviewAssignment = &apispec.OverviewAssignment{
 				HostId:           asgn.HostID,
-				HostName:         strPtr(hostName),
+				HostName:         textutil.EmptyAsNull(hostName),
 				ClaudeLimits:     host.Report.ClaudeLimits,
 				StoragePaused:    boolPtrIf(host.Report.StoragePaused),
 				Client:           asgn.Client,
 				Model:            asgn.Model,
-				WorkModel:        strPtr(asgn.WorkModel),
+				WorkModel:        textutil.EmptyAsNull(asgn.WorkModel),
 				Mode:             asgn.Mode,
 				Sandbox:          asgn.Sandbox,
 				RootDir:          asgn.RootDir,
@@ -209,7 +204,7 @@ func registerOverview(
 			}
 			if asgn.PartnerID != ids.Nil {
 				if p, err := idSvc.ActorByID(ctx, asgn.PartnerID); err == nil {
-					overviewAssignment.PartnerHandle = strPtr(p.Handle)
+					overviewAssignment.PartnerHandle = textutil.EmptyAsNull(p.Handle)
 				}
 			}
 		}
@@ -299,7 +294,7 @@ func registerOverview(
 			seenThreads[key] = true
 			var chName *string
 			if ch, err := cvSvc.ChannelByID(ctx, r.ChannelID); err == nil {
-				chName = strPtr(ch.Name)
+				chName = textutil.EmptyAsNull(ch.Name)
 			}
 			var trID *openapi_types.UUID
 			if r.ThreadRootID != ids.Nil {

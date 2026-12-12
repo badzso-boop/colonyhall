@@ -78,6 +78,21 @@ func cloneQuestion(q question.Question) question.Question {
 		t := *q.ExpiredAt
 		c.ExpiredAt = &t
 	}
+	c.Refs = append([]question.Ref{}, q.Refs...)
+	for _, p := range []**ids.ID{&c.PlanID, &c.WorkItemID, &c.MergedInto, &c.FlaggedBy} {
+		if *p != nil {
+			v := **p
+			*p = &v
+		}
+	}
+	if q.MergedAt != nil {
+		t := *q.MergedAt
+		c.MergedAt = &t
+	}
+	if q.FlaggedAt != nil {
+		t := *q.FlaggedAt
+		c.FlaggedAt = &t
+	}
 	return c
 }
 
@@ -176,7 +191,7 @@ func (s *Store) Answer(_ context.Context, id ids.ID, answer string, answeredBy *
 	if !ok {
 		return question.Question{}, false, db.ErrNotFound
 	}
-	if q.State != question.StateOpen && q.State != question.StateEscalated {
+	if q.State != question.StateOpen && q.State != question.StateEscalated && q.State != question.StateMerged {
 		return question.Question{}, false, nil
 	}
 	q.State = question.StateAnswered
@@ -264,7 +279,7 @@ func (s *Store) Reopen(_ context.Context, id ids.ID) error {
 	return nil
 }
 
-func (s *Store) Due(_ context.Context, escalateBefore, deadlineBefore time.Time, limit int) ([]question.Question, error) {
+func (s *Store) Due(_ context.Context, escalateBefore, planEscalateBefore, deadlineBefore time.Time, limit int) ([]question.Question, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -276,7 +291,11 @@ func (s *Store) Due(_ context.Context, escalateBefore, deadlineBefore time.Time,
 		if q.ToHuman && !q.AllowExpire {
 			continue
 		}
-		isEscalate := !q.ToHuman && !q.CreatedAt.After(escalateBefore)
+		before := escalateBefore
+		if q.PlanID != nil {
+			before = planEscalateBefore
+		}
+		isEscalate := !q.ToHuman && !q.CreatedAt.After(before)
 		isDeadline := q.Deadline != nil && !q.Deadline.After(deadlineBefore)
 		if isEscalate || isDeadline {
 			out = append(out, cloneQuestion(q))
@@ -289,4 +308,106 @@ func (s *Store) Due(_ context.Context, escalateBefore, deadlineBefore time.Time,
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+func (s *Store) SetRefs(_ context.Context, id ids.ID, refs []question.Ref, fromPlan bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	q, ok := s.questions[id]
+	if !ok {
+		return db.ErrNotFound
+	}
+	q.Refs = append([]question.Ref{}, refs...)
+	q.FromPlan = fromPlan
+	s.questions[id] = q
+	return nil
+}
+
+func (s *Store) EscalateToHumans(_ context.Context, id ids.ID, note string, options []string, defaultOption *string, at time.Time) (question.Question, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	q, ok := s.questions[id]
+	if !ok {
+		return question.Question{}, false, db.ErrNotFound
+	}
+	if q.State != question.StateOpen {
+		return question.Question{}, false, nil
+	}
+	q.State = question.StateEscalated
+	q.ToHuman = true
+	q.EscalationNote = note
+	q.Options = append([]string{}, options...)
+	q.DefaultOption = defaultOption
+	q.EscalatedAt = &at
+	s.questions[id] = q
+	return cloneQuestion(q), true, nil
+}
+
+func (s *Store) Merge(_ context.Context, id, into ids.ID, at time.Time) (question.Question, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	q, ok := s.questions[id]
+	if !ok {
+		return question.Question{}, false, db.ErrNotFound
+	}
+	if q.State != question.StateOpen && q.State != question.StateEscalated {
+		return question.Question{}, false, nil
+	}
+	q.State = question.StateMerged
+	q.MergedInto = &into
+	q.MergedAt = &at
+	s.questions[id] = q
+	return cloneQuestion(q), true, nil
+}
+
+func (s *Store) MergedInto(_ context.Context, id ids.ID) ([]question.Question, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []question.Question{}
+	for _, q := range s.questions {
+		if q.State == question.StateMerged && q.MergedInto != nil && *q.MergedInto == id {
+			out = append(out, cloneQuestion(q))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	return out, nil
+}
+
+func (s *Store) ListByPlan(_ context.Context, workspaceID, planID ids.ID) ([]question.Question, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []question.Question{}
+	for _, q := range s.questions {
+		if q.WorkspaceID == workspaceID && q.PlanID != nil && *q.PlanID == planID {
+			out = append(out, cloneQuestion(q))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
+func (s *Store) ListPlanAnswersSince(_ context.Context, workspaceID ids.ID, since time.Time) ([]question.Question, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []question.Question{}
+	for _, q := range s.questions {
+		if q.WorkspaceID == workspaceID && q.PlanID != nil && q.State == question.StateAnswered &&
+			q.FromPlan && q.FlaggedAt == nil && q.AnsweredAt != nil && !q.AnsweredAt.Before(since) {
+			out = append(out, cloneQuestion(q))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AnsweredAt.After(*out[j].AnsweredAt) })
+	return out, nil
+}
+
+func (s *Store) Flag(_ context.Context, id, by ids.ID, note string, at time.Time) (question.Question, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	q, ok := s.questions[id]
+	if !ok || q.State != question.StateAnswered || !q.FromPlan || q.FlaggedAt != nil {
+		return question.Question{}, false, nil
+	}
+	q.FlaggedBy, q.FlaggedAt, q.FlagNote = &by, &at, note
+	s.questions[id] = q
+	return cloneQuestion(q), true, nil
 }

@@ -25,6 +25,8 @@ type Store interface {
 	SearchRuns(ctx context.Context, workspaceID ids.ID, f RunFilter) ([]Run, error)
 	// UsageRuns lists what usage needs of every run since a time.
 	UsageRuns(ctx context.Context, workspaceID ids.ID, since time.Time) ([]UsageRun, error)
+	// MeasuredRunsSince lists runs with a measured weekly quota delta since a time.
+	MeasuredRunsSince(ctx context.Context, workspaceID ids.ID, since time.Time) ([]MeasuredRun, error)
 
 	// InsertPrice adds a row to the append-only price table.
 	InsertPrice(ctx context.Context, p Price) error

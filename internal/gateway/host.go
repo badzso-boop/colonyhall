@@ -34,6 +34,7 @@ type HostFsRequestFrame struct {
 //	guard  → {"type":"hello","token":"colh_…"}
 //	server → {"type":"welcome","protocol":1,"host_id":"…"}
 //	server → {"type":"host.fs.request","request_id":"…"}
+//	server → {"type":"host.testrun.request","request_id":"<run id>"}
 //
 // It carries nothing else: no events and no agent frames, so a host token
 // never sees chat content. The guard sends nothing after the hello; reading
@@ -145,6 +146,18 @@ func (g *HostGateway) PushHostLoginRequest(hostID ids.ID, requestID string) bool
 // connections only. It reports whether any connection took it.
 func (g *HostGateway) PushHostFsRequest(hostID ids.ID, requestID string) bool {
 	return g.push(hostID, HostFsRequestFrame{Type: "host.fs.request", RequestID: requestID})
+}
+
+// PushHostTestRun tells the host's guard that a test run waits for it
+// (Focus, docs/27 §10.5); the guard fetches its queue with the host token.
+func (g *HostGateway) PushHostTestRun(hostID ids.ID, runID string) bool {
+	return g.push(hostID, HostFsRequestFrame{Type: "host.testrun.request", RequestID: runID})
+}
+
+// PushHostDeploy tells the host's guard that a deploy request or teardown waits
+// for it (Focus, docs/27 §10.3); the guard fetches its queue with the host token.
+func (g *HostGateway) PushHostDeploy(hostID ids.ID, deployID string) bool {
+	return g.push(hostID, HostFsRequestFrame{Type: "host.deploy.request", RequestID: deployID})
 }
 
 func (g *HostGateway) push(hostID ids.ID, frame HostFsRequestFrame) bool {

@@ -106,6 +106,10 @@ type Supervisor struct {
 	previews  *PreviewSupervisor
 	terminals *TerminalManager
 	runSlots  *RunSlots // max_concurrent_runs, shared by all agents
+	// testRunWake is poked by the host WebSocket when a person queued a
+	// test run on this machine.
+	testRunWake chan struct{}
+	deployWake  chan struct{}
 
 	mu               sync.Mutex
 	lastOK           time.Time
@@ -115,6 +119,8 @@ type Supervisor struct {
 	reported         time.Time
 	exchangeOK       bool
 	worktrees        []Worktree
+	projectLocs      []ProjectLocation // the last matched checkouts
+	projectsScanned  bool              // projectLocs is set
 	fileFetchLimiter chan struct{}
 	agyUsage         []apispec.AgyUsageGroup
 	usageCheckedAt   time.Time
@@ -257,8 +263,21 @@ func (s *Supervisor) RunHost(ctx context.Context) error {
 	}
 	s.Log.Info("guard: host mode", "server", s.Cfg.Server, "roots", strings.Join(s.roots, ","), "sandbox", sandbox, "sandbox_network", s.Cfg.SandboxNetwork)
 	s.report(ctx)
+	if s.Cfg.Projects.RunTests {
+		s.testRunWake = make(chan struct{}, 1) // before the host socket can poke it
+	}
+	if s.Cfg.Projects.RunDeploys {
+		s.deployWake = make(chan struct{}, 1)
+	}
 	go s.hostWS().Run(ctx)
 	go s.pollUsage(ctx)
+	go s.locateProjects(ctx)
+	if s.testRunWake != nil {
+		go s.runQueuedTests(ctx)
+	}
+	if s.deployWake != nil {
+		go s.runQueuedDeploys(ctx)
+	}
 	t := time.NewTicker(s.Cfg.ConfigPoll)
 	defer t.Stop()
 	for {
@@ -303,7 +322,9 @@ func (s *Supervisor) hostWS() *HostWS {
 		DenyFiles: []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}, ExchangeDir: s.Cfg.ExchangeDir},
 		Login:      s.login,
 		CheckLogin: NewLoginChecker(run, s.clientBin("claude-code"), filepath.Join(s.stateDir(), "login-check")),
-		OnLogin:    func() { s.report(context.Background()) }}
+		OnLogin:    func() { s.report(context.Background()) },
+		OnTestRun:  s.wakeTestRuns,
+		OnDeploy:   s.wakeDeploys}
 }
 
 func (s *Supervisor) sync(ctx context.Context) {
@@ -417,7 +438,7 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		}
 		// The limits are not in the key: an admin may change them (round
 		// 33), and the agent takes them over without a restart.
-		key := strings.Join([]string{ha.Client, ha.Model, ha.WorkModel, fmt.Sprint(ha.AllowWork), ha.PermissionMode, ha.Handle, ha.Mode, ha.RootDir, ha.WorktreeRepo, fmt.Sprint(ha.Sandbox), ha.Approvals, ha.WriteScope}, "|")
+		key := strings.Join([]string{ha.Client, ha.Model, ha.WorkModel, fmt.Sprint(ha.AllowWork), ha.PermissionMode, ha.Handle, ha.Mode, ha.RootDir, ha.WorktreeRepo, fmt.Sprint(ha.Sandbox), ha.Approvals, ha.WriteScope, ha.AgentRole}, "|")
 		switch {
 		case m != nil && m.key == key:
 			s.mu.Lock()
@@ -640,6 +661,7 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 	ac.Mode, ac.RootDir = ha.Mode, ha.RootDir
 	ac.Approvals = ha.Approvals
 	ac.WriteScope = ha.WriteScope
+	ac.AgentRole = ha.AgentRole
 	ac.MaxSessionTokens, ac.DailyTokenLimit = ha.MaxSessionTokens, ha.DailyTokenLimit
 	ac.Dir = filepath.Join(dir, "decide") // decision runs: an empty folder, no tools
 	if err := ac.defaults(); err != nil && ha.WriteScope != "" && ha.WriteScope != WriteScopeAll {
@@ -668,16 +690,28 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 			defer s.mu.Unlock()
 			return s.version
 		},
-		Sandbox:        ha.Sandbox,
-		AllowWebRead:   ha.AllowWebRead,
-		WebReadAllow:   s.Cfg.WebReadAllow,
-		WebReadDeny:    s.Cfg.WebReadDeny,
-		Roots:          s.roots,
-		ClaudeLimiter:  s.claudeLimiter,
-		AgyLimiter:     s.agyLimiter,
-		Storage:        s.storage,
-		OnStorageEvent: s.SyncNow,
-		Now:            s.Now,
+		ProjectCheckout: func(projectID string) string {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			for _, l := range s.projectLocs {
+				if l.ProjectID == projectID {
+					return l.Path
+				}
+			}
+			return ""
+		},
+		Sandbox:           ha.Sandbox,
+		AllowWebRead:      ha.AllowWebRead,
+		WebReadAllow:      s.Cfg.WebReadAllow,
+		WebReadDeny:       s.Cfg.WebReadDeny,
+		Roots:             s.roots,
+		ClaudeLimiter:     s.claudeLimiter,
+		AgyLimiter:        s.agyLimiter,
+		BudgetAccountKey:  s.Cfg.BudgetAccounts[ha.Client],
+		AgyWeeklySnapshot: s.agyWeeklySnapshot,
+		Storage:           s.storage,
+		OnStorageEvent:    s.SyncNow,
+		Now:               s.Now,
 		GrantsFunc: func() []Grant {
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -1001,6 +1035,7 @@ func (s *Supervisor) report(ctx context.Context) {
 		at := s.usageCheckedAt
 		r.UsageCheckedAt = &at
 	}
+	r.BudgetAccounts = s.buildBudgetAccountsLocked(r.ClaudeLimits)
 	s.mu.Unlock()
 	r.Codegraph = s.codegraph.Report()
 	r.AllowUnsandboxed = s.Cfg.AllowUnsandboxed
@@ -1026,6 +1061,112 @@ func (s *Supervisor) report(ctx context.Context) {
 	s.mu.Lock()
 	s.reported = time.Now()
 	s.mu.Unlock()
+}
+
+func (s *Supervisor) agyWeeklySnapshot(model string) (float64, time.Time, bool) {
+	s.mu.Lock()
+	groups := slices.Clone(s.agyUsage)
+	s.mu.Unlock()
+	if len(groups) == 0 {
+		return 0, time.Time{}, false
+	}
+	m := strings.ToLower(strings.TrimSpace(model))
+	var bestPct float64
+	var bestReset time.Time
+	matched := false
+	for _, g := range groups {
+		if g.Weekly == nil {
+			continue
+		}
+		if m != "" && g.Models != nil && strings.Contains(strings.ToLower(*g.Models), m) {
+			matched = true
+			pct := min(max((1-float64(g.Weekly.Remaining))*100, 0), 100)
+			if pct >= bestPct {
+				bestPct = pct
+				if g.Weekly.ResetsAt != nil {
+					bestReset = *g.Weekly.ResetsAt
+				}
+			}
+		}
+	}
+	if !matched {
+		for _, g := range groups {
+			if g.Weekly == nil {
+				continue
+			}
+			matched = true
+			pct := min(max((1-float64(g.Weekly.Remaining))*100, 0), 100)
+			if pct >= bestPct {
+				bestPct = pct
+				if g.Weekly.ResetsAt != nil {
+					bestReset = *g.Weekly.ResetsAt
+				}
+			}
+		}
+	}
+	return bestPct, bestReset, matched
+}
+
+func (s *Supervisor) buildBudgetAccountsLocked(cl *apispec.ClaudeLimits) []apispec.HostBudgetAccount {
+	var out []apispec.HostBudgetAccount
+	if k := strings.TrimSpace(s.Cfg.BudgetAccounts["claude-code"]); k != "" && cl != nil {
+		label := k
+		ba := apispec.HostBudgetAccount{
+			AccountKey: k,
+			Client:     "claude-code",
+			Label:      &label,
+			WarnPct:    cl.RateLimitWarn,
+			ReservePct: cl.RateLimitReserve,
+			Paused:     cl.Paused,
+		}
+		if cl.FiveHour != nil {
+			u := float64(cl.FiveHour.Utilization)
+			ba.FiveHourUtilization = &u
+			ba.FiveHourResetsAt = cl.FiveHour.ResetsAt
+		}
+		if cl.SevenDay != nil {
+			u := float64(cl.SevenDay.Utilization)
+			ba.SevenDayUtilization = &u
+			ba.SevenDayResetsAt = cl.SevenDay.ResetsAt
+		}
+		out = append(out, ba)
+	}
+	if k := strings.TrimSpace(s.Cfg.BudgetAccounts["antigravity"]); k != "" && len(s.agyUsage) > 0 {
+		label := k
+		ba := apispec.HostBudgetAccount{
+			AccountKey: k,
+			Client:     "antigravity",
+			Label:      &label,
+		}
+		var fhMax, sdMax float64
+		var fhSet, sdSet bool
+		for _, g := range s.agyUsage {
+			if g.FiveHour != nil {
+				fhSet = true
+				u := min(max(1-float64(g.FiveHour.Remaining), 0), 1)
+				if u >= fhMax {
+					fhMax = u
+					ba.FiveHourResetsAt = g.FiveHour.ResetsAt
+				}
+			}
+			if g.Weekly != nil {
+				sdSet = true
+				u := min(max(1-float64(g.Weekly.Remaining), 0), 1)
+				if u >= sdMax {
+					sdMax = u
+					ba.SevenDayResetsAt = g.Weekly.ResetsAt
+				}
+			}
+		}
+		if fhSet {
+			ba.FiveHourUtilization = &fhMax
+		}
+		if sdSet {
+			ba.SevenDayUtilization = &sdMax
+		}
+		out = append(out, ba)
+	}
+	return out
 }
 
 var defaultCommands = map[string]string{"claude-code": "claude", "antigravity": "agy"}

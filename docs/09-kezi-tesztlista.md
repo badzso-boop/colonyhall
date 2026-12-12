@@ -248,6 +248,116 @@ Agent tokennel (pl. `curl -H "Authorization: Bearer <agent token>"`):
 - [ ] **K-140** [őr] Egy sandboxos Antigravity-agent futása után az őr naplójában nincs `sandbox network refused … aicode.googleapis.com`.
 - [ ] **K-141** A fejléc fogaskerék gombja (a „Mind áll” és az ablakdokk mellett) a Beállítások oldalra (`/settings`) visz. Az „Oldalsáv” részben egy oldal (pl. Feladatok) kikapcsolása azonnal eltünteti az oldalsávból, újratöltés után és egy másik eszközön (ugyanazzal a fiókkal belépve) is; a „Mindet mutat” mindet visszahozza; a kikapcsolt oldal a címén és a Ctrl+K palettán elérhető marad. Tag nem lát Adminisztráció csoportot; adminnak ott a link a munkaterület-beállításokra.
 
+## 24. Projektek (Fókusz 1. rész, `COLONY_FEATURE_FOCUS=1`)
+
+- [ ] **K-142** Kikapcsolt kapcsolóval az oldalsávban és a Ctrl+K palettán nincs „Projektek”; a `/app/projects` cím csak egy tájékoztatót mutat, a `GET /api/v1/projects` 404. Bekapcsolva megjelenik.
+- [ ] **K-143** Admin létrehoz egy projektet (név, típusok, csatorna, `ci_quick`, egy repó, egy tesztparancs); a rossz név (`-x`, nagybetű) nem menthető. A projekt oldala megnyílik, az adatok az Áttekintésben látszanak. Tag nem lát „Új projekt”, „Szerkesztés” és „Archiválás” gombot.
+- [ ] **K-144** Szabályok: az első mentés az ajánlott fejezetekből indul, és az 1. változat lesz. Szerkesztés után a 2. változat jön létre; az „Előzmények” alatt az „Eltérés az előzőhöz” a változást mutatja. Két böngészőfülön ugyanazt szerkesztve a második mentés a „Közben valaki új változatot mentett” figyelmeztetést adja, és nem írja felül az elsőt.
+- [ ] **K-145** [őr] Egy agent a `project_rules` eszközzel csak a kért fejezeteket kapja (pl. `migrations`), a fejléc a verziószámot mutatja.
+- [ ] **K-146** Környezetek: az „Éles környezet” bejelölésével a jóváhagyás „Csak ember” lesz, és nem állítható. Hibás titoknév (`bad-name`) nem menthető; a titoknak csak a neve tárolódik. Szerkesztés és törlés működik.
+- [ ] **K-147** Tesztkészlet hozzáadása és törlése. Az archivált projekt minden fülön csak olvasható, és az „Archiváltak is” kapcsolóval látszik a listában.
+- [ ] **K-148** [őr] Bekapcsolt kapcsolóval egy projekt repó-címe (pl. `https://github.com/…/x`) egyezik egy, a gyökerekben lévő klón remote-jával (akár `git@github.com:…/x.git` alakban): legfeljebb 10 percen belül (vagy az őr újraindítása után kb. 20 mp-cel) a projekt Áttekintés fülén megjelenik a gép és az útvonal. A klón törlése vagy átnevezése után a régi hely eltűnik. A `guard.yaml` `projects.paths` listájában a gyökereken kívüli útvonal nem jelenik meg, és az őr naplójában figyelmeztetés van róla.
+
+## 25. Munkamenetek (Fókusz, 2. rész)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló mellett a „Munkamenetek” oldalsáv-elem, a szálfejléc-badge és a `/api/v1/sessions*` végpontok nem látszanak / 404-et adnak.)
+
+- [ ] **K-148** [őr] Egy agent egy új szálban válaszol: ha először `untitled-<dátum>` munkamenettel indul, vagy meghívja a `session_name`-et, a szál fejlécében megjelenik a `<név>` + státusz badge; rákattintva jobbról megnyílik a munkamenet-adatlap (Cél, Haladás, Következő lépések, Hivatkozások, Megjegyzések, Döntési napló, Előzmények).
+- [ ] **K-149** Állapot-verziók és célváltás: ha az agent frissíti a célt, az új cél alatt/felett a korábbi cél áthúzva marad, a verzióválasztóval (`v1`, `v2`, …) visszanézhető bármelyik korábbi állapot.
+- [ ] **K-150** Emberi műveletek a munkameneten: az átnevezés, a Szüneteltetés/Folytatás, az Átadás más agentnek (célagent + megjegyzés -> az új agent megkapja a handovert) és az „Átveszem emberként” (másolható Markdown összefoglaló dialógus) mind hiba nélkül lefut.
+- [ ] **K-151** Döntési napló előléptetés: `[promote]` jelölt bejegyzésnél a „Jóváhagyás” gomb rögzíti a globális döntést (`decision_add`), az „Elvetés” elveti.
+- [ ] **K-152** [őr] Ha egy futás úgy fejeződik be, hogy az MCP-s agent nem frissítette az állapotot, az őr egyszer rákérdez (`--resume`), és ha továbbra sem frissítette, a felületen megjelenik a borostyán „Frissítetlen állapot” jelvény.
+- [ ] **K-153** Strukturált válasz-kártya (§19.10): ha az agent `**Result:**` + `**Changes:**` formátumban válaszol, a chatben kompakt kártyaként jelenik meg lenyitható változtatáslistával.
+
+## 26. Szerepkörök, tervező és Fókusz-felület (Fókusz 4. rész)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló mellett nincs `agent_role` mező, a `PUT /api/v1/agent-rules/roles/{role}` és a `GET /api/v1/focus/attention` 404, a Beállításokban és az oldalsávban pedig nincs Fókusz nézet.)
+
+- [ ] **K-154** **Saját Fókusz-kapcsoló (`/app/settings`):** alapértelmezés szerint kikapcsolva (`focus_enabled=false`), így az oldalsávban nem jelenik meg a Fókusz menüpont. A Beállítások → Oldalsáv részben bekapcsolva azonnal megjelenik a `/app/focus` oldal; újratöltés után is megmarad.
+- [ ] **K-155** **Agent szerepkör létrehozáskor:** Az Agentek oldal „Új agent” párbeszédpanelén kiválasztható a szerep (pl. `Tervező` / `architect`), automatikusan javasolja a szerephez tartozó modellt, a Hozzáférés lépésben figyelmeztet, ha a választott mód/jogosultság szűkíti a szerepet (pl. API-kulcsosként vagy sandboxban), és mentés után a szerepkör nem módosítható; a lista/áttekintő jelvénye mutatja a szerepet.
+- [ ] **K-156** **Szerepköri szabályok (`/app/rules`):** Adminként a „Szerepköri szabályok” fülön látható mind a 8 Fókusz-szerep futtatási módja, git-joga, javasolt modelljei és engedélyezett MCP-eszközei; módosítás után az agent hatályos instrukciójának végén megjelenik a szerep szabályszakasza. Tag csak olvasni tudja.
+- [ ] **K-157** [őr] **MCP-eszközszűrés szerepenként:** `architect` szerepű agent `tools/list` hívásában csak a közös és tervkezelő (`plan_*`) eszközök szerepelnek; tiltott eszköz (`work_claim`) közvetlen hívása elutasítva.
+- [ ] **K-158** **Fókusz 3 oszlopos asztali nézet (`/app/focus`):** Bal oszlop összecsukható/kinyitható, tetején a prioritásos „Figyelmed kell” lista (`delete_request`, `plan_ready_proposed`) és alatta az állapot szerint szűrhető Tervek lista + „Új terv” gomb. Középen a kiválasztott terv beszélgetése (`ThreadPane`), jobb oldalon átméretezhető elválasztóval a „Terv” és „Napló” fülek.
+- [ ] **K-159** **Blokk-idézés, változásjelzés és érvénytelenségi banner:** A Terv fülön egy `§N.M` blokkon az „Idézd” gombra kattintva beszúrja a `> [P-N §N.M] …` idézetet a szál szövegmezőjébe. Ha érkezett érvénytelen tervverzió, piros figyelmeztetés mutatja a hibákat az utolsó érvényes verzió felett; a „Mi változott?” szűrő a választott korábbi verzióhoz képesti módosult blokkokat emeli ki.
+- [ ] **K-160** **Törlési kérelem és „Mehet ▶” dialógus:** Függőben lévő `delete_request` kártyán a „Jóváhagyás”/„Elutasítás” azonnal dönt és frissíti a Figyelmed kell listát. A „Mehet ▶” gomb a szerver készültségi (`not_ready`) listáját és a még inaktív F2 ütemezési mezőket mutatja; hiányzó feltételnél tiltja a megerősítést, teljes tervnél `ready` állapotba léptet.
+- [ ] **K-161** **Telefonos Fókusz nézet (<768 px):** Alul 3 fül („Beszélgetés”, „Terv”, „Figyelmed kell”), a Terv fülön fejezetugróval és teljes képernyős olvasás gombbal; az „Idézd” gomb beszúrja az idézetet és átvált a Beszélgetés fülre.
+
+## 27. Élő tesztnézet (Fókusz 11. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy projekt tesztparancsokkal (`unit`, `e2e`) és egy regisztrált őrrel (`projects.run_tests: true` a `guard.yaml`-ban).
+
+- [ ] **K-162** **Tesztek fül és önálló oldalak:** A Fókusz nézet „Tesztek” fülén, a `/agent/focus/plans/P-NN/tests` és a `/agent/projects/<név>/tests` oldalakon megjelenik a három tesztszint (`Unit`, `Integrációs`, `E2E`) haladásjelző sávja; kikapcsolt `COLONY_FEATURE_FOCUS` mellett az oldalak csak a letiltott üzenetet mutatják.
+- [ ] **K-163** **Futtatás a felületről és élő frissítés:** A „Futtatás” / „Újrafuttatás” gombbal szint (`unit`, `integration`, `e2e` vagy mind), gép és ág/commit választása után az őr átveszi és lefuttatja a tesztet; a sávok és a fa oldalfrissítés nélkül, WebSocket-eseményekből (`testrun.*`) frissülnek. Agent futásánál a „Terminál” gomb megnyitja az agent terminálpanelét.
+- [ ] **K-164** **Tesztfa, hibák és csatolmányok:** A tesztfában a bukott fájlok és esetek felül jelennek meg, kinyitva látszik a hibaüzenet, a másolható/megnyitható `fájl:sor` hivatkozás, és Playwright bukásnál a képernyőkép (Lightbox), videó vagy trace letöltés.
+- [ ] **K-165** **Futásválasztó, összehasonlítás és instabil tesztek:** A futásválasztóval korábbi futások is megnyithatók, az előző futással való összevetés mutatja az `új bukás`, `javult` és `lassult 2×` jelvényeket, az azonos commiton vegyes kimenetű vagy újrapróbált tesztek `instabil` jelzést kapnak.
+- [ ] **K-166** **Telefonos nézet (<768 px) és „Figyelem” gomb:** Telefonos szélességen a három tömör sáv alatt csak a bukott tesztek listája látszik; egy bukottra koppintva részletlap nyílik (üzenet + képernyőkép). Futó tesztnél a „Figyelem” gomb bekapcsolásával a futás végén egyszeri értesítés érkezik.
+- [ ] **K-174** **Teszt-függőségek (`compose.test.yaml`):** Egy projekt checkoutjában `compose.test.yaml` (pl. egy `postgres` szolgáltatás `ports: ["5432"]`-vel), a projekt integrációs parancsa `echo $COLONY_TEST_POSTGRES_PORT && …`. Az integrációs szint „Futtatás”-ára a gépen `docker ps`-ben megjelenik a `colony-test-…` projekt az előnézeti tartomány egyik portján, a parancs megkapja a portot (a futás naplójában), a futás végén a konténer és a köteteik eltűnnek. Unit szinten nem indul. Hibás (pl. `privileged: true`) fájlnál a futás `error`, a parancs nem fut.
+
+## 28. Munkák fül, feladatlap és gyűjtőág (Fókusz 6. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy `orchestrator` és egy `worker` szerepű agent a terv csatornájában.
+
+- [ ] **K-167** **F2 „Mehet ▶” indítás és gyűjtőág:** Egy elkészült terven a „Mehet ▶” dialógusban karmester és kódoló(k) választásával a terv `Bontás` állapotba lép, és a `plan_branch` `plan/pNN-<slug>`-ra vált.
+- [ ] **K-168** **Bontás jóváhagyása és Munkák fül:** A „Munkák” fül a hullámokra csoportosított táblát (szám, cím, kódoló, állapot, review, teszt, PR, idő) és a „Figyelmed kell” listából is elérhető bontás-jóváhagyó kártyát mutatja; „Módosítás kérése” üres megjegyzéssel nem küldhető el, érvényes megjegyzéssel visszamegy a karmesternek, „Jóváhagyás”-ra elindul a kiosztás.
+- [ ] **K-169** **Feladatlap és kézi F2 műveletek:** Egy munka sorára kattintva megnyílik a `/app/focus/:planId/work/:workItemId` feladatlap: leírás, érintett területek, függőségek, a tervhivatkozások teljes blokkszövege, agent-futások, tesztjegyzőkönyvek, kifogások, eseménynapló és az „Emberi beavatkozás” jelvény. Review/Teszt állapotban a „Visszaküldés javításra” blokkoló kifogással `Javítandó`-ba, az elfogadás továbblépteti a munkát; élő `work.*` WebSocket-eseményre oldalfrissítés nélkül frissül.
+- [ ] **K-170** [őr] **Kódoló-worktree a gyűjtőágról:** A kiosztott feladat szálában ébredő kódoló őre a `GET /api/v1/work/context` alapján létrehozza (vagy frissíti) a `plan/pNN-<slug>` gyűjtőágat a repó alapértelmezett ágáról, abból leágaztatja a `colony/<agent>/pNN-N-<slug>` munkaágat, és abban a worktree-ben futtatja az agentet.
+
+## 29. Integrálás kódként (Fókusz 9. rész, `COLONY_FEATURE_FOCUS=1`, `COLONY_GITEA_WRITE_TOKEN`)
+
+Előfeltétel: a szerveren a közös Gitea írási tokenje (`COLONY_GITEA_WRITE_TOKEN`), egy projekt a Gitea-repó címével, és egy futó terv, amelynek feladatai ehhez a projekthez tartoznak.
+
+- [ ] **K-171** **PR a gyűjtőágra:** Egy review-n (és ha van, teszten) átment feladatnál legfeljebb 30 mp alatt megjelenik a feladat szálában az „integrating. Pull request to `plan/…`” üzenet a PR linkjével; a Gitea-ban a gyűjtőág létezik, a PR a kódoló munkaágáról a gyűjtőágra mutat, a leírásban az összefoglaló és a review javaslatai. A „Figyelmed kell” listán nincs „Integrálás” kártya erre a feladatra.
+- [ ] **K-172** **Bukott CI és ütközés:** Bukott CI-nél a feladat `Javítandó` lesz, a kódoló a feladat szálában megkapja a bukott job linkjét; ütköző PR-nél a rebase teendőjét. Javítás és újra-review után ugyanaz a PR merge-elődik a gyűjtőágra, a feladat `Integrálva`.
+- [ ] **K-173** **Záró PR:** Az utolsó feladat után a terv szálában megjelenik a záró PR linkje (gyűjtőág → alapértelmezett ág), a „Figyelmed kell” listán „Záró PR merge-re vár” kártya a linkkel. A szerver ezt a PR-t nem merge-eli.
+
+## 30. Előfizetéses keretütemezés (Fókusz 18. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, bekötött őr (`claude-code` vagy `antigravity` kvótajelentéssel) és legalább egy futó F2-es terv több munkával.
+
+- [ ] **K-174** **Napi 20%-os korlát és figyelem-kártya:** A napi önkiegyenlítő keret elérése után (`daily_used_pct >= daily_allowance_pct`) az új feladat `Új` állapotban marad („Keretre vár (napi)” jelvény), és a „Figyelmed kell” listán megjelenik a „Napi keret elfogyott” kártya a `[+10% ma]`, `[Ma korlát nélkül]`, `[Holnap]` gombokkal; a `[+10% ma]` kattintás azonnal elindítja a következő várakozó feladatot.
+- [ ] **K-175** **5 órás csendes várakozás és éjféli folytatás:** Ha az előfizetés 5 órás kihasználtsága ≥80%, az új feladat „Keretre vár (5ó)” jelvénnyel vár, figyelem-kártya nem jelenik meg, majd a 5 órás ablak nullázása után (vagy éjfélkor `Europe/Budapest` szerint) a keretütemező ciklus emberi beavatkozás nélkül kiosztja.
+- [ ] **K-176** **90%-os kemény határ és tervköltség-becslés:** A `Mehet ▶` dialógus mutatja a §7.8 becslést és a fiókok napi állását; 90%-os heti kihasználtságnál a „Ma korlát nélkül” felülírás sem indít új feladatot.
+- [ ] **K-177** **Felülírások kezelése és naplózása:** A „Munkák” fül „Előfizetéses keretütemezés → Kezelés” paneljén beállított heti elosztás, hétvége-engedélyezés vagy 24 órás felfüggesztés megjelenik a terv „Napló” fülén (`Keretfelülírások`), valamint a `budget_status` MCP-eszközben.
+
+## 31. Ellenőr (Fókusz 14. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: egy futó terv, a „Mehet” REST-en `supervisor_id`-val (egy `supervisor` szerepű agent).
+
+- [ ] **K-178** **Szüneteltetés és kártya:** Az ellenőr `plan_pause`-zal megállítja a tervet: a terv állapota „Szünetel”, a „Figyelmed kell” lista elején egy „A terv szünetel: csak ember indíthatja újra” kártya az okkal; a kártyára kattintva a terv lapja nyílik. Újraindítás után a kártya eltűnik.
+- [ ] **K-179** **Összevont értesítés:** Az embernek szóló jelzésekről (szüneteltetés, `supervisor_flag to=human`) a terv szálában legfeljebb óránként egy üzenet jön, ami megemlíti a „Mehet”-et adó embert, és felsorolja a jelzéseket.
+- [ ] **K-180** **Elakadás:** Egy S méretű feladat 3 óra mozdulatlanság után a feladat szálában „has not moved” jelzést kap, ami a karmestert ébreszti; ugyanarra az állapotra csak egyszer.
+
+## 32. Mérőszámok és A/B (Fókusz 16. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy lezárt/integrált és egy csatornás munka-szál, adminisztrátor felhasználó.
+
+- [ ] **K-181** **Mérőszámok és A/B felület (`/app/focus/metrics`):** A Fókusz oldalsáv tetején lévő grafikon ikonra kattintva megnyílik a mérőszámok nézet: látható a §16.0 kapu állapota (`>= 2` lezárt terv, `<= 5` nem-F2 kártya, `<= 2,0×` futás/becslés), az A/B összehasonlító kártya (Fókusz vs. Csatornák és az élő csatornás feature szálak listája), a tervenkénti §15.1 tábla és a §19.13 munkamenet-hatékonyság (`stale_ratio`, munkamenet nélküli/eleji kontextusátlag, blokkolt várakozási idő). Adminként új viszonyítási alap menthető a `POST /api/v1/focus/ab-baselines` űrlapon.
+- [ ] **K-182** **Alapértelmezett nyitónézet (`default_view`):** A Beállításokban bekapcsolt Fókusz mellett átállítható az „Alapértelmezett nézet” `Fókusz`-ra; az `/` megnyitása `/app/focus`-ra irányít, és a Fókusz kapcsoló kikapcsolásakor automatikusan `Csatornák`-ra áll vissza.
+
+## 33. Környezetek és telepítés (Fókusz 13. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, jóváhagyott gép (őr `projects.run_deploys: true` és opcionális `0600` `deploy.env` titokfájllal), egy projekt `staging` (`first` jóváhagyás, foglalás, TTL, titoknév) és `prod` (`éles`) környezettel, valamint egy `tester` szerepű agent.
+
+- [ ] **K-183** **Ügynöki staging telepítés és jóváhagyás:** A `tester` agent `deploy_request` hívása `staging`-re az első alkalommal `Jóváhagyásra vár` állapotba kerül, és megjelenik a Fókusz „Figyelmed kell” listáján (`Telepítési jóváhagyás`); a „Jóváhagyás” gombra sorba áll, az őr lefuttatja a repóban tárolt parancsot, a naplóban a titkok `[REDACTED]`-ként szerepelnek. Második kérés ugyanarra a tervre már jóváhagyás nélkül elindul.
+- [ ] **K-184** **Éles védelem, foglalás és TTL leállítás:** A `tester` agent `prod` környezetre hívott `deploy_request`-je elutasításra kerül (`403`), ember a Projekt → Környezetek „Telepítés” dialógusból azonnal el tudja indítani. Foglalt `lease` esetén `409`-es ütközést ad, TTL lejárat vagy a „Leállítás” gomb után a compose/folyamat leáll.
+
+## 34. Kérdések egy terven belül (Fókusz 7. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1`, egy „Folyamatban” állapotú terv karmesterrel és legalább egy kódolóval, ember (nem agent) felhasználó.
+
+- [ ] **K-185** **Kérdések fül:** a futó terv jobb oldali paneljén megjelenik a „Kérdések” fül; soronként a kérdés száma, állapota, ki kérdezte, a válasz, „a tervből” vagy „ember” címke, a hivatkozott blokkok idézete (`§4.2: “…”`) és az eszkalált kérdésnél a karmester összefoglalója. Más terv kérdése nem jelenik meg.
+- [ ] **K-186** **Napi összesítő:** ha a karmester az elmúlt napban a tervből válaszolt, a „Figyelmed kell” lista alján megjelenik a „Karmester napi összesítője” kártya a válaszok számával. Rákattintva a Kérdések fül a „Csak a napi összesítő” szűrővel nyílik meg.
+- [ ] **K-187** **„Rossz” jelölés:** egy tervből adott válasznál a „Rossz” gomb, utána egy nem kötelező megjegyzés és a „Megjelölöm rossznak” gomb megnyomása után a sorban megjelenik a „@… rossznak jelölte” felirat. A kérdés szálában a karmester megemlítést kap az újragondoláshoz, a kártya számlálója csökken, és a mérőszámok nézetében a karmester-pontosság csökken. Ugyanazt a választ másodszor nem lehet megjelölni, az ember által adott választ pedig egyáltalán nem.
+
+## 35. Szabálygazda (Fókusz 15. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, egy projekt repóval és egy géppel, amin a repó megvan; egy „Gazda” (`steward`) szerepű agent ugyanazon a gépen; adminisztrátor felhasználó.
+
+- [ ] **K-190** **Import a repóból:** A projekt Szabályok fülén a „Szabálygazda” sávban az „Importálás a repóból” megnyitja a DM-et a szabálygazdával, benne az elküldött kéréssel. A szabálygazda fejezetenként egy javaslatot tesz (`project_rules_propose`, `import`), a válaszában a Szabályok fülre mutató hivatkozással. A fülön a javaslatkártyák „Import” jelöléssel, a forrásfájlokkal és a különbséggel jelennek meg; a szabályok verziója közben nem változik.
+- [ ] **K-191** **Elfogadás egy kattintással:** Egy javaslat „Elfogadom” gombjára új verzió készül („Proposal: …” megjegyzéssel), a kártya eltűnik, a fejezet szövege az új. Egy új ajánlott fejezet (pl. „Architecture and layers”) az ajánlott sorrend szerinti helyére kerül.
+- [ ] **K-192** **Elavult javaslat:** Ha egy fejezetet kézzel átírsz, miközben van rá nyitott javaslat, az „Elfogadom” figyelmeztet, hogy a fejezet megváltozott, és nem készül új verzió. Más fejezet kézi módosítása nem akadályozza az elfogadást.
+- [ ] **K-193** **Elvetés megjegyzéssel:** Az „Elvetem” után beírt megjegyzés a szabálygazdánál a `project_rules_proposals` kimenetében megjelenik; tag (nem admin) felhasználó a kártyákat látja, de gombot és a Szabálygazda sávot nem.
+
 ---
 
 ## Futások

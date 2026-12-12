@@ -1,0 +1,144 @@
+{
+  "title": "Focus",
+  "disabled": "Focus mode is turned off on this server.",
+  "sidebar": {
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "attention": "Needs your attention",
+    "attentionEmpty": "Nothing waiting for your decision.",
+    "metrics": "Metrics & A/B",
+    "plans": "Plans",
+    "plansEmpty": "No plans yet.",
+    "filterLabel": "Plan state filter",
+    "filters": {
+      "all": "All",
+      "draft": "Draft",
+      "ready": "Ready",
+      "breakdown": "Breakdown",
+      "in_progress": "In progress",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    }
+  },
+  "attention": {
+    "delete_request": "Delete request ({{count}} block(s))",
+    "plan_ready_proposed": "Proposed Ready",
+    "breakdown_proposed": "Approve breakdown",
+    "work_review": "Review: {{ref}}",
+    "work_test": "Test: {{ref}}",
+    "work_integration": "Integrate: {{ref}}",
+    "work_rounds": "Fix limit: {{ref}}",
+    "work_blocked": "Blocked: {{ref}}",
+    "plan_paused": "Plan paused: only a human resumes it",
+    "work_final_pr": "Final PR waiting for merge",
+    "work_budget_exhausted": "Daily budget exhausted",
+    "budgetSummary": "Daily budget used ({{used}}/{{allow}}%): {{count}} task(s) waiting.",
+    "budgetAdd10": "+10% today",
+    "budgetUnlimited": "Unlimited today",
+    "budgetTomorrow": "Tomorrow",
+    "budgetUpdatedToast": "Budget updated.",
+    "deploy_approval": "Deploy approval: {{env}}",
+    "deployApprove": "Approve",
+    "deployReject": "Reject",
+    "deployDecidedToast": "Deployment decision recorded.",
+    "question_digest": "Orchestrator's daily digest",
+    "questionDigestSummary": "{{count}} question(s) answered from the plan in the last day: check them and mark any wrong one."
+  },
+  "tabs": {
+    "label": "Focus panes",
+    "plan": "Plan",
+    "work": "Tasks",
+    "questions": "Questions",
+    "tests": "Tests",
+    "log": "Log",
+    "chat": "Chat",
+    "attention": "Attention"
+  },
+  "mobile": {
+    "fullscreen": "Fullscreen reading",
+    "exitFullscreen": "Exit fullscreen",
+    "navLabel": "Focus views"
+  },
+  "resize": "Resize split",
+  "empty": {
+    "title": "No plan selected",
+    "body": "Create a new plan to open the conversation alongside the living plan document.",
+    "notFound": "The requested plan could not be found."
+  },
+  "quoteInserted": "Quote inserted into chat composer",
+  "paneTitles": {
+    "conversation": "Conversation",
+    "document": "Plan document"
+  },
+  "metrics": {
+    "title": "Focus Metrics & A/B",
+    "backToFocus": "Back to Focus",
+    "addBaseline": "Record channel baseline",
+    "gate": {
+      "title": "16.0 Decision Gate (F2 → F3)",
+      "ready": "Criteria met",
+      "pending": "Measuring",
+      "completedPlans": "Completed plans",
+      "humanCards": "Max human cards (non-F2)",
+      "questionAccuracy": "Orchestrator answer accuracy",
+      "runsRatio": "Max runs / §7.8 estimate ratio",
+      "awaitingPart7": "After PR #49"
+    },
+    "ab": {
+      "title": "A/B comparison: Channels vs. Focus (§15.2–15.3)",
+      "focusCohort": "Focus plans",
+      "channelsCohort": "Channel work (baseline + live)",
+      "samples": "{{count}} sample(s) ({{completed}} done)",
+      "msgPerTask": "Human msgs / task",
+      "cardsPerItem": "Cards / interruptions",
+      "leadTime": "Lead time",
+      "runsPerTask": "LLM runs / task",
+      "costUsd": "Cost (est. API)",
+      "firstTry": "First-try accept",
+      "repairs14d": "14d repair PRs",
+      "baselinesTitle": "Recorded channel baselines (§15.2)",
+      "baselinesEmpty": "No channel baselines recorded yet.",
+      "channelThreadsTitle": "Live non-Focus channel threads with agent runs"
+    },
+    "plans": {
+      "title": "Per-plan metrics (§15.1)",
+      "empty": "No Focus plans run yet.",
+      "plan": "Plan",
+      "tasks": "Tasks",
+      "humanMsgs": "Human msgs",
+      "cards": "Cards (non-F2 / total)",
+      "questions": "Plan-answered Qs",
+      "sendbacks": "Send-backs (rev / test)",
+      "runs": "Runs / est.",
+      "quotaCost": "Weekly quota / cost",
+      "repairs": "14d repairs",
+      "lead": "Lead time"
+    },
+    "sessions": {
+      "title": "Session metrics (§19.13)",
+      "staleRatio": "Stale ratio",
+      "staleTarget": "Target: <5% ({{stale}}/{{total}} sessions)",
+      "startContext": "Start context (<colonyhall_session> vs. without)",
+      "startContextDetail": "With: {{withTok}} tok ({{withN}}) · Without: {{withoutTok}} tok ({{withoutN}})",
+      "blockedWait": "Blocked → human answer",
+      "blockedDetail": "Median: {{median}} · Avg: {{avg}} ({{samples}} samples)",
+      "untitled": "Untitled sessions (untitled-…)",
+      "untitledDetail": "{{untitled}} / {{total}} ({{pct}}%)"
+    },
+    "dialog": {
+      "title": "Record channel baseline (§15.2)",
+      "nameLabel": "Feature / thread title",
+      "sizeLabel": "Size",
+      "humanMessages": "Human messages",
+      "interruptions": "Human cards / interruptions",
+      "runsCount": "Agent runs",
+      "leadMinutes": "Lead time (minutes)",
+      "repairPRs": "14-day repair PRs",
+      "costUsd": "Estimated cost ($)",
+      "note": "Note (optional)",
+      "cancel": "Cancel",
+      "save": "Save",
+      "savedToast": "Baseline recorded."
+    }
+  }
+}

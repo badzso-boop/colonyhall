@@ -80,6 +80,11 @@ func (s *Store) InsertRun(ctx context.Context, r runs.Run) error {
 			stepsJSON = b
 		}
 	}
+	var acctKey *string
+	if r.AccountKey != "" {
+		k := r.AccountKey
+		acctKey = &k
+	}
 	return s.q(ctx).InsertRun(ctx, sqlcgen.InsertRunParams{
 		ID:                  r.ID,
 		WorkspaceID:         r.WorkspaceID,
@@ -105,6 +110,11 @@ func (s *Store) InsertRun(ctx context.Context, r runs.Run) error {
 		WebReads:            webReads,
 		Steps:               stepsJSON,
 		ReplyMessageID:      replyMsgID,
+		NonConformingReply:  r.NonConformingReply,
+		AccountKey:          acctKey,
+		WeeklyDeltaPct:      r.WeeklyDeltaPct,
+		HasSessionBlock:     r.HasSessionBlock,
+		StartContextTokens:  r.StartContextTokens,
 	})
 }
 
@@ -185,6 +195,7 @@ func runFromRow(r sqlcgen.AgentRun) runs.Run {
 		Status:              r.Status,
 		CreatedAt:           r.CreatedAt,
 		WebReads:            r.WebReads,
+		NonConformingReply:  r.NonConformingReply,
 	}
 	if r.HostID != nil {
 		item.HostID = *r.HostID
@@ -201,6 +212,12 @@ func runFromRow(r sqlcgen.AgentRun) runs.Run {
 	if r.ReplyMessageID != nil {
 		item.ReplyMessageID = *r.ReplyMessageID
 	}
+	if r.AccountKey != nil {
+		item.AccountKey = *r.AccountKey
+	}
+	item.WeeklyDeltaPct = r.WeeklyDeltaPct
+	item.HasSessionBlock = r.HasSessionBlock
+	item.StartContextTokens = r.StartContextTokens
 	var steps []runs.Step
 	if len(r.Steps) > 0 {
 		_ = json.Unmarshal(r.Steps, &steps)
@@ -223,6 +240,9 @@ func (s *Store) SearchRuns(ctx context.Context, workspaceID ids.ID, f runs.RunFi
 	}
 	if f.ChannelID != ids.Nil {
 		p.ChannelID = &f.ChannelID
+	}
+	if f.ThreadRootID != ids.Nil {
+		p.ThreadRootID = &f.ThreadRootID
 	}
 	if f.Status != "" {
 		p.Status = &f.Status
@@ -259,6 +279,35 @@ func (s *Store) UsageRuns(ctx context.Context, workspaceID ids.ID, since time.Ti
 			u.HostID = *r.HostID
 		}
 		out = append(out, u)
+	}
+	return out, nil
+}
+
+// MeasuredRunsSince lists runs with a measured weekly quota delta since a time.
+func (s *Store) MeasuredRunsSince(ctx context.Context, workspaceID ids.ID, since time.Time) ([]runs.MeasuredRun, error) {
+	rows, err := s.q(ctx).MeasuredRunsSince(ctx, sqlcgen.MeasuredRunsSinceParams{WorkspaceID: workspaceID, CreatedAt: since})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]runs.MeasuredRun, 0, len(rows))
+	for _, r := range rows {
+		if r.WeeklyDeltaPct == nil {
+			continue
+		}
+		m := runs.MeasuredRun{
+			AgentID:        r.AgentID,
+			Client:         r.Client,
+			Model:          r.Model,
+			WeeklyDeltaPct: *r.WeeklyDeltaPct,
+			CreatedAt:      r.CreatedAt,
+		}
+		if r.AccountKey != nil {
+			m.AccountKey = *r.AccountKey
+		}
+		if r.ThreadRootID != nil {
+			m.ThreadRootID = *r.ThreadRootID
+		}
+		out = append(out, m)
 	}
 	return out, nil
 }

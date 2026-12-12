@@ -5,10 +5,12 @@
     "answered": "Megválaszolt"
   },
   "state": {
+    "open": "nyitott",
     "escalated": "eszkalálva",
     "answered": "megválaszolva",
     "expired": "lejárt",
-    "withdrawn": "visszavonva"
+    "withdrawn": "visszavonva",
+    "merged": "összevonva"
   },
   "deadline": "határidő: {{left}}",
   "overdue": "lejárt a határidő",
@@ -24,5 +26,24 @@
   "focused": "A kért kérdés",
   "notFound": "{{q}} nem található.",
   "showAll": "Összes kérdés",
-  "chipTitle": "{{q}} megnyitása"
+  "chipTitle": "{{q}} megnyitása",
+  "planTab": {
+    "empty": "A tervben még nem volt kérdés.",
+    "digestOnly": "Csak a napi összesítő ({{count}})",
+    "all": "Mind",
+    "askedBy": "{{who}} kérdezte",
+    "fromPlan": "a tervből",
+    "byHuman": "ember",
+    "routed": "a karmesterhez irányítva",
+    "escalationNote": "A karmester összefoglalója: {{note}}",
+    "mergedInto": "összevonva egy korábbi kérdéssel",
+    "flagged": "{{who}} rossznak jelölte",
+    "flagNote": "Megjegyzés: {{note}}",
+    "wrong": "Rossz",
+    "wrongNote": "Miért rossz? (nem kötelező)",
+    "wrongConfirm": "Megjelölöm rossznak",
+    "cancel": "Mégse",
+    "wrongToast": "A karmester visszakapta a választ újragondolásra.",
+    "loadError": "A kérdéseket nem sikerült betölteni."
+  }
 }

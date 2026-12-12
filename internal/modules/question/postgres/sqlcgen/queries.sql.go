@@ -18,8 +18,8 @@ SET state = 'answered',
     answer = $2,
     answered_by = $3,
     answered_at = $4
-WHERE id = $1 AND state IN ('open', 'escalated')
-RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire
+WHERE id = $1 AND state IN ('open', 'escalated', 'merged')
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
 `
 
 type AnswerQuestionParams struct {
@@ -59,6 +59,17 @@ func (q *Queries) AnswerQuestion(ctx context.Context, arg AnswerQuestionParams) 
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
 }
@@ -86,7 +97,7 @@ UPDATE question
 SET state = 'escalated',
     escalated_at = $2
 WHERE id = $1 AND state = 'open'
-RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
 `
 
 type EscalateQuestionParams struct {
@@ -119,6 +130,83 @@ func (q *Queries) EscalateQuestion(ctx context.Context, arg EscalateQuestionPara
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
+	)
+	return i, err
+}
+
+const escalateQuestionToHumans = `-- name: EscalateQuestionToHumans :one
+UPDATE question
+SET state = 'escalated',
+    to_human = true,
+    escalation_note = $2,
+    options = $3,
+    default_option = $4,
+    escalated_at = $5
+WHERE id = $1 AND state = 'open'
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
+`
+
+type EscalateQuestionToHumansParams struct {
+	ID             uuid.UUID
+	EscalationNote string
+	Options        []string
+	DefaultOption  *string
+	EscalatedAt    *time.Time
+}
+
+func (q *Queries) EscalateQuestionToHumans(ctx context.Context, arg EscalateQuestionToHumansParams) (Question, error) {
+	row := q.db.QueryRow(ctx, escalateQuestionToHumans,
+		arg.ID,
+		arg.EscalationNote,
+		arg.Options,
+		arg.DefaultOption,
+		arg.EscalatedAt,
+	)
+	var i Question
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.WorkspaceID,
+		&i.AskedBy,
+		&i.ToActorID,
+		&i.ToHuman,
+		&i.ChannelID,
+		&i.ThreadRootID,
+		&i.Text,
+		&i.Options,
+		&i.DefaultOption,
+		&i.Deadline,
+		&i.State,
+		&i.Answer,
+		&i.AnsweredBy,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.EscalatedAt,
+		&i.WithdrawnAt,
+		&i.ExpiredAt,
+		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
 }
@@ -128,7 +216,7 @@ UPDATE question
 SET state = 'expired',
     expired_at = $2
 WHERE id = $1 AND state IN ('open', 'escalated')
-RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
 `
 
 type ExpireQuestionParams struct {
@@ -161,12 +249,84 @@ func (q *Queries) ExpireQuestion(ctx context.Context, arg ExpireQuestionParams) 
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
+	)
+	return i, err
+}
+
+const flagQuestion = `-- name: FlagQuestion :one
+UPDATE question
+SET flagged_by = $2,
+    flagged_at = $3,
+    flag_note = $4
+WHERE id = $1 AND state = 'answered' AND from_plan AND flagged_at IS NULL
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
+`
+
+type FlagQuestionParams struct {
+	ID        uuid.UUID
+	FlaggedBy *uuid.UUID
+	FlaggedAt *time.Time
+	FlagNote  string
+}
+
+func (q *Queries) FlagQuestion(ctx context.Context, arg FlagQuestionParams) (Question, error) {
+	row := q.db.QueryRow(ctx, flagQuestion,
+		arg.ID,
+		arg.FlaggedBy,
+		arg.FlaggedAt,
+		arg.FlagNote,
+	)
+	var i Question
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.WorkspaceID,
+		&i.AskedBy,
+		&i.ToActorID,
+		&i.ToHuman,
+		&i.ChannelID,
+		&i.ThreadRootID,
+		&i.Text,
+		&i.Options,
+		&i.DefaultOption,
+		&i.Deadline,
+		&i.State,
+		&i.Answer,
+		&i.AnsweredBy,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.EscalatedAt,
+		&i.WithdrawnAt,
+		&i.ExpiredAt,
+		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
 }
 
 const getQuestionByID = `-- name: GetQuestionByID :one
-SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire FROM question WHERE id = $1
+SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note FROM question WHERE id = $1
 `
 
 func (q *Queries) GetQuestionByID(ctx context.Context, id uuid.UUID) (Question, error) {
@@ -194,12 +354,23 @@ func (q *Queries) GetQuestionByID(ctx context.Context, id uuid.UUID) (Question, 
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
 }
 
 const getQuestionByNumber = `-- name: GetQuestionByNumber :one
-SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire FROM question WHERE workspace_id = $1 AND number = $2
+SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note FROM question WHERE workspace_id = $1 AND number = $2
 `
 
 type GetQuestionByNumberParams struct {
@@ -232,6 +403,17 @@ func (q *Queries) GetQuestionByNumber(ctx context.Context, arg GetQuestionByNumb
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
 }
@@ -240,12 +422,14 @@ const insertQuestion = `-- name: InsertQuestion :one
 INSERT INTO question (
     id, number, workspace_id, asked_by, to_actor_id, to_human,
     channel_id, thread_root_id, text, options, default_option,
-    deadline, state, created_at, allow_expire
+    deadline, state, created_at, allow_expire,
+    plan_id, work_item_id, routed
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $7, $8, $9, $10, $11,
-    $12, $13, $14, $15
-) RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire
+    $12, $13, $14, $15,
+    $16, $17, $18
+) RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
 `
 
 type InsertQuestionParams struct {
@@ -264,6 +448,9 @@ type InsertQuestionParams struct {
 	State         string
 	CreatedAt     time.Time
 	AllowExpire   bool
+	PlanID        *uuid.UUID
+	WorkItemID    *uuid.UUID
+	Routed        bool
 }
 
 func (q *Queries) InsertQuestion(ctx context.Context, arg InsertQuestionParams) (Question, error) {
@@ -283,6 +470,9 @@ func (q *Queries) InsertQuestion(ctx context.Context, arg InsertQuestionParams) 
 		arg.State,
 		arg.CreatedAt,
 		arg.AllowExpire,
+		arg.PlanID,
+		arg.WorkItemID,
+		arg.Routed,
 	)
 	var i Question
 	err := row.Scan(
@@ -307,30 +497,51 @@ func (q *Queries) InsertQuestion(ctx context.Context, arg InsertQuestionParams) 
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
 }
 
 const listDueQuestions = `-- name: ListDueQuestions :many
-SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire FROM question
+SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note FROM question
 WHERE state = 'open'
   AND (to_human = false OR allow_expire = true)
   AND (
-    (to_human = false AND created_at <= $1)
-    OR (deadline IS NOT NULL AND deadline <= $2)
+    (to_human = false AND created_at <= CASE WHEN plan_id IS NULL
+        THEN $1::timestamptz
+        ELSE $2::timestamptz END)
+    OR (deadline IS NOT NULL AND deadline <= $3::timestamptz)
   )
 ORDER BY created_at ASC
-LIMIT $3
+LIMIT $4
 `
 
 type ListDueQuestionsParams struct {
-	CreatedAt time.Time
-	Deadline  *time.Time
-	Limit     int32
+	EscalateBefore     time.Time
+	PlanEscalateBefore time.Time
+	DeadlineBefore     time.Time
+	MaxRows            int32
 }
 
+// An agent's question escalates after escalate_before, one routed to a
+// plan's orchestrator after plan_escalate_before (docs/27 7.4/6).
 func (q *Queries) ListDueQuestions(ctx context.Context, arg ListDueQuestionsParams) ([]Question, error) {
-	rows, err := q.db.Query(ctx, listDueQuestions, arg.CreatedAt, arg.Deadline, arg.Limit)
+	rows, err := q.db.Query(ctx, listDueQuestions,
+		arg.EscalateBefore,
+		arg.PlanEscalateBefore,
+		arg.DeadlineBefore,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -360,6 +571,146 @@ func (q *Queries) ListDueQuestions(ctx context.Context, arg ListDueQuestionsPara
 			&i.WithdrawnAt,
 			&i.ExpiredAt,
 			&i.AllowExpire,
+			&i.PlanID,
+			&i.WorkItemID,
+			&i.Routed,
+			&i.Refs,
+			&i.FromPlan,
+			&i.EscalationNote,
+			&i.MergedInto,
+			&i.MergedAt,
+			&i.FlaggedBy,
+			&i.FlaggedAt,
+			&i.FlagNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlanAnswersSince = `-- name: ListPlanAnswersSince :many
+SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note FROM question
+WHERE workspace_id = $1 AND plan_id IS NOT NULL AND state = 'answered'
+  AND from_plan AND flagged_at IS NULL AND answered_at >= $2
+ORDER BY answered_at DESC
+`
+
+type ListPlanAnswersSinceParams struct {
+	WorkspaceID uuid.UUID
+	Since       *time.Time
+}
+
+func (q *Queries) ListPlanAnswersSince(ctx context.Context, arg ListPlanAnswersSinceParams) ([]Question, error) {
+	rows, err := q.db.Query(ctx, listPlanAnswersSince, arg.WorkspaceID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Question
+	for rows.Next() {
+		var i Question
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.WorkspaceID,
+			&i.AskedBy,
+			&i.ToActorID,
+			&i.ToHuman,
+			&i.ChannelID,
+			&i.ThreadRootID,
+			&i.Text,
+			&i.Options,
+			&i.DefaultOption,
+			&i.Deadline,
+			&i.State,
+			&i.Answer,
+			&i.AnsweredBy,
+			&i.CreatedAt,
+			&i.AnsweredAt,
+			&i.EscalatedAt,
+			&i.WithdrawnAt,
+			&i.ExpiredAt,
+			&i.AllowExpire,
+			&i.PlanID,
+			&i.WorkItemID,
+			&i.Routed,
+			&i.Refs,
+			&i.FromPlan,
+			&i.EscalationNote,
+			&i.MergedInto,
+			&i.MergedAt,
+			&i.FlaggedBy,
+			&i.FlaggedAt,
+			&i.FlagNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlanQuestions = `-- name: ListPlanQuestions :many
+SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note FROM question
+WHERE workspace_id = $1 AND plan_id = $2
+ORDER BY created_at DESC
+`
+
+type ListPlanQuestionsParams struct {
+	WorkspaceID uuid.UUID
+	PlanID      *uuid.UUID
+}
+
+func (q *Queries) ListPlanQuestions(ctx context.Context, arg ListPlanQuestionsParams) ([]Question, error) {
+	rows, err := q.db.Query(ctx, listPlanQuestions, arg.WorkspaceID, arg.PlanID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Question
+	for rows.Next() {
+		var i Question
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.WorkspaceID,
+			&i.AskedBy,
+			&i.ToActorID,
+			&i.ToHuman,
+			&i.ChannelID,
+			&i.ThreadRootID,
+			&i.Text,
+			&i.Options,
+			&i.DefaultOption,
+			&i.Deadline,
+			&i.State,
+			&i.Answer,
+			&i.AnsweredBy,
+			&i.CreatedAt,
+			&i.AnsweredAt,
+			&i.EscalatedAt,
+			&i.WithdrawnAt,
+			&i.ExpiredAt,
+			&i.AllowExpire,
+			&i.PlanID,
+			&i.WorkItemID,
+			&i.Routed,
+			&i.Refs,
+			&i.FromPlan,
+			&i.EscalationNote,
+			&i.MergedInto,
+			&i.MergedAt,
+			&i.FlaggedBy,
+			&i.FlaggedAt,
+			&i.FlagNote,
 		); err != nil {
 			return nil, err
 		}
@@ -372,7 +723,7 @@ func (q *Queries) ListDueQuestions(ctx context.Context, arg ListDueQuestionsPara
 }
 
 const listQuestions = `-- name: ListQuestions :many
-SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire FROM question
+SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note FROM question
 WHERE workspace_id = $1
   AND ($2::varchar IS NULL OR state = $2)
 ORDER BY created_at DESC
@@ -414,6 +765,17 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 			&i.WithdrawnAt,
 			&i.ExpiredAt,
 			&i.AllowExpire,
+			&i.PlanID,
+			&i.WorkItemID,
+			&i.Routed,
+			&i.Refs,
+			&i.FromPlan,
+			&i.EscalationNote,
+			&i.MergedInto,
+			&i.MergedAt,
+			&i.FlaggedBy,
+			&i.FlaggedAt,
+			&i.FlagNote,
 		); err != nil {
 			return nil, err
 		}
@@ -423,6 +785,120 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const listQuestionsMergedInto = `-- name: ListQuestionsMergedInto :many
+SELECT id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note FROM question
+WHERE merged_into = $1 AND state = 'merged'
+ORDER BY created_at ASC
+`
+
+func (q *Queries) ListQuestionsMergedInto(ctx context.Context, mergedInto *uuid.UUID) ([]Question, error) {
+	rows, err := q.db.Query(ctx, listQuestionsMergedInto, mergedInto)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Question
+	for rows.Next() {
+		var i Question
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.WorkspaceID,
+			&i.AskedBy,
+			&i.ToActorID,
+			&i.ToHuman,
+			&i.ChannelID,
+			&i.ThreadRootID,
+			&i.Text,
+			&i.Options,
+			&i.DefaultOption,
+			&i.Deadline,
+			&i.State,
+			&i.Answer,
+			&i.AnsweredBy,
+			&i.CreatedAt,
+			&i.AnsweredAt,
+			&i.EscalatedAt,
+			&i.WithdrawnAt,
+			&i.ExpiredAt,
+			&i.AllowExpire,
+			&i.PlanID,
+			&i.WorkItemID,
+			&i.Routed,
+			&i.Refs,
+			&i.FromPlan,
+			&i.EscalationNote,
+			&i.MergedInto,
+			&i.MergedAt,
+			&i.FlaggedBy,
+			&i.FlaggedAt,
+			&i.FlagNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mergeQuestion = `-- name: MergeQuestion :one
+UPDATE question
+SET state = 'merged',
+    merged_into = $2,
+    merged_at = $3
+WHERE id = $1 AND state IN ('open', 'escalated')
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
+`
+
+type MergeQuestionParams struct {
+	ID         uuid.UUID
+	MergedInto *uuid.UUID
+	MergedAt   *time.Time
+}
+
+func (q *Queries) MergeQuestion(ctx context.Context, arg MergeQuestionParams) (Question, error) {
+	row := q.db.QueryRow(ctx, mergeQuestion, arg.ID, arg.MergedInto, arg.MergedAt)
+	var i Question
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.WorkspaceID,
+		&i.AskedBy,
+		&i.ToActorID,
+		&i.ToHuman,
+		&i.ChannelID,
+		&i.ThreadRootID,
+		&i.Text,
+		&i.Options,
+		&i.DefaultOption,
+		&i.Deadline,
+		&i.State,
+		&i.Answer,
+		&i.AnsweredBy,
+		&i.CreatedAt,
+		&i.AnsweredAt,
+		&i.EscalatedAt,
+		&i.WithdrawnAt,
+		&i.ExpiredAt,
+		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
+	)
+	return i, err
 }
 
 const nextQuestionNumber = `-- name: NextQuestionNumber :one
@@ -445,7 +921,7 @@ SET state = 'open',
     answered_by = NULL,
     answered_at = NULL
 WHERE id = $1
-RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
 `
 
 func (q *Queries) ReopenQuestion(ctx context.Context, id uuid.UUID) (Question, error) {
@@ -473,8 +949,34 @@ func (q *Queries) ReopenQuestion(ctx context.Context, id uuid.UUID) (Question, e
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
+}
+
+const setQuestionRefs = `-- name: SetQuestionRefs :exec
+UPDATE question SET refs = $2, from_plan = $3 WHERE id = $1
+`
+
+type SetQuestionRefsParams struct {
+	ID       uuid.UUID
+	Refs     []byte
+	FromPlan bool
+}
+
+func (q *Queries) SetQuestionRefs(ctx context.Context, arg SetQuestionRefsParams) error {
+	_, err := q.db.Exec(ctx, setQuestionRefs, arg.ID, arg.Refs, arg.FromPlan)
+	return err
 }
 
 const withdrawQuestion = `-- name: WithdrawQuestion :one
@@ -482,7 +984,7 @@ UPDATE question
 SET state = 'withdrawn',
     withdrawn_at = $2
 WHERE id = $1 AND state IN ('open', 'escalated')
-RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire
+RETURNING id, number, workspace_id, asked_by, to_actor_id, to_human, channel_id, thread_root_id, text, options, default_option, deadline, state, answer, answered_by, created_at, answered_at, escalated_at, withdrawn_at, expired_at, allow_expire, plan_id, work_item_id, routed, refs, from_plan, escalation_note, merged_into, merged_at, flagged_by, flagged_at, flag_note
 `
 
 type WithdrawQuestionParams struct {
@@ -515,6 +1017,17 @@ func (q *Queries) WithdrawQuestion(ctx context.Context, arg WithdrawQuestionPara
 		&i.WithdrawnAt,
 		&i.ExpiredAt,
 		&i.AllowExpire,
+		&i.PlanID,
+		&i.WorkItemID,
+		&i.Routed,
+		&i.Refs,
+		&i.FromPlan,
+		&i.EscalationNote,
+		&i.MergedInto,
+		&i.MergedAt,
+		&i.FlaggedBy,
+		&i.FlaggedAt,
+		&i.FlagNote,
 	)
 	return i, err
 }

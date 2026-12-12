@@ -5,10 +5,12 @@
     "answered": "Answered"
   },
   "state": {
+    "open": "open",
     "escalated": "escalated",
     "answered": "answered",
     "expired": "expired",
-    "withdrawn": "withdrawn"
+    "withdrawn": "withdrawn",
+    "merged": "merged"
   },
   "deadline": "deadline: {{left}}",
   "overdue": "past the deadline",
@@ -24,5 +26,24 @@
   "focused": "The question asked for",
   "notFound": "{{q}} was not found.",
   "showAll": "All questions",
-  "chipTitle": "Open {{q}}"
+  "chipTitle": "Open {{q}}",
+  "planTab": {
+    "empty": "No questions in this plan yet.",
+    "digestOnly": "Daily digest only ({{count}})",
+    "all": "All",
+    "askedBy": "asked by {{who}}",
+    "fromPlan": "from the plan",
+    "byHuman": "human",
+    "routed": "routed to the orchestrator",
+    "escalationNote": "The orchestrator's summary: {{note}}",
+    "mergedInto": "merged into an earlier question",
+    "flagged": "marked wrong by {{who}}",
+    "flagNote": "Note: {{note}}",
+    "wrong": "Wrong",
+    "wrongNote": "Why is it wrong? (optional)",
+    "wrongConfirm": "Mark it wrong",
+    "cancel": "Cancel",
+    "wrongToast": "The orchestrator got the answer back to rethink.",
+    "loadError": "Could not load the questions."
+  }
 }

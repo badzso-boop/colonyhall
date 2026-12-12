@@ -93,6 +93,8 @@ type Actor struct {
 	// folders and terminals, and only the owner or an admin wakes a
 	// full-access agent.
 	OwnerID ids.ID
+	// AgentRole is an agent's Focus role (docs/27 §3.2; "general" for existing agents).
+	AgentRole string
 
 	// Halted is computed when the actor is loaded for a request, never
 	// stored: the actor is paused, or it is an agent while the workspace's
@@ -124,6 +126,28 @@ func (a Actor) IsAdmin() bool { return a.Role == RoleOwner || a.Role == RoleAdmi
 // IsActiveAdmin reports whether a is a human owner or admin who is not
 // halted: the check in front of every admin-only use case.
 func (a Actor) IsActiveAdmin() bool { return a.Kind == KindHuman && a.IsAdmin() && !a.Halted }
+
+// CanWrite returns ErrHalted unless the actor may change anything. A
+// paused agent is Halted; a stopped or archived actor cannot sign in, but
+// the check also runs on stored actors (event handlers, background loops).
+func (a Actor) CanWrite() error {
+	if a.Halted || a.ArchivedAt != nil || a.State == StatePaused || a.State == StateStopped {
+		return ErrHalted
+	}
+	return nil
+}
+
+// CanWriteAsHuman is CanWrite for the steps only a person takes: an agent
+// gets ErrHumansOnly.
+func (a Actor) CanWriteAsHuman() error {
+	if err := a.CanWrite(); err != nil {
+		return err
+	}
+	if a.Kind != KindHuman {
+		return ErrHumansOnly
+	}
+	return nil
+}
 
 // Rank orders roles: owner > admin > member > observer.
 func (r Role) Rank() int {
@@ -173,8 +197,10 @@ var (
 	ErrForbidden          = errors.New("not allowed")
 	ErrInvalidKind        = errors.New("kind must be \"human\" or \"agent\"")
 	ErrInvalidRole        = errors.New("role must be owner, admin, member or observer")
+	ErrInvalidAgentRole   = errors.New("agent_role must be a known Focus role (general, architect, orchestrator, worker, reviewer, tester, supervisor, documenter, steward)")
 	ErrInvalidState       = errors.New("state must be active, paused or stopped")
 	ErrHalted             = errors.New("writing is paused for this actor (paused or emergency stop)")
+	ErrHumansOnly         = errors.New("only a person may do this")
 	ErrInvalidTimezone    = errors.New("timezone must be a valid IANA timezone name")
 	ErrInvalidDescription = errors.New("description must be at most 300 characters")
 	ErrInvalidOwner       = errors.New("the owner must be a person of the workspace who is not deleted")

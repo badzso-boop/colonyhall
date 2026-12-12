@@ -7,6 +7,8 @@
 
 # Build output
 /bin/
+# The colony binary built in the repository root (go build ./cmd/colony)
+/colony
 /dist/
 # The PWA build; dist/.keep stays so `go build` works without Node.
 web/dist/*

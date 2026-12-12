@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "./App";
 
@@ -142,4 +142,42 @@ test("the header's settings button opens /settings, where a sidebar page is swit
   fireEvent.click(screen.getByRole("button", { name: "Mindet mutat" }));
   expect(await within(sidebar).findByRole("link", { name: "Feladatok" })).toBeTruthy();
   await waitFor(() => expect(puts).toEqual([["tasks"], []]));
+});
+
+test("Settings allows switching Focus landing view and Home honors default_view=focus", async () => {
+  let focusEnabled = true;
+  let defaultView = "channels";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path.endsWith("/version")) return json({ version: "dev", features: { focus: true } });
+      if (path.endsWith("/auth/session")) return json(session);
+      if (path.endsWith("/actors")) return json({ actors: [session.actor] });
+      if (path.endsWith("/channels")) return json({ channels: [] });
+      if (path.endsWith("/sidebar/sections")) return json({ sections: [] });
+      if (path.endsWith("/sidebar/preferences")) {
+        if (req.method === "PUT") {
+          const body = await req.json();
+          if (typeof body.focus_enabled === "boolean") focusEnabled = body.focus_enabled;
+          if (typeof body.default_view === "string") defaultView = body.default_view;
+        }
+        return json({ hidden_pages: [], focus_enabled: focusEnabled, default_view: defaultView });
+      }
+      if (path.endsWith("/plans")) return json({ plans: [] });
+      if (path.endsWith("/focus/attention")) return json({ items: [] });
+      if (path.endsWith("/questions")) return json({ questions: [] });
+      return json({});
+    }),
+  );
+
+  renderAt("/settings");
+  const select = (await screen.findByLabelText("Alapértelmezett nézet")) as HTMLSelectElement;
+  expect(select.value).toBe("channels");
+  fireEvent.change(select, { target: { value: "focus" } });
+  await waitFor(() => expect(defaultView).toBe("focus"));
+
+  cleanup();
+  renderAt("/");
+  expect((await screen.findAllByRole("button", { name: "Új terv" }, { timeout: 5000 })).length).toBeGreaterThanOrEqual(1);
 });

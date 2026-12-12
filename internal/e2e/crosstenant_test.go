@@ -34,6 +34,7 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/planner"
 	"colonyhall/internal/modules/preview"
+	"colonyhall/internal/modules/sessions"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/server"
@@ -80,6 +81,10 @@ type ctSuite struct {
 
 func TestCrossTenantSuite(t *testing.T) { runCrossTenant(t, nil) }
 
+func TestFocusCrossTenantSuite(t *testing.T) {
+	runCrossTenant(t, func(o *server.Options) { o.FeatureFocus = true })
+}
+
 // TestPostgresCrossTenantSuite runs the suite against Postgres with
 // row-level security (make test-pg), as the application role.
 func TestPostgresCrossTenantSuite(t *testing.T) {
@@ -89,12 +94,18 @@ func TestPostgresCrossTenantSuite(t *testing.T) {
 	}
 	app := storetest.AppRoleDatabase(t, url)
 	runCrossTenant(t, func(o *server.Options) {
-		o.Store, o.DatabaseURL, o.IDs, o.FilesDir = "postgres", app, ids.V7{}, t.TempDir()
+		o.Store, o.DatabaseURL, o.IDs, o.FilesDir, o.FeatureFocus = "postgres", app, ids.V7{}, t.TempDir(), true
 	})
 }
 
 func runCrossTenant(t *testing.T, change func(*server.Options)) {
-	acme, beta := mtEnv(t, change)
+	// The Focus switch is on so its routes (test runs) are covered too.
+	acme, beta := mtEnv(t, func(o *server.Options) {
+		o.FeatureFocus = true
+		if change != nil {
+			change(o)
+		}
+	})
 	s := &ctSuite{t: t, acme: acme, beta: beta, obj: map[string]string{}, statuses: map[int]int{}}
 	s.seed()
 	restOps := s.rest()
@@ -182,6 +193,22 @@ func (s *ctSuite) seed() {
 			t.Fatalf("seed %s: %s", c.tool, out)
 		}
 	}
+	// Focus: a test run with a failed case (docs/27 §10.5).
+	must(a.do("POST", "/api/v1/test-runs", s.acmeAgent, map[string]any{"level": "unit", "host_id": s.obj["host"],
+		"command": acmeData + " go test", "ref": acmeRef}, &created), http.StatusCreated, "test run")
+	s.obj["testRun"] = created.ID
+	// Its screenshot (Q-59 option A): an artifact read through the run only.
+	st, body := s.multipart(a, s.acmeAgent, "/api/v1/test-runs/"+created.ID+"/attachments", acmeData+" screenshot")
+	must(st, http.StatusCreated, "test run attachment")
+	var att struct {
+		FileID string `json:"file_id"`
+	}
+	_ = json.Unmarshal([]byte(body), &att)
+	s.obj["testRunFile"] = att.FileID
+	must(a.do("POST", "/api/v1/test-runs/"+created.ID+"/cases", s.acmeAgent, map[string]any{"cases": []map[string]any{
+		{"file": acmeData + "_test.go", "name": acmeData + " case", "status": "failed", "message": acmeData + " failure",
+			"attachments": []map[string]any{{"name": "screenshot", "content_type": "text/plain", "file_id": att.FileID}}}}}, nil),
+		http.StatusCreated, "test case")
 	if err := a.app.Drain(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -230,6 +257,91 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/workshop/extensions/"+created.ID+"/routines/hook/webhook", owner, nil, &hook), http.StatusOK, "routine webhook")
 	parts := strings.Split(hook.Path, "/")
 	s.obj["routineState"], s.obj["webhookToken"] = parts[len(parts)-2], parts[len(parts)-1]
+	// The Focus plan, part 1: a project with rules, an environment and a
+	// test suite (COLONY_FEATURE_FOCUS is on in mtEnv).
+	must(a.do("POST", "/api/v1/projects", owner, map[string]any{"name": acmeRef + "-project", "description": acmeData + " project",
+		"repos": []map[string]any{{"url": "https://git.example.com/" + acmeData, "provider": "gitea"}}}, &created), http.StatusCreated, "project")
+	s.obj["project"] = created.ID
+	must(a.do("POST", "/api/v1/projects/"+created.ID+"/rules", owner, map[string]any{"sections": []map[string]any{
+		{"key": "migrations", "title": "Migrations", "body": acmeData + " rules"}}}, nil), http.StatusCreated, "project rules")
+	// Part 15: an open rules proposal by acme's agent.
+	if out, isErr := a.mcpOn(s.acmeAgent, "project_rules_propose", map[string]any{"project": created.ID, "section": "testing",
+		"body": acmeData + " proposal", "summary": acmeData + " why"}); isErr {
+		t.Fatalf("seed project_rules_propose: %s", out)
+	}
+	var proposals struct {
+		Proposals []struct {
+			ID string `json:"id"`
+		} `json:"proposals"`
+	}
+	must(a.do("GET", "/api/v1/projects/"+created.ID+"/rules/proposals", owner, nil, &proposals), http.StatusOK, "rules proposals")
+	if len(proposals.Proposals) != 1 {
+		t.Fatalf("seed: rules proposals %+v", proposals)
+	}
+	s.obj["rulesProposal"] = proposals.Proposals[0].ID
+	must(a.do("POST", "/api/v1/projects/"+created.ID+"/environments", owner, map[string]any{"name": "staging", "kind": "script",
+		"host_id": s.obj["host"], "ref": "scripts/deploy.sh", "approval": "always",
+		"url": "https://staging.example.com/" + acmeData}, &created), http.StatusCreated, "project environment")
+	s.obj["environment"] = created.ID
+	must(a.do("POST", "/api/v1/deploys", s.acmeAgent, map[string]any{"project_id": s.obj["project"],
+		"environment_id": s.obj["environment"], "git_ref": acmeData + "-branch"}, &created), http.StatusCreated, "deploy request")
+	s.obj["deploy"] = created.ID
+	must(a.do("POST", "/api/v1/host/deploys/"+created.ID+"/logs", s.acmeHost, map[string]any{"entries": []map[string]any{
+		{"stream": "stdout", "line": acmeData + " deploy log"}}}, nil), http.StatusNoContent, "deploy log")
+	must(a.do("POST", "/api/v1/projects/"+s.obj["project"]+"/test-suites", owner, map[string]any{"kind": "api",
+		"path": acmeData + "/bruno"}, &created), http.StatusCreated, "project test suite")
+	s.obj["testSuite"] = created.ID
+	// Part 3: a plan in acme's thread with a valid revision and a pending
+	// delete request.
+	var plan struct {
+		Plan struct {
+			ID string `json:"id"`
+		} `json:"plan"`
+		File string `json:"file"`
+	}
+	must(a.do("POST", "/api/v1/plans", owner, map[string]any{"title": acmeData + " plan", "channel_id": s.obj["channel"],
+		"thread_root_id": s.obj["message"]}, &plan), http.StatusCreated, "plan")
+	s.obj["focusPlan"] = plan.Plan.ID
+	block := ids.V7{}.New().String()
+	second := strings.Index(plan.File[strings.Index(plan.File, "<!-- §")+1:], "<!-- §") + strings.Index(plan.File, "<!-- §") + 1
+	content := plan.File[:second] + "<!-- §id=" + block + " kind=paragraph -->\n" + acmeData + " goal\n\n" + plan.File[second:]
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/revisions", owner, map[string]any{"commit": "abc1234", "content": content}, nil),
+		http.StatusOK, "plan revision")
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/delete-requests", owner, map[string]any{"blocks": []string{block},
+		"reason": acmeData + " delete", "message_id": s.obj["message"]}, &created), http.StatusCreated, "plan delete request")
+	s.obj["planDelete"] = created.ID
+	// Part 5: a second plan after "Mehet" (acme's agent orchestrates, a
+	// second agent works) with a work item.
+	m2, st := a.send(owner, s.obj["channel"], map[string]any{"body": acmeData + " second plan"})
+	must(st, http.StatusCreated, "second plan message")
+	must(a.do("POST", "/api/v1/plans", owner, map[string]any{"title": acmeData + " plan two", "channel_id": s.obj["channel"],
+		"thread_root_id": m2.ID}, &plan), http.StatusCreated, "plan two")
+	s.obj["workPlan"] = plan.Plan.ID
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/revisions", owner, map[string]any{"commit": "abc1234",
+		"content": fillPlan(t, plan.File)}, nil), http.StatusOK, "plan two revision")
+	must(a.do("POST", "/api/v1/agents", owner, map[string]any{"handle": acmeRef + "-coder", "display_name": acmeData + " coder",
+		"api_key": true}, &created), http.StatusCreated, "worker agent")
+	for _, id := range []string{s.obj["agent"], created.Actor.ID} {
+		if st := a.do("POST", "/api/v1/channels/"+s.obj["channel"]+"/members", owner, map[string]any{"actor_id": id}, nil); st >= 300 {
+			t.Fatalf("seed: add a plan agent to the channel: %d", st)
+		}
+	}
+	must(a.do("POST", "/api/v1/plans/"+plan.Plan.ID+"/go", owner, map[string]any{"orchestrator_id": s.obj["agent"],
+		"worker_ids": []string{created.Actor.ID}}, nil), http.StatusCreated, "Mehet")
+	must(a.do("POST", "/api/v1/work", owner, map[string]any{"plan_id": plan.Plan.ID, "title": acmeData + " item", "size": "S",
+		"refs": []string{"E1"}}, &created), http.StatusCreated, "work item")
+	s.obj["workItem"] = created.ID
+	// Part 4: custom role rules for architect on acme.
+	must(a.do("PUT", "/api/v1/agent-rules/roles/architect", owner, map[string]any{"text": acmeData + " architect rule"}, nil),
+		http.StatusOK, "architect role rules")
+	// Part 18: budget pacing override on acme (must stay invisible to beta).
+	must(a.do("POST", "/api/v1/focus/budget/overrides", owner, map[string]any{
+		"plan_id": plan.Plan.ID, "kind": "today_extra", "extra_pct": 5, "reason": acmeData + " budget",
+	}, nil), http.StatusCreated, "budget override")
+	// Part 16: A/B benchmark snapshot on acme (must stay invisible to beta).
+	must(a.do("POST", "/api/v1/focus/ab-baselines", owner, map[string]any{
+		"title": acmeData + " baseline", "size": "M", "runs_count": 4,
+	}, nil), http.StatusCreated, "ab baseline")
 
 	for _, id := range s.obj {
 		if _, err := ids.Parse(id); err == nil {
@@ -311,6 +423,34 @@ func (s *ctSuite) seedShortLived(ws ids.ID) {
 	put("preview", id, a.app.Preview.Store.Create(ctx, preview.Preview{ID: id, WorkspaceID: ws, AgentID: agent, HostID: host, ChannelID: ch,
 		Name: acmeRef + "-preview", ComposePath: "docker-compose.yaml", State: preview.StateRunning, URL: "http://192.0.2.1:41000",
 		ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now}))
+	// Seed an agent session and log entry so Focus routes/tools are tested even when FeatureFocus is on.
+	sessID := gen.New()
+	if existing, err := a.app.Sessions.Store.GetOpenByThreadAndAgent(ctx, ws, msg, agent); err == nil {
+		sessID = existing.ID
+		existing.Name = "fix-acme-session-bug"
+		existing.Goal = acmeData + " session goal"
+		put("session", sessID, a.app.Sessions.Store.UpdateSessionSummary(ctx, existing))
+	} else {
+		put("session", sessID, a.app.Sessions.Store.CreateSession(ctx, sessions.Session{
+			ID: sessID, WorkspaceID: ws, ThreadRootID: msg, OwnerAgentID: agent,
+			Name: "fix-acme-session-bug", Status: sessions.StatusActive, Goal: acmeData + " session goal",
+			CurrentVersion: 1, CreatedAt: now, UpdatedAt: now,
+		}))
+		_ = a.app.Sessions.Store.InsertStateVersion(ctx, sessions.StateVersion{
+			ID: gen.New(), WorkspaceID: ws, SessionID: sessID, Version: 1,
+			Goal: acmeData + " session goal", Status: sessions.StatusActive,
+			Progress: []string{acmeData + " progress"}, Next: []string{acmeData + " next"},
+			UpdatedByID: agent, UpdatedByHandle: acmeRef + "-bot", CreatedAt: now,
+		})
+	}
+	entryID := gen.New()
+	nextSeq, _ := a.app.Sessions.Store.NextLogSeq(ctx, ws, sessID)
+	put("sessionLog", entryID, a.app.Sessions.Store.InsertLogEntry(ctx, sessions.LogEntry{
+		ID: entryID, WorkspaceID: ws, SessionID: sessID, Seq: nextSeq,
+		Kind: sessions.LogDecision, Decision: acmeData + " log decision", Rationale: acmeData + " rationale",
+		ByActorID: &agent, ByLabel: "@" + acmeRef + "-bot", Promote: true, CreatedAt: now,
+	}))
+	_ = a.app.Sessions.Store.UpsertLogPromotion(ctx, entryID, ws, sessions.PromotionPending, nil, nil, nil)
 }
 
 func (s *ctSuite) upload(e *env, token, channel, content string) string {
@@ -360,6 +500,9 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 	case "messageId":
 		return s.obj["message"], true
 	case "fileId":
+		if strings.Contains(path, "/test-runs/") {
+			return s.obj["testRunFile"], true
+		}
 		return s.obj["file"], true
 	case "actorId":
 		return s.obj["actor"], true
@@ -375,6 +518,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return s.obj["section"], true
 	case "scheduleId":
 		return s.obj["schedule"], true
+	case "testRunId":
+		return s.obj["testRun"], true
 	case "errorId":
 		return s.obj["error"], true
 	case "questionId":
@@ -389,6 +534,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return "repo", false
 	case "version":
 		return "1", false
+	case "role":
+		return "architect", false
 	case "id":
 		switch {
 		case strings.HasPrefix(path, "/planner/tasks/"):
@@ -433,6 +580,12 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return "search", false
 	case "previewId":
 		return s.obj["preview"], true
+	case "sessionId":
+		return s.obj["session"], true
+	case "entryId":
+		return s.obj["sessionLog"], true
+	case "threadId":
+		return s.obj["message"], true
 	case "path":
 		// Round 57: the rest of a preview proxy path.
 		return "index.html", false
@@ -443,8 +596,25 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		// Round 51b: an operator's access to acme.
 		return s.obj["breakglass"], true
 	case "planId":
-		// Round 51b: plans are the operator's (admin host only); any id.
-		return ids.V7{}.New().String(), false
+		// Round 51b: the operator's plans (admin host only) and the Focus
+		// plans (part 3) share the name; acme's Focus plan.
+		return s.obj["focusPlan"], true
+	case "deleteRequestId":
+		return s.obj["planDelete"], true
+	case "workItemId":
+		return s.obj["workItem"], true
+	case "revision":
+		return "1", false
+	case "projectId":
+		return s.obj["project"], true
+	case "environmentId":
+		return s.obj["environment"], true
+	case "deployId":
+		return s.obj["deploy"], true
+	case "testSuiteId":
+		return s.obj["testSuite"], true
+	case "proposalId":
+		return s.obj["rulesProposal"], true
 	case "requestId":
 		// Relay requests live in memory for seconds: acme has none; an id
 		// that exists nowhere still has to be refused cleanly.
@@ -662,7 +832,8 @@ func (s *ctSuite) value(name string, ref *openapi3.SchemaRef) (any, bool) {
 		"channel_id": "channel", "thread_root_id": "message", "message_id": "message", "answers_message_id": "message",
 		"reply_message_id": "message", "before_id": "message", "after_id": "message", "actor_id": "actor", "owner_id": "actor",
 		"partner_id": "agent", "compactor_agent_id": "agent", "host_id": "host", "file_id": "file", "error_id": "error",
-		"section_id": "section",
+		"section_id": "section", "agent_id": "agent", "to_agent_id": "agent", "thread": "message",
+		"project_id": "project", "environment_id": "environment", "deploy_id": "deploy", "plan_id": "focusPlan", "work_item_id": "workItem",
 	}
 	listByName := map[string]string{
 		"actor_ids": "actor", "member_ids": "actor", "channel_ids": "channel", "file_ids": "file", "section_ids": "section",
@@ -766,9 +937,12 @@ func (s *ctSuite) toolArgs(tool *mcp.Tool) map[string]any {
 	refs := map[string]any{
 		"thread": s.obj["message"], "message": s.obj["message"], "message_id": s.obj["message"], "root": s.obj["message"],
 		"channel": "#" + acmeRef + "-room", "channel_id": s.obj["channel"], "to": "@" + acmeRef + "user",
-		"question": s.obj["question"], "resource": acmeRef + "-res", "file": s.obj["file"], "file_id": s.obj["file"],
+		"question": s.obj["question"], "into": s.obj["question"], "resource": acmeRef + "-res", "file": s.obj["file"], "file_id": s.obj["file"],
 		"slug": s.obj["wiki"], "page": s.obj["wiki"], "agent": "@" + acmeRef + "-bot", "handle": acmeRef + "-bot",
 		"id": s.obj["message"], "ids": []string{s.obj["message"]}, "approval": ids.V7{}.New().String(),
+		"session": s.obj["session"],
+		"project": s.obj["project"], "plan": s.obj["workPlan"], "task": s.obj["workItem"],
+		"deploy_id": s.obj["deploy"], "env": "staging",
 	}
 	args := map[string]any{}
 	for name, p := range sc.Properties {
@@ -921,9 +1095,35 @@ func (s *ctSuite) intact() {
 	check("/api/v1/agents/"+s.obj["agent"]+"/overview", acmeRef+"-bot")
 	check("/api/v1/hosts", acmeRef+"-pc", `"approved"`)
 	check("/api/v1/files/"+s.obj["file"]+"/content", acmeData+" file")
+	check("/api/v1/test-runs/"+s.obj["testRun"]+"/attachments/"+s.obj["testRunFile"], acmeData+" screenshot")
 	check("/api/v1/leases", acmeData+" lease")
 	check("/api/v1/questions", acmeData+" question")
 	check("/api/v1/git/mappings", acmeRef+"/repo")
+	check("/api/v1/projects", acmeData+" project")
+	check("/api/v1/projects/"+s.obj["project"]+"/rules", acmeData+" rules")
+	check("/api/v1/projects/"+s.obj["project"]+"/environments", acmeData)
+	check("/api/v1/projects/"+s.obj["project"]+"/rules/proposals?status=open", acmeData+" proposal")
+	check("/api/v1/projects/"+s.obj["project"]+"/test-suites", acmeData)
+	check("/api/v1/deploys", acmeData)
+	check("/api/v1/deploys/"+s.obj["deploy"]+"/logs", acmeData+" deploy log")
+	check("/api/v1/plans", acmeData+" plan")
+	check("/api/v1/plans/"+s.obj["focusPlan"]+"/document", acmeData+" goal")
+	check("/api/v1/plans/"+s.obj["focusPlan"]+"/delete-requests", acmeData+" delete")
+	check("/api/v1/focus/attention", acmeData+" delete")
+	check("/api/v1/work?plan_id="+s.obj["workPlan"], acmeData+" item")
+	check("/api/v1/work/"+s.obj["workItem"], acmeData+" item")
+	check("/api/v1/work/"+s.obj["workItem"]+"/events", `"kind":"created"`)
+	check("/api/v1/agent-rules/roles", acmeData+" architect rule")
+	check("/api/v1/focus/budget", acmeData+" budget")
+	check("/api/v1/focus/metrics", acmeData+" baseline")
+	// Part 1c: beta's guard naming acme's project stores nothing for acme.
+	if st, body := s.beta.raw("PUT", "/api/v1/host/project-locations", s.betaHost,
+		map[string]any{"locations": []map[string]any{{"project_id": s.obj["project"], "path": "/srv/beta"}}}); st != http.StatusNoContent {
+		t.Errorf("beta's location report: %d %.200s", st, body)
+	}
+	if st, body := a.raw("GET", "/api/v1/projects/"+s.obj["project"]+"/locations", owner, nil); st != http.StatusOK || strings.Contains(body, "/srv/beta") {
+		t.Errorf("acme's project locations after beta's report: %d %.200s", st, body)
+	}
 	check("/api/v1/me/emoji", acmeEmoji)
 	if st, body := s.beta.raw("GET", "/api/v1/me/emoji", betaOwnerToken, nil); st != http.StatusOK || strings.Contains(body, acmeEmoji) {
 		t.Errorf("beta's emoji usage: %d %.200s", st, body)

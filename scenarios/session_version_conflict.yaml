@@ -1,0 +1,28 @@
+agent: fake-agent
+steps:
+  - on:
+      kind: mention
+      text_contains: "conflict"
+    calls:
+      - name: session_name
+        args:
+          name: fix-conflict-session-test
+          thread: "{{thread}}"
+      - name: session_state_set
+        args:
+          thread: "{{thread}}"
+          goal: Test optimistic locking conflict
+          status: active
+          progress:
+            - Initialized session state
+          next:
+            - Verify conflict
+          expected_version: 1
+      - name: session_state_set
+        args:
+          thread: "{{thread}}"
+          next:
+            - Stale write should fail
+          expected_version: 1
+        expect_error: true
+    reply: "**Result:** Verified optimistic locking conflict on stale version.\n**Changes:**\n1. Tested expected_version"

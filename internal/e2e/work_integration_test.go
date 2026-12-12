@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Ujj Norbert
+
+package e2e
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"colonyhall/internal/apispec"
+	"colonyhall/internal/modules/git/provider"
+	"colonyhall/internal/server"
+)
+
+// fakeWriter is a git provider's write side in memory: branches with their
+// head commits, pull requests, the checks of a commit and merges.
+type fakeWriter struct {
+	mu        sync.Mutex
+	branches  map[string]string // name -> head sha
+	pulls     []*provider.Pull
+	checks    map[string]provider.Checks // sha -> checks; none when missing
+	conflicts map[int]bool               // pull number -> not mergeable
+	merged    map[int]string             // pull number -> the head the merge was bound to
+	created   []string                   // branches the server created
+	files     map[int][]string           // pull number -> changed paths
+}
+
+func newFakeWriter() *fakeWriter {
+	return &fakeWriter{branches: map[string]string{"main": "0000000aaa"}, checks: map[string]provider.Checks{},
+		conflicts: map[int]bool{}, merged: map[int]string{}, files: map[int][]string{}}
+}
+
+func (f *fakeWriter) RepoOf(raw string) (string, string, bool) {
+	rest, ok := strings.CutPrefix(raw, "https://git.example.com/")
+	parts := strings.Split(rest, "/")
+	if !ok || len(parts) != 2 {
+		return "", "", false
+	}
+	return parts[0], parts[1], true
+}
+
+// push moves a branch (the worker pushes); an open pull request from it follows.
+func (f *fakeWriter) push(branch, sha string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.branches[branch] = sha
+	for _, p := range f.pulls {
+		if p.Head == branch && p.State == "open" {
+			p.HeadSHA = sha
+		}
+	}
+}
+
+func (f *fakeWriter) setChecks(sha, state string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.checks[sha] = provider.Checks{State: state, URL: "https://ci.example.com/" + sha}
+}
+
+func (f *fakeWriter) BranchExists(_ context.Context, _, _, branch string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.branches[branch]
+	return ok, nil
+}
+
+func (f *fakeWriter) CreateBranch(_ context.Context, _, _, branch, from string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.branches[branch] = f.branches[from]
+	f.created = append(f.created, branch+"<-"+from)
+	return nil
+}
+
+func (f *fakeWriter) OpenPull(_ context.Context, owner, repo, head, base, _, body string) (provider.Pull, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, p := range f.pulls {
+		if p.Head == head && p.Base == base && p.State == "open" {
+			return *p, nil
+		}
+	}
+	if _, ok := f.branches[head]; !ok {
+		return provider.Pull{}, fmt.Errorf("no branch %s", head)
+	}
+	if body == "" {
+		return provider.Pull{}, fmt.Errorf("an empty description")
+	}
+	n := len(f.pulls) + 1
+	p := &provider.Pull{Number: n, URL: fmt.Sprintf("https://git.example.com/%s/%s/pulls/%d", owner, repo, n), State: "open",
+		Mergeable: true, Head: head, Base: base, HeadSHA: f.branches[head]}
+	f.pulls = append(f.pulls, p)
+	return *p, nil
+}
+
+func (f *fakeWriter) GetPull(_ context.Context, _, _ string, number int) (provider.Pull, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return *f.pulls[number-1], nil
+}
+
+func (f *fakeWriter) Checks(_ context.Context, _, _, sha string) (provider.Checks, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if c, ok := f.checks[sha]; ok {
+		return c, nil
+	}
+	return provider.Checks{State: provider.ChecksNone}, nil
+}
+
+func (f *fakeWriter) PullFiles(_ context.Context, _, _ string, number int) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.files[number]), nil
+}
+
+func (f *fakeWriter) Merge(_ context.Context, _, _ string, number int, o provider.MergeOptions) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p := f.pulls[number-1]
+	switch {
+	case f.conflicts[number]:
+		return provider.ErrNotMergeable
+	case p.HeadSHA != o.HeadSHA:
+		return provider.ErrHeadChanged
+	}
+	p.State, p.Merged = "closed", true
+	f.merged[number] = o.HeadSHA
+	f.branches[p.Base] = "merge-" + o.HeadSHA
+	return nil
+}
+
+// The Focus plan, part 9 (docs/27 9.2-9.4): integration is code. With the
+// server's write token, a reviewed item gets a pull request from the
+// worker's branch to the plan branch (the plan branch is created from main
+// first) and no human card; pending checks wait; failed checks, a commit
+// nobody reviewed and a conflict send it back to the worker with what to
+// do; once the reviewed commit's checks pass, the server merges exactly that
+// commit. After the last item the final pull request to main is opened and
+// waits for a human (a card on the Focus list); the server never merges it.
+func TestWorkIntegrationAsCode(t *testing.T) {
+	fw := newFakeWriter()
+	e := newEnvWith(t, func(o *server.Options) { o.FeatureFocus = true; o.GitWriter = fw })
+	owner := server.DevAdminToken
+	ctx := context.Background()
+	if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "quiz-app",
+		"repos": []map[string]any{{"url": "https://git.example.com/acme/quiz-app", "provider": "gitea"}}}, nil); st != http.StatusCreated {
+		t.Fatalf("project: %d", st)
+	}
+	planID, _ := readyPlan(t, e)
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	base := "/api/v1/plans/" + planID
+	if st := e.do("POST", base+"/go", owner, map[string]any{"orchestrator_id": orch.id, "worker_ids": []string{w1.id},
+		"parallelism": 1, "approve_breakdown": false}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	for _, args := range []map[string]any{
+		{"title": "Save the result", "size": "S", "refs": []string{"K1", "E1"}, "areas": []string{"backend/quiz/"}},
+		{"title": "List the results", "size": "S", "refs": []string{"K2", "E2"}, "areas": []string{"backend/list/"}},
+	} {
+		args["plan"], args["project"] = "P-1", "quiz-app"
+		if text, isErr := e.mcpCall(orch.token, "work_create", args); isErr {
+			t.Fatalf("work_create: %s", text)
+		}
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
+		t.Fatalf("breakdown: %s", text)
+	}
+	integrate := func() {
+		t.Helper()
+		if _, err := e.app.Work.IntegrateDue(ctx, t.Logf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// deliver: the worker starts the item, pushes sha and submits; a human passes the review.
+	deliver := func(ref, sha string) apispec.FocusWorkItem {
+		t.Helper()
+		var id string
+		for _, it := range e.items(t, planID) {
+			if "P-1/"+fmt.Sprint(it.Number) == ref {
+				id = it.Id.String()
+			}
+		}
+		if text, isErr := e.mcpCall(w1.token, "work_start", map[string]any{"task": ref}); isErr {
+			t.Fatalf("work_start %s: %s", ref, text)
+		}
+		items := e.items(t, planID)
+		var it apispec.FocusWorkItem
+		for _, x := range items {
+			if x.Id.String() == id {
+				it = x
+			}
+		}
+		fw.push(it.Branch, sha)
+		submit := map[string]any{"task": ref, "summary": "Did " + ref + ".", "checklist": []map[string]any{{"item": "tests", "status": "ok"}},
+			"commit": sha, "test_run": e.passedRun(t, w1.token, id)}
+		if text, isErr := e.mcpCall(w1.token, "work_submit", submit); isErr {
+			t.Fatalf("work_submit %s: %s", ref, text)
+		}
+		if st := e.do("POST", "/api/v1/work/"+id+"/review", owner, map[string]any{"pass": true, "findings": []map[string]any{
+			{"severity": "suggested", "reason": "name the index"}}}, &it); st != http.StatusOK || it.State != "integration" {
+			t.Fatalf("review pass %s: %d %+v", ref, st, it)
+		}
+		return it
+	}
+	item := func(n int) apispec.FocusWorkItem {
+		t.Helper()
+		integrate()
+		return e.items(t, planID)[n]
+	}
+
+	// P-1/1: the pull request to the plan branch, created from main.
+	it := deliver("P-1/1", "aaa1111aaa")
+	if att := e.attention(t); !slices.Contains(att, "work_integration P-1/1") {
+		t.Fatalf("before the pull request a human could integrate: %v", att)
+	}
+	it = item(1)
+	var detail apispec.FocusPlanDetail
+	e.do("GET", base, owner, nil, &detail)
+	plan := detail.Plan
+	if it.State != "integration" || it.PrNumber == nil || *it.PrNumber != 1 || it.PrUrl != "https://git.example.com/acme/quiz-app/pulls/1" ||
+		len(fw.created) != 1 || fw.created[0] != plan.PlanBranch+"<-main" || fw.pulls[0].Base != plan.PlanBranch {
+		t.Fatalf("the pull request: %+v created=%v pulls=%+v plan branch=%s", it, fw.created, fw.pulls, plan.PlanBranch)
+	}
+	if att := e.attention(t); slices.Contains(att, "work_integration P-1/1") {
+		t.Fatalf("a human card while the server integrates: %v", att)
+	}
+
+	// Pending checks wait; failed checks send it back with the job's link.
+	fw.setChecks("aaa1111aaa", provider.ChecksPending)
+	if it = item(1); it.State != "integration" {
+		t.Fatalf("pending checks: %+v", it)
+	}
+	fw.setChecks("aaa1111aaa", provider.ChecksFailure)
+	if it = item(1); it.State != "fix" || it.Rounds != 1 || len(it.Findings) != 1 || !strings.Contains(it.Findings[0].Reason, "https://ci.example.com/aaa1111aaa") {
+		t.Fatalf("failed checks: %+v", it)
+	}
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if inbox, _ := e.mcpCall(w1.token, "inbox", map[string]any{}); !strings.Contains(inbox, "checks of the pull request") {
+		t.Fatalf("the worker is told: %s", inbox)
+	}
+
+	// The fix: the same pull request follows the branch; green checks merge the reviewed commit.
+	deliver("P-1/1", "bbb2222bbb")
+	fw.setChecks("bbb2222bbb", provider.ChecksSuccess)
+	if it = item(1); it.State != "integrated" || fw.merged[1] != "bbb2222bbb" || len(fw.pulls) != 1 {
+		t.Fatalf("merged: %+v merged=%v", it, fw.merged)
+	}
+
+	// P-1/2: a commit nobody reviewed is not merged.
+	deliver("P-1/2", "ccc3333ccc")
+	if it = item(2); it.PrNumber == nil || *it.PrNumber != 2 {
+		t.Fatalf("P-1/2's pull request: %+v", it)
+	}
+	fw.push(it.Branch, "ddd4444ddd")
+	if it = item(2); it.State != "fix" || !strings.Contains(it.Findings[0].Reason, "moved past the reviewed commit") || len(fw.merged) != 1 {
+		t.Fatalf("an unreviewed commit: %+v merged=%v", it, fw.merged)
+	}
+
+	// A conflict with the plan branch sends it back with the rebase to do.
+	deliver("P-1/2", "ddd4444ddd")
+	fw.conflicts[2] = true
+	if it = item(2); it.State != "fix" || !strings.Contains(it.Findings[0].Reason, "conflicts with "+plan.PlanBranch) {
+		t.Fatalf("a conflict: %+v", it)
+	}
+	fw.conflicts[2] = false
+	deliver("P-1/2", "eee5555eee")
+	if it = item(2); it.State != "integrated" || fw.merged[2] != "eee5555eee" {
+		t.Fatalf("P-1/2 merged: %+v merged=%v", it, fw.merged)
+	}
+
+	// The last item: the final pull request to main waits for a human.
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(fw.pulls) != 3 || fw.pulls[2].Head != plan.PlanBranch || fw.pulls[2].Base != "main" || fw.pulls[2].Merged {
+		t.Fatalf("the final pull request: %+v", fw.pulls)
+	}
+	var run apispec.FocusPlanRun
+	if st := e.do("GET", base+"/run", owner, nil, &run); st != http.StatusOK || run.FinalPrUrl == nil || *run.FinalPrUrl != fw.pulls[2].URL {
+		t.Fatalf("the run's final pull request: %d %+v", st, run)
+	}
+	if att := e.attention(t); !slices.Contains(att, "work_final_pr") {
+		t.Fatalf("the final pull request's card: %v", att)
+	}
+	integrate()
+	if len(fw.pulls) != 3 || len(fw.merged) != 2 {
+		t.Fatalf("the server never merges the final pull request: %+v", fw.merged)
+	}
+}

@@ -23,6 +23,7 @@ expect() {
 
 expect pr "docs/02-muszaki-specifikacio.md README.md CONTRIBUTING.md" \
   "go=false web=false gen=false build=false docker=false race=false vuln=false shell=false actions=false"
+expect pr "docs/plans/p1-quiz.md" "go=true web=false"
 expect pr "web/src/app/App.tsx" "web=true go=false gen=true build=true docker=true race=false vuln=false"
 expect pr "web/package-lock.json" "web=true vuln=true"
 expect pr "web/embed.go" "go=true web=false"

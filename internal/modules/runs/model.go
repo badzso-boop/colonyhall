@@ -9,6 +9,7 @@ package runs
 import (
 	"errors"
 	"regexp"
+	"strings"
 	"time"
 
 	"colonyhall/internal/platform/ids"
@@ -92,9 +93,27 @@ type Run struct {
 	WebReads            []string
 	Steps               []Step
 	ReplyMessageID      ids.ID
+	NonConformingReply  bool
 	// EstimatedUSD and Billing are computed on reads: nil when no price fits.
 	EstimatedUSD *float64
 	Billing      string
+	// AccountKey and WeeklyDeltaPct track Focus (7.7) subscription consumption per run.
+	AccountKey     string
+	WeeklyDeltaPct *float64
+	// HasSessionBlock and StartContextTokens track Focus (§19.13) session block efficiency.
+	HasSessionBlock    bool
+	StartContextTokens int64
+}
+
+// MeasuredRun summarizes one run that reported a weekly quota delta (Focus 7.7).
+type MeasuredRun struct {
+	AgentID        ids.ID
+	AccountKey     string
+	Client         string
+	Model          string
+	ThreadRootID   ids.ID
+	WeeklyDeltaPct float64
+	CreatedAt      time.Time
 }
 
 // RunCursor is where a page of runs ended.
@@ -109,15 +128,16 @@ type RunFilter struct {
 	OwnerID ids.ID
 	// AgentIDs, when not nil, is the only agents whose runs match (the
 	// service sets it from OwnerID and from what the caller may see).
-	AgentIDs  []ids.ID
-	AgentID   ids.ID
-	HostID    ids.ID
-	ChannelID ids.ID
-	Status    string
-	From      *time.Time
-	To        *time.Time
-	Before    *RunCursor
-	Limit     int
+	AgentIDs     []ids.ID
+	AgentID      ids.ID
+	HostID       ids.ID
+	ChannelID    ids.ID
+	ThreadRootID ids.ID
+	Status       string
+	From         *time.Time
+	To           *time.Time
+	Before       *RunCursor
+	Limit        int
 }
 
 // UsageRun is what usage needs of one run.
@@ -226,3 +246,13 @@ var secretPattern = regexp.MustCompile(`(col_|colh_|sk-ant-[a-z0-9]*-|sk-|AIza|y
 
 // Redact masks secrets in s.
 func Redact(s string) string { return secretPattern.ReplaceAllString(s, "${1}[redacted]") }
+
+// IsConformingReply checks whether an end-of-run chat message matches §19.10 unified output format
+// (or is a short acknowledgement).
+func IsConformingReply(body string) bool {
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" || trimmed == "Rendben, köszi" || trimmed == "OK, thanks" {
+		return true
+	}
+	return strings.Contains(trimmed, "**Result:**")
+}

@@ -1,6 +1,6 @@
 # Fókusz: agent-hierarchia a kognitív terhelés csökkentésére: terv
 
-> Állapot: **javaslat, átnézésre vár** (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer, integrátor (a 3. változatban kód lett), tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR (#41) csak a tervet vezeti be (a 3. változat óta nem gyűjtő-PR, lásd 16.1). Ugyanaznap: dokumentáló szerep (9.5) és keretütemezés a 5 órás és a heti keretre (7.7). **3. változat (2026-12-08), Norbi elfogadta az átnézés javaslatait:** a dokumentum külön kerül a main-re, a megvalósítás kis PR-ekben, funkciókapcsoló mögött megy a main-re (16.1); döntési kapu F2 után (16.0); ami determinisztikus (integrálás, telepítés indítása, keretkapu, az ellenőr jelzéseinek nagy része), az kód, nem agent (3.2, 9.2, 11); a kódoló pusholhat a saját ágára (9.3); a terv indulásként fájl (5.1); önkiegyenlítő napi keret (7.7); költségtábla (7.8); a `.colony/session.md` tükörfájl elmarad (19.7); a tervező szerep azonosítója `architect` (3.2).
+> Állapot: **megvalósítás alatt** (2026-12-12): a 16.1 részei a 12. (tesztelő szerep, átvétel) kivételével elkészültek a `COLONY_FEATURE_FOCUS` kapcsoló mögött; az eltérések a 13.7–13.18 pontban, a döntésre váró kérdések a 17. pontban. Előzmény: javaslat (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer, integrátor (a 3. változatban kód lett), tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR (#41) csak a tervet vezeti be (a 3. változat óta nem gyűjtő-PR, lásd 16.1). Ugyanaznap: dokumentáló szerep (9.5) és keretütemezés a 5 órás és a heti keretre (7.7). **3. változat (2026-12-08), Norbi elfogadta az átnézés javaslatait:** a dokumentum külön kerül a main-re, a megvalósítás kis PR-ekben, funkciókapcsoló mögött megy a main-re (16.1); döntési kapu F2 után (16.0); ami determinisztikus (integrálás, telepítés indítása, keretkapu, az ellenőr jelzéseinek nagy része), az kód, nem agent (3.2, 9.2, 11); a kódoló pusholhat a saját ágára (9.3); a terv indulásként fájl (5.1); önkiegyenlítő napi keret (7.7); költségtábla (7.8); a `.colony/session.md` tükörfájl elmarad (19.7); a tervező szerep azonosítója `architect` (3.2).
 
 ## Tartalom
 
@@ -206,15 +206,15 @@ Minden időkorlát és küszöb egy helyen, néven nevezett, munkaterületenkén
 
 **Döntés (Norbi, 2026-12-08): két lépcső, indulásként fájl.**
 
-- **F1a (az első változat): a terv a repóban él**, a projekt fő repójában (`docs/plans/p12-<slug>.md`). A `plans` modul csak a terv metaadatait tárolja (szám, cím, állapot, szereplők, ág, fájl útvonala, keret), és a blokkokat a fájl minden pusholt változatából beolvassa (a karmester és a felület innen olvas). A git eleve megőrzi az előzményeket.
+- **F1a (az első változat): a terv a repóban él**, a projekt fő repójában (`docs/plans/p12-<slug>.md`). A `plans` modul csak a terv metaadatait tárolja (szám, cím, állapot, szereplők, ág, fájl útvonala, keret), és a blokkokat a fájl minden pusholt változatából beolvassa (a karmester és a felület innen olvas). A git eleve megőrzi az előzményeket. **Megvalósítás (3. rész):** a szerver nem olvas gitből; a tervező minden push után `plan_submit`-tel elküldi a fájlt a commit-azonosítóval, a szerver ellenőrzi és eltárolja (a hibás változatot is, piros jelzéssel). Ha egy git-szolgáltató adapter majd fájlt is tud olvasni, a push-webhook válthatja ki.
 - **Ágak:** a „Mehet”-ig a tervező a saját terv-ágán (`docs/plan-p12-<slug>`) írja a fájlt, róla egy terv-PR (vázlat) mutat a main-re, hogy a változások áttekinthetők legyenek. A „Mehet”-kor a szerver ebből az ágból hozza létre a **gyűjtőágat** (`plan/p12-<slug>`), a terv-PR lezárul, és a fájl a záró PR-rel kerül a main-re. A „Mehet” után a tervbe agent nem pushol: a 9–11. fejezet bejegyzéseit és a jóváhagyott felülírásokat (5.5) MCP-hívásra a szerver commitolja a gyűjtőágra.
-- **Blokkazonosító a fájlban:** minden blokk előtt egy HTML-komment: `<!-- §id=01JF… kind=requirement -->` (ULID; a megjelenített `§4.2` sorszámot a felület számolja). A blokk a következő azonosító-kommentig tart.
-- **Csak-hozzáadás CI-ellenőrzéssel:** egy szkript (`scripts/check-plan-append-only`) minden commitot az előzőhöz mér: minden korábbi blokk megvan, a szövege változatlan vagy csak a végén bővült; felülírásnál a régi blokk `superseded_by=<id>` jelölést kap; törölni csak `deleted=<approval-id>` jelöléssel lehet (5.4). A szerver ugyanezt ellenőrzi a beolvasáskor, és eltérésnél a felületen piros jelzés látszik, a karmester az utolsó érvényes változatot olvassa.
+- **Blokkazonosító a fájlban:** minden blokk előtt egy HTML-komment: `<!-- §id=0193b7c2-… kind=requirement ref=K1 -->` (kisbetűs UUID, a ULID helyett: a szerver azonosítói is UUID-k; a megjelenített `§4.2` sorszámot a fejezet és a sorrend adja). A blokk a következő azonosító-kommentig tart. A fejezetek is blokkok (`kind=chapter n=4`); a pontos formátum: `docs/02`, „Tervek”.
+- **Csak-hozzáadás CI-ellenőrzéssel:** a `colony plan check --base <ref>` parancs (a projekt CI-jébe tehető, a Colonyhallé futtatja) minden commitot az előzőhöz mér: minden korábbi blokk megvan, a szövege változatlan vagy csak a végén bővült; felülírásnál a régi blokk `superseded_by=<id>` jelölést kap; törölni csak `deleted=<approval-id>` jelöléssel lehet (5.4). A szerver ugyanezt ellenőrzi a beolvasáskor, és eltérésnél a felületen piros jelzés látszik, a karmester az utolsó érvényes változatot olvassa.
 - **Őszinte korlát:** a fájlos változatban a csak-hozzáadás **biztonsági háló, nem kényszer** (egy teljes hozzáférésű agent átírhatja a fájlt, csak a CI és a szerver jelzi). Ha a mérés (16.0) azt mutatja, hogy ez kevés, jön az **F1b: szerveroldali blokkmodell** (a terv forrása a szerver, a fájl csak export, az 5.3 MCP-műveletei).
 
 ### 5.2 Szerkezet és sablon
 
-A terv blokkokból áll; minden blokknak stabil azonosítója (ULID), megjelenített sorszáma (`§4.2`, a fejezet és a sorrend alapján) és típusa van. Fejezetsablon (a tervező kitölti, fejezetet nem törölhet, újat felvehet a 9. előtt):
+A terv blokkokból áll; minden blokknak stabil azonosítója (UUID), megjelenített sorszáma (`§4.2`, a fejezet és a sorrend alapján) és típusa van. Fejezetsablon (a tervező kitölti, fejezetet nem törölhet, újat felvehet a 9. előtt):
 
 | # | Fejezet | Mi legyen benne | Ki olvassa elsősorban |
 | --- | --- | --- | --- |
@@ -248,7 +248,7 @@ Ebből a mezőkből gépileg előáll a tesztelő feladata, a Bruno-kérés váz
 
 ### 5.3 A csak-hozzáadás szabálya
 
-**F1a (fájl):** a tervező a fájlt szerkeszti, a megengedett változások: új blokk, a blokk végére fűzés, megjegyzés (`kind=note`), felülírás (új blokk + a régin `superseded_by`). Minden más változást a CI és a szerver elutasít (5.1). Az MCP-ből F1a-ban a „Mehet” előtt csak a `plan_read`, a `plan_request_delete` és a `plan_propose_ready` kell; utána a `plan_add_qa` (karmester, 7.4), a `plan_add_block` a 10–11. fejezetbe és a `plan_supersede` (jóváhagyással, 5.5), amelyeket a szerver ír a fájlba.
+**F1a (fájl):** a tervező a fájlt szerkeszti, a megengedett változások: új blokk, a blokk végére fűzés, megjegyzés (`kind=note`), felülírás (új blokk + a régin `superseded_by`). Minden más változást a CI és a szerver elutasít (5.1). Az MCP-ből F1a-ban a „Mehet” előtt csak a `plan_read`, a `plan_request_delete` és a `plan_propose_ready` kell (a 3. részben ezek mellett: `plan_list`, `plan_create` és a beküldő `plan_submit`, lásd 5.1); utána a `plan_add_qa` (karmester, 7.4), a `plan_add_block` a 10–11. fejezetbe és a `plan_supersede` (jóváhagyással, 5.5), amelyeket a szerver ír a fájlba.
 
 **F1b (szerveroldali blokkmodell, ha a 16.0 mérés indokolja):**
 
@@ -522,7 +522,7 @@ Ez a 2. változat új része. Cél: amit az agentek csináltak, azt (1) egy agen
 | **Asztali GUI** (később) | Konténer virtuális kijelzővel | Képernyőképek | noVNC-szerű beágyazott kép (későbbi fázis, külön döntés) |
 | **Egyéb** | — | A „Tesztelési útmutató” szerint, terminálban | Terminál + jegyzőkönyv |
 
-**A Bruno-ról részletesebben:** a Bruno nyílt forráskódú (MIT) API-kliens; a gyűjteményei egyszerű szöveges `.bru` fájlok a repóban, és van parancssori futtatója (`@usebruno/cli`). A Bruno asztali alkalmazását nem ágyazzuk be (Electron, nem böngészős komponens); helyette: (1) az agent a CLI-vel futtat, (2) a Fókusz saját, egyszerű API-panelt kap, ami a `.bru` fájlokat olvassa és megjeleníti, a kérést pedig a szerver az előnézet-proxyn át küldi el (ugyanaz a biztonsági modell, mint az előnézetnél: külön origin, a felhasználó munkamenete nem jut el az apphoz). Az ember a gyűjteményt a saját gépén a Bruno asztali alkalmazással is megnyithatja, mert ugyanazok a fájlok. Az első változatban az API-panel **olvas és küld**, de `.bru`-t nem szerkeszt (szerkeszteni a tesztelő agent vagy az ember a Brunóban tud); ez külön döntés lehet később.
+**A Bruno-ról részletesebben:** a Bruno nyílt forráskódú (MIT) API-kliens; a gyűjteményei egyszerű szöveges `.bru` fájlok a repóban, és van parancssori futtatója (`@usebruno/cli`). A Bruno asztali alkalmazását nem ágyazzuk be (Electron, nem böngészős komponens); helyette: (1) az agent a CLI-vel futtat, (2) a Fókusz saját, egyszerű API-panelt kap, ami a `.bru` fájlokat olvassa és megjeleníti, a kérést pedig a szerver az előnézet-proxyn át küldi el (ugyanaz a biztonsági modell, mint az előnézetnél: külön origin, a felhasználó munkamenete nem jut el az apphoz). Az ember a gyűjteményt a saját gépén a Bruno asztali alkalmazással is megnyithatja, mert ugyanazok a fájlok. Az API-panel **olvas, küld és szerkeszt** (17/8, Norbi döntése 2026-12-12); a `.bru` a Bruno asztali alkalmazásban is szerkeszthető marad, mert ugyanazok a fájlok.
 
 **Tesztadatok és belépés:** a tesztkészlet tesztfiókot és seed-adatot használ; a jelszó a környezet titkai között van (13.6), soha nem a `.bru` fájlban vagy a chatben. A Bruno környezetfájlok titkos változói `{{process.env.…}}`-ként hivatkoznak rá.
 
@@ -619,7 +619,7 @@ Ha egy eszköz nem ad gépi kimenetet, a nézet a nyers kimenetet mutatja (mint 
 
 **Hol kapcsolódik a folyamathoz.** A kódoló `work_submit`-je, a kódreviewer döntése, a tesztelő jegyzőkönyve és az integrálás merge-e mind egy-egy tesztfutásra hivatkozik; a feladatlapon és az átvételi fülön ugyanez a nézet látszik, a feladathoz tartozó futásra szűrve. Az átvételnél az ember látja, hogy az `E` pontok mögött milyen automatikus tesztek futottak.
 
-**Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a nagy csatolmányok (videó, trace) a fájltárban, lejárattal (alapból 14 nap), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
+**Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a csatolmányok (képernyőkép, videó, trace) a fájltárban, lejárattal (alapból 14 nap; 13.18), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
 
 ## 11. Az ellenőr
 
@@ -750,6 +750,143 @@ A kódoló a saját munkaágára pusholja a munkát (9.3); a `work_submit` a pus
 
 A meglévő `secrets` modul (lepecsételt értékek, amiket csak a szerver olvas vissza kimenő kéréshez) **ide nem jó**, mert az értéke soha nem hagyja el a szervert, az őrnek viszont futáskor kell. Ezért a környezetek és tesztkészletek titkai (tesztfiók jelszava, staging adatbázis-cím) **nem** a szerver szövegmezőiben és nem a `secrets` modulban vannak: a gépen (az őr konfigurációja mellett, 0600) vagy a hosztolt ajánlat titkosított titoktárában (`24-hosztolt-ajanlat.md`). A szerver csak a nevüket tárolja; az őr futáskor környezeti változóként adja át. Chatbe, tervbe, `.bru` fájlba, jegyzőkönyvbe soha nem kerülnek; a jegyzőkönyv-író a kimenetből kitakarja őket. Kivétel a szerver saját git-írási tokenje (9.2): az a szerveré, a `secrets` modulban vagy a `deploy/.env`-ben, a mai `COLONY_GITEA_TOKEN` mintájára.
 
+
+### 13.7 Az 5. rész megvalósítása: eltérések (2026-12-10)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Munkák és karmester”. Ahol eltér a fentiektől:
+
+- **Adatmodell:** a `work_item_dep`, `work_item_ref` és `work_item_area` helyett tömb típusú oszlopok a `work_item`-en (`depends_on`, `refs`, `areas`, `rule_sections`); a review és a teszt eredménye a `work_item.findings`-ben és a `work_item_event`-ben, nincs külön `work_review`/`work_test_report`. A „Mehet” adatai a `work_plan_run` táblában (a `plan` helyett), a `plan_worker` helyett a `worker_ids` tömbben.
+- **Terület-foglalás:** a `work` ütemező maga ellenőrzi (előtag-egyezés, ugyanazon projekten belül, tervek között is), nem a `lease` modul (annak 240 perces lejárata egy feladatra nem illik).
+- **Bontás:** új MCP-eszköz `work_breakdown_submit` (a 7.1 ellenőrzés futtatása és a javaslat); emberi `POST /work` is van (feladat kézi felvétele).
+- **Review, teszt, integrálás F2-ben** kézi REST-lépések (`/work/{id}/review`, `/test`, `/integrated`), a 8. és 9. rész cseréli kódra és szerepre.
+- **A feladat kerete** rendszerüzenet a feladat saját szálában (a terv csatornájában), a „Mehet”-et mondó ember nevében; a kódoló kézbesítési tétellel ébred. Ezért a „Mehet” csak olyan agentet fogad el, amely olvassa a terv csatornáját.
+- **Tervhez kötött engedély:** nem új `plan_id` hatókörű grant, hanem a `delegation` modul horga (`PlanGrants`): a terv résztvevő agentjei között, a terv csatornájában, a terv vagy egy feladata szálában, amíg a terv `breakdown` vagy `in_progress`.
+- **Keret:** csak futásszám (`budget_runs`), a terv szálaiban jelentett futásokból; a becsült költség és a keret emelése későbbi feladat. 100%-nál a terv szünetel; folytatás után a következő futás újra szünetelteti.
+- **„Terv leállítása”:** a meglévő szüneteltetés (új kiosztás nincs, az engedély felfüggesztve) és megszakítás (a nyitott feladatok is megszakadnak). A már futó agentfutásokat nem szakítja meg; az a 14. rész (ellenőr) vagy a vészleállító dolga.
+- **Későbbre maradt:** offline kódoló újraosztása (most csak archiválásnál), feladatonkénti munkamenet-név (19.3), a 15.1 mérőszámai egyelőre SQL-lekérdezésként a `docs/02`-ben, felület nélkül.
+
+### 13.8 A 6. rész megvalósítása: gyűjtőág, őr-worktree és Munkák felület (2026-12-11)
+
+- **Gyűjtőág és őr:** a `focus_plan.plan_branch` a „Mehet”-kor (`plans.Advance` `breakdown`-ra) vált `plan/pNN-<slug>`-ra (`plans.GatherBranchFor`), „Vissza tervezetbe” esetén visszaáll `docs/plan-pNN-<slug>`-ra. Az őr a feladat szálához a `GET /api/v1/work/context?thread_root_id=…` végpontról kéri le a feladat és a gyűjtőág adatait (`EnsurePlanWorktree`), és lokálisan a gyűjtőágról ágaztatja le a kódoló `colony/<agent>/pNN-N-<slug>` munkaágát a worktree-be. A gyűjtőág `main`-nel való szinkronizálása ütközéskor a `POST /api/v1/plans/{planId}/branch-sync`-en keresztül ébreszti a karmestert. A távoli push/PR-merge továbbra is a 9. rész (#51).
+- **Felület (`features/work`):** a Fókuszban a „Munkák” fül (`Bontás` állapottól), bontás-jóváhagyó kártya, valós idejű `work.*` frissítés, a `Mehet ▶` párbeszéd F2 mezői és a `/focus/:planId/work/:workItemId` feladatlap (blokkszöveges hivatkozásokkal, `GET /api/v1/runs?thread_root_id=…` futásokkal, tesztjegyzőkönyvekkel, eseménynaplóval és F2 kézi review/teszt/integrálás műveletekkel).
+
+### 13.9 A 8. rész megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Kódreviewer”. Ahol eltér a 9.1-től és a 13.2-től:
+
+- **A reviewer a „Mehet”-ben:** a terv kódreviewereit (`reviewer_ids`, 0–20, `reviewer` vagy `general` szerepű agent, aki olvassa a terv csatornáját, és nem karmestere vagy kódolója ugyanannak a tervnek) a „Mehet” adja meg. Ha nincs megadva, ember reviewol, mint F2-ben.
+- **Kiosztás:** a `work_submit` a feladatot egy reviewerhez rendeli (`work_item.reviewer_id`). Az újrareview ugyanahhoz a reviewerhez megy, különben ahhoz, akinél a legkevesebb feladat vár reviewra. A kérés rendszerüzenet a feladat szálában, és a tervhez kötött engedéllyel ébreszti a reviewert: a reviewer a terv résztvevője lesz. Ha a reviewert törlik, a várakozó feladatai a terv másik revieweréhez kerülnek, ha nincs ilyen, emberhez.
+- **Nincs `work_review` tábla:** a review eredménye, a kifogások és a review-zott commit a `work_item_event`-ben van (`details`: `pass`, `findings`, `commit`, `round`). A legutóbbi kifogások a `work_item.findings`-ben, a legutóbbi review commitja a `work_item.review_commit`-ben (00084-es migráció).
+- **Commithoz kötés:** a `review_pass`/`review_fail` kötelező paramétere a review-zott commit. Ha a feladaton azóta újabb commit van, a szerver elutasítja (`409`), és a reviewer újra lekéri a `work_diff`-et. Ember REST-en commit nélkül is reviewolhat (ilyenkor a beadott commitot fogadja el).
+- **A diff:** a szervernek nincs checkoutja (a git-szolgáltató API-ja ma csak link-kártyákhoz kell), ezért a `work_diff` nem a diffet adja vissza. A „review-csomagot” adja: a feladatot, a hivatkozott blokkok szövegét, a projekt `review_checklist` és a feladat szabályfejezeteit, a kódoló összefoglalóját és ellenőrzőlistáját, a helyi tesztfutást, újrareviewnál a korábbi kifogásokat, és a git-parancsokat. A reviewer ezekkel a saját gépén, a projekt checkoutjában nézi meg a diffet. Az alapág a projekt első repójának alapértelmezett ága, amíg a 9. rész a gyűjtőágat (13.8) nem pusholja; újrareviewnál a két commit közti diff.
+- **Események:** `work.review_passed` és `work.review_failed` (a `work.state_changed` mellett); a tesztelő (12. rész) és az integrálás (9. rész) az előbbire reagál.
+- **Felület:** a kifogások és a review-k a meglévő `GET /work/{id}` (`findings`, `reviewer_id`, `review_commit`) és `GET /work/{id}/events` válaszában vannak. A feladatlapon a 6. rész (Munkák fül) jeleníti meg őket.
+
+### 13.10 A 9. rész megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Integrálás kódként”. Ahol eltér a 9.2–9.4-től és a 13.6-tól:
+
+- **Írási token:** nem projektenként, hanem a szerver közös Gitea-jához egy (`COLONY_GITEA_WRITE_TOKEN`, a `deploy/.env`-ben, a `COLONY_GITEA_TOKEN` mintájára). Saját Gitea-val rendelkező munkaterület (45. kör) és GitHub-repó egyelőre nem integrál automatikusan: ott az F2 kézi lépése marad (`POST /work/{id}/integrated`). A GitHub egy új adapter lesz a `git` modul író portjához (`provider.Writer`), a mag változtatása nélkül. Az ágvédelmet (17. pont 18.) a Gitea-ban kell beállítani, a szerver nem ellenőrzi.
+- **Ütemezés:** nem eseményre, hanem 30 mp-enként fut egy háttérciklus (`work.IntegrationLoop`, rendszermódban olvas, tételenként `db.WithWorkspace`-szel szűkít). Lépésenként halad: első körben létrehozza a gyűjtőágat a távoli repóban (ha még nincs, az alapértelmezett ágról) és PR-t nyit; a következő körökben a PR-t és a fej-commit CI-állapotát (Gitea commit status) nézi. A git-szolgáltató hibája nem változtat a feladaton, a következő kör újrapróbálja.
+- **Commithoz kötés:** merge előtt a PR feje a review-zott commit kell legyen, és a merge-kérés is ehhez kötött (`head_commit_id`); ha a munkaág azóta továbbment, a feladat `Javítandó` lesz („submit the new commit for review”), mert a 4.2-ben nincs `integration → review` átmenet.
+- **Visszaküldés:** bukott CI, ütközés, review nélküli commit és merge nélkül lezárt PR egyaránt `Javítandó`, egy blokkoló kifogással (a bukott job vagy a PR linkjével), és a `rounds` nő (a 4.3 körkorlátja ezekre is vonatkozik). A PR nyitva marad, a javítás után ugyanaz megy tovább; lezárt PR helyett újat nyit.
+- **Merge módja:** mindig merge commit (a projektszabályok szabad szövegűek, a squash/merge választása később egy szerkezetes projektmezővel jön); a commit címe `P-12/3 · <cím>`, az üzenete a kódoló összefoglalója.
+- **Záró PR:** az utolsó integrált feladat után nyílik (a terv projektjében, ha annak nincs, az utolsó feladatéban), a leírásban a feladatok PR-jei, a review-körök és a tesztlépés; a terv szálában üzenet, a „Figyelmed kell” listán `work_final_pr` kártya (prioritás 7). A terv „Integrációs teszt” állapota és az átvételi jegyzőkönyv linkje a 12. részre (#54) marad.
+- **A main beolvasztása a gyűjtőágba** továbbra is az őr dolga (13.8, `branch-sync`); a szerver nem frissíti a gyűjtőágat.
+- **Bundle-átadás nincs** (13.5): a kódoló a saját munkaágára pushol.
+
+### 13.11 A 17. rész megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Dokumentáló”. Ahol eltér a 9.5-től és a 3.2–3.4-től:
+
+- **Futási mód:** a dokumentáló nem `docsOnlyArgs`-szerű korlátozott módban fut, hanem a kódolóval azonos módon, a saját worktree-jében (az őr a feladat szálából hozza létre, 13.8). A csak-dokumentum korlátozás Bash nélkül a commitot és a pusht is tiltaná, a 9.3 szerint pedig a valódi védelem a szerveroldali ellenőrzés: a dokumentáló a `work_submit`-ben felsorolja a változott fájlokat, és ezeknek a „Dokumentáció” fejezet útvonalain belül kell lenniük; az integrálás (9.2) merge előtt a PR tényleges fájllistáját is ugyanígy ellenőrzi, és ha kódot talál, a feladat `Javítandó` lesz.
+- **Útvonalak:** a projektszabályok `documentation` (vagy „Dokumentáció”) fejezetének kódrészletei (`` `docs/` ``, `` `README.md` ``, `` `docs/**/*.md` ``): a `/`-re végződő minta mappa, a `*`/`?`/`[` glob (a teljes útvonalra, perjel nélkül a fájlnévre is), a többi egy fájl. Fejezet vagy minta nélkül dokumentációs feladat nem adható be.
+- **Számozás:** a dokumentációs feladat a többivel közös sorszámot kap (`P-12/7`, `kind: docs`), nem külön `D1`-et.
+- **„Mehet”:** a dokumentáló a `documenter_id` (0–1, `documenter` vagy `general` szerepű agent, olvassa a terv csatornáját, nem karmestere vagy kódolója a tervnek; reviewer lehet, de a saját feladatát nem reviewolja). A felületi „Mehet” párbeszéd a reviewerekhez hasonlóan még nem kérdezi, a REST-en és az API-n adható meg.
+- **Bontás:** dokumentálóval minden élő kódfeladatnak egy dokumentációs feladat függőségei között kell lennie, közvetlenül vagy közvetve (`docs_uncovered`); dokumentáló nélkül dokumentációs feladat nem vehető fel. A dokumentációs feladatnak nem kell `E`, a tesztlépése mindig kimarad, helyi tesztfutás sem kell hozzá.
+- **„Dokumentációs hatás”:** dokumentálóval a kódoló `work_submit`-je `doc_impact` nélkül elutasul (`work_item.doc_impact`); a dokumentáló keretében a függőségek összefoglalója, PR-je és ez a sor szerepel.
+- **Eltérésnapló:** a `work_submit` `deviations` listája rendszerüzenetként a karmesterhez megy (a tervhez kötött engedéllyel ébreszti); a karmester dönt a 10. fejezet kiegészítéséről.
+
+### 13.12 A 18. rész megvalósítása: előfizetéses keretütemezés (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Előfizetéses keretütemezés”. Ahol eltér a 7.7–7.8-tól és a 12.4 8.-tól:
+
+- **Fiókkulcsok és terhelésmérés:** a fiókok alapból `host:<hostID>:<client>` kulcson futnak az őr `HostReport.budget_accounts` (illetve visszafelé kompatibilisen a `claude_limits` és `agy_usage`) adataiból, és a munkaterület adminja `PUT /api/v1/focus/budget/agents/{agentId}` végponttal köthet át agenteket más fiókkulcsra. A napi fogyás minden `agent_run.weekly_delta_pct` méréséből (`POST /api/v1/agent/runs` utáni `run.reported` eseményből) adódik össze — így a nem-terves chat-futások is beleszámítanak.
+- **Éves helyett napi futás-becslő:** a §7.8 táblázat (S ~3–6, M ~6–10 + 4–8 tervszintű futás) mellett az elmúlt 30 nap `agent_run.weekly_delta_pct` méréseiből (`MeasuredRunsSince`) tanuló átlagbecslés dönt a kapuzott kiosztásban.
+- **5 órás jelzés és `WorkItem.budget_wait_reason`:** az OpenAPI `oapi-codegen` névtér-ütközés (`five_hour` a meglévő `RateLimitNoteRequestWindow`-ban) miatt az öt órás várakozás drótváz-azonosítója `five_hour_wait` (`work_item.budget_wait_reason` ∈ `{'', 'five_hour_wait', 'daily', 'weekend', 'reserve'}`).
+- **Felülírások és napló (`00087`):** `work_budget_override` append-only tábla (`colony_append_only`), a terv „Napló” fülén jelenik meg; a `budget_status` MCP-eszköz a karmester és az `orchestrator`/`supervisor` szerepű ellenőr számára nyitott. A `work_budget_daily` tábla gyűjti a napi metrikákat (#58 mérésekig és a #56 strukturált ellenőr-üzeneteket `TODO(#56)` eseménnyel készítjük elő).
+
+### 13.13 A 14. rész megvalósítása: az ellenőr (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Ellenőr”. Ahol eltér a 11. fejezettől és a 4.3-tól:
+
+- **Jelzések tárolása:** minden jelzés egy `work_signal` sor (csak hozzáadás, tervenként és `dedupe_key`-enként egyszer). A karmesternek vagy a reviewernek szóló jelzés a feladat (vagy a terv) szálában rendszerüzenet, ami ébreszti őket; az embernek szólók a terv szálában egy összevont üzenetbe kerülnek (megemlítés a „Mehet”-et adó embernek), tervenként legfeljebb óránként egyszer (`supervisor_digest`).
+- **Paraméterek:** a 4.3 értékei egyelőre állandók (`stall_after_s` 3 óra, `stall_after_m` 1 nap, `failed_runs_signal` 2, `chatter_limit` 20/10 perc, `supervisor_digest` 1 óra), terv- és munkaterület-szintű beállítás még nincs.
+- **Elakadás:** a szerver percenként nézi a kiosztott, folyamatban lévő, javítandó, review-ra és tesztre váró feladatokat; a mozdulatlanság az utolsó módosítástól számít. A hibás futások számlálója a feladat kódolójának a feladat szálában jelentett futásaiból jön (`work_item.failed_runs`; a sikeres futás nullázza, a vészleállítás nem számít).
+- **Körbejárás:** a `chatter_limit` a feladat szálában az agentek üzeneteit számolja (nem agentpáronként), memóriában: újraindítás után a számlálás elölről kezdődik. A karmester megy a jelzés; ha a karmester az egyik beszélő, az emberhez. A `max_fix_rounds`/`human_fix_rounds` a meglévő szabály szerint megy (a 4.2 körkorlátja), külön jelzés nélkül.
+- **Hatókör-kúszás (formai):** a kódoló a `work_submit`-ben megadhatja a változott fájlokat (`files`, kódfeladatnál nem kötelező); a feladat területein kívüliekről a feladat reviewere és a karmester kap jelzést. A szerveren nincs checkout, így a valódi diff nem ellenőrzött; a reviewer a `work_diff`-ben továbbra is látja a területeket.
+- **Hiányzó lépés:** az integrálásnál (kódként és kézzel is) a szerver a feladat naplójából nézi, hogy az „Integrálásra vár” állapotba review-ból (vagy esedékes tesztnél tesztből) jutott-e; ha nem, a tervet „Szünetel”-be teszi, és embernek jelez.
+- **Keret:** a 80%-os és a 100%-os keretjelzés (14) is ellenőr-jelzés; a 100% szüneteltet.
+- **Szabályváltozás:** a futó feladat `rules_version`-je és a projekt érvényes szabályverziója közti eltérés verziónként egyszer jelez a karmesternek.
+- **Ellenőr agent:** a „Mehet” `supervisor_id`-ja (0–1, `supervisor` vagy `general` szerepű, a terv más szerepét nem viseli). A szerver a bontás beadásakor (a „Nem cél” fejezet ellen) és minden `work_submit`-kor (a hivatkozott blokkok és az eltérésnapló ellen) ébreszti; eszközei a `supervisor_flag` (a karmesternek, a feladat reviewerének vagy az embernek) és a `plan_pause`. A `runs_list` eszköz még nincs: a hibás futásokat a szerver számolja. Ellenőr nélkül az LLM-részt igénylő jelzések elmaradnak; a dokumentáló eltérésnaplója ekkor is a karmesterhez megy (13.11).
+- **Nincs még:** „Ellentmondó állapot” (19.5, munkamenet és feladat), elavult munkamenetek és instabil tesztek jelzése; a „Mehet” párbeszéd a felületen még nem kérdezi az ellenőrt (REST-en és API-n adható meg).
+- **Kártya:** a szüneteltetett terv a „Figyelmed kell” lista elején („A terv szünetel”, 1-es prioritás, a legutóbbi szüneteltető jelzés okával); újraindítani csak ember tudja (`POST /api/v1/plans/{id}/resume` -> `POST /plans/{id}/resume`). Push-értesítés még nincs.
+
+### 13.14 A 16. rész megvalósítása: mérőszámok és A/B (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Mérőszámok és A/B”. Ahol eltér a 15. és a 19.13 fejezettől:
+
+- **Élő számítás és kézi viszonyítási alapok (`00090_metrics_ab.sql`):** a §15.1–§15.3, §16.0 és §19.13 mutatókat a `GET /api/v1/focus/metrics` (opcionális `plan_id` szűrővel) élőben számolja az append-only táblákból (`event`, `agent_run`, `work_item`, `work_item_event`, `work_signal`, `work_budget_daily`, `question`, `agent_session`), emellett a csak-hozzáadás `work_ab_baseline` tábla (`POST /api/v1/focus/ab-baselines`, admin) tárolja a Fókusz előtti csatornás funkció-összegzéseket az A/B csatorna-kohorszhoz az élő nem-terves agent-szálak mellett.
+- **Tervezői és függő jelölők (`#49`, `#54`, 14 napos PR):** a `#49` napi összegző `bad` visszajelzéseire (`questions_bad_count` / `questions_correct_pct`) és a `#54` átvételi (`E`-pontos) visszaküldésekre (`acceptance_sendbacks`) a végpont és a modell `TODO(#49)` / `TODO(#54)` horgot hagyott (`nil` amíg nincs adat, ekkor nem blokkolja a §16.0 kaput). A 14 napos javító PR-eknél helyi checkout nélkül a lezárás utáni 14 napon belül ugyanabban a projektben nyitott új `work_item_pr` / integrált feladatok számlálása adja a közelítést. Push-értesítés számlálóként a tervhez kötött kézbesített emberi figyelmeztetések/szignalizációk szerepelnek amíg külön web-push számláló nincs.
+- **Munkamenet-eleji kontextus (`agent_run.has_session_block`, `start_context_tokens`):** a `#2` (`sessions`) visszamenőleg is mérhetővé tétele érdekében az `agent_run` tábla két bővítő oszlopot kapott; az őr (`internal/guard`) jelentéskor átadja a prompt méretéből számolt induló kontextus-becslést (`len(prompt)/4`) és hogy volt-e aktív `<colonyhall_session>` blokk. A `stale_ratio` a munkamenet-szálas futásokhoz viszonyított `stale` események/munkamenetek aránya, a `blocked → válasz` medián és átlag a `question` tábla válaszidejéből jön.
+- **Felhasználónkénti alapnézet:** a Fókusz be-/kikapcsolása mellett a `sidebar_preference.default_view` (`'channels' | 'focus'`, alapértelmezett `'channels'`) engedi a nyitónézet átállítását a Beállításokban (`/settings`); ha a felhasználó kikapcsolja a Fókuszt, a `default_view` visszaáll `'channels'`-ra.
+
+### 13.15 A 7. rész első fele (7a) megvalósítása: eltérések (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Kérdések egy Fókusz-terven belül”. A 7. rész két PR-ben készül: a 7a a szerveroldal (útválasztás, `refs`-ellenőrzés, eszkalálás, összevonás, időkorlát, `open_questions`), a 7b a Kérdések fül (12.3), a napi összesítő „rossz” gombbal (7.4/8., 12.4/9.) és az automatikus terv-bejegyzés (7.4/4.). Ahol a 7a eltér a 7.4-től:
+
+- **Nincs `plan_add_qa` és nincs fájlba írás:** a szervernek nincs checkoutja, a terv 9. fejezete ezért egyelőre nem a fájlban bővül, hanem a terv kérdései a `question` táblában vannak (`plan_id`, `refs`, `from_plan`); a 7b ebből mutatja a Kérdések fület, és onnan ajánlja fel a döntésnaplót. A fájlba írás (a gyűjtőágra, a 9.2 git-író portján) későbbi lépés.
+- **Időkorlát:** a 15 perc egyelőre állandó (`question.OrchestratorAnswerTimeout`), nem munkaterületi beállítás.
+- **Szál nélküli kérdés:** ha a kódoló nem a feladata szálában kérdez, a szerver akkor irányítja a karmesterhez, ha a kódolónak egyetlen nyitott feladata van; különben a kérdés a szokásos úton megy.
+- **Az idézet:** legalább 10 karakter, a szóközök sorozata egynek számít; felülírt vagy törölt blokkra nem lehet hivatkozni.
+- **Összevonás visszavonása nincs:** ha a cél-kérdést a kérdezője visszavonja, az összevont kérdés `merged` marad; a kérdezője újra kérdez.
+
+A 7b (Kérdések fül, napi összesítő, „rossz” jelölés) eltérései a 7.4/4., 7.4/8. és 12.4/9. ponttól:
+
+- **Nincs automatikus terv-bejegyzés és döntés-felajánlás:** a 9. fejezetet továbbra sem írja a szerver (lásd fent); az ember válasza a Kérdések fülön látszik. Döntést a felület nem tud felvenni, mert a döntésnaplónak nincs írási REST-végpontja (csak az MCP `decision_add`); ez külön lépés.
+- **„Rossz” jelölés:** a kérdés sorában tárolódik (`flagged_by`, `flagged_at`, `flag_note`, `question.flagged` esemény), nem a terv 9. fejezetében. Az „érintett feladat a karmesterhez megy” úgy valósul meg, hogy a karmester a kérdés (a feladat) szálában megemlítést kap; a feladat állapota nem változik.
+- **Napi összesítő:** nem naponta egyszer készül, hanem gördülő 24 órás ablakban: a kártya addig látszik, amíg van az elmúlt 24 órában adott, meg nem jelölt válasz a tervből. Külön „átnéztem” jelzés nincs, a kártya 24 óra után magától eltűnik. A soronkénti „rossz” gomb a Kérdések fülön van; a kártya oda nyit, a napi szűrővel.
+
+### 13.16 A 13. rész megvalósítása: környezetek és telepítés (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Környezetek és telepítés”. (A `13.15`-ös szám a #49 PR-nek fenntartva.) Ahol eltér a 10.3-tól és a 13.6-tól:
+
+- **Adatmodell és `projects` (`00092_deploy.sql`):** a `project_environment` már a 1. részben létrejött; a #55 a `deploy_request` (pillanatkép a környezet beállításairól, hogy környezet-törlés után is megmaradjon a napló) és a csak-hozzáadás `deploy_run_log` táblát adja hozzá, külön `approval_request` sor helyett a `deploy_request.state` (`awaiting_approval` / `rejected` / `queued` / `running` / `succeeded` / `failed` / `error` / `stopped` / `cancelled`) és a `/api/v1/focus/attention` `deploy_approval` kártya kezeli a jóváhagyást.
+- **Végpontok és MCP:** `GET/POST /api/v1/deploys`, `GET /deploys/{id}`, `GET /deploys/{id}/logs`, `POST /deploys/{id}/{approve,reject,stop}`, valamint őr végpontok (`/host/deploys`, `claim`, `logs`, `finish`) `host.deploy.request` WebSocket-ébresztéssel. MCP-n a `deploy_request` mellett a `deploy_status` eszköz is a `tester` (és `general`) szerep rendelkezésére áll; mindkettő és minden új tábla a `COLONY_FEATURE_FOCUS` kapcsoló mögött van.
+- **Őr és titkok:** az őr csak `projects.run_deploys: true` esetén futtat telepítéseket (a repó adott `git_ref` / `commit_sha` munkafájában), a `secret_names`-ben felsorolt kulcsokat a helyi `0600`-as `deploy.env` fájlból (`projects.deploy_env_file`) tölti be, értéküket és a szokásos tokenmintákat kitakarja a naplóból, a `ttl_minutes` lejáratát pedig szerveroldali (`ExpireDue`) és őroldali `compose down` bontja le.
+
+### 13.17 A 15. rész megvalósítása: szabálygazda (2026-12-12)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Szabálygazda”. Ahol eltér a 6.2-től, a 3.2-től és a 13.2–13.4-től:
+
+- **Egy javaslat = egy fejezet** (`project_rules_proposal`, `00097`): a javaslat a fejezet teljes új szövegét (vagy a törlését) hordozza, nem egy több fejezetes diffet; a diffet a felület számolja a fejezet akkori és javasolt szövegéből. Így az import fejezetenként egy javaslat, és mindegyik külön fogadható el. Ugyanannak a fejezetnek az újabb javaslata a régit `superseded`-re teszi.
+- **Összefésülés elfogadáskor:** az elfogadás a legutóbbi verzióra alkalmaz (a javaslat óta más fejezetek változhattak); ha maga a fejezet változott, 409, és új javaslat kell. Nincs háromutas összefésülés egy fejezeten belül.
+- **Futási mód:** a `steward` szerep `docs` futási módja, mint a többi szerepnél, a gép-hozzárendelésen múlik (`write_scope: docs` → `docsOnlyArgs`); a szerver nem kényszeríti. A szabálygazdának fájlt írnia nem kell: a javaslat MCP-n megy, a repót csak olvassa.
+- **Az import a szabálygazda dolga, nem a szerveré:** a szerveren nincs checkout, ezért a repó fájljait az agent olvassa a saját gépén; az import menetét a szerepszabálya írja le (`internal/policy/roles.go`). A felület „Importálás a repóból” gombja a szabálygazda DM-jébe küld egy kérést; a „beszélgetés a szabályszerkesztő mellett” ez a DM (navigáció), nem a fülbe ágyazott csevegőpanel.
+- **Ki javasolhat:** a munkaterület bármely szereplője (az általános szerepű agent is, és REST nélkül: csak MCP-n); elfogadni és elutasítani csak aktív admin. Új eszköz a 13.4-hez képest: `project_rules_proposals` (a saját javaslatok állapota és az emberi megjegyzések).
+- **Nincs még:** „Figyelmed kell” kártya a nyitott javaslatokról (a Szabályok fülön és az eseményfolyamon látszanak), értesítés a szabálygazdának az elutasításról (a `project_rules_proposals`-ból olvassa ki).
+
+### 13.18 A tesztfutások csatolmányai (10c maradéka, Q-59 „A” változat, 2026-12-12)
+
+A Q-59-re határidőig nem jött válasz, így az alapértelmezett „A” változat készült el: a csatolmány a fájltárban van, csatorna nélkül, lejárattal, és csak a futáson át olvasható.
+
+- **Adatmodell (`00098_test_run_attachments.sql`):** a `file.channel_id` nullázható lett, új oszlop a `kind` (`upload` | `artifact`) és az `expires_at`; feltöltött (`upload`) fájlnak továbbra is kötelező a csatorna (CHECK). Új append-only tábla a `test_run_attachment` (futás ↔ fájl), RLS-sel.
+- **Végpontok:** `POST /test-runs/{id}/attachments` (a futtató vagy admin, futó futásnál; multipart), `POST /host/test-runs/{id}/attachments` (az őr géptokennel, a kért futásnál; a fájl a kérő nevén van), `GET /test-runs/{id}/attachments/{fileId}` (bárki, aki a futást olvashatja; kép inline, minden más letöltésként, `sandbox` CSP-vel).
+- **Ellenőrzés:** egy eset csatolmánya csak a saját futásába feltöltött fájlra mutathat (különben 400), így a futtató nem tehet közzé a futás olvasóinak egy privát csatornabeli fájlt. Az artifact a csatornás fájlútvonalakon (`/files/{id}`) nem látszik, és a „Saját fájlok” listában sincs benne; a munkaterület tárhelyébe beleszámít. Futásonként legfeljebb 200 csatolmány.
+- **Lejárat:** alapból 14 nap; a karbantartó ciklus óránként törli (soft delete) a lejártakat, a tartalmat a meglévő fájltár-söprés viszi el.
+- **Őr:** a Playwright-jelentés csatolmányait (képernyőkép, videó, trace) az eset jelentése előtt feltölti; csak a projekt mappáján belüli fájlt (a szimbolikus linkeket feloldva), legfeljebb 25 MB-ig és esetenként 10-et. Ami nem mehet fel, arról figyelmeztetést ír, az eset ettől még megérkezik.
+- **PWA:** az eset részleteinél a kép, a videó és a trace a futás útvonaláról töltődik be.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -824,24 +961,25 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 
 | # | Ág | Fázis | Tartalom (fő fejezetek) | Függ |
 | --- | --- | --- | --- | --- |
-| 1 | `feature/fokusz-01-projects` | F0 | `projects` modul: projekt, repók, helyek, parancsok, típusok, szabályverziók; kézi szabályszerkesztő; `project_list`, `project_rules` (6.1–6.3, 13.2); a `COLONY_FEATURE_FOCUS` kapcsoló | — |
-| 2 | `feature/fokusz-02-sessions` | F0 | `sessions` modul: név, strukturált állapot, döntésnapló, átadás, MCP, őr-blokk, munkamenet-tábla, a `note_set` átvezetése (19); tükörfájl nincs (19.7) | — |
-| 3 | `feature/fokusz-03-plans-backend` | F1 | `plans` modul F1a szerint: metaadatok, a fájl beolvasása blokkokra, csak-hozzáadás ellenőrzése (CI-szkript és szerver), törlési kérés, állapotgép a „Kész”-ig, terv-ág és gyűjtőág létrehozása (5, 4.1) | 1 |
-| 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
-| 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz) | 1, 3, 4 |
-| 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3) | 5 |
-| 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4) | 3, 5 |
-| 8 | `feature/fokusz-08-reviewer` | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2) | 5 |
-| 9 | `feature/fokusz-09-integrator-handover` | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5) | 5, 8 |
-| 10 | `feature/fokusz-10-testruns-backend` | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |
-| 11 | `feature/fokusz-11-live-test-view` | F4 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
+| 1 | `feature/fokusz-01-projects` **Elkészült** | F0 | `projects` modul: projekt, repók, helyek, parancsok, típusok, szabályverziók; kézi szabályszerkesztő; `project_list`, `project_rules` (6.1–6.3, 13.2); a `COLONY_FEATURE_FOCUS` kapcsoló | — |
+| 1c | `feature/fokusz-01c-project-locations` **Elkészült** | F0 | Az 1. részből leválasztva (2026-12-08): az őr jelenti a projektek helyét a `guard.yaml` gyökerein belül (a felsorolt projektek vagy a repó-remote egyezése alapján), a géptokennel, a nyilvános API-n; a szerveren hozzá egy író végpont. A tábla, az olvasó végpont és a felület már az 1. részben megvan. **Elkészült:** `GET /host/projects`, `PUT /host/project-locations`, őroldali keresés (`projects.scan_depth`, `projects.paths`) | 1 |
+| 2 | `feature/fokusz-02-sessions` **Elkészült** | F0 | `sessions` modul: név, strukturált állapot, döntésnapló, átadás, MCP, őr-blokk, munkamenet-tábla, a `note_set` átvezetése (19); tükörfájl nincs (19.7) | — |
+| 3 | `feature/fokusz-03-plans-backend` **Elkészült** | F1 | `plans` modul F1a szerint: metaadatok, a fájl beolvasása blokkokra, csak-hozzáadás ellenőrzése (CI-szkript és szerver), törlési kérés, állapotgép a „Kész”-ig, terv-ág és gyűjtőág létrehozása (5, 4.1) | 1 |
+| 4 | `feature/fokusz-04-focus-ui-planner` **Elkészült** | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
+| 5 | `feature/fokusz-05-work-orchestrator` **Elkészült** (eltérések: 13.7) | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz). **Elkészült** (eltérések: 13.7) | 1, 3, 4 |
+| 6 | `feature/fokusz-06-tasks-tab-plan-branch` **Elkészült** (eltérések: 13.8) | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3). **Elkészült** (eltérések: 13.8) | 5 |
+| 7 | `feature/fokusz-07-question-routing` **Elkészült** (eltérések: 13.15) | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4). **7a és 7b elkészült** (szerveroldal; Kérdések fül, napi összesítő, „rossz” jelölés; eltérések: 13.15) | 3, 5 |
+| 8 | `feature/fokusz-08-reviewer` **Elkészült** (eltérések: 13.9) | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2). **Elkészült** (eltérések: 13.9) | 5 |
+| 9 | `feature/fokusz-09-integrator-handover` **Elkészült** (eltérések: 13.10) | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5). **Elkészült** (eltérések: 13.10) | 5, 8 |
+| 10 | `feature/fokusz-10-testruns-backend` **Elkészült** (eltérések: 13.18) | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |
+| 11 | `feature/fokusz-11-live-test-view` **Elkészült** | F4 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
 | 12 | `feature/fokusz-12-tester-acceptance` | F4 | Tesztelő szerep (opcionális), tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya az `E` mezőiből (10.1, 10.2, 10.4) | 5, 10 |
-| 13 | `feature/fokusz-13-deploy` | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
-| 14 | `feature/fokusz-14-supervisor` | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
-| 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
-| 16 | `feature/fokusz-16-metrics-ab` | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
-| 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5) | 5, 8, 9 |
-| 18 | `feature/fokusz-18-budget-pacing` | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
+| 13 | `feature/fokusz-13-deploy` **Elkészült** (eltérések: 13.16) | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
+| 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.13) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
+| 15 | `feature/fokusz-15-rules-steward` **Elkészült** (eltérések: 13.17) | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
+| 16 | `feature/fokusz-16-metrics-ab` **Elkészült** (eltérések: 13.14) | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
+| 17 | `feature/fokusz-17-documenter` **Elkészült** (eltérések: 13.11) | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |
+| 18 | `feature/fokusz-18-budget-pacing` **Elkészült** (eltérések: 13.12) | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |
 
 Később, külön döntéssel (nem része a 18 PR-nek): ideiglenes kódolók sablonból (7.3, 17. pont 7.), mobil- és asztali GUI-tesztkészletek (10.2), F1b (5.1).
 
@@ -856,8 +994,8 @@ Később, külön döntéssel (nem része a 18 PR-nek): ideiglenes kódolók sab
 5. **Több projektet érintő terv:** hova kerül a terv-PR? — *Javaslat: a „fő” projekt repójába; a többi projektben csak a feladatágak és a záró PR-ek, projektenként.*
 6. ~~**A terv helye:**~~ — **Eldőlt (Norbi, 2026-12-08):** indulásként fájl, CI- és szerveroldali ellenőrzéssel (F1a); a szerveroldali blokkmodell (F1b) csak, ha a 16.0 mérés indokolja (5.1).
 7. **Kódolók megadása:** névsor vagy szám? — *Javaslat: F2-ben névsor + párhuzamossági szám; a sablonból létrehozott ideiglenes kódolók F7-ben.*
-8. **Bruno-panel:** csak olvas és küld, vagy szerkeszt is? — *Javaslat: első körben olvas és küld; szerkeszteni a tesztelő agent vagy az ember a Bruno asztali alkalmazásban tud.*
-9. **Böngésző-automatizálás:** Playwright a tesztelő gépén vagy a szerver mellett egy konténerben? — *Javaslat: a tesztelő gépén (az őr indítja, mint az előnézetet), hogy ne kelljen a szerverre böngésző.*
+8. ~~**Bruno-panel:** csak olvas és küld, vagy szerkeszt is?~~ — **Eldőlt (Norbi, 2026-12-12):** szerkeszt is, már az első változatban (a javaslat az „olvas és küld” volt). A visszaírás módja a 12. rész API-panel PR-jében dől el.
+9. ~~**Böngésző-automatizálás:** Playwright a tesztelő gépén vagy a szerver mellett egy konténerben?~~ — **Eldőlt (Norbi, 2026-12-12):** a tesztelő gépén (az őr indítja, mint az előnézetet), a szerverre nem kerül böngésző.
 10. **Távoli telepítés jóváhagyása:** alapból „első alkalommal” vagy „minden alkalommal”? — *Javaslat: `staging`: első alkalommal tervenként; minden más: minden alkalommal; `prod`: csak ember.*
 11. **Karmester-válasz időkorlátja:** 15 perc után közvetlenül emberhez? — *Javaslat: igen, a kártyán jelezve.*
 12. **Fókusz alapból:** új felhasználónál a Fókusz vagy a csatornák legyenek az alapnézet? — *Javaslat: a csatornák, amíg a 15. pont mérései nem döntenek.*

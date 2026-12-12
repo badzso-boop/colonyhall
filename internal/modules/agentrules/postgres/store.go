@@ -86,3 +86,37 @@ func (s *Store) ListHistory(ctx context.Context, workspaceID ids.ID) ([]agentrul
 	}
 	return meta, nil
 }
+
+// InsertRoleRules stores a new role-specific agent rules version.
+func (s *Store) InsertRoleRules(ctx context.Context, r agentrules.RoleRules) error {
+	return s.q(ctx).InsertRoleRules(ctx, sqlcgen.InsertRoleRulesParams{
+		WorkspaceID: r.WorkspaceID,
+		Role:        r.Role,
+		Version:     int32(r.Version),
+		Text:        r.Text,
+		CreatedBy:   r.CreatedBy,
+		CreatedAt:   r.CreatedAt,
+	})
+}
+
+// GetLatestRoleRules returns the highest version of role rules for the workspace and role.
+func (s *Store) GetLatestRoleRules(ctx context.Context, workspaceID ids.ID, role string) (agentrules.RoleRules, error) {
+	row, err := s.q(ctx).GetLatestRoleRules(ctx, sqlcgen.GetLatestRoleRulesParams{
+		WorkspaceID: workspaceID,
+		Role:        role,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return agentrules.RoleRules{}, db.ErrNotFound
+	}
+	if err != nil {
+		return agentrules.RoleRules{}, err
+	}
+	return agentrules.RoleRules{
+		WorkspaceID: row.WorkspaceID,
+		Role:        row.Role,
+		Version:     int(row.Version),
+		Text:        row.Text,
+		CreatedBy:   row.CreatedBy,
+		CreatedAt:   row.CreatedAt,
+	}, nil
+}

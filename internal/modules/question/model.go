@@ -20,7 +20,27 @@ const (
 	StateEscalated = "escalated"
 	StateWithdrawn = "withdrawn"
 	StateExpired   = "expired"
+	// StateMerged: the orchestrator tied the question to an earlier one
+	// (docs/27 7.4/5); the answer of that one reaches this asker too.
+	StateMerged = "merged"
 )
+
+// Ref is a plan block an answer cites (docs/27 7.4/2): the server checks
+// that Quote is verbatim in the block's current text.
+type Ref struct {
+	Block  string `json:"block"`            // the block id (uuid)
+	Number string `json:"number,omitempty"` // display number, e.g. "4.2", filled by the server
+	Quote  string `json:"quote"`
+}
+
+// Route is the plan a question belongs to (docs/27 7.4/1).
+type Route struct {
+	PlanID         ids.ID
+	PlanRef        string // P-12
+	WorkItemID     *ids.ID
+	WorkItemRef    string // P-12/3
+	OrchestratorID ids.ID
+}
 
 // Question is a question asked by an agent or human.
 type Question struct {
@@ -45,7 +65,24 @@ type Question struct {
 	EscalatedAt   *time.Time
 	WithdrawnAt   *time.Time
 	ExpiredAt     *time.Time
+
+	// Focus plan (docs/27 7.4); all empty outside a plan.
+	PlanID         *ids.ID
+	WorkItemID     *ids.ID
+	Routed         bool // the asker addressed humans, the server sent it to the orchestrator
+	Refs           []Ref
+	FromPlan       bool // answered from the plan with checked quotes
+	EscalationNote string
+	MergedInto     *ids.ID
+	MergedAt       *time.Time
+	// A human marked the answer from the plan wrong (7.4/8).
+	FlaggedBy *ids.ID
+	FlaggedAt *time.Time
+	FlagNote  string
 }
+
+// Closed reports whether the question no longer waits for an answer.
+func (q Question) Closed() bool { return q.State != StateOpen && q.State != StateEscalated }
 
 // FormattedNumber returns "Q-12".
 func (q Question) FormattedNumber() string {
@@ -93,7 +130,28 @@ var (
 	ErrEmptyAnswer         = errors.New("answer cannot be empty")
 	ErrInvalidOption       = errors.New("default option must be one of the choices")
 	ErrBadDeadline         = errors.New("deadline must be in the future")
+	ErrNoPlanRef           = errors.New("an answer from the plan needs refs: the block id and a verbatim quote of it; if the plan does not answer the question, call question_escalate")
+	ErrBadQuote            = errors.New("the quote is not in the current text of the block")
+	ErrNotPlanQuestion     = errors.New("the question does not belong to a plan")
+	ErrMergeMismatch       = errors.New("both questions must be open and belong to the same plan")
+	ErrNotFlaggable        = errors.New("only an answer from the plan can be marked wrong, and only once")
 )
 
 // MaxDeadline is the longest a question may wait for its deadline.
 const MaxDeadline = 30 * 24 * time.Hour
+
+// EscalateAfter is how long an agent's question waits before it goes to
+// humans; OrchestratorAnswerTimeout is the same for a question routed to a
+// plan's orchestrator (docs/27 4.3 orchestrator_answer_timeout).
+const (
+	EscalateAfter             = 30 * time.Minute
+	OrchestratorAnswerTimeout = 15 * time.Minute
+)
+
+// MaxRefs bounds the refs of one answer; MaxQuote one quote.
+const (
+	MaxRefs  = 10
+	MaxQuote = 2000
+	// MaxFlagNote bounds the note of a "wrong" mark.
+	MaxFlagNote = 2000
+)

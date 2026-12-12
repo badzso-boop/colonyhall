@@ -114,6 +114,10 @@ func Register(mux *http.ServeMux, svc *runs.Service, auth identity.RequestAuthen
 			WebReads:            webReads,
 			Steps:               steps,
 			ReplyMessageID:      httpx.Deref(in.ReplyMessageId, ids.Nil),
+			AccountKey:          httpx.Deref(in.AccountKey, ""),
+			WeeklyDeltaPct:      in.WeeklyDeltaPct,
+			HasSessionBlock:     httpx.Deref(in.HasSessionBlock, false),
+			StartContextTokens:  httpx.Deref(in.StartContextTokens, 0),
 		})
 		if err != nil {
 			httpx.Error(w, r, err)
@@ -148,6 +152,7 @@ func Register(mux *http.ServeMux, svc *runs.Service, auth identity.RequestAuthen
 		breakGlass := httpx.Actor(r).BreakGlass != nil
 		if breakGlass {
 			f.ChannelID = ids.Nil
+			f.ThreadRootID = ids.Nil
 		}
 		list, next, err := svc.SearchRuns(r.Context(), httpx.Actor(r), f)
 		if err != nil {
@@ -197,6 +202,25 @@ func Register(mux *http.ServeMux, svc *runs.Service, auth identity.RequestAuthen
 			}
 			if item.ReplyMessageID != ids.Nil {
 				ar.ReplyMessageId = &item.ReplyMessageID
+			}
+			if item.NonConformingReply {
+				nc := item.NonConformingReply
+				ar.NonConformingReply = &nc
+			}
+			if item.AccountKey != "" {
+				ak := item.AccountKey
+				ar.AccountKey = &ak
+			}
+			if item.WeeklyDeltaPct != nil {
+				ar.WeeklyDeltaPct = item.WeeklyDeltaPct
+			}
+			if item.HasSessionBlock {
+				hb := item.HasSessionBlock
+				ar.HasSessionBlock = &hb
+			}
+			if item.StartContextTokens > 0 {
+				st := item.StartContextTokens
+				ar.StartContextTokens = &st
 			}
 			if breakGlass {
 				ar.ChannelId, ar.ThreadRootId, ar.ReplyMessageId, ar.SessionId = nil, nil, nil, ""
@@ -356,7 +380,7 @@ func runFilter(w http.ResponseWriter, r *http.Request) (runs.RunFilter, bool) {
 		httpx.Error(w, r, &httpx.BadRequest{Detail: detail})
 		return f, false
 	}
-	for name, dst := range map[string]*ids.ID{"agent_id": &f.AgentID, "host_id": &f.HostID, "channel_id": &f.ChannelID, "owner_id": &f.OwnerID} {
+	for name, dst := range map[string]*ids.ID{"agent_id": &f.AgentID, "host_id": &f.HostID, "channel_id": &f.ChannelID, "thread_root_id": &f.ThreadRootID, "owner_id": &f.OwnerID} {
 		if raw := q.Get(name); raw != "" {
 			id, err := ids.Parse(raw)
 			if err != nil {

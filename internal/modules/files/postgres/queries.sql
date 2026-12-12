@@ -1,6 +1,6 @@
 -- name: InsertFile :exec
-INSERT INTO file (id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+INSERT INTO file (id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, kind, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: FileByID :one
 SELECT *
@@ -118,6 +118,7 @@ LEFT JOIN LATERAL (SELECT x.message_id FROM message_file x WHERE x.file_id = f.i
 WHERE f.workspace_id = sqlc.arg(workspace_id)
   AND f.uploaded_by = ANY(sqlc.arg(uploaders)::uuid[])
   AND f.deleted_at IS NULL
+  AND f.kind = 'upload'
   AND (sqlc.narg(channel_id)::uuid IS NULL OR f.channel_id = sqlc.narg(channel_id)::uuid)
   AND (sqlc.arg(kind)::text = ''
        OR (sqlc.arg(kind)::text = 'image' AND f.mime LIKE 'image/%')
@@ -179,3 +180,10 @@ LIMIT sqlc.arg(max_rows)::int;
 -- name: MarkFileContentRemoved :exec
 UPDATE file SET content_removed_at = sqlc.arg(at)
 WHERE sha256 = sqlc.arg(sha256) AND deleted_at IS NOT NULL AND content_removed_at IS NULL;
+
+-- name: ExpiredArtifacts :many
+-- Test-run attachments past their expiry, in every workspace. System mode.
+SELECT * FROM file
+WHERE kind = 'artifact' AND deleted_at IS NULL AND expires_at <= sqlc.arg(now)
+ORDER BY expires_at
+LIMIT sqlc.arg(max_rows)::int;

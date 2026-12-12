@@ -14,6 +14,8 @@ export const conversationKeys = {
   channels: ["conversation", "channels"] as const,
   sections: ["conversation", "sections"] as const,
   sidebarPreferences: ["conversation", "sidebarPreferences"] as const,
+  focusPreference: ["conversation", "sidebarPreferences", "focus"] as const,
+  defaultViewPreference: ["conversation", "sidebarPreferences", "defaultView"] as const,
   messages: (channelId: string) => ["conversation", "messages", channelId] as const,
   thread: (rootId: string) => ["conversation", "thread", rootId] as const,
   members: (channelId: string) => ["conversation", "members", channelId] as const,
@@ -59,6 +61,88 @@ export function nextHidden(hidden: string[], id: string | null, visible: boolean
   if (id === null) return [];
   const rest = hidden.filter((h) => h !== id);
   return visible ? rest : [...rest, id];
+}
+
+export function useFocusEnabled(enabled: boolean): boolean {
+  const q = useQuery({
+    queryKey: conversationKeys.focusPreference,
+    queryFn: async () => Boolean(unwrap(await api.GET("/sidebar/preferences")).focus_enabled),
+    enabled,
+    refetchOnWindowFocus: true,
+  });
+  return q.data ?? false;
+}
+
+export function useSetFocusEnabled() {
+  const qc = useQueryClient();
+  const key = conversationKeys.focusPreference;
+  return useMutation({
+    onMutate: async (focusEnabled: boolean) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<boolean>(key) ?? false;
+      qc.setQueryData<boolean>(key, focusEnabled);
+      return { before };
+    },
+    mutationFn: async (focusEnabled: boolean) =>
+      Boolean(
+        unwrap(
+          await api.PUT("/sidebar/preferences", {
+            body: { hidden_pages: qc.getQueryData<string[]>(conversationKeys.sidebarPreferences) ?? [], focus_enabled: focusEnabled },
+          }),
+        ).focus_enabled,
+      ),
+    onSuccess: (saved) => {
+      qc.setQueryData(key, saved);
+      if (!saved) {
+        qc.setQueryData(conversationKeys.defaultViewPreference, "channels");
+      }
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx) qc.setQueryData(key, ctx.before);
+    },
+  });
+}
+
+export type DefaultView = "channels" | "focus";
+
+export function useDefaultView(enabled: boolean): DefaultView {
+  const q = useQuery({
+    queryKey: conversationKeys.defaultViewPreference,
+    queryFn: async () => (unwrap(await api.GET("/sidebar/preferences")).default_view === "focus" ? "focus" : "channels") as DefaultView,
+    enabled,
+    refetchOnWindowFocus: true,
+  });
+  return q.data ?? "channels";
+}
+
+export function useSetDefaultView() {
+  const qc = useQueryClient();
+  const key = conversationKeys.defaultViewPreference;
+  return useMutation({
+    onMutate: async (defaultView: DefaultView) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<DefaultView>(key) ?? "channels";
+      qc.setQueryData<DefaultView>(key, defaultView);
+      return { before };
+    },
+    mutationFn: async (defaultView: DefaultView) => {
+      const saved = unwrap(
+        await api.PUT("/sidebar/preferences", {
+          body: {
+            hidden_pages: qc.getQueryData<string[]>(conversationKeys.sidebarPreferences) ?? [],
+            default_view: defaultView,
+          },
+        }),
+      );
+      return (saved.default_view === "focus" ? "focus" : "channels") as DefaultView;
+    },
+    onSuccess: (saved) => {
+      qc.setQueryData(key, saved);
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx) qc.setQueryData(key, ctx.before);
+    },
+  });
 }
 
 /**

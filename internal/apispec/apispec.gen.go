@@ -678,6 +678,114 @@ func (e DelegationState) Valid() bool {
 	}
 }
 
+// Defines values for DeployApprovalMode.
+const (
+	DeployApprovalModeAlways    DeployApprovalMode = "always"
+	DeployApprovalModeFirst     DeployApprovalMode = "first"
+	DeployApprovalModeHumanOnly DeployApprovalMode = "human_only"
+	DeployApprovalModeNone      DeployApprovalMode = "none"
+)
+
+// Valid indicates whether the value is a known member of the DeployApprovalMode enum.
+func (e DeployApprovalMode) Valid() bool {
+	switch e {
+	case DeployApprovalModeAlways:
+		return true
+	case DeployApprovalModeFirst:
+		return true
+	case DeployApprovalModeHumanOnly:
+		return true
+	case DeployApprovalModeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeployKind.
+const (
+	DeployKindComposeRemote DeployKind = "compose-remote"
+	DeployKindPreview       DeployKind = "preview"
+	DeployKindScript        DeployKind = "script"
+	DeployKindStatic        DeployKind = "static"
+)
+
+// Valid indicates whether the value is a known member of the DeployKind enum.
+func (e DeployKind) Valid() bool {
+	switch e {
+	case DeployKindComposeRemote:
+		return true
+	case DeployKindPreview:
+		return true
+	case DeployKindScript:
+		return true
+	case DeployKindStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeployLogStream.
+const (
+	DeployLogStreamStderr DeployLogStream = "stderr"
+	DeployLogStreamStdout DeployLogStream = "stdout"
+	DeployLogStreamSystem DeployLogStream = "system"
+)
+
+// Valid indicates whether the value is a known member of the DeployLogStream enum.
+func (e DeployLogStream) Valid() bool {
+	switch e {
+	case DeployLogStreamStderr:
+		return true
+	case DeployLogStreamStdout:
+		return true
+	case DeployLogStreamSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeployState.
+const (
+	DeployStateAwaitingApproval DeployState = "awaiting_approval"
+	DeployStateCancelled        DeployState = "cancelled"
+	DeployStateError            DeployState = "error"
+	DeployStateFailed           DeployState = "failed"
+	DeployStateQueued           DeployState = "queued"
+	DeployStateRejected         DeployState = "rejected"
+	DeployStateRunning          DeployState = "running"
+	DeployStateStopped          DeployState = "stopped"
+	DeployStateSucceeded        DeployState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the DeployState enum.
+func (e DeployState) Valid() bool {
+	switch e {
+	case DeployStateAwaitingApproval:
+		return true
+	case DeployStateCancelled:
+		return true
+	case DeployStateError:
+		return true
+	case DeployStateFailed:
+		return true
+	case DeployStateQueued:
+		return true
+	case DeployStateRejected:
+		return true
+	case DeployStateRunning:
+		return true
+	case DeployStateStopped:
+		return true
+	case DeployStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DoctorCheckStatus.
 const (
 	DoctorCheckStatusFail DoctorCheckStatus = "fail"
@@ -813,6 +921,642 @@ func (e FileFetchRequestState) Valid() bool {
 	case FileFetchRequestStateFailed:
 		return true
 	case FileFetchRequestStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FinishTestRunRequestStatus.
+const (
+	FinishTestRunRequestStatusCancelled FinishTestRunRequestStatus = "cancelled"
+	FinishTestRunRequestStatusError     FinishTestRunRequestStatus = "error"
+	FinishTestRunRequestStatusFailed    FinishTestRunRequestStatus = "failed"
+	FinishTestRunRequestStatusPassed    FinishTestRunRequestStatus = "passed"
+)
+
+// Valid indicates whether the value is a known member of the FinishTestRunRequestStatus enum.
+func (e FinishTestRunRequestStatus) Valid() bool {
+	switch e {
+	case FinishTestRunRequestStatusCancelled:
+		return true
+	case FinishTestRunRequestStatusError:
+		return true
+	case FinishTestRunRequestStatusFailed:
+		return true
+	case FinishTestRunRequestStatusPassed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusAccountBudgetStatus.
+const (
+	FocusAccountBudgetStatusDailyExhausted FocusAccountBudgetStatus = "daily_exhausted"
+	FocusAccountBudgetStatusFiveHourWait   FocusAccountBudgetStatus = "five_hour_wait"
+	FocusAccountBudgetStatusOk             FocusAccountBudgetStatus = "ok"
+	FocusAccountBudgetStatusReservePaused  FocusAccountBudgetStatus = "reserve_paused"
+	FocusAccountBudgetStatusWeekend        FocusAccountBudgetStatus = "weekend"
+)
+
+// Valid indicates whether the value is a known member of the FocusAccountBudgetStatus enum.
+func (e FocusAccountBudgetStatus) Valid() bool {
+	switch e {
+	case FocusAccountBudgetStatusDailyExhausted:
+		return true
+	case FocusAccountBudgetStatusFiveHourWait:
+		return true
+	case FocusAccountBudgetStatusOk:
+		return true
+	case FocusAccountBudgetStatusReservePaused:
+		return true
+	case FocusAccountBudgetStatusWeekend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusAgentRole.
+const (
+	Architect    FocusAgentRole = "architect"
+	Documenter   FocusAgentRole = "documenter"
+	General      FocusAgentRole = "general"
+	Orchestrator FocusAgentRole = "orchestrator"
+	Reviewer     FocusAgentRole = "reviewer"
+	Steward      FocusAgentRole = "steward"
+	Supervisor   FocusAgentRole = "supervisor"
+	Tester       FocusAgentRole = "tester"
+	Worker       FocusAgentRole = "worker"
+)
+
+// Valid indicates whether the value is a known member of the FocusAgentRole enum.
+func (e FocusAgentRole) Valid() bool {
+	switch e {
+	case Architect:
+		return true
+	case Documenter:
+		return true
+	case General:
+		return true
+	case Orchestrator:
+		return true
+	case Reviewer:
+		return true
+	case Steward:
+		return true
+	case Supervisor:
+		return true
+	case Tester:
+		return true
+	case Worker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusAttentionItemKind.
+const (
+	BreakdownProposed   FocusAttentionItemKind = "breakdown_proposed"
+	DeleteRequest       FocusAttentionItemKind = "delete_request"
+	DeployApproval      FocusAttentionItemKind = "deploy_approval"
+	PlanPaused          FocusAttentionItemKind = "plan_paused"
+	PlanReadyProposed   FocusAttentionItemKind = "plan_ready_proposed"
+	QuestionDigest      FocusAttentionItemKind = "question_digest"
+	WorkBlocked         FocusAttentionItemKind = "work_blocked"
+	WorkBudgetExhausted FocusAttentionItemKind = "work_budget_exhausted"
+	WorkFinalPr         FocusAttentionItemKind = "work_final_pr"
+	WorkIntegration     FocusAttentionItemKind = "work_integration"
+	WorkReview          FocusAttentionItemKind = "work_review"
+	WorkRounds          FocusAttentionItemKind = "work_rounds"
+	WorkTest            FocusAttentionItemKind = "work_test"
+)
+
+// Valid indicates whether the value is a known member of the FocusAttentionItemKind enum.
+func (e FocusAttentionItemKind) Valid() bool {
+	switch e {
+	case BreakdownProposed:
+		return true
+	case DeleteRequest:
+		return true
+	case DeployApproval:
+		return true
+	case PlanPaused:
+		return true
+	case PlanReadyProposed:
+		return true
+	case QuestionDigest:
+		return true
+	case WorkBlocked:
+		return true
+	case WorkBudgetExhausted:
+		return true
+	case WorkFinalPr:
+		return true
+	case WorkIntegration:
+		return true
+	case WorkReview:
+		return true
+	case WorkRounds:
+		return true
+	case WorkTest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBreakdownDecisionDecision.
+const (
+	FocusBreakdownDecisionDecisionApprove FocusBreakdownDecisionDecision = "approve"
+	FocusBreakdownDecisionDecisionChanges FocusBreakdownDecisionDecision = "changes"
+)
+
+// Valid indicates whether the value is a known member of the FocusBreakdownDecisionDecision enum.
+func (e FocusBreakdownDecisionDecision) Valid() bool {
+	switch e {
+	case FocusBreakdownDecisionDecisionApprove:
+		return true
+	case FocusBreakdownDecisionDecisionChanges:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBudgetAlertKind.
+const (
+	ConsecutiveCap3Days FocusBudgetAlertKind = "consecutive_cap_3_days"
+	MidweekWeeklyOver60 FocusBudgetAlertKind = "midweek_weekly_over_60"
+)
+
+// Valid indicates whether the value is a known member of the FocusBudgetAlertKind enum.
+func (e FocusBudgetAlertKind) Valid() bool {
+	switch e {
+	case ConsecutiveCap3Days:
+		return true
+	case MidweekWeeklyOver60:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBudgetOverrideKind.
+const (
+	AllowWeekend   FocusBudgetOverrideKind = "allow_weekend"
+	DismissToday   FocusBudgetOverrideKind = "dismiss_today"
+	Suspend        FocusBudgetOverrideKind = "suspend"
+	TodayExtra     FocusBudgetOverrideKind = "today_extra"
+	UnlimitedToday FocusBudgetOverrideKind = "unlimited_today"
+	WeeklySplit    FocusBudgetOverrideKind = "weekly_split"
+)
+
+// Valid indicates whether the value is a known member of the FocusBudgetOverrideKind enum.
+func (e FocusBudgetOverrideKind) Valid() bool {
+	switch e {
+	case AllowWeekend:
+		return true
+	case DismissToday:
+		return true
+	case Suspend:
+		return true
+	case TodayExtra:
+		return true
+	case UnlimitedToday:
+		return true
+	case WeeklySplit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusBudgetWaitingItemSize.
+const (
+	FocusBudgetWaitingItemSizeM FocusBudgetWaitingItemSize = "M"
+	FocusBudgetWaitingItemSizeS FocusBudgetWaitingItemSize = "S"
+)
+
+// Valid indicates whether the value is a known member of the FocusBudgetWaitingItemSize enum.
+func (e FocusBudgetWaitingItemSize) Valid() bool {
+	switch e {
+	case FocusBudgetWaitingItemSizeM:
+		return true
+	case FocusBudgetWaitingItemSizeS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusCreateWorkItemKind.
+const (
+	FocusCreateWorkItemKindCode FocusCreateWorkItemKind = "code"
+	FocusCreateWorkItemKindDocs FocusCreateWorkItemKind = "docs"
+)
+
+// Valid indicates whether the value is a known member of the FocusCreateWorkItemKind enum.
+func (e FocusCreateWorkItemKind) Valid() bool {
+	switch e {
+	case FocusCreateWorkItemKindCode:
+		return true
+	case FocusCreateWorkItemKindDocs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusCreateWorkItemSize.
+const (
+	FocusCreateWorkItemSizeM FocusCreateWorkItemSize = "M"
+	FocusCreateWorkItemSizeS FocusCreateWorkItemSize = "S"
+)
+
+// Valid indicates whether the value is a known member of the FocusCreateWorkItemSize enum.
+func (e FocusCreateWorkItemSize) Valid() bool {
+	switch e {
+	case FocusCreateWorkItemSizeM:
+		return true
+	case FocusCreateWorkItemSizeS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusDecidePlanDeleteRequestDecision.
+const (
+	FocusDecidePlanDeleteRequestDecisionApprove FocusDecidePlanDeleteRequestDecision = "approve"
+	FocusDecidePlanDeleteRequestDecisionReject  FocusDecidePlanDeleteRequestDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the FocusDecidePlanDeleteRequestDecision enum.
+func (e FocusDecidePlanDeleteRequestDecision) Valid() bool {
+	switch e {
+	case FocusDecidePlanDeleteRequestDecisionApprove:
+		return true
+	case FocusDecidePlanDeleteRequestDecisionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanPausedFrom.
+const (
+	FocusPlanPausedFromBreakdown  FocusPlanPausedFrom = "breakdown"
+	FocusPlanPausedFromDraft      FocusPlanPausedFrom = "draft"
+	FocusPlanPausedFromInProgress FocusPlanPausedFrom = "in_progress"
+	FocusPlanPausedFromReady      FocusPlanPausedFrom = "ready"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanPausedFrom enum.
+func (e FocusPlanPausedFrom) Valid() bool {
+	switch e {
+	case FocusPlanPausedFromBreakdown:
+		return true
+	case FocusPlanPausedFromDraft:
+		return true
+	case FocusPlanPausedFromInProgress:
+		return true
+	case FocusPlanPausedFromReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanState.
+const (
+	FocusPlanStateBreakdown  FocusPlanState = "breakdown"
+	FocusPlanStateCancelled  FocusPlanState = "cancelled"
+	FocusPlanStateDraft      FocusPlanState = "draft"
+	FocusPlanStateInProgress FocusPlanState = "in_progress"
+	FocusPlanStatePaused     FocusPlanState = "paused"
+	FocusPlanStateReady      FocusPlanState = "ready"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanState enum.
+func (e FocusPlanState) Valid() bool {
+	switch e {
+	case FocusPlanStateBreakdown:
+		return true
+	case FocusPlanStateCancelled:
+		return true
+	case FocusPlanStateDraft:
+		return true
+	case FocusPlanStateInProgress:
+		return true
+	case FocusPlanStatePaused:
+		return true
+	case FocusPlanStateReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanBlockKind.
+const (
+	FocusPlanBlockKindAcceptance  FocusPlanBlockKind = "acceptance"
+	FocusPlanBlockKindChapter     FocusPlanBlockKind = "chapter"
+	FocusPlanBlockKindCode        FocusPlanBlockKind = "code"
+	FocusPlanBlockKindHeading     FocusPlanBlockKind = "heading"
+	FocusPlanBlockKindList        FocusPlanBlockKind = "list"
+	FocusPlanBlockKindNote        FocusPlanBlockKind = "note"
+	FocusPlanBlockKindParagraph   FocusPlanBlockKind = "paragraph"
+	FocusPlanBlockKindRequirement FocusPlanBlockKind = "requirement"
+	FocusPlanBlockKindTable       FocusPlanBlockKind = "table"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanBlockKind enum.
+func (e FocusPlanBlockKind) Valid() bool {
+	switch e {
+	case FocusPlanBlockKindAcceptance:
+		return true
+	case FocusPlanBlockKindChapter:
+		return true
+	case FocusPlanBlockKindCode:
+		return true
+	case FocusPlanBlockKindHeading:
+		return true
+	case FocusPlanBlockKindList:
+		return true
+	case FocusPlanBlockKindNote:
+		return true
+	case FocusPlanBlockKindParagraph:
+		return true
+	case FocusPlanBlockKindRequirement:
+		return true
+	case FocusPlanBlockKindTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanBranchSyncRequestStatus.
+const (
+	FocusPlanBranchSyncRequestStatusConflict FocusPlanBranchSyncRequestStatus = "conflict"
+	FocusPlanBranchSyncRequestStatusSynced   FocusPlanBranchSyncRequestStatus = "synced"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanBranchSyncRequestStatus enum.
+func (e FocusPlanBranchSyncRequestStatus) Valid() bool {
+	switch e {
+	case FocusPlanBranchSyncRequestStatusConflict:
+		return true
+	case FocusPlanBranchSyncRequestStatusSynced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanBranchSyncResultStatus.
+const (
+	FocusPlanBranchSyncResultStatusConflict FocusPlanBranchSyncResultStatus = "conflict"
+	FocusPlanBranchSyncResultStatusSynced   FocusPlanBranchSyncResultStatus = "synced"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanBranchSyncResultStatus enum.
+func (e FocusPlanBranchSyncResultStatus) Valid() bool {
+	switch e {
+	case FocusPlanBranchSyncResultStatusConflict:
+		return true
+	case FocusPlanBranchSyncResultStatusSynced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanChangeKind.
+const (
+	FocusPlanChangeKindAdded      FocusPlanChangeKind = "added"
+	FocusPlanChangeKindAppended   FocusPlanChangeKind = "appended"
+	FocusPlanChangeKindDeleted    FocusPlanChangeKind = "deleted"
+	FocusPlanChangeKindSuperseded FocusPlanChangeKind = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanChangeKind enum.
+func (e FocusPlanChangeKind) Valid() bool {
+	switch e {
+	case FocusPlanChangeKindAdded:
+		return true
+	case FocusPlanChangeKindAppended:
+		return true
+	case FocusPlanChangeKindDeleted:
+		return true
+	case FocusPlanChangeKindSuperseded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanDeleteRequestState.
+const (
+	FocusPlanDeleteRequestStateApproved FocusPlanDeleteRequestState = "approved"
+	FocusPlanDeleteRequestStatePending  FocusPlanDeleteRequestState = "pending"
+	FocusPlanDeleteRequestStateRejected FocusPlanDeleteRequestState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanDeleteRequestState enum.
+func (e FocusPlanDeleteRequestState) Valid() bool {
+	switch e {
+	case FocusPlanDeleteRequestStateApproved:
+		return true
+	case FocusPlanDeleteRequestStatePending:
+		return true
+	case FocusPlanDeleteRequestStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusPlanRunBreakdownState.
+const (
+	FocusPlanRunBreakdownStateApproved FocusPlanRunBreakdownState = "approved"
+	FocusPlanRunBreakdownStateOpen     FocusPlanRunBreakdownState = "open"
+	FocusPlanRunBreakdownStateProposed FocusPlanRunBreakdownState = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the FocusPlanRunBreakdownState enum.
+func (e FocusPlanRunBreakdownState) Valid() bool {
+	switch e {
+	case FocusPlanRunBreakdownStateApproved:
+		return true
+	case FocusPlanRunBreakdownStateOpen:
+		return true
+	case FocusPlanRunBreakdownStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkCheckItemStatus.
+const (
+	FocusWorkCheckItemStatusNA FocusWorkCheckItemStatus = "n.a."
+	FocusWorkCheckItemStatusOk FocusWorkCheckItemStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkCheckItemStatus enum.
+func (e FocusWorkCheckItemStatus) Valid() bool {
+	switch e {
+	case FocusWorkCheckItemStatusNA:
+		return true
+	case FocusWorkCheckItemStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkFindingSeverity.
+const (
+	Blocking  FocusWorkFindingSeverity = "blocking"
+	Suggested FocusWorkFindingSeverity = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkFindingSeverity enum.
+func (e FocusWorkFindingSeverity) Valid() bool {
+	switch e {
+	case Blocking:
+		return true
+	case Suggested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemBudgetWaitReason.
+const (
+	FocusWorkItemBudgetWaitReasonDaily        FocusWorkItemBudgetWaitReason = "daily"
+	FocusWorkItemBudgetWaitReasonFiveHourWait FocusWorkItemBudgetWaitReason = "five_hour_wait"
+	FocusWorkItemBudgetWaitReasonReserve      FocusWorkItemBudgetWaitReason = "reserve"
+	FocusWorkItemBudgetWaitReasonWeekend      FocusWorkItemBudgetWaitReason = "weekend"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemBudgetWaitReason enum.
+func (e FocusWorkItemBudgetWaitReason) Valid() bool {
+	switch e {
+	case FocusWorkItemBudgetWaitReasonDaily:
+		return true
+	case FocusWorkItemBudgetWaitReasonFiveHourWait:
+		return true
+	case FocusWorkItemBudgetWaitReasonReserve:
+		return true
+	case FocusWorkItemBudgetWaitReasonWeekend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemKind.
+const (
+	FocusWorkItemKindCode FocusWorkItemKind = "code"
+	FocusWorkItemKindDocs FocusWorkItemKind = "docs"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemKind enum.
+func (e FocusWorkItemKind) Valid() bool {
+	switch e {
+	case FocusWorkItemKindCode:
+		return true
+	case FocusWorkItemKindDocs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemSize.
+const (
+	FocusWorkItemSizeM FocusWorkItemSize = "M"
+	FocusWorkItemSizeS FocusWorkItemSize = "S"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemSize enum.
+func (e FocusWorkItemSize) Valid() bool {
+	switch e {
+	case FocusWorkItemSizeM:
+		return true
+	case FocusWorkItemSizeS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemEventKind.
+const (
+	Created      FocusWorkItemEventKind = "created"
+	Intervention FocusWorkItemEventKind = "intervention"
+	State        FocusWorkItemEventKind = "state"
+	Updated      FocusWorkItemEventKind = "updated"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemEventKind enum.
+func (e FocusWorkItemEventKind) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Intervention:
+		return true
+	case State:
+		return true
+	case Updated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusWorkItemState.
+const (
+	FocusWorkItemStateAssigned    FocusWorkItemState = "assigned"
+	FocusWorkItemStateBlocked     FocusWorkItemState = "blocked"
+	FocusWorkItemStateCancelled   FocusWorkItemState = "cancelled"
+	FocusWorkItemStateFix         FocusWorkItemState = "fix"
+	FocusWorkItemStateInProgress  FocusWorkItemState = "in_progress"
+	FocusWorkItemStateIntegrated  FocusWorkItemState = "integrated"
+	FocusWorkItemStateIntegration FocusWorkItemState = "integration"
+	FocusWorkItemStateNew         FocusWorkItemState = "new"
+	FocusWorkItemStateReview      FocusWorkItemState = "review"
+	FocusWorkItemStateTest        FocusWorkItemState = "test"
+)
+
+// Valid indicates whether the value is a known member of the FocusWorkItemState enum.
+func (e FocusWorkItemState) Valid() bool {
+	switch e {
+	case FocusWorkItemStateAssigned:
+		return true
+	case FocusWorkItemStateBlocked:
+		return true
+	case FocusWorkItemStateCancelled:
+		return true
+	case FocusWorkItemStateFix:
+		return true
+	case FocusWorkItemStateInProgress:
+		return true
+	case FocusWorkItemStateIntegrated:
+		return true
+	case FocusWorkItemStateIntegration:
+		return true
+	case FocusWorkItemStateNew:
+		return true
+	case FocusWorkItemStateReview:
+		return true
+	case FocusWorkItemStateTest:
 		return true
 	default:
 		return false
@@ -1035,6 +1779,30 @@ const (
 func (e HostDirListingOp) Valid() bool {
 	switch e {
 	case HostDirListingOpListDirs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostFinishDeployStatus.
+const (
+	HostFinishDeployStatusError     HostFinishDeployStatus = "error"
+	HostFinishDeployStatusFailed    HostFinishDeployStatus = "failed"
+	HostFinishDeployStatusStopped   HostFinishDeployStatus = "stopped"
+	HostFinishDeployStatusSucceeded HostFinishDeployStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the HostFinishDeployStatus enum.
+func (e HostFinishDeployStatus) Valid() bool {
+	switch e {
+	case HostFinishDeployStatusError:
+		return true
+	case HostFinishDeployStatusFailed:
+		return true
+	case HostFinishDeployStatusStopped:
+		return true
+	case HostFinishDeployStatusSucceeded:
 		return true
 	default:
 		return false
@@ -1347,11 +2115,315 @@ func (e PreviewState) Valid() bool {
 	}
 }
 
+// Defines values for ProjectEnvironmentApproval.
+const (
+	ProjectEnvironmentApprovalAlways    ProjectEnvironmentApproval = "always"
+	ProjectEnvironmentApprovalFirst     ProjectEnvironmentApproval = "first"
+	ProjectEnvironmentApprovalHumanOnly ProjectEnvironmentApproval = "human_only"
+	ProjectEnvironmentApprovalNone      ProjectEnvironmentApproval = "none"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentApproval enum.
+func (e ProjectEnvironmentApproval) Valid() bool {
+	switch e {
+	case ProjectEnvironmentApprovalAlways:
+		return true
+	case ProjectEnvironmentApprovalFirst:
+		return true
+	case ProjectEnvironmentApprovalHumanOnly:
+		return true
+	case ProjectEnvironmentApprovalNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectEnvironmentKind.
+const (
+	ProjectEnvironmentKindComposeRemote ProjectEnvironmentKind = "compose-remote"
+	ProjectEnvironmentKindPreview       ProjectEnvironmentKind = "preview"
+	ProjectEnvironmentKindScript        ProjectEnvironmentKind = "script"
+	ProjectEnvironmentKindStatic        ProjectEnvironmentKind = "static"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentKind enum.
+func (e ProjectEnvironmentKind) Valid() bool {
+	switch e {
+	case ProjectEnvironmentKindComposeRemote:
+		return true
+	case ProjectEnvironmentKindPreview:
+		return true
+	case ProjectEnvironmentKindScript:
+		return true
+	case ProjectEnvironmentKindStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectEnvironmentInputApproval.
+const (
+	ProjectEnvironmentInputApprovalAlways    ProjectEnvironmentInputApproval = "always"
+	ProjectEnvironmentInputApprovalFirst     ProjectEnvironmentInputApproval = "first"
+	ProjectEnvironmentInputApprovalHumanOnly ProjectEnvironmentInputApproval = "human_only"
+	ProjectEnvironmentInputApprovalNone      ProjectEnvironmentInputApproval = "none"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentInputApproval enum.
+func (e ProjectEnvironmentInputApproval) Valid() bool {
+	switch e {
+	case ProjectEnvironmentInputApprovalAlways:
+		return true
+	case ProjectEnvironmentInputApprovalFirst:
+		return true
+	case ProjectEnvironmentInputApprovalHumanOnly:
+		return true
+	case ProjectEnvironmentInputApprovalNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectEnvironmentInputKind.
+const (
+	ProjectEnvironmentInputKindComposeRemote ProjectEnvironmentInputKind = "compose-remote"
+	ProjectEnvironmentInputKindPreview       ProjectEnvironmentInputKind = "preview"
+	ProjectEnvironmentInputKindScript        ProjectEnvironmentInputKind = "script"
+	ProjectEnvironmentInputKindStatic        ProjectEnvironmentInputKind = "static"
+)
+
+// Valid indicates whether the value is a known member of the ProjectEnvironmentInputKind enum.
+func (e ProjectEnvironmentInputKind) Valid() bool {
+	switch e {
+	case ProjectEnvironmentInputKindComposeRemote:
+		return true
+	case ProjectEnvironmentInputKindPreview:
+		return true
+	case ProjectEnvironmentInputKindScript:
+		return true
+	case ProjectEnvironmentInputKindStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRepoProvider.
+const (
+	ProjectRepoProviderGitea  ProjectRepoProvider = "gitea"
+	ProjectRepoProviderGithub ProjectRepoProvider = "github"
+	ProjectRepoProviderOther  ProjectRepoProvider = "other"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRepoProvider enum.
+func (e ProjectRepoProvider) Valid() bool {
+	switch e {
+	case ProjectRepoProviderGitea:
+		return true
+	case ProjectRepoProviderGithub:
+		return true
+	case ProjectRepoProviderOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRulesProposalKind.
+const (
+	ProjectRulesProposalKindEdit   ProjectRulesProposalKind = "edit"
+	ProjectRulesProposalKindImport ProjectRulesProposalKind = "import"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRulesProposalKind enum.
+func (e ProjectRulesProposalKind) Valid() bool {
+	switch e {
+	case ProjectRulesProposalKindEdit:
+		return true
+	case ProjectRulesProposalKindImport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRulesProposalStatus.
+const (
+	ProjectRulesProposalStatusAccepted   ProjectRulesProposalStatus = "accepted"
+	ProjectRulesProposalStatusOpen       ProjectRulesProposalStatus = "open"
+	ProjectRulesProposalStatusRejected   ProjectRulesProposalStatus = "rejected"
+	ProjectRulesProposalStatusSuperseded ProjectRulesProposalStatus = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRulesProposalStatus enum.
+func (e ProjectRulesProposalStatus) Valid() bool {
+	switch e {
+	case ProjectRulesProposalStatusAccepted:
+		return true
+	case ProjectRulesProposalStatusOpen:
+		return true
+	case ProjectRulesProposalStatusRejected:
+		return true
+	case ProjectRulesProposalStatusSuperseded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestCommandFormat.
+const (
+	ProjectTestCommandFormatBrunoJson      ProjectTestCommandFormat = "bruno-json"
+	ProjectTestCommandFormatGoJson         ProjectTestCommandFormat = "go-json"
+	ProjectTestCommandFormatJestJson       ProjectTestCommandFormat = "jest-json"
+	ProjectTestCommandFormatJunit          ProjectTestCommandFormat = "junit"
+	ProjectTestCommandFormatPlaywrightJson ProjectTestCommandFormat = "playwright-json"
+	ProjectTestCommandFormatRaw            ProjectTestCommandFormat = "raw"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestCommandFormat enum.
+func (e ProjectTestCommandFormat) Valid() bool {
+	switch e {
+	case ProjectTestCommandFormatBrunoJson:
+		return true
+	case ProjectTestCommandFormatGoJson:
+		return true
+	case ProjectTestCommandFormatJestJson:
+		return true
+	case ProjectTestCommandFormatJunit:
+		return true
+	case ProjectTestCommandFormatPlaywrightJson:
+		return true
+	case ProjectTestCommandFormatRaw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestCommandLevel.
+const (
+	ProjectTestCommandLevelE2e         ProjectTestCommandLevel = "e2e"
+	ProjectTestCommandLevelIntegration ProjectTestCommandLevel = "integration"
+	ProjectTestCommandLevelUnit        ProjectTestCommandLevel = "unit"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestCommandLevel enum.
+func (e ProjectTestCommandLevel) Valid() bool {
+	switch e {
+	case ProjectTestCommandLevelE2e:
+		return true
+	case ProjectTestCommandLevelIntegration:
+		return true
+	case ProjectTestCommandLevelUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestSuiteKind.
+const (
+	ProjectTestSuiteKindApi   ProjectTestSuiteKind = "api"
+	ProjectTestSuiteKindCli   ProjectTestSuiteKind = "cli"
+	ProjectTestSuiteKindE2e   ProjectTestSuiteKind = "e2e"
+	ProjectTestSuiteKindOther ProjectTestSuiteKind = "other"
+	ProjectTestSuiteKindUnit  ProjectTestSuiteKind = "unit"
+	ProjectTestSuiteKindWeb   ProjectTestSuiteKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestSuiteKind enum.
+func (e ProjectTestSuiteKind) Valid() bool {
+	switch e {
+	case ProjectTestSuiteKindApi:
+		return true
+	case ProjectTestSuiteKindCli:
+		return true
+	case ProjectTestSuiteKindE2e:
+		return true
+	case ProjectTestSuiteKindOther:
+		return true
+	case ProjectTestSuiteKindUnit:
+		return true
+	case ProjectTestSuiteKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectTestSuiteInputKind.
+const (
+	ProjectTestSuiteInputKindApi   ProjectTestSuiteInputKind = "api"
+	ProjectTestSuiteInputKindCli   ProjectTestSuiteInputKind = "cli"
+	ProjectTestSuiteInputKindE2e   ProjectTestSuiteInputKind = "e2e"
+	ProjectTestSuiteInputKindOther ProjectTestSuiteInputKind = "other"
+	ProjectTestSuiteInputKindUnit  ProjectTestSuiteInputKind = "unit"
+	ProjectTestSuiteInputKindWeb   ProjectTestSuiteInputKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProjectTestSuiteInputKind enum.
+func (e ProjectTestSuiteInputKind) Valid() bool {
+	switch e {
+	case ProjectTestSuiteInputKindApi:
+		return true
+	case ProjectTestSuiteInputKindCli:
+		return true
+	case ProjectTestSuiteInputKindE2e:
+		return true
+	case ProjectTestSuiteInputKindOther:
+		return true
+	case ProjectTestSuiteInputKindUnit:
+		return true
+	case ProjectTestSuiteInputKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectType.
+const (
+	ProjectTypeApi     ProjectType = "api"
+	ProjectTypeCli     ProjectType = "cli"
+	ProjectTypeDesktop ProjectType = "desktop"
+	ProjectTypeLibrary ProjectType = "library"
+	ProjectTypeMobile  ProjectType = "mobile"
+	ProjectTypeOther   ProjectType = "other"
+	ProjectTypeWeb     ProjectType = "web"
+)
+
+// Valid indicates whether the value is a known member of the ProjectType enum.
+func (e ProjectType) Valid() bool {
+	switch e {
+	case ProjectTypeApi:
+		return true
+	case ProjectTypeCli:
+		return true
+	case ProjectTypeDesktop:
+		return true
+	case ProjectTypeLibrary:
+		return true
+	case ProjectTypeMobile:
+		return true
+	case ProjectTypeOther:
+		return true
+	case ProjectTypeWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuestionState.
 const (
 	QuestionStateAnswered  QuestionState = "answered"
 	QuestionStateEscalated QuestionState = "escalated"
 	QuestionStateExpired   QuestionState = "expired"
+	QuestionStateMerged    QuestionState = "merged"
 	QuestionStateOpen      QuestionState = "open"
 	QuestionStateWithdrawn QuestionState = "withdrawn"
 )
@@ -1364,6 +2436,8 @@ func (e QuestionState) Valid() bool {
 	case QuestionStateEscalated:
 		return true
 	case QuestionStateExpired:
+		return true
+	case QuestionStateMerged:
 		return true
 	case QuestionStateOpen:
 		return true
@@ -1544,16 +2618,16 @@ func (e RoutineRunInfoTrigger) Valid() bool {
 
 // Defines values for RunBilling.
 const (
-	Api          RunBilling = "api"
-	Subscription RunBilling = "subscription"
+	RunBillingApi          RunBilling = "api"
+	RunBillingSubscription RunBilling = "subscription"
 )
 
 // Valid indicates whether the value is a known member of the RunBilling enum.
 func (e RunBilling) Valid() bool {
 	switch e {
-	case Api:
+	case RunBillingApi:
 		return true
-	case Subscription:
+	case RunBillingSubscription:
 		return true
 	default:
 		return false
@@ -1704,6 +2778,102 @@ func (e SearchSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for SessionStatus.
+const (
+	SessionStatusAbandoned SessionStatus = "abandoned"
+	SessionStatusActive    SessionStatus = "active"
+	SessionStatusBlocked   SessionStatus = "blocked"
+	SessionStatusDone      SessionStatus = "done"
+	SessionStatusPaused    SessionStatus = "paused"
+	SessionStatusPlanning  SessionStatus = "planning"
+	SessionStatusWaiting   SessionStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the SessionStatus enum.
+func (e SessionStatus) Valid() bool {
+	switch e {
+	case SessionStatusAbandoned:
+		return true
+	case SessionStatusActive:
+		return true
+	case SessionStatusBlocked:
+		return true
+	case SessionStatusDone:
+		return true
+	case SessionStatusPaused:
+		return true
+	case SessionStatusPlanning:
+		return true
+	case SessionStatusWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionLogEntryKind.
+const (
+	SessionLogEntryKindDecision      SessionLogEntryKind = "decision"
+	SessionLogEntryKindGoalChanged   SessionLogEntryKind = "goal_changed"
+	SessionLogEntryKindHandover      SessionLogEntryKind = "handover"
+	SessionLogEntryKindRuleException SessionLogEntryKind = "rule_exception"
+	SessionLogEntryKindScopeCut      SessionLogEntryKind = "scope_cut"
+	SessionLogEntryKindStatusChange  SessionLogEntryKind = "status_change"
+)
+
+// Valid indicates whether the value is a known member of the SessionLogEntryKind enum.
+func (e SessionLogEntryKind) Valid() bool {
+	switch e {
+	case SessionLogEntryKindDecision:
+		return true
+	case SessionLogEntryKindGoalChanged:
+		return true
+	case SessionLogEntryKindHandover:
+		return true
+	case SessionLogEntryKindRuleException:
+		return true
+	case SessionLogEntryKindScopeCut:
+		return true
+	case SessionLogEntryKindStatusChange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionStateVersionStatus.
+const (
+	SessionStateVersionStatusAbandoned SessionStateVersionStatus = "abandoned"
+	SessionStateVersionStatusActive    SessionStateVersionStatus = "active"
+	SessionStateVersionStatusBlocked   SessionStateVersionStatus = "blocked"
+	SessionStateVersionStatusDone      SessionStateVersionStatus = "done"
+	SessionStateVersionStatusPaused    SessionStateVersionStatus = "paused"
+	SessionStateVersionStatusPlanning  SessionStateVersionStatus = "planning"
+	SessionStateVersionStatusWaiting   SessionStateVersionStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the SessionStateVersionStatus enum.
+func (e SessionStateVersionStatus) Valid() bool {
+	switch e {
+	case SessionStateVersionStatusAbandoned:
+		return true
+	case SessionStateVersionStatusActive:
+		return true
+	case SessionStateVersionStatusBlocked:
+		return true
+	case SessionStateVersionStatusDone:
+		return true
+	case SessionStateVersionStatusPaused:
+		return true
+	case SessionStateVersionStatusPlanning:
+		return true
+	case SessionStateVersionStatusWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetHostStateRequestState.
 const (
 	SetHostStateRequestStateApproved SetHostStateRequestState = "approved"
@@ -1737,6 +2907,24 @@ func (e SetStateRequestState) Valid() bool {
 	case SetStateRequestStatePaused:
 		return true
 	case SetStateRequestStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SidebarPreferencesDefaultView.
+const (
+	Channels SidebarPreferencesDefaultView = "channels"
+	Focus    SidebarPreferencesDefaultView = "focus"
+)
+
+// Valid indicates whether the value is a known member of the SidebarPreferencesDefaultView enum.
+func (e SidebarPreferencesDefaultView) Valid() bool {
+	switch e {
+	case Channels:
+		return true
+	case Focus:
 		return true
 	default:
 		return false
@@ -1812,6 +3000,150 @@ func (e TerminalSummaryStatus) Valid() bool {
 	case TerminalSummaryStatusKilled:
 		return true
 	case TerminalSummaryStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestCaseStatus.
+const (
+	TestCaseStatusFailed  TestCaseStatus = "failed"
+	TestCaseStatusPassed  TestCaseStatus = "passed"
+	TestCaseStatusSkipped TestCaseStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the TestCaseStatus enum.
+func (e TestCaseStatus) Valid() bool {
+	switch e {
+	case TestCaseStatusFailed:
+		return true
+	case TestCaseStatusPassed:
+		return true
+	case TestCaseStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunLevel.
+const (
+	TestRunLevelE2e         TestRunLevel = "e2e"
+	TestRunLevelIntegration TestRunLevel = "integration"
+	TestRunLevelUnit        TestRunLevel = "unit"
+)
+
+// Valid indicates whether the value is a known member of the TestRunLevel enum.
+func (e TestRunLevel) Valid() bool {
+	switch e {
+	case TestRunLevelE2e:
+		return true
+	case TestRunLevelIntegration:
+		return true
+	case TestRunLevelUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunSource.
+const (
+	TestRunSourceCi    TestRunSource = "ci"
+	TestRunSourceGuard TestRunSource = "guard"
+	TestRunSourceHuman TestRunSource = "human"
+)
+
+// Valid indicates whether the value is a known member of the TestRunSource enum.
+func (e TestRunSource) Valid() bool {
+	switch e {
+	case TestRunSourceCi:
+		return true
+	case TestRunSourceGuard:
+		return true
+	case TestRunSourceHuman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunInputFormat.
+const (
+	TestRunInputFormatBrunoJson      TestRunInputFormat = "bruno-json"
+	TestRunInputFormatGoJson         TestRunInputFormat = "go-json"
+	TestRunInputFormatJestJson       TestRunInputFormat = "jest-json"
+	TestRunInputFormatJunit          TestRunInputFormat = "junit"
+	TestRunInputFormatPlaywrightJson TestRunInputFormat = "playwright-json"
+	TestRunInputFormatRaw            TestRunInputFormat = "raw"
+)
+
+// Valid indicates whether the value is a known member of the TestRunInputFormat enum.
+func (e TestRunInputFormat) Valid() bool {
+	switch e {
+	case TestRunInputFormatBrunoJson:
+		return true
+	case TestRunInputFormatGoJson:
+		return true
+	case TestRunInputFormatJestJson:
+		return true
+	case TestRunInputFormatJunit:
+		return true
+	case TestRunInputFormatPlaywrightJson:
+		return true
+	case TestRunInputFormatRaw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunInputLevel.
+const (
+	TestRunInputLevelE2e         TestRunInputLevel = "e2e"
+	TestRunInputLevelIntegration TestRunInputLevel = "integration"
+	TestRunInputLevelUnit        TestRunInputLevel = "unit"
+)
+
+// Valid indicates whether the value is a known member of the TestRunInputLevel enum.
+func (e TestRunInputLevel) Valid() bool {
+	switch e {
+	case TestRunInputLevelE2e:
+		return true
+	case TestRunInputLevelIntegration:
+		return true
+	case TestRunInputLevelUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestRunStatus.
+const (
+	TestRunStatusCancelled TestRunStatus = "cancelled"
+	TestRunStatusError     TestRunStatus = "error"
+	TestRunStatusFailed    TestRunStatus = "failed"
+	TestRunStatusPassed    TestRunStatus = "passed"
+	TestRunStatusQueued    TestRunStatus = "queued"
+	TestRunStatusRunning   TestRunStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the TestRunStatus enum.
+func (e TestRunStatus) Valid() bool {
+	switch e {
+	case TestRunStatusCancelled:
+		return true
+	case TestRunStatusError:
+		return true
+	case TestRunStatusFailed:
+		return true
+	case TestRunStatusPassed:
+		return true
+	case TestRunStatusQueued:
+		return true
+	case TestRunStatusRunning:
 		return true
 	default:
 		return false
@@ -2082,6 +3414,36 @@ func (e ListSavedParamsFilter) Valid() bool {
 	}
 }
 
+// Defines values for ListFocusPlansParamsState.
+const (
+	ListFocusPlansParamsStateBreakdown  ListFocusPlansParamsState = "breakdown"
+	ListFocusPlansParamsStateCancelled  ListFocusPlansParamsState = "cancelled"
+	ListFocusPlansParamsStateDraft      ListFocusPlansParamsState = "draft"
+	ListFocusPlansParamsStateInProgress ListFocusPlansParamsState = "in_progress"
+	ListFocusPlansParamsStatePaused     ListFocusPlansParamsState = "paused"
+	ListFocusPlansParamsStateReady      ListFocusPlansParamsState = "ready"
+)
+
+// Valid indicates whether the value is a known member of the ListFocusPlansParamsState enum.
+func (e ListFocusPlansParamsState) Valid() bool {
+	switch e {
+	case ListFocusPlansParamsStateBreakdown:
+		return true
+	case ListFocusPlansParamsStateCancelled:
+		return true
+	case ListFocusPlansParamsStateDraft:
+		return true
+	case ListFocusPlansParamsStateInProgress:
+		return true
+	case ListFocusPlansParamsStatePaused:
+		return true
+	case ListFocusPlansParamsStateReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListRunsParamsStatus.
 const (
 	ListRunsParamsStatusError   ListRunsParamsStatus = "error"
@@ -2121,6 +3483,39 @@ func (e SearchParamsMode) Valid() bool {
 	case SearchParamsModeKeyword:
 		return true
 	case SearchParamsModeSemantic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSessionsParamsStatus.
+const (
+	ListSessionsParamsStatusAbandoned ListSessionsParamsStatus = "abandoned"
+	ListSessionsParamsStatusActive    ListSessionsParamsStatus = "active"
+	ListSessionsParamsStatusBlocked   ListSessionsParamsStatus = "blocked"
+	ListSessionsParamsStatusDone      ListSessionsParamsStatus = "done"
+	ListSessionsParamsStatusPaused    ListSessionsParamsStatus = "paused"
+	ListSessionsParamsStatusPlanning  ListSessionsParamsStatus = "planning"
+	ListSessionsParamsStatusWaiting   ListSessionsParamsStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ListSessionsParamsStatus enum.
+func (e ListSessionsParamsStatus) Valid() bool {
+	switch e {
+	case ListSessionsParamsStatusAbandoned:
+		return true
+	case ListSessionsParamsStatusActive:
+		return true
+	case ListSessionsParamsStatusBlocked:
+		return true
+	case ListSessionsParamsStatusDone:
+		return true
+	case ListSessionsParamsStatusPaused:
+		return true
+	case ListSessionsParamsStatusPlanning:
+		return true
+	case ListSessionsParamsStatusWaiting:
 		return true
 	default:
 		return false
@@ -2172,6 +3567,12 @@ type AcceptInviteRequest struct {
 	Handle      string  `json:"handle"`
 	Password    string  `json:"password"`
 	Token       string  `json:"token"`
+}
+
+// AcceptProjectRulesProposalResult defines model for AcceptProjectRulesProposalResult.
+type AcceptProjectRulesProposalResult struct {
+	Proposal ProjectRulesProposal `json:"proposal"`
+	Version  ProjectRulesVersion  `json:"version"`
 }
 
 // AckRequest defines model for AckRequest.
@@ -2230,6 +3631,8 @@ type ActivityPage struct {
 
 // Actor defines model for Actor.
 type Actor struct {
+	AgentRole *FocusAgentRole `json:"agent_role,omitempty"`
+
 	// ArchivedAt Set on a deleted (archived) agent; its handle may belong to a newer agent
 	ArchivedAt  *time.Time `json:"archived_at,omitempty"`
 	AvatarEmoji *string    `json:"avatar_emoji,omitempty"`
@@ -2598,6 +4001,9 @@ type AgyUsageWindow struct {
 // AnswerQuestionRequest defines model for AnswerQuestionRequest.
 type AnswerQuestionRequest struct {
 	Answer string `json:"answer"`
+
+	// Refs Plan questions only: the plan blocks the answer cites.
+	Refs *[]QuestionRef `json:"refs,omitempty"`
 }
 
 // AppendWikiPageRequest defines model for AppendWikiPageRequest.
@@ -3019,6 +4425,8 @@ type CreateAgentFileFetchRequest struct {
 
 // CreateAgentRequest defines model for CreateAgentRequest.
 type CreateAgentRequest struct {
+	AgentRole *FocusAgentRole `json:"agent_role,omitempty"`
+
 	// ApiKey An API-key agent with no machine: only the actor and a token (shown once); host fields must be absent
 	ApiKey      *bool                 `json:"api_key,omitempty"`
 	AvatarEmoji *string               `json:"avatar_emoji,omitempty"`
@@ -3078,6 +4486,17 @@ type CreateCustomerRequest struct {
 	Slug string `json:"slug"`
 }
 
+// CreateDeployRequest defines model for CreateDeployRequest.
+type CreateDeployRequest struct {
+	CommitSha       *string             `json:"commit_sha,omitempty"`
+	EnvironmentId   *openapi_types.UUID `json:"environment_id,omitempty"`
+	EnvironmentName *string             `json:"environment_name,omitempty"`
+	GitRef          *string             `json:"git_ref,omitempty"`
+	PlanId          *openapi_types.UUID `json:"plan_id,omitempty"`
+	ProjectId       openapi_types.UUID  `json:"project_id"`
+	WorkItemId      *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
 // CreateExtensionRequest defines model for CreateExtensionRequest.
 type CreateExtensionRequest struct {
 	// BotHandle The bot's handle; default x-<slug>
@@ -3100,6 +4519,19 @@ type CreateFileFetchRequest struct {
 type CreatePlannerTaskRequest struct {
 	Description *string `json:"description,omitempty"`
 	Title       string  `json:"title"`
+}
+
+// CreateProjectRequest defines model for CreateProjectRequest.
+type CreateProjectRequest struct {
+	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
+
+	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+	Commands     *ProjectCommands      `json:"commands,omitempty"`
+	Description  *string               `json:"description,omitempty"`
+	Name         string                `json:"name"`
+	Repos        *[]ProjectRepo        `json:"repos,omitempty"`
+	TestCommands *[]ProjectTestCommand `json:"test_commands,omitempty"`
+	Types        *[]ProjectType        `json:"types,omitempty"`
 }
 
 // CreateScheduleRequest defines model for CreateScheduleRequest.
@@ -3250,6 +4682,17 @@ type DecideApprovalRequest struct {
 	Message  *string          `json:"message,omitempty"`
 }
 
+// DecideDeployRequest defines model for DecideDeployRequest.
+type DecideDeployRequest struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
+// DecideProjectRulesProposalRequest defines model for DecideProjectRulesProposalRequest.
+type DecideProjectRulesProposalRequest struct {
+	// Note Accept: the version note (the proposal's summary without it). Reject: why, for the steward.
+	Note *string `json:"note,omitempty"`
+}
+
 // Decision defines model for Decision.
 type Decision struct {
 	AuthorId  openapi_types.UUID `json:"author_id"`
@@ -3346,6 +4789,75 @@ type DelegationSettings struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
+// DeployApprovalMode defines model for DeployApprovalMode.
+type DeployApprovalMode string
+
+// DeployKind defines model for DeployKind.
+type DeployKind string
+
+// DeployList defines model for DeployList.
+type DeployList struct {
+	Deploys []DeployRequest `json:"deploys"`
+}
+
+// DeployLogList defines model for DeployLogList.
+type DeployLogList struct {
+	Logs []DeployRunLog `json:"logs"`
+}
+
+// DeployLogStream defines model for DeployLogStream.
+type DeployLogStream string
+
+// DeployRequest defines model for DeployRequest.
+type DeployRequest struct {
+	ApprovalMode    DeployApprovalMode  `json:"approval_mode"`
+	ApprovedAt      *time.Time          `json:"approved_at,omitempty"`
+	ApprovedBy      *openapi_types.UUID `json:"approved_by,omitempty"`
+	CommandPath     string              `json:"command_path"`
+	CommitSha       string              `json:"commit_sha"`
+	CreatedAt       time.Time           `json:"created_at"`
+	DecisionReason  string              `json:"decision_reason"`
+	EnvironmentId   openapi_types.UUID  `json:"environment_id"`
+	EnvironmentName string              `json:"environment_name"`
+	ErrorMessage    string              `json:"error_message"`
+	ExitCode        *int                `json:"exit_code,omitempty"`
+	ExpiresAt       *time.Time          `json:"expires_at,omitempty"`
+	FinishedAt      *time.Time          `json:"finished_at,omitempty"`
+	GitRef          string              `json:"git_ref"`
+	HostId          *openapi_types.UUID `json:"host_id,omitempty"`
+	Id              openapi_types.UUID  `json:"id"`
+	Kind            DeployKind          `json:"kind"`
+	LeaseId         *openapi_types.UUID `json:"lease_id,omitempty"`
+	LeaseName       string              `json:"lease_name"`
+	PlanId          *openapi_types.UUID `json:"plan_id,omitempty"`
+	Production      bool                `json:"production"`
+	ProjectId       openapi_types.UUID  `json:"project_id"`
+	ProjectName     *string             `json:"project_name,omitempty"`
+	RequestedBy     openapi_types.UUID  `json:"requested_by"`
+	RunId           string              `json:"run_id"`
+	SecretNames     []string            `json:"secret_names"`
+	StartedAt       *time.Time          `json:"started_at,omitempty"`
+	State           DeployState         `json:"state"`
+	StoppedAt       *time.Time          `json:"stopped_at,omitempty"`
+	TtlMinutes      int                 `json:"ttl_minutes"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	Url             string              `json:"url"`
+	WorkItemId      *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
+// DeployRunLog defines model for DeployRunLog.
+type DeployRunLog struct {
+	CreatedAt time.Time          `json:"created_at"`
+	DeployId  openapi_types.UUID `json:"deploy_id"`
+	Id        openapi_types.UUID `json:"id"`
+	Line      string             `json:"line"`
+	Seq       int                `json:"seq"`
+	Stream    DeployLogStream    `json:"stream"`
+}
+
+// DeployState defines model for DeployState.
+type DeployState string
+
 // DoctorCheck defines model for DoctorCheck.
 type DoctorCheck struct {
 	Detail *string `json:"detail,omitempty"`
@@ -3416,6 +4928,18 @@ type EnrollResponse struct {
 
 	// Token Host token; shown once
 	Token string `json:"token"`
+}
+
+// EnsureSessionRequest defines model for EnsureSessionRequest.
+type EnsureSessionRequest struct {
+	Goal         *string            `json:"goal,omitempty"`
+	ThreadRootId openapi_types.UUID `json:"thread_root_id"`
+}
+
+// EnsureSessionResponse defines model for EnsureSessionResponse.
+type EnsureSessionResponse struct {
+	Created bool    `json:"created"`
+	Session Session `json:"session"`
 }
 
 // EventAttachment defines model for EventAttachment.
@@ -3548,6 +5072,12 @@ type FailFileFetchRequest struct {
 // FailFileFetchRequestErrorCode defines model for FailFileFetchRequest.ErrorCode.
 type FailFileFetchRequestErrorCode string
 
+// Features Optional features of this server, switched on by its configuration
+type Features struct {
+	// Focus COLONY_FEATURE_FOCUS=1: the Focus view and its agent hierarchy (docs/27-fokusz-agent-hierarchia-terv.md); off by default
+	Focus bool `json:"focus"`
+}
+
 // File defines model for File.
 type File struct {
 	ChannelId   openapi_types.UUID `json:"channel_id"`
@@ -3608,6 +5138,895 @@ type FileFetchRequestState string
 type FileFetchSettings struct {
 	MaxFileMb  int `json:"max_file_mb"`
 	MaxImageMb int `json:"max_image_mb"`
+}
+
+// FinishTestRunRequest defines model for FinishTestRunRequest.
+type FinishTestRunRequest struct {
+	// DurationMs Wall-clock time; absent or 0: start to now
+	DurationMs *int64 `json:"duration_ms,omitempty"`
+	ExitCode   *int   `json:"exit_code,omitempty"`
+
+	// Status The runner's verdict; absent: derived from the exit code and the cases
+	Status *FinishTestRunRequestStatus `json:"status,omitempty"`
+}
+
+// FinishTestRunRequestStatus The runner's verdict; absent: derived from the exit code and the cases
+type FinishTestRunRequestStatus string
+
+// FlagQuestionRequest defines model for FlagQuestionRequest.
+type FlagQuestionRequest struct {
+	// Note Why the answer is wrong (optional).
+	Note *string `json:"note,omitempty"`
+}
+
+// FocusABBaseline defines model for FocusABBaseline.
+type FocusABBaseline struct {
+	CostUsd       float64             `json:"cost_usd"`
+	CreatedAt     time.Time           `json:"created_at"`
+	CreatedBy     openapi_types.UUID  `json:"created_by"`
+	HumanCards    int                 `json:"human_cards"`
+	HumanMessages int                 `json:"human_messages"`
+	Id            openapi_types.UUID  `json:"id"`
+	Interruptions int                 `json:"interruptions"`
+	LeadSeconds   int64               `json:"lead_seconds"`
+	Note          string              `json:"note"`
+	RepairPrs14d  int                 `json:"repair_prs_14d"`
+	RunsCount     int                 `json:"runs_count"`
+	Size          string              `json:"size"`
+	ThreadRootId  *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title         string              `json:"title"`
+}
+
+// FocusABComparison defines model for FocusABComparison.
+type FocusABComparison struct {
+	Baselines      []FocusABBaseline            `json:"baselines"`
+	ChannelThreads []FocusChannelBaselineThread `json:"channel_threads"`
+	Channels       FocusCohortSummary           `json:"channels"`
+	Focus          FocusCohortSummary           `json:"focus"`
+}
+
+// FocusAccountBudget defines model for FocusAccountBudget.
+type FocusAccountBudget struct {
+	AccountKey          string                   `json:"account_key"`
+	AgentIds            []openapi_types.UUID     `json:"agent_ids"`
+	Client              string                   `json:"client"`
+	ConsecutiveCapDays  int                      `json:"consecutive_cap_days"`
+	DailyAllowancePct   float64                  `json:"daily_allowance_pct"`
+	DailyOverrunPct     float64                  `json:"daily_overrun_pct"`
+	DailyRemainingPct   float64                  `json:"daily_remaining_pct"`
+	DailyUsedPct        float64                  `json:"daily_used_pct"`
+	FiveHourPct         float64                  `json:"five_hour_pct"`
+	FiveHourResetsAt    *time.Time               `json:"five_hour_resets_at,omitempty"`
+	HostId              *openapi_types.UUID      `json:"host_id,omitempty"`
+	Label               string                   `json:"label"`
+	Paused              bool                     `json:"paused"`
+	ReservePct          int                      `json:"reserve_pct"`
+	SevenDayPct         float64                  `json:"seven_day_pct"`
+	SevenDayResetsAt    *time.Time               `json:"seven_day_resets_at,omitempty"`
+	SnapshotDay         string                   `json:"snapshot_day"`
+	SnapshotSevenDayPct float64                  `json:"snapshot_seven_day_pct"`
+	Status              FocusAccountBudgetStatus `json:"status"`
+	UpdatedAt           time.Time                `json:"updated_at"`
+	WaitUntil           *time.Time               `json:"wait_until,omitempty"`
+	WarnPct             int                      `json:"warn_pct"`
+}
+
+// FocusAccountBudgetStatus defines model for FocusAccountBudget.Status.
+type FocusAccountBudgetStatus string
+
+// FocusAgentBudgetAccountRequest defines model for FocusAgentBudgetAccountRequest.
+type FocusAgentBudgetAccountRequest struct {
+	AccountKey string `json:"account_key"`
+}
+
+// FocusAgentRole defines model for FocusAgentRole.
+type FocusAgentRole string
+
+// FocusAttentionItem defines model for FocusAttentionItem.
+type FocusAttentionItem struct {
+	AccountKey         *string                `json:"account_key,omitempty"`
+	BlockIds           *[]string              `json:"block_ids,omitempty"`
+	BudgetAllowancePct *float64               `json:"budget_allowance_pct,omitempty"`
+	BudgetUsedPct      *float64               `json:"budget_used_pct,omitempty"`
+	CreatedAt          time.Time              `json:"created_at"`
+	DeleteRequestId    *openapi_types.UUID    `json:"delete_request_id,omitempty"`
+	DeployId           *openapi_types.UUID    `json:"deploy_id,omitempty"`
+	EnvironmentName    *string                `json:"environment_name,omitempty"`
+	GitRef             *string                `json:"git_ref,omitempty"`
+	Id                 string                 `json:"id"`
+	Kind               FocusAttentionItemKind `json:"kind"`
+	PlanId             openapi_types.UUID     `json:"plan_id"`
+	PlanRef            string                 `json:"plan_ref"`
+	PlanTitle          string                 `json:"plan_title"`
+	Priority           int                    `json:"priority"`
+	ProjectId          *openapi_types.UUID    `json:"project_id,omitempty"`
+
+	// QuestionIds question_digest: those answers (newest first); the PWA lists them with a "wrong" button
+	QuestionIds *[]openapi_types.UUID `json:"question_ids,omitempty"`
+
+	// Reason A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it
+	Reason *string `json:"reason,omitempty"`
+
+	// WaitingCount work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong
+	WaitingCount *int                `json:"waiting_count,omitempty"`
+	WorkItemId   *openapi_types.UUID `json:"work_item_id,omitempty"`
+
+	// WorkItemRef P-12/3
+	WorkItemRef   *string `json:"work_item_ref,omitempty"`
+	WorkItemTitle *string `json:"work_item_title,omitempty"`
+}
+
+// FocusAttentionItemKind defines model for FocusAttentionItem.Kind.
+type FocusAttentionItemKind string
+
+// FocusAttentionList defines model for FocusAttentionList.
+type FocusAttentionList struct {
+	Items []FocusAttentionItem `json:"items"`
+}
+
+// FocusBreakdownDecision defines model for FocusBreakdownDecision.
+type FocusBreakdownDecision struct {
+	Decision FocusBreakdownDecisionDecision `json:"decision"`
+
+	// Note Required for changes: what the orchestrator should change
+	Note *string `json:"note,omitempty"`
+}
+
+// FocusBreakdownDecisionDecision defines model for FocusBreakdownDecision.Decision.
+type FocusBreakdownDecisionDecision string
+
+// FocusBudgetAlert defines model for FocusBudgetAlert.
+type FocusBudgetAlert struct {
+	AccountKey string               `json:"account_key"`
+	Day        string               `json:"day"`
+	Kind       FocusBudgetAlertKind `json:"kind"`
+	Message    string               `json:"message"`
+}
+
+// FocusBudgetAlertKind defines model for FocusBudgetAlert.Kind.
+type FocusBudgetAlertKind string
+
+// FocusBudgetDailyMetric defines model for FocusBudgetDailyMetric.
+type FocusBudgetDailyMetric struct {
+	AccountKey    string              `json:"account_key"`
+	Day           string              `json:"day"`
+	OverrideCount int                 `json:"override_count"`
+	OverrunPct    float64             `json:"overrun_pct"`
+	PlanId        *openapi_types.UUID `json:"plan_id,omitempty"`
+	UsedPct       float64             `json:"used_pct"`
+	WaitedItems   int                 `json:"waited_items"`
+}
+
+// FocusBudgetOverride defines model for FocusBudgetOverride.
+type FocusBudgetOverride struct {
+	AccountKey   string                  `json:"account_key"`
+	AllowWeekend bool                    `json:"allow_weekend"`
+	CreatedAt    time.Time               `json:"created_at"`
+	CreatedBy    openapi_types.UUID      `json:"created_by"`
+	Day          string                  `json:"day"`
+	DayShares    *map[string]float64     `json:"day_shares,omitempty"`
+	ExtraPct     float64                 `json:"extra_pct"`
+	Id           openapi_types.UUID      `json:"id"`
+	Kind         FocusBudgetOverrideKind `json:"kind"`
+	PlanId       *openapi_types.UUID     `json:"plan_id,omitempty"`
+	Reason       string                  `json:"reason"`
+	Until        *time.Time              `json:"until,omitempty"`
+}
+
+// FocusBudgetOverrideKind defines model for FocusBudgetOverrideKind.
+type FocusBudgetOverrideKind string
+
+// FocusBudgetOverview defines model for FocusBudgetOverview.
+type FocusBudgetOverview struct {
+	Accounts     []FocusAccountBudget     `json:"accounts"`
+	Alerts       []FocusBudgetAlert       `json:"alerts"`
+	DailyMetrics []FocusBudgetDailyMetric `json:"daily_metrics"`
+	Overrides    []FocusBudgetOverride    `json:"overrides"`
+	PlanEstimate *FocusPlanCostEstimate   `json:"plan_estimate,omitempty"`
+	Settings     FocusBudgetSettings      `json:"settings"`
+	WaitingItems []FocusBudgetWaitingItem `json:"waiting_items"`
+}
+
+// FocusBudgetSettings defines model for FocusBudgetSettings.
+type FocusBudgetSettings struct {
+	DailyShareCap      float64             `json:"daily_share_cap"`
+	FiveHourStartLimit int                 `json:"five_hour_start_limit"`
+	Timezone           string              `json:"timezone"`
+	UpdatedAt          time.Time           `json:"updated_at"`
+	UpdatedBy          *openapi_types.UUID `json:"updated_by,omitempty"`
+	WeeklyReserve      int                 `json:"weekly_reserve"`
+}
+
+// FocusBudgetSettingsUpdate defines model for FocusBudgetSettingsUpdate.
+type FocusBudgetSettingsUpdate struct {
+	DailyShareCap      *float64 `json:"daily_share_cap,omitempty"`
+	FiveHourStartLimit *int     `json:"five_hour_start_limit,omitempty"`
+	WeeklyReserve      *int     `json:"weekly_reserve,omitempty"`
+}
+
+// FocusBudgetWaitingItem defines model for FocusBudgetWaitingItem.
+type FocusBudgetWaitingItem struct {
+	Id         openapi_types.UUID         `json:"id"`
+	PlanId     openapi_types.UUID         `json:"plan_id"`
+	PlanRef    string                     `json:"plan_ref"`
+	Ref        string                     `json:"ref"`
+	Size       FocusBudgetWaitingItemSize `json:"size"`
+	Title      string                     `json:"title"`
+	WaitReason string                     `json:"wait_reason"`
+	WaitUntil  *time.Time                 `json:"wait_until,omitempty"`
+}
+
+// FocusBudgetWaitingItemSize defines model for FocusBudgetWaitingItem.Size.
+type FocusBudgetWaitingItemSize string
+
+// FocusChannelBaselineThread defines model for FocusChannelBaselineThread.
+type FocusChannelBaselineThread struct {
+	ChannelId     openapi_types.UUID `json:"channel_id"`
+	ChannelName   string             `json:"channel_name"`
+	CostUsd       float64            `json:"cost_usd"`
+	HumanMessages int                `json:"human_messages"`
+	Interruptions int                `json:"interruptions"`
+	LastRunAt     time.Time          `json:"last_run_at"`
+	LeadSeconds   int64              `json:"lead_seconds"`
+	RunsCount     int                `json:"runs_count"`
+	StartedAt     time.Time          `json:"started_at"`
+	ThreadRootId  openapi_types.UUID `json:"thread_root_id"`
+	Title         string             `json:"title"`
+}
+
+// FocusCohortSummary defines model for FocusCohortSummary.
+type FocusCohortSummary struct {
+	AvgCostUsd              float64  `json:"avg_cost_usd"`
+	AvgHumanCards           float64  `json:"avg_human_cards"`
+	AvgHumanMessagesPerTask float64  `json:"avg_human_messages_per_task"`
+	AvgLeadTimeSeconds      int64    `json:"avg_lead_time_seconds"`
+	AvgRunsPerTask          float64  `json:"avg_runs_per_task"`
+	CompletedCount          int      `json:"completed_count"`
+	FirstTryAcceptPct       *float64 `json:"first_try_accept_pct,omitempty"`
+	SampleCount             int      `json:"sample_count"`
+	TotalRepairPrs14d       int      `json:"total_repair_prs_14d"`
+}
+
+// FocusCreateABBaseline defines model for FocusCreateABBaseline.
+type FocusCreateABBaseline struct {
+	CostUsd       *float64            `json:"cost_usd,omitempty"`
+	HumanCards    *int                `json:"human_cards,omitempty"`
+	HumanMessages *int                `json:"human_messages,omitempty"`
+	Interruptions *int                `json:"interruptions,omitempty"`
+	LeadSeconds   *int64              `json:"lead_seconds,omitempty"`
+	Note          *string             `json:"note,omitempty"`
+	RepairPrs14d  *int                `json:"repair_prs_14d,omitempty"`
+	RunsCount     *int                `json:"runs_count,omitempty"`
+	Size          *string             `json:"size,omitempty"`
+	ThreadRootId  *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title         string              `json:"title"`
+}
+
+// FocusCreateBudgetOverride defines model for FocusCreateBudgetOverride.
+type FocusCreateBudgetOverride struct {
+	AccountKey   *string                 `json:"account_key,omitempty"`
+	AllowWeekend *bool                   `json:"allow_weekend,omitempty"`
+	DayShares    *map[string]float64     `json:"day_shares,omitempty"`
+	ExtraPct     *float64                `json:"extra_pct,omitempty"`
+	Kind         FocusBudgetOverrideKind `json:"kind"`
+	PlanId       *openapi_types.UUID     `json:"plan_id,omitempty"`
+	Reason       *string                 `json:"reason,omitempty"`
+	Until        *time.Time              `json:"until,omitempty"`
+}
+
+// FocusCreatePlanDeleteRequest defines model for FocusCreatePlanDeleteRequest.
+type FocusCreatePlanDeleteRequest struct {
+	// Blocks Block ids or display numbers (4.2, §4.2)
+	Blocks []string `json:"blocks"`
+
+	// MessageId The human's message in the plan's thread that asked for the delete
+	MessageId openapi_types.UUID `json:"message_id"`
+	Reason    string             `json:"reason"`
+}
+
+// FocusCreatePlanRequest defines model for FocusCreatePlanRequest.
+type FocusCreatePlanRequest struct {
+	// ArchitectId The agent that writes the plan
+	ArchitectId *openapi_types.UUID `json:"architect_id,omitempty"`
+	ChannelId   openapi_types.UUID  `json:"channel_id"`
+	ProjectId   *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// ThreadRootId The thread the plan grew out of; omitted, the server starts one
+	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title        string              `json:"title"`
+}
+
+// FocusCreateWorkItem defines model for FocusCreateWorkItem.
+type FocusCreateWorkItem struct {
+	Areas *[]string `json:"areas,omitempty"`
+
+	// DependsOn Item numbers (3), P-12/3 or ids
+	DependsOn   *[]string `json:"depends_on,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	Environment *string   `json:"environment,omitempty"`
+
+	// Kind docs: a documentation item for the plan's documenter (9.5)
+	Kind   *FocusCreateWorkItemKind `json:"kind,omitempty"`
+	PlanId openapi_types.UUID       `json:"plan_id"`
+
+	// Project The project's name or id; the plan's project when absent
+	Project *string `json:"project,omitempty"`
+
+	// Refs Plan blocks (4.2 or ids) and K/E ids; at least one E
+	Refs         *[]string               `json:"refs,omitempty"`
+	RuleSections *[]string               `json:"rule_sections,omitempty"`
+	Size         FocusCreateWorkItemSize `json:"size"`
+	SkipTest     *bool                   `json:"skip_test,omitempty"`
+	TestKind     *string                 `json:"test_kind,omitempty"`
+	Title        string                  `json:"title"`
+}
+
+// FocusCreateWorkItemKind docs: a documentation item for the plan's documenter (9.5)
+type FocusCreateWorkItemKind string
+
+// FocusCreateWorkItemSize defines model for FocusCreateWorkItem.Size.
+type FocusCreateWorkItemSize string
+
+// FocusDecidePlanDeleteRequest defines model for FocusDecidePlanDeleteRequest.
+type FocusDecidePlanDeleteRequest struct {
+	Decision FocusDecidePlanDeleteRequestDecision `json:"decision"`
+}
+
+// FocusDecidePlanDeleteRequestDecision defines model for FocusDecidePlanDeleteRequest.Decision.
+type FocusDecidePlanDeleteRequestDecision string
+
+// FocusGateSummary defines model for FocusGateSummary.
+type FocusGateSummary struct {
+	CompletedPlans         int      `json:"completed_plans"`
+	GateReady              bool     `json:"gate_ready"`
+	MaxCardsAllowed        int      `json:"max_cards_allowed"`
+	MaxNonF2CardsPerPlan   int      `json:"max_non_f2_cards_per_plan"`
+	MaxRatioAllowed        float64  `json:"max_ratio_allowed"`
+	MaxRunsToEstimateRatio float64  `json:"max_runs_to_estimate_ratio"`
+	MinCorrectPct          int      `json:"min_correct_pct"`
+	MinPlansRequired       int      `json:"min_plans_required"`
+	QuestionsCorrectPct    *float64 `json:"questions_correct_pct,omitempty"`
+}
+
+// FocusGoRequest defines model for FocusGoRequest.
+type FocusGoRequest struct {
+	// ApproveBreakdown A human approves the breakdown before assignment (open question 1)
+	ApproveBreakdown *bool `json:"approve_breakdown,omitempty"`
+
+	// BudgetRuns The plan's run budget (14); none when absent
+	BudgetRuns *int `json:"budget_runs,omitempty"`
+
+	// DocumenterId An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items
+	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
+
+	// OrchestratorId An agent with the orchestrator (or general) role
+	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
+
+	// Parallelism At most this many items keep workers busy; default: the number of workers
+	Parallelism *int `json:"parallelism,omitempty"`
+
+	// ReviewerIds Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews
+	ReviewerIds *[]openapi_types.UUID `json:"reviewer_ids,omitempty"`
+
+	// SupervisorId An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only
+	SupervisorId      *openapi_types.UUID `json:"supervisor_id,omitempty"`
+	TargetEnvironment *string             `json:"target_environment,omitempty"`
+
+	// WorkerIds Agents with the worker (or general) role, in order of preference
+	WorkerIds []openapi_types.UUID `json:"worker_ids"`
+}
+
+// FocusMetricsOverview defines model for FocusMetricsOverview.
+type FocusMetricsOverview struct {
+	Ab          FocusABComparison   `json:"ab"`
+	Gate        FocusGateSummary    `json:"gate"`
+	GeneratedAt time.Time           `json:"generated_at"`
+	Plans       []FocusPlanMetric   `json:"plans"`
+	Sessions    FocusSessionMetrics `json:"sessions"`
+}
+
+// FocusPlan defines model for FocusPlan.
+type FocusPlan struct {
+	ArchitectId *openapi_types.UUID `json:"architect_id,omitempty"`
+	ChannelId   openapi_types.UUID  `json:"channel_id"`
+	CreatedAt   time.Time           `json:"created_at"`
+	CreatedBy   openapi_types.UUID  `json:"created_by"`
+
+	// FilePath docs/plans/p12-<slug>.md in the project's repository
+	FilePath string             `json:"file_path"`
+	Id       openapi_types.UUID `json:"id"`
+	Number   int                `json:"number"`
+
+	// PausedFrom The state a paused plan returns to
+	PausedFrom *FocusPlanPausedFrom `json:"paused_from,omitempty"`
+
+	// PlanBranch docs/plan-p12-<slug> while Draft/Ready; plan/p12-<slug> from Mehet on
+	PlanBranch      string              `json:"plan_branch"`
+	ProjectId       *openapi_types.UUID `json:"project_id,omitempty"`
+	ReadyAt         *time.Time          `json:"ready_at,omitempty"`
+	ReadyBy         *openapi_types.UUID `json:"ready_by,omitempty"`
+	ReadyProposedAt *time.Time          `json:"ready_proposed_at,omitempty"`
+
+	// Ref P-12
+	Ref          string             `json:"ref"`
+	Slug         string             `json:"slug"`
+	State        FocusPlanState     `json:"state"`
+	ThreadRootId openapi_types.UUID `json:"thread_root_id"`
+	Title        string             `json:"title"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+}
+
+// FocusPlanPausedFrom The state a paused plan returns to
+type FocusPlanPausedFrom string
+
+// FocusPlanState defines model for FocusPlan.State.
+type FocusPlanState string
+
+// FocusPlanBlock defines model for FocusPlanBlock.
+type FocusPlanBlock struct {
+	Approval *string `json:"approval,omitempty"`
+	Chapter  int     `json:"chapter"`
+
+	// Deleted The approved delete request
+	Deleted *string            `json:"deleted,omitempty"`
+	Id      string             `json:"id"`
+	Kind    FocusPlanBlockKind `json:"kind"`
+
+	// Number Display number: 4 for a chapter, 4.2 for a block
+	Number string `json:"number"`
+
+	// Ref K1, E3
+	Ref          *string `json:"ref,omitempty"`
+	SupersededBy *string `json:"superseded_by,omitempty"`
+	Text         string  `json:"text"`
+}
+
+// FocusPlanBlockKind defines model for FocusPlanBlock.Kind.
+type FocusPlanBlockKind string
+
+// FocusPlanBranchSyncRequest defines model for FocusPlanBranchSyncRequest.
+type FocusPlanBranchSyncRequest struct {
+	BaseBranch    *string                          `json:"base_branch,omitempty"`
+	ConflictFiles *[]string                        `json:"conflict_files,omitempty"`
+	Note          *string                          `json:"note,omitempty"`
+	Status        FocusPlanBranchSyncRequestStatus `json:"status"`
+}
+
+// FocusPlanBranchSyncRequestStatus defines model for FocusPlanBranchSyncRequest.Status.
+type FocusPlanBranchSyncRequestStatus string
+
+// FocusPlanBranchSyncResult defines model for FocusPlanBranchSyncResult.
+type FocusPlanBranchSyncResult struct {
+	OrchestratorNotified bool                            `json:"orchestrator_notified"`
+	PlanBranch           string                          `json:"plan_branch"`
+	PlanId               openapi_types.UUID              `json:"plan_id"`
+	Status               FocusPlanBranchSyncResultStatus `json:"status"`
+}
+
+// FocusPlanBranchSyncResultStatus defines model for FocusPlanBranchSyncResult.Status.
+type FocusPlanBranchSyncResultStatus string
+
+// FocusPlanChange defines model for FocusPlanChange.
+type FocusPlanChange struct {
+	// Before The earlier text of an appended block
+	Before *string             `json:"before,omitempty"`
+	Block  FocusPlanBlock      `json:"block"`
+	Kind   FocusPlanChangeKind `json:"kind"`
+}
+
+// FocusPlanChangeKind defines model for FocusPlanChange.Kind.
+type FocusPlanChangeKind string
+
+// FocusPlanCostEstimate defines model for FocusPlanCostEstimate.
+type FocusPlanCostEstimate struct {
+	EstimatedRunsMax   int                `json:"estimated_runs_max"`
+	EstimatedRunsMin   int                `json:"estimated_runs_min"`
+	EstimatedWeeklyPct float64            `json:"estimated_weekly_pct"`
+	MItemPct           float64            `json:"m_item_pct"`
+	MItems             int                `json:"m_items"`
+	PlanId             openapi_types.UUID `json:"plan_id"`
+	SItemPct           float64            `json:"s_item_pct"`
+	SItems             int                `json:"s_items"`
+}
+
+// FocusPlanCreated defines model for FocusPlanCreated.
+type FocusPlanCreated struct {
+	// File The template plan file to commit at file_path
+	File string    `json:"file"`
+	Plan FocusPlan `json:"plan"`
+}
+
+// FocusPlanDeleteRequest defines model for FocusPlanDeleteRequest.
+type FocusPlanDeleteRequest struct {
+	BlockIds         []string                    `json:"block_ids"`
+	CreatedAt        time.Time                   `json:"created_at"`
+	DecidedAt        *time.Time                  `json:"decided_at,omitempty"`
+	DecidedBy        *openapi_types.UUID         `json:"decided_by,omitempty"`
+	Id               openapi_types.UUID          `json:"id"`
+	PlanId           openapi_types.UUID          `json:"plan_id"`
+	Reason           string                      `json:"reason"`
+	RequestMessageId openapi_types.UUID          `json:"request_message_id"`
+	RequestedBy      openapi_types.UUID          `json:"requested_by"`
+	State            FocusPlanDeleteRequestState `json:"state"`
+}
+
+// FocusPlanDeleteRequestState defines model for FocusPlanDeleteRequest.State.
+type FocusPlanDeleteRequestState string
+
+// FocusPlanDeleteRequestList defines model for FocusPlanDeleteRequestList.
+type FocusPlanDeleteRequestList struct {
+	DeleteRequests []FocusPlanDeleteRequest `json:"delete_requests"`
+}
+
+// FocusPlanDetail defines model for FocusPlanDetail.
+type FocusPlanDetail struct {
+	LastRevision *FocusPlanRevision `json:"last_revision,omitempty"`
+
+	// NotReady Why the plan cannot be Ready yet; empty when it can
+	NotReady              []string           `json:"not_ready"`
+	PendingDeleteRequests int                `json:"pending_delete_requests"`
+	Plan                  FocusPlan          `json:"plan"`
+	ValidRevision         *FocusPlanRevision `json:"valid_revision,omitempty"`
+}
+
+// FocusPlanDocument defines model for FocusPlanDocument.
+type FocusPlanDocument struct {
+	Blocks []FocusPlanBlock `json:"blocks"`
+
+	// Changes With since only
+	Changes  *[]FocusPlanChange `json:"changes,omitempty"`
+	Header   string             `json:"header"`
+	Plan     FocusPlan          `json:"plan"`
+	Revision FocusPlanRevision  `json:"revision"`
+}
+
+// FocusPlanList defines model for FocusPlanList.
+type FocusPlanList struct {
+	Plans []FocusPlan `json:"plans"`
+}
+
+// FocusPlanMetric defines model for FocusPlanMetric.
+type FocusPlanMetric struct {
+	AcceptanceSendbacks       int                `json:"acceptance_sendbacks"`
+	Completed                 bool               `json:"completed"`
+	CompletedAt               *time.Time         `json:"completed_at,omitempty"`
+	CostUsd                   float64            `json:"cost_usd"`
+	EstimatedRunsMax          int                `json:"estimated_runs_max"`
+	EstimatedRunsMin          int                `json:"estimated_runs_min"`
+	FirstTryAcceptPct         *float64           `json:"first_try_accept_pct,omitempty"`
+	HumanCardsNonF2           int                `json:"human_cards_non_f2"`
+	HumanCardsPerTask         float64            `json:"human_cards_per_task"`
+	HumanCardsTotal           int                `json:"human_cards_total"`
+	HumanMessages             int                `json:"human_messages"`
+	HumanMessagesPerTask      float64            `json:"human_messages_per_task"`
+	InputTokens               int64              `json:"input_tokens"`
+	IntegratedItems           int                `json:"integrated_items"`
+	LeadTimeSeconds           int64              `json:"lead_time_seconds"`
+	MItems                    int                `json:"m_items"`
+	OutputTokens              int64              `json:"output_tokens"`
+	PlanId                    openapi_types.UUID `json:"plan_id"`
+	PlanRef                   string             `json:"plan_ref"`
+	PlanState                 string             `json:"plan_state"`
+	PlanTitle                 string             `json:"plan_title"`
+	PushNotifications         int                `json:"push_notifications"`
+	QuestionsAnsweredFromPlan int                `json:"questions_answered_from_plan"`
+	QuestionsBadCount         int                `json:"questions_bad_count"`
+	QuestionsCorrectPct       *float64           `json:"questions_correct_pct,omitempty"`
+	QuestionsEscalated        int                `json:"questions_escalated"`
+	QuestionsPlanPct          float64            `json:"questions_plan_pct"`
+	QuestionsTotal            int                `json:"questions_total"`
+	RepairPrs14d              int                `json:"repair_prs_14d"`
+	ReviewSendbacks           int                `json:"review_sendbacks"`
+	RunsByRole                map[string]int     `json:"runs_by_role"`
+	RunsPerTask               float64            `json:"runs_per_task"`
+	RunsUsed                  int                `json:"runs_used"`
+	SItems                    int                `json:"s_items"`
+	StartedAt                 time.Time          `json:"started_at"`
+	TestSendbacks             int                `json:"test_sendbacks"`
+	TotalItems                int                `json:"total_items"`
+	WeeklyPctByAccount        map[string]float64 `json:"weekly_pct_by_account"`
+	WeeklyPctUsed             float64            `json:"weekly_pct_used"`
+}
+
+// FocusPlanProblem defines model for FocusPlanProblem.
+type FocusPlanProblem struct {
+	Block *string `json:"block,omitempty"`
+	Code  string  `json:"code"`
+	Line  *int    `json:"line,omitempty"`
+	Text  string  `json:"text"`
+}
+
+// FocusPlanRevision defines model for FocusPlanRevision.
+type FocusPlanRevision struct {
+	CommitSha string `json:"commit_sha"`
+
+	// Content Only when one revision is read
+	Content     *string            `json:"content,omitempty"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Problems    []FocusPlanProblem `json:"problems"`
+	Revision    int                `json:"revision"`
+	SubmittedBy openapi_types.UUID `json:"submitted_by"`
+	Valid       bool               `json:"valid"`
+}
+
+// FocusPlanRevisionList defines model for FocusPlanRevisionList.
+type FocusPlanRevisionList struct {
+	Revisions []FocusPlanRevision `json:"revisions"`
+}
+
+// FocusPlanRun defines model for FocusPlanRun.
+type FocusPlanRun struct {
+	ApproveBreakdown bool `json:"approve_breakdown"`
+
+	// ApprovedBy The human who said "Mehet"
+	ApprovedBy          openapi_types.UUID  `json:"approved_by"`
+	BreakdownApprovedAt *time.Time          `json:"breakdown_approved_at,omitempty"`
+	BreakdownApprovedBy *openapi_types.UUID `json:"breakdown_approved_by,omitempty"`
+
+	// BreakdownNote The human's last change request to the orchestrator
+	BreakdownNote       string                     `json:"breakdown_note"`
+	BreakdownProposedAt *time.Time                 `json:"breakdown_proposed_at,omitempty"`
+	BreakdownState      FocusPlanRunBreakdownState `json:"breakdown_state"`
+	BudgetRuns          *int                       `json:"budget_runs,omitempty"`
+	CreatedAt           time.Time                  `json:"created_at"`
+
+	// DocumenterId The plan's documenter (9.5); absent: none
+	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
+
+	// FinalPrUrl The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it
+	FinalPrUrl     *string            `json:"final_pr_url,omitempty"`
+	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
+	Parallelism    int                `json:"parallelism"`
+	PlanId         openapi_types.UUID `json:"plan_id"`
+
+	// ReviewerIds The plan's code reviewers; empty: a human reviews
+	ReviewerIds []openapi_types.UUID `json:"reviewer_ids"`
+	RunsUsed    int                  `json:"runs_used"`
+
+	// SupervisorId The plan's supervisor agent (11); absent: none
+	SupervisorId      *openapi_types.UUID  `json:"supervisor_id,omitempty"`
+	TargetEnvironment string               `json:"target_environment"`
+	UpdatedAt         time.Time            `json:"updated_at"`
+	WorkerIds         []openapi_types.UUID `json:"worker_ids"`
+}
+
+// FocusPlanRunBreakdownState defines model for FocusPlanRun.BreakdownState.
+type FocusPlanRunBreakdownState string
+
+// FocusRoleRule defines model for FocusRoleRule.
+type FocusRoleRule struct {
+	AllowedTools    []string            `json:"allowed_tools"`
+	CreatedAt       *time.Time          `json:"created_at,omitempty"`
+	CreatedBy       *openapi_types.UUID `json:"created_by,omitempty"`
+	DefaultText     string              `json:"default_text"`
+	GitRight        string              `json:"git_right"`
+	Role            FocusAgentRole      `json:"role"`
+	RunMode         string              `json:"run_mode"`
+	SuggestedModels map[string]string   `json:"suggested_models"`
+	Text            string              `json:"text"`
+	Version         int                 `json:"version"`
+}
+
+// FocusRoleRuleList defines model for FocusRoleRuleList.
+type FocusRoleRuleList struct {
+	Roles []FocusRoleRule `json:"roles"`
+}
+
+// FocusSessionMetrics defines model for FocusSessionMetrics.
+type FocusSessionMetrics struct {
+	ActiveSessions                int     `json:"active_sessions"`
+	AvgStartContextWithSession    int64   `json:"avg_start_context_with_session"`
+	AvgStartContextWithoutSession int64   `json:"avg_start_context_without_session"`
+	BlockedAnswerSamples          int     `json:"blocked_answer_samples"`
+	BlockedToAnswerAvgSeconds     int64   `json:"blocked_to_answer_avg_seconds"`
+	BlockedToAnswerMedianSeconds  int64   `json:"blocked_to_answer_median_seconds"`
+	SamplesWithSession            int     `json:"samples_with_session"`
+	SamplesWithoutSession         int     `json:"samples_without_session"`
+	StaleEventsTotal              int     `json:"stale_events_total"`
+	StaleRatioPct                 float64 `json:"stale_ratio_pct"`
+	StaleSessions                 int     `json:"stale_sessions"`
+	TotalSessions                 int     `json:"total_sessions"`
+	UntitledPct                   float64 `json:"untitled_pct"`
+	UntitledSessions              int     `json:"untitled_sessions"`
+}
+
+// FocusSubmitPlanRevisionRequest defines model for FocusSubmitPlanRevisionRequest.
+type FocusSubmitPlanRevisionRequest struct {
+	// Commit The commit the file was pushed at (hex)
+	Commit  *string `json:"commit,omitempty"`
+	Content string  `json:"content"`
+}
+
+// FocusSubmitPlanRevisionResult defines model for FocusSubmitPlanRevisionResult.
+type FocusSubmitPlanRevisionResult struct {
+	// Duplicate The same commit and content as the last revision; nothing new was stored
+	Duplicate bool              `json:"duplicate"`
+	Revision  FocusPlanRevision `json:"revision"`
+}
+
+// FocusWorkAssign defines model for FocusWorkAssign.
+type FocusWorkAssign struct {
+	WorkerId openapi_types.UUID `json:"worker_id"`
+}
+
+// FocusWorkCancel defines model for FocusWorkCancel.
+type FocusWorkCancel struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
+// FocusWorkCheckItem defines model for FocusWorkCheckItem.
+type FocusWorkCheckItem struct {
+	Item   string                   `json:"item"`
+	Note   *string                  `json:"note,omitempty"`
+	Status FocusWorkCheckItemStatus `json:"status"`
+}
+
+// FocusWorkCheckItemStatus defines model for FocusWorkCheckItem.Status.
+type FocusWorkCheckItemStatus string
+
+// FocusWorkContext defines model for FocusWorkContext.
+type FocusWorkContext struct {
+	Branch        string  `json:"branch"`
+	DefaultBranch *string `json:"default_branch,omitempty"`
+
+	// PlanBranch plan/p12-<slug>
+	PlanBranch string             `json:"plan_branch"`
+	PlanId     openapi_types.UUID `json:"plan_id"`
+
+	// PlanRef P-12
+	PlanRef   string              `json:"plan_ref"`
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// Ref P-12/3
+	Ref        string             `json:"ref"`
+	State      FocusWorkItemState `json:"state"`
+	WorkItemId openapi_types.UUID `json:"work_item_id"`
+}
+
+// FocusWorkFinding defines model for FocusWorkFinding.
+type FocusWorkFinding struct {
+	File   *string `json:"file,omitempty"`
+	Line   *int    `json:"line,omitempty"`
+	Reason string  `json:"reason"`
+
+	// Ref A rule or plan reference (§4.2, K3)
+	Ref      *string                  `json:"ref,omitempty"`
+	Severity FocusWorkFindingSeverity `json:"severity"`
+}
+
+// FocusWorkFindingSeverity defines model for FocusWorkFinding.Severity.
+type FocusWorkFindingSeverity string
+
+// FocusWorkIntegrated defines model for FocusWorkIntegrated.
+type FocusWorkIntegrated struct {
+	PrUrl *string `json:"pr_url,omitempty"`
+}
+
+// FocusWorkItem defines model for FocusWorkItem.
+type FocusWorkItem struct {
+	// Areas Path patterns the item touches
+	Areas      []string   `json:"areas"`
+	AssignedAt *time.Time `json:"assigned_at,omitempty"`
+
+	// AssigneeId The worker; on a new item the preferred worker
+	AssigneeId    *openapi_types.UUID `json:"assignee_id,omitempty"`
+	BlockedReason string              `json:"blocked_reason"`
+	Branch        string              `json:"branch"`
+
+	// BudgetWaitReason Focus (7.7): reason a ready new item is waiting for budget
+	BudgetWaitReason *FocusWorkItemBudgetWaitReason `json:"budget_wait_reason,omitempty"`
+	BudgetWaitUntil  *time.Time                     `json:"budget_wait_until,omitempty"`
+	Checklist        []FocusWorkCheckItem           `json:"checklist"`
+
+	// CommitSha The submitted commit
+	CommitSha   string               `json:"commit_sha"`
+	CreatedAt   time.Time            `json:"created_at"`
+	CreatedBy   openapi_types.UUID   `json:"created_by"`
+	DependsOn   []openapi_types.UUID `json:"depends_on"`
+	Description string               `json:"description"`
+
+	// DocImpact The worker's documentation impact line (9.5)
+	DocImpact   *string            `json:"doc_impact,omitempty"`
+	Environment string             `json:"environment"`
+	Findings    []FocusWorkFinding `json:"findings"`
+
+	// HumanTouch A human wrote in the item's thread
+	HumanTouch bool               `json:"human_touch"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Kind docs: a documentation item for the plan's documenter (9.5); absent: code
+	Kind          *FocusWorkItemKind `json:"kind,omitempty"`
+	Number        int                `json:"number"`
+	OpenQuestions int                `json:"open_questions"`
+	PlanId        openapi_types.UUID `json:"plan_id"`
+
+	// PrNumber Its number on the provider; absent: none yet
+	PrNumber *int `json:"pr_number,omitempty"`
+
+	// PrUrl The pull request to the plan branch (the server's integration opens it, 9.2)
+	PrUrl     string              `json:"pr_url"`
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// Ref P-12/3
+	Ref string `json:"ref"`
+
+	// Refs Cited plan blocks and K/E ids
+	Refs []string `json:"refs"`
+
+	// ReviewCommit The commit of the item's last review; a pass is bound to it
+	ReviewCommit string `json:"review_commit"`
+
+	// ReviewerId The plan's reviewer the item went to (9.1); absent: a human reviews
+	ReviewerId *openapi_types.UUID `json:"reviewer_id,omitempty"`
+
+	// Rounds How many times it came back to fix
+	Rounds       int      `json:"rounds"`
+	RuleSections []string `json:"rule_sections"`
+
+	// RulesVersion The project rules version in force when it was assigned
+	RulesVersion *int                `json:"rules_version,omitempty"`
+	Size         FocusWorkItemSize   `json:"size"`
+	SkipTest     bool                `json:"skip_test"`
+	StartedAt    *time.Time          `json:"started_at,omitempty"`
+	State        FocusWorkItemState  `json:"state"`
+	Summary      string              `json:"summary"`
+	TestKind     string              `json:"test_kind"`
+	TestRunId    *openapi_types.UUID `json:"test_run_id,omitempty"`
+
+	// ThreadRootId The item's thread, where its worker runs
+	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Title        string              `json:"title"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+	Wave         int                 `json:"wave"`
+}
+
+// FocusWorkItemBudgetWaitReason Focus (7.7): reason a ready new item is waiting for budget
+type FocusWorkItemBudgetWaitReason string
+
+// FocusWorkItemKind docs: a documentation item for the plan's documenter (9.5); absent: code
+type FocusWorkItemKind string
+
+// FocusWorkItemSize defines model for FocusWorkItem.Size.
+type FocusWorkItemSize string
+
+// FocusWorkItemEvent defines model for FocusWorkItemEvent.
+type FocusWorkItemEvent struct {
+	ActorId   openapi_types.UUID     `json:"actor_id"`
+	CreatedAt time.Time              `json:"created_at"`
+	Details   map[string]interface{} `json:"details"`
+	FromState string                 `json:"from_state"`
+	Id        openapi_types.UUID     `json:"id"`
+	Kind      FocusWorkItemEventKind `json:"kind"`
+	Note      string                 `json:"note"`
+	ToState   string                 `json:"to_state"`
+}
+
+// FocusWorkItemEventKind defines model for FocusWorkItemEvent.Kind.
+type FocusWorkItemEventKind string
+
+// FocusWorkItemEventList defines model for FocusWorkItemEventList.
+type FocusWorkItemEventList struct {
+	Events []FocusWorkItemEvent `json:"events"`
+}
+
+// FocusWorkItemList defines model for FocusWorkItemList.
+type FocusWorkItemList struct {
+	Items []FocusWorkItem `json:"items"`
+	Run   *FocusPlanRun   `json:"run,omitempty"`
+}
+
+// FocusWorkItemState defines model for FocusWorkItemState.
+type FocusWorkItemState string
+
+// FocusWorkVerdict defines model for FocusWorkVerdict.
+type FocusWorkVerdict struct {
+	// Commit The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it
+	Commit *string `json:"commit,omitempty"`
+
+	// Findings A fail needs at least one blocking finding
+	Findings *[]FocusWorkFinding `json:"findings,omitempty"`
+	Note     *string             `json:"note,omitempty"`
+	Pass     bool                `json:"pass"`
 }
 
 // FolderGrant defines model for FolderGrant.
@@ -3698,6 +6117,18 @@ type GrantRequest struct {
 // GrantRequestMode defines model for GrantRequest.Mode.
 type GrantRequestMode string
 
+// HandoverSessionRequest defines model for HandoverSessionRequest.
+type HandoverSessionRequest struct {
+	Note      *string            `json:"note,omitempty"`
+	ToAgentId openapi_types.UUID `json:"to_agent_id"`
+}
+
+// HandoverSessionResponse defines model for HandoverSessionResponse.
+type HandoverSessionResponse struct {
+	NewSession Session `json:"new_session"`
+	OldSession Session `json:"old_session"`
+}
+
 // Host defines model for Host.
 type Host struct {
 	Agents []HostAgent `json:"agents"`
@@ -3721,6 +6152,7 @@ type HostState string
 // HostAgent defines model for HostAgent.
 type HostAgent struct {
 	AgentId      openapi_types.UUID `json:"agent_id"`
+	AgentRole    *FocusAgentRole    `json:"agent_role,omitempty"`
 	AllowPreview *bool              `json:"allow_preview,omitempty"`
 	AllowWebRead *bool              `json:"allow_web_read,omitempty"`
 	AllowWork    bool               `json:"allow_work"`
@@ -3765,6 +6197,20 @@ type HostAgentMode string
 // HostAgentWriteScope docs: a full-access Claude Code planner that may write only Markdown and hands code changes to its sandboxed partner (enforced by Claude Code permission rules on the guard)
 type HostAgentWriteScope string
 
+// HostBudgetAccount defines model for HostBudgetAccount.
+type HostBudgetAccount struct {
+	AccountKey          string     `json:"account_key"`
+	Client              string     `json:"client"`
+	FiveHourResetsAt    *time.Time `json:"five_hour_resets_at,omitempty"`
+	FiveHourUtilization *float64   `json:"five_hour_utilization,omitempty"`
+	Label               *string    `json:"label,omitempty"`
+	Paused              *bool      `json:"paused,omitempty"`
+	ReservePct          *int       `json:"reserve_pct,omitempty"`
+	SevenDayResetsAt    *time.Time `json:"seven_day_resets_at,omitempty"`
+	SevenDayUtilization *float64   `json:"seven_day_utilization,omitempty"`
+	WarnPct             *int       `json:"warn_pct,omitempty"`
+}
+
 // HostClaudeLoginRequest defines model for HostClaudeLoginRequest.
 type HostClaudeLoginRequest struct {
 	Op        HostClaudeLoginRequestOp `json:"op"`
@@ -3796,6 +6242,17 @@ type HostConfig struct {
 	// Storage Round 54: while state is full the guard starts no runs; absent from older servers
 	Storage *HostStorage `json:"storage,omitempty"`
 	Version string       `json:"version"`
+}
+
+// HostDeployLogEntry defines model for HostDeployLogEntry.
+type HostDeployLogEntry struct {
+	Line   string           `json:"line"`
+	Stream *DeployLogStream `json:"stream,omitempty"`
+}
+
+// HostDeployLogsRequest defines model for HostDeployLogsRequest.
+type HostDeployLogsRequest struct {
+	Entries []HostDeployLogEntry `json:"entries"`
 }
 
 // HostDirEntry defines model for HostDirEntry.
@@ -3841,6 +6298,18 @@ type HostDirListingErrorCode string
 
 // HostDirListingOp defines model for HostDirListing.Op.
 type HostDirListingOp string
+
+// HostFinishDeployRequest defines model for HostFinishDeployRequest.
+type HostFinishDeployRequest struct {
+	CommitSha    *string                `json:"commit_sha,omitempty"`
+	ErrorMessage *string                `json:"error_message,omitempty"`
+	ExitCode     *int                   `json:"exit_code,omitempty"`
+	RunId        *string                `json:"run_id,omitempty"`
+	Status       HostFinishDeployStatus `json:"status"`
+}
+
+// HostFinishDeployStatus defines model for HostFinishDeployStatus.
+type HostFinishDeployStatus string
 
 // HostFsPendingRequest defines model for HostFsPendingRequest.
 type HostFsPendingRequest struct {
@@ -3898,6 +6367,32 @@ type HostPreviewReport struct {
 // HostPreviewReportState defines model for HostPreviewReport.State.
 type HostPreviewReportState string
 
+// HostProject defines model for HostProject.
+type HostProject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+
+	// Repos The repository URLs as entered on the project
+	Repos []string `json:"repos"`
+}
+
+// HostProjectList defines model for HostProjectList.
+type HostProjectList struct {
+	Projects []HostProject `json:"projects"`
+}
+
+// HostProjectLocation defines model for HostProjectLocation.
+type HostProjectLocation struct {
+	// Path Absolute path of the checkout on the machine
+	Path      string             `json:"path"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+// HostProjectLocations defines model for HostProjectLocations.
+type HostProjectLocations struct {
+	Locations []HostProjectLocation `json:"locations"`
+}
+
 // HostReport defines model for HostReport.
 type HostReport struct {
 	// AgyLimits Antigravity models paused on this machine after a quota error.
@@ -3907,8 +6402,11 @@ type HostReport struct {
 	AgyUsage *[]AgyUsageGroup `json:"agy_usage,omitempty"`
 
 	// AllowUnsandboxed True when guard.yaml permits agents with sandbox: false
-	AllowUnsandboxed *bool         `json:"allow_unsandboxed,omitempty"`
-	ClaudeLimits     *ClaudeLimits `json:"claude_limits,omitempty"`
+	AllowUnsandboxed *bool `json:"allow_unsandboxed,omitempty"`
+
+	// BudgetAccounts Focus (7.7): normalized per-subscription account quotas reported by this guard.
+	BudgetAccounts *[]HostBudgetAccount `json:"budget_accounts,omitempty"`
+	ClaudeLimits   *ClaudeLimits        `json:"claude_limits,omitempty"`
 
 	// ClaudeLoginConfigured Round 38: guard.yaml names a claude_token_file, so the Claude login can be set from the PWA
 	ClaudeLoginConfigured *bool `json:"claude_login_configured,omitempty"`
@@ -4446,6 +6944,11 @@ type PairingCode struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
+// PauseSessionRequest defines model for PauseSessionRequest.
+type PauseSessionRequest struct {
+	Pause *bool `json:"pause,omitempty"`
+}
+
 // PinList defines model for PinList.
 type PinList struct {
 	Pins []PinnedMessage `json:"pins"`
@@ -4634,6 +7137,249 @@ type Problem struct {
 	UsedBytes *int64 `json:"used_bytes,omitempty"`
 }
 
+// Project defines model for Project.
+type Project struct {
+	ArchivedAt *time.Time          `json:"archived_at,omitempty"`
+	ChannelId  *openapi_types.UUID `json:"channel_id,omitempty"`
+
+	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+	Commands     ProjectCommands      `json:"commands"`
+	CreatedAt    time.Time            `json:"created_at"`
+	CreatedBy    openapi_types.UUID   `json:"created_by"`
+	Description  string               `json:"description"`
+	Id           openapi_types.UUID   `json:"id"`
+	Name         string               `json:"name"`
+	Repos        []ProjectRepo        `json:"repos"`
+	TestCommands []ProjectTestCommand `json:"test_commands"`
+	Types        []ProjectType        `json:"types"`
+	UpdatedAt    time.Time            `json:"updated_at"`
+}
+
+// ProjectCommands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+type ProjectCommands map[string]string
+
+// ProjectEnvironment defines model for ProjectEnvironment.
+type ProjectEnvironment struct {
+	Approval    ProjectEnvironmentApproval `json:"approval"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	HostId      *openapi_types.UUID        `json:"host_id,omitempty"`
+	Id          openapi_types.UUID         `json:"id"`
+	Kind        ProjectEnvironmentKind     `json:"kind"`
+	Lease       string                     `json:"lease"`
+	Name        string                     `json:"name"`
+	Production  bool                       `json:"production"`
+	ProjectId   openapi_types.UUID         `json:"project_id"`
+	Ref         string                     `json:"ref"`
+	SecretNames []string                   `json:"secret_names"`
+	TtlMinutes  int                        `json:"ttl_minutes"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
+	Url         string                     `json:"url"`
+}
+
+// ProjectEnvironmentApproval defines model for ProjectEnvironment.Approval.
+type ProjectEnvironmentApproval string
+
+// ProjectEnvironmentKind defines model for ProjectEnvironment.Kind.
+type ProjectEnvironmentKind string
+
+// ProjectEnvironmentInput defines model for ProjectEnvironmentInput.
+type ProjectEnvironmentInput struct {
+	// Approval Default always
+	Approval *ProjectEnvironmentInputApproval `json:"approval,omitempty"`
+
+	// HostId The machine whose guard deploys
+	HostId *openapi_types.UUID         `json:"host_id,omitempty"`
+	Kind   ProjectEnvironmentInputKind `json:"kind"`
+
+	// Lease The lease a deploy takes
+	Lease *string `json:"lease,omitempty"`
+	Name  string  `json:"name"`
+
+	// Production Deployed by a person only (approval becomes human_only)
+	Production *bool `json:"production,omitempty"`
+
+	// Ref The compose file or script in the repository
+	Ref *string `json:"ref,omitempty"`
+
+	// SecretNames Names only; the values stay on the machine (docs/27 13.6)
+	SecretNames *[]string `json:"secret_names,omitempty"`
+
+	// TtlMinutes 0: no time limit
+	TtlMinutes *int    `json:"ttl_minutes,omitempty"`
+	Url        *string `json:"url,omitempty"`
+}
+
+// ProjectEnvironmentInputApproval Default always
+type ProjectEnvironmentInputApproval string
+
+// ProjectEnvironmentInputKind defines model for ProjectEnvironmentInput.Kind.
+type ProjectEnvironmentInputKind string
+
+// ProjectEnvironmentList defines model for ProjectEnvironmentList.
+type ProjectEnvironmentList struct {
+	Environments []ProjectEnvironment `json:"environments"`
+}
+
+// ProjectList defines model for ProjectList.
+type ProjectList struct {
+	Projects []Project `json:"projects"`
+}
+
+// ProjectLocation defines model for ProjectLocation.
+type ProjectLocation struct {
+	HostId     openapi_types.UUID `json:"host_id"`
+	Id         openapi_types.UUID `json:"id"`
+	Path       string             `json:"path"`
+	ReportedAt time.Time          `json:"reported_at"`
+}
+
+// ProjectLocationList defines model for ProjectLocationList.
+type ProjectLocationList struct {
+	Locations []ProjectLocation `json:"locations"`
+}
+
+// ProjectRepo defines model for ProjectRepo.
+type ProjectRepo struct {
+	// DefaultBranch Default main
+	DefaultBranch *string             `json:"default_branch,omitempty"`
+	Provider      ProjectRepoProvider `json:"provider"`
+	Url           string              `json:"url"`
+}
+
+// ProjectRepoProvider defines model for ProjectRepo.Provider.
+type ProjectRepoProvider string
+
+// ProjectRulesProposal defines model for ProjectRulesProposal.
+type ProjectRulesProposal struct {
+	// AcceptedVersion The rules version the accepted proposal became (0 otherwise)
+	AcceptedVersion int                `json:"accepted_version"`
+	AuthorId        openapi_types.UUID `json:"author_id"`
+
+	// BaseBody The section's Markdown in base_version
+	BaseBody string `json:"base_body"`
+
+	// BaseTitle The section's title in base_version (empty: the section is new)
+	BaseTitle string `json:"base_title"`
+
+	// BaseVersion The rules version the proposal was written against (0: none yet)
+	BaseVersion int `json:"base_version"`
+
+	// Body The section's proposed Markdown (empty when it removes the section)
+	Body         string              `json:"body"`
+	CreatedAt    time.Time           `json:"created_at"`
+	DecidedAt    *time.Time          `json:"decided_at,omitempty"`
+	DecidedBy    *openapi_types.UUID `json:"decided_by,omitempty"`
+	DecisionNote string              `json:"decision_note"`
+	Id           openapi_types.UUID  `json:"id"`
+
+	// Key The section key
+	Key       string                   `json:"key"`
+	Kind      ProjectRulesProposalKind `json:"kind"`
+	ProjectId openapi_types.UUID       `json:"project_id"`
+
+	// Remove The proposal deletes the section
+	Remove bool `json:"remove"`
+
+	// Sources Repository files an import summarizes (e.g. CLAUDE.md, migrations/RULES.md)
+	Sources []string                   `json:"sources"`
+	Status  ProjectRulesProposalStatus `json:"status"`
+
+	// Summary Why the change
+	Summary string `json:"summary"`
+
+	// Title The section's proposed title (empty when it removes the section)
+	Title string `json:"title"`
+}
+
+// ProjectRulesProposalKind defines model for ProjectRulesProposal.Kind.
+type ProjectRulesProposalKind string
+
+// ProjectRulesProposalList defines model for ProjectRulesProposalList.
+type ProjectRulesProposalList struct {
+	Proposals []ProjectRulesProposal `json:"proposals"`
+}
+
+// ProjectRulesProposalStatus defines model for ProjectRulesProposalStatus.
+type ProjectRulesProposalStatus string
+
+// ProjectRulesSection defines model for ProjectRulesSection.
+type ProjectRulesSection struct {
+	// Body Markdown
+	Body string `json:"body"`
+
+	// Key e.g. migrations, testing, definition_of_done (docs/27 6.2)
+	Key   string `json:"key"`
+	Title string `json:"title"`
+}
+
+// ProjectRulesVersion defines model for ProjectRulesVersion.
+type ProjectRulesVersion struct {
+	AuthorId  openapi_types.UUID    `json:"author_id"`
+	CreatedAt time.Time             `json:"created_at"`
+	Note      string                `json:"note"`
+	ProjectId openapi_types.UUID    `json:"project_id"`
+	Sections  []ProjectRulesSection `json:"sections"`
+	Version   int                   `json:"version"`
+}
+
+// ProjectRulesVersionList defines model for ProjectRulesVersionList.
+type ProjectRulesVersionList struct {
+	Versions []ProjectRulesVersion `json:"versions"`
+}
+
+// ProjectTestCommand defines model for ProjectTestCommand.
+type ProjectTestCommand struct {
+	Command string `json:"command"`
+
+	// Format The output format the guard parses (part 10)
+	Format ProjectTestCommandFormat `json:"format"`
+	Level  ProjectTestCommandLevel  `json:"level"`
+}
+
+// ProjectTestCommandFormat The output format the guard parses (part 10)
+type ProjectTestCommandFormat string
+
+// ProjectTestCommandLevel defines model for ProjectTestCommand.Level.
+type ProjectTestCommandLevel string
+
+// ProjectTestSuite defines model for ProjectTestSuite.
+type ProjectTestSuite struct {
+	Command   string               `json:"command"`
+	CreatedAt time.Time            `json:"created_at"`
+	Id        openapi_types.UUID   `json:"id"`
+	Kind      ProjectTestSuiteKind `json:"kind"`
+	Path      string               `json:"path"`
+	ProjectId openapi_types.UUID   `json:"project_id"`
+}
+
+// ProjectTestSuiteKind defines model for ProjectTestSuite.Kind.
+type ProjectTestSuiteKind string
+
+// ProjectTestSuiteInput defines model for ProjectTestSuiteInput.
+type ProjectTestSuiteInput struct {
+	Command *string                   `json:"command,omitempty"`
+	Kind    ProjectTestSuiteInputKind `json:"kind"`
+
+	// Path In the repository, e.g. bruno/ or tests/cli/
+	Path string `json:"path"`
+}
+
+// ProjectTestSuiteInputKind defines model for ProjectTestSuiteInput.Kind.
+type ProjectTestSuiteInputKind string
+
+// ProjectTestSuiteList defines model for ProjectTestSuiteList.
+type ProjectTestSuiteList struct {
+	TestSuites []ProjectTestSuite `json:"test_suites"`
+}
+
+// ProjectType defines model for ProjectType.
+type ProjectType string
+
+// PromoteSessionLogRequest defines model for PromoteSessionLogRequest.
+type PromoteSessionLogRequest struct {
+	Approve bool `json:"approve"`
+}
+
 // Question defines model for Question.
 type Question struct {
 	Answer           *string             `json:"answer,omitempty"`
@@ -4648,21 +7394,44 @@ type Question struct {
 	Deadline         *time.Time          `json:"deadline,omitempty"`
 	DefaultOption    *string             `json:"default_option,omitempty"`
 	EscalatedAt      *time.Time          `json:"escalated_at,omitempty"`
-	ExpiredAt        *time.Time          `json:"expired_at,omitempty"`
+
+	// EscalationNote The orchestrator's summary for the human, or why it was escalated.
+	EscalationNote *string    `json:"escalation_note,omitempty"`
+	ExpiredAt      *time.Time `json:"expired_at,omitempty"`
+	FlagNote       *string    `json:"flag_note,omitempty"`
+	FlaggedAt      *time.Time `json:"flagged_at,omitempty"`
+
+	// FlaggedBy The human who marked the answer from the plan wrong (7.4/8).
+	FlaggedBy       *openapi_types.UUID `json:"flagged_by,omitempty"`
+	FlaggedByHandle *string             `json:"flagged_by_handle,omitempty"`
 
 	// FormattedNumber Example: Q-12
-	FormattedNumber string              `json:"formatted_number"`
-	Id              openapi_types.UUID  `json:"id"`
-	Number          int                 `json:"number"`
-	Options         []string            `json:"options"`
-	State           QuestionState       `json:"state"`
-	Text            string              `json:"text"`
-	ThreadRootId    openapi_types.UUID  `json:"thread_root_id"`
-	ToActorHandle   *string             `json:"to_actor_handle,omitempty"`
-	ToActorId       *openapi_types.UUID `json:"to_actor_id,omitempty"`
-	ToHuman         bool                `json:"to_human"`
-	WithdrawnAt     *time.Time          `json:"withdrawn_at,omitempty"`
-	WorkspaceId     openapi_types.UUID  `json:"workspace_id"`
+	FormattedNumber string `json:"formatted_number"`
+
+	// FromPlan The orchestrator answered from the plan with checked quotes.
+	FromPlan   *bool               `json:"from_plan,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	MergedInto *openapi_types.UUID `json:"merged_into,omitempty"`
+	Number     int                 `json:"number"`
+	Options    []string            `json:"options"`
+
+	// PlanId Focus plan the question belongs to (COLONY_FEATURE_FOCUS).
+	PlanId *openapi_types.UUID `json:"plan_id,omitempty"`
+	Refs   *[]QuestionRef      `json:"refs,omitempty"`
+
+	// Routed The asker addressed humans; the server sent it to the plan's orchestrator.
+	Routed *bool `json:"routed,omitempty"`
+
+	// State merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4).
+	State         QuestionState       `json:"state"`
+	Text          string              `json:"text"`
+	ThreadRootId  openapi_types.UUID  `json:"thread_root_id"`
+	ToActorHandle *string             `json:"to_actor_handle,omitempty"`
+	ToActorId     *openapi_types.UUID `json:"to_actor_id,omitempty"`
+	ToHuman       bool                `json:"to_human"`
+	WithdrawnAt   *time.Time          `json:"withdrawn_at,omitempty"`
+	WorkItemId    *openapi_types.UUID `json:"work_item_id,omitempty"`
+	WorkspaceId   openapi_types.UUID  `json:"workspace_id"`
 }
 
 // QuestionList defines model for QuestionList.
@@ -4670,7 +7439,17 @@ type QuestionList struct {
 	Questions []Question `json:"questions"`
 }
 
-// QuestionState defines model for QuestionState.
+// QuestionRef A plan block an answer cites, with a verbatim quote the server checked (docs/27 7.4).
+type QuestionRef struct {
+	// Block Block id, K/E ref (K3) or display number (4.2); the server returns the block id.
+	Block string `json:"block"`
+
+	// Number Display number of the block, e.g. 4.2.
+	Number *string `json:"number,omitempty"`
+	Quote  string  `json:"quote"`
+}
+
+// QuestionState merged: tied to an earlier question of the same plan (merged_into); its answer arrives with that one (docs/27 7.4).
 type QuestionState string
 
 // RateLimitNoteRequest Agents only. The server builds the silent rate limit note text.
@@ -4711,6 +7490,11 @@ type RedeemBreakGlassRequest struct {
 	Token string `json:"token"`
 }
 
+// RenameSessionRequest defines model for RenameSessionRequest.
+type RenameSessionRequest struct {
+	Name string `json:"name"`
+}
+
 // ReorderSidebarItemsRequest defines model for ReorderSidebarItemsRequest.
 type ReorderSidebarItemsRequest struct {
 	ChannelIds []openapi_types.UUID `json:"channel_ids"`
@@ -4731,6 +7515,8 @@ type ReplyOrigin struct {
 
 // ReportRunRequest defines model for ReportRunRequest.
 type ReportRunRequest struct {
+	// AccountKey Focus (7.7): subscription account key used by this run.
+	AccountKey       *string             `json:"account_key,omitempty"`
 	CacheReadTokens  int64               `json:"cache_read_tokens"`
 	CacheWriteTokens int64               `json:"cache_write_tokens"`
 	ChannelId        *openapi_types.UUID `json:"channel_id,omitempty"`
@@ -4740,8 +7526,11 @@ type ReportRunRequest struct {
 	ContextTokens *int64              `json:"context_tokens,omitempty"`
 	DurationMs    int                 `json:"duration_ms"`
 	ErrorId       *openapi_types.UUID `json:"error_id,omitempty"`
-	HostId        *openapi_types.UUID `json:"host_id,omitempty"`
-	InputTokens   int64               `json:"input_tokens"`
+
+	// HasSessionBlock Focus (§19.13): true when the guard prepended the <colonyhall_session> state block to the run prompt.
+	HasSessionBlock *bool               `json:"has_session_block,omitempty"`
+	HostId          *openapi_types.UUID `json:"host_id,omitempty"`
+	InputTokens     int64               `json:"input_tokens"`
 
 	// InstructionsVersion The version of the agent instructions the run got (work and direct runs)
 	InstructionsVersion *int                  `json:"instructions_version,omitempty"`
@@ -4751,9 +7540,12 @@ type ReportRunRequest struct {
 	Phase               ReportRunRequestPhase `json:"phase"`
 
 	// ReplyMessageId Message ID of the reply posted by the agent.
-	ReplyMessageId *openapi_types.UUID    `json:"reply_message_id,omitempty"`
-	SessionId      string                 `json:"session_id"`
-	Status         ReportRunRequestStatus `json:"status"`
+	ReplyMessageId *openapi_types.UUID `json:"reply_message_id,omitempty"`
+	SessionId      string              `json:"session_id"`
+
+	// StartContextTokens Focus (§19.13): estimated prompt token count at the start of the run.
+	StartContextTokens *int64                 `json:"start_context_tokens,omitempty"`
+	Status             ReportRunRequestStatus `json:"status"`
 
 	// Steps Steps executed during this run, capped at 200.
 	Steps        *[]AgentStep        `json:"steps,omitempty"`
@@ -4761,6 +7553,9 @@ type ReportRunRequest struct {
 
 	// WebReads Public web URLs read during this run.
 	WebReads *[]string `json:"web_reads,omitempty"`
+
+	// WeeklyDeltaPct Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard).
+	WeeklyDeltaPct *float64 `json:"weekly_delta_pct,omitempty"`
 }
 
 // ReportRunRequestPhase defines model for ReportRunRequest.Phase.
@@ -4768,6 +7563,11 @@ type ReportRunRequestPhase string
 
 // ReportRunRequestStatus defines model for ReportRunRequest.Status.
 type ReportRunRequestStatus string
+
+// ReportTestCasesRequest defines model for ReportTestCasesRequest.
+type ReportTestCasesRequest struct {
+	Cases []TestCaseInput `json:"cases"`
+}
 
 // RetractNoteRequest The note text is fixed by the server; agents cannot post free text silently.
 type RetractNoteRequest struct {
@@ -4835,6 +7635,7 @@ type RoutineWebhook struct {
 
 // Run defines model for Run.
 type Run struct {
+	AccountKey       *string             `json:"account_key,omitempty"`
 	AgentId          openapi_types.UUID  `json:"agent_id"`
 	Billing          *RunBilling         `json:"billing,omitempty"`
 	CacheReadTokens  int64               `json:"cache_read_tokens"`
@@ -4849,24 +7650,30 @@ type Run struct {
 	ErrorId       *openapi_types.UUID `json:"error_id,omitempty"`
 
 	// EstimatedUsd At the price valid at created_at; null when no price matches. Under a subscription: what it would cost on the API
-	EstimatedUsd *float64            `json:"estimated_usd,omitempty"`
-	HostId       *openapi_types.UUID `json:"host_id,omitempty"`
-	Id           openapi_types.UUID  `json:"id"`
-	InputTokens  int64               `json:"input_tokens"`
+	EstimatedUsd    *float64            `json:"estimated_usd,omitempty"`
+	HasSessionBlock *bool               `json:"has_session_block,omitempty"`
+	HostId          *openapi_types.UUID `json:"host_id,omitempty"`
+	Id              openapi_types.UUID  `json:"id"`
+	InputTokens     int64               `json:"input_tokens"`
 
 	// InstructionsVersion The version of the agent instructions the run got
-	InstructionsVersion *int                `json:"instructions_version,omitempty"`
-	Items               int                 `json:"items"`
-	Model               string              `json:"model"`
-	OutputTokens        int64               `json:"output_tokens"`
-	Phase               RunPhase            `json:"phase"`
-	ReplyMessageId      *openapi_types.UUID `json:"reply_message_id,omitempty"`
-	SessionId           string              `json:"session_id"`
-	Status              RunStatus           `json:"status"`
-	Steps               *[]AgentStep        `json:"steps,omitempty"`
-	ThreadRootId        *openapi_types.UUID `json:"thread_root_id,omitempty"`
-	WebReads            *[]string           `json:"web_reads,omitempty"`
-	WorkspaceId         openapi_types.UUID  `json:"workspace_id"`
+	InstructionsVersion *int   `json:"instructions_version,omitempty"`
+	Items               int    `json:"items"`
+	Model               string `json:"model"`
+
+	// NonConformingReply True when the run reply omitted the §19.10 unified output format.
+	NonConformingReply *bool               `json:"non_conforming_reply,omitempty"`
+	OutputTokens       int64               `json:"output_tokens"`
+	Phase              RunPhase            `json:"phase"`
+	ReplyMessageId     *openapi_types.UUID `json:"reply_message_id,omitempty"`
+	SessionId          string              `json:"session_id"`
+	StartContextTokens *int64              `json:"start_context_tokens,omitempty"`
+	Status             RunStatus           `json:"status"`
+	Steps              *[]AgentStep        `json:"steps,omitempty"`
+	ThreadRootId       *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	WebReads           *[]string           `json:"web_reads,omitempty"`
+	WeeklyDeltaPct     *float64            `json:"weekly_delta_pct,omitempty"`
+	WorkspaceId        openapi_types.UUID  `json:"workspace_id"`
 }
 
 // RunBilling defines model for Run.Billing.
@@ -4902,6 +7709,11 @@ type RunErrorRequest struct {
 	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
 }
 
+// RunFailedSessionRequest defines model for RunFailedSessionRequest.
+type RunFailedSessionRequest struct {
+	ErrorId *string `json:"error_id,omitempty"`
+}
+
 // RunList defines model for RunList.
 type RunList struct {
 	NextCursor *string `json:"next_cursor,omitempty"`
@@ -4926,6 +7738,16 @@ type SaveItemRequest struct {
 	MessageId *openapi_types.UUID `json:"message_id,omitempty"`
 	Note      *string             `json:"note,omitempty"`
 	RemindAt  *time.Time          `json:"remind_at,omitempty"`
+}
+
+// SaveProjectRulesRequest defines model for SaveProjectRulesRequest.
+type SaveProjectRulesRequest struct {
+	// BaseVersion The version the editor started from (0: none yet); refused with 409 when a newer one exists
+	BaseVersion *int `json:"base_version,omitempty"`
+
+	// Note What changed, shown in the version history
+	Note     *string               `json:"note,omitempty"`
+	Sections []ProjectRulesSection `json:"sections"`
 }
 
 // SavedItem defines model for SavedItem.
@@ -5153,6 +7975,61 @@ type SendResult struct {
 	Message             *Message  `json:"message,omitempty"`
 }
 
+// Session defines model for Session.
+type Session struct {
+	BlockerRef        *string             `json:"blocker_ref,omitempty"`
+	BlockerWaitingFor *string             `json:"blocker_waiting_for,omitempty"`
+	CreatedAt         time.Time           `json:"created_at"`
+	CurrentVersion    int                 `json:"current_version"`
+	Goal              *string             `json:"goal,omitempty"`
+	HandoverFromId    *openapi_types.UUID `json:"handover_from_id,omitempty"`
+	HandoverPending   bool                `json:"handover_pending"`
+	HandoverToId      *openapi_types.UUID `json:"handover_to_id,omitempty"`
+	Id                openapi_types.UUID  `json:"id"`
+	Name              string              `json:"name"`
+	OwnerAgentId      openapi_types.UUID  `json:"owner_agent_id"`
+	PlanId            *openapi_types.UUID `json:"plan_id,omitempty"`
+	PreviousStatus    *string             `json:"previous_status,omitempty"`
+	ProjectId         *openapi_types.UUID `json:"project_id,omitempty"`
+	Stale             bool                `json:"stale"`
+	Status            SessionStatus       `json:"status"`
+	ThreadRootId      openapi_types.UUID  `json:"thread_root_id"`
+	Unnamed           bool                `json:"unnamed"`
+	UpdatedAt         time.Time           `json:"updated_at"`
+	WorkItemId        *openapi_types.UUID `json:"work_item_id,omitempty"`
+	WorkspaceId       openapi_types.UUID  `json:"workspace_id"`
+}
+
+// SessionStatus defines model for Session.Status.
+type SessionStatus string
+
+// SessionBlocker defines model for SessionBlocker.
+type SessionBlocker struct {
+	Ref        *string `json:"ref,omitempty"`
+	Text       string  `json:"text"`
+	WaitingFor *string `json:"waiting_for,omitempty"`
+}
+
+// SessionContextResponse defines model for SessionContextResponse.
+type SessionContextResponse struct {
+	LatestState *SessionStateVersion `json:"latest_state,omitempty"`
+	PromptBlock string               `json:"prompt_block"`
+	ReadOnlyMd  string               `json:"read_only_md"`
+	RecentLog   []SessionLogEntry    `json:"recent_log"`
+	Session     Session              `json:"session"`
+	Since       []string             `json:"since"`
+	TotalLog    int                  `json:"total_log"`
+}
+
+// SessionDetail defines model for SessionDetail.
+type SessionDetail struct {
+	LatestState *SessionStateVersion  `json:"latest_state,omitempty"`
+	Log         []SessionLogEntry     `json:"log"`
+	NameHistory []SessionNameHistory  `json:"name_history"`
+	Session     Session               `json:"session"`
+	Versions    []SessionStateVersion `json:"versions"`
+}
+
 // SessionInfo defines model for SessionInfo.
 type SessionInfo struct {
 	Actor Actor `json:"actor"`
@@ -5163,6 +8040,79 @@ type SessionInfo struct {
 	// CsrfToken Empty for bearer-token callers
 	CsrfToken string `json:"csrf_token"`
 }
+
+// SessionLink defines model for SessionLink.
+type SessionLink struct {
+	Kind string `json:"kind"`
+	Ref  string `json:"ref"`
+}
+
+// SessionListResponse defines model for SessionListResponse.
+type SessionListResponse struct {
+	Sessions []Session `json:"sessions"`
+}
+
+// SessionLogEntry defines model for SessionLogEntry.
+type SessionLogEntry struct {
+	Alternatives       string              `json:"alternatives"`
+	ByActorId          *openapi_types.UUID `json:"by_actor_id,omitempty"`
+	ByLabel            string              `json:"by_label"`
+	CreatedAt          time.Time           `json:"created_at"`
+	Decision           string              `json:"decision"`
+	Id                 openapi_types.UUID  `json:"id"`
+	Kind               SessionLogEntryKind `json:"kind"`
+	Promote            bool                `json:"promote"`
+	PromotedDecisionId *openapi_types.UUID `json:"promoted_decision_id,omitempty"`
+	PromotionState     string              `json:"promotion_state"`
+	Rationale          string              `json:"rationale"`
+	Refs               []string            `json:"refs"`
+	Seq                int                 `json:"seq"`
+	SessionId          openapi_types.UUID  `json:"session_id"`
+}
+
+// SessionLogEntryKind defines model for SessionLogEntry.Kind.
+type SessionLogEntryKind string
+
+// SessionLogResponse defines model for SessionLogResponse.
+type SessionLogResponse struct {
+	Entries []SessionLogEntry `json:"entries"`
+}
+
+// SessionNameHistory defines model for SessionNameHistory.
+type SessionNameHistory struct {
+	ChangedById openapi_types.UUID `json:"changed_by_id"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Id          openapi_types.UUID `json:"id"`
+	NewName     string             `json:"new_name"`
+	OldName     string             `json:"old_name"`
+	SessionId   openapi_types.UUID `json:"session_id"`
+}
+
+// SessionSinceResponse defines model for SessionSinceResponse.
+type SessionSinceResponse struct {
+	Lines []string `json:"lines"`
+}
+
+// SessionStateVersion defines model for SessionStateVersion.
+type SessionStateVersion struct {
+	Blocker         *SessionBlocker           `json:"blocker,omitempty"`
+	CreatedAt       time.Time                 `json:"created_at"`
+	Goal            string                    `json:"goal"`
+	Id              openapi_types.UUID        `json:"id"`
+	Links           []SessionLink             `json:"links"`
+	Next            []string                  `json:"next"`
+	Notes           string                    `json:"notes"`
+	Progress        []string                  `json:"progress"`
+	RunId           *string                   `json:"run_id,omitempty"`
+	SessionId       openapi_types.UUID        `json:"session_id"`
+	Status          SessionStateVersionStatus `json:"status"`
+	UpdatedByHandle string                    `json:"updated_by_handle"`
+	UpdatedById     openapi_types.UUID        `json:"updated_by_id"`
+	Version         int                       `json:"version"`
+}
+
+// SessionStateVersionStatus defines model for SessionStateVersion.Status.
+type SessionStateVersionStatus string
 
 // SetClaudeLoginRequest defines model for SetClaudeLoginRequest.
 type SetClaudeLoginRequest struct {
@@ -5230,9 +8180,18 @@ type SidebarItem struct {
 
 // SidebarPreferences defines model for SidebarPreferences.
 type SidebarPreferences struct {
+	// DefaultView Per-user default landing view (channels by default until A/B numbers decide, §15.3).
+	DefaultView *SidebarPreferencesDefaultView `json:"default_view,omitempty"`
+
+	// FocusEnabled Per-user toggle for the Focus view in the sidebar (default false).
+	FocusEnabled *bool `json:"focus_enabled,omitempty"`
+
 	// HiddenPages The sidebar pages the user switched off (client page identifiers).
 	HiddenPages []string `json:"hidden_pages"`
 }
+
+// SidebarPreferencesDefaultView Per-user default landing view (channels by default until A/B numbers decide, §15.3).
+type SidebarPreferencesDefaultView string
 
 // SidebarSection defines model for SidebarSection.
 type SidebarSection struct {
@@ -5358,6 +8317,12 @@ type SystemStatus struct {
 	Version       string         `json:"version"`
 }
 
+// TakeoverSessionResponse defines model for TakeoverSessionResponse.
+type TakeoverSessionResponse struct {
+	Markdown string  `json:"markdown"`
+	Session  Session `json:"session"`
+}
+
 // TerminalStartRequest defines model for TerminalStartRequest.
 type TerminalStartRequest struct {
 	ChannelId openapi_types.UUID `json:"channel_id"`
@@ -5386,11 +8351,149 @@ type TerminalSummary struct {
 // TerminalSummaryStatus defines model for TerminalSummary.Status.
 type TerminalSummaryStatus string
 
+// TestAttachment defines model for TestAttachment.
+type TestAttachment struct {
+	ContentType string             `json:"content_type"`
+	FileId      openapi_types.UUID `json:"file_id"`
+	Name        string             `json:"name"`
+}
+
+// TestCase defines model for TestCase.
+type TestCase struct {
+	Attachments []TestAttachment   `json:"attachments"`
+	CreatedAt   time.Time          `json:"created_at"`
+	DurationMs  int64              `json:"duration_ms"`
+	File        string             `json:"file"`
+	Id          openapi_types.UUID `json:"id"`
+	Location    string             `json:"location"`
+	Message     string             `json:"message"`
+	Name        string             `json:"name"`
+	Retried     bool               `json:"retried"`
+	RunId       openapi_types.UUID `json:"run_id"`
+	Seq         int                `json:"seq"`
+	Status      TestCaseStatus     `json:"status"`
+}
+
+// TestCaseInput defines model for TestCaseInput.
+type TestCaseInput struct {
+	Attachments *[]TestAttachment `json:"attachments,omitempty"`
+	DurationMs  *int64            `json:"duration_ms,omitempty"`
+	File        *string           `json:"file,omitempty"`
+
+	// Location file:line of the failure
+	Location *string `json:"location,omitempty"`
+
+	// Message The failure message; clipped to 8000 characters
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+
+	// Retried The tool retried it and it passed later
+	Retried *bool          `json:"retried,omitempty"`
+	Status  TestCaseStatus `json:"status"`
+}
+
+// TestCaseKey defines model for TestCaseKey.
+type TestCaseKey struct {
+	File string `json:"file"`
+	Name string `json:"name"`
+}
+
+// TestCaseList defines model for TestCaseList.
+type TestCaseList struct {
+	Cases []TestCase `json:"cases"`
+
+	// Flaky GET only: the cases that both failed and passed on the run's commit
+	Flaky *[]TestCaseKey `json:"flaky,omitempty"`
+}
+
+// TestCaseStatus defines model for TestCaseStatus.
+type TestCaseStatus string
+
 // TestExtensionToolRequest defines model for TestExtensionToolRequest.
 type TestExtensionToolRequest struct {
 	Input *map[string]interface{} `json:"input,omitempty"`
 	Tool  string                  `json:"tool"`
 }
+
+// TestRun defines model for TestRun.
+type TestRun struct {
+	Command     string              `json:"command"`
+	Commit      string              `json:"commit"`
+	CreatedAt   time.Time           `json:"created_at"`
+	DurationMs  int64               `json:"duration_ms"`
+	ExitCode    *int                `json:"exit_code,omitempty"`
+	Failed      int                 `json:"failed"`
+	FinishedAt  *time.Time          `json:"finished_at,omitempty"`
+	Flaky       int                 `json:"flaky"`
+	Format      string              `json:"format"`
+	HostId      *openapi_types.UUID `json:"host_id,omitempty"`
+	Id          openapi_types.UUID  `json:"id"`
+	Level       TestRunLevel        `json:"level"`
+	Passed      int                 `json:"passed"`
+	PlanId      *openapi_types.UUID `json:"plan_id,omitempty"`
+	ProjectId   *openapi_types.UUID `json:"project_id,omitempty"`
+	Ref         string              `json:"ref"`
+	RequestedBy openapi_types.UUID  `json:"requested_by"`
+
+	// RunnerId Absent while a requested run is queued
+	RunnerId  *openapi_types.UUID `json:"runner_id,omitempty"`
+	Skipped   int                 `json:"skipped"`
+	Source    TestRunSource       `json:"source"`
+	StartedAt *time.Time          `json:"started_at,omitempty"`
+	Status    TestRunStatus       `json:"status"`
+	Total     int                 `json:"total"`
+
+	// Url The CI run's page (CI runs only)
+	Url        string              `json:"url"`
+	WorkItemId *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
+// TestRunLevel defines model for TestRun.Level.
+type TestRunLevel string
+
+// TestRunSource defines model for TestRun.Source.
+type TestRunSource string
+
+// TestRunAttachment defines model for TestRunAttachment.
+type TestRunAttachment struct {
+	ContentType string             `json:"content_type"`
+	FileId      openapi_types.UUID `json:"file_id"`
+	Name        string             `json:"name"`
+	Size        int64              `json:"size"`
+}
+
+// TestRunInput defines model for TestRunInput.
+type TestRunInput struct {
+	Command *string `json:"command,omitempty"`
+	Commit  *string `json:"commit,omitempty"`
+
+	// Format The command's output format; empty: unknown
+	Format *TestRunInputFormat `json:"format,omitempty"`
+
+	// HostId The machine that runs the tests; required for a requested run
+	HostId    *openapi_types.UUID `json:"host_id,omitempty"`
+	Level     TestRunInputLevel   `json:"level"`
+	PlanId    *openapi_types.UUID `json:"plan_id,omitempty"`
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// Ref Branch or tag
+	Ref        *string             `json:"ref,omitempty"`
+	WorkItemId *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
+// TestRunInputFormat The command's output format; empty: unknown
+type TestRunInputFormat string
+
+// TestRunInputLevel defines model for TestRunInput.Level.
+type TestRunInputLevel string
+
+// TestRunList defines model for TestRunList.
+type TestRunList struct {
+	TestRuns []TestRun `json:"test_runs"`
+}
+
+// TestRunStatus defines model for TestRunStatus.
+type TestRunStatus string
 
 // Thread defines model for Thread.
 type Thread struct {
@@ -5571,6 +8674,18 @@ type UpdatePlannerTaskRequest struct {
 	Title  *string            `json:"title,omitempty"`
 }
 
+// UpdateProjectRequest Fields left out stay; channel_id null removes the channel.
+type UpdateProjectRequest struct {
+	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
+
+	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
+	Commands     *ProjectCommands      `json:"commands,omitempty"`
+	Description  *string               `json:"description,omitempty"`
+	Repos        *[]ProjectRepo        `json:"repos,omitempty"`
+	TestCommands *[]ProjectTestCommand `json:"test_commands,omitempty"`
+	Types        *[]ProjectType        `json:"types,omitempty"`
+}
+
 // UpdateSavedRequest defines model for UpdateSavedRequest.
 type UpdateSavedRequest struct {
 	ClearReminder *bool      `json:"clear_reminder,omitempty"`
@@ -5643,6 +8758,9 @@ type UserRow struct {
 
 // VersionInfo defines model for VersionInfo.
 type VersionInfo struct {
+	// Features Optional features of this server, switched on by its configuration
+	Features Features `json:"features"`
+
 	// License SPDX identifier
 	//
 	// Example: AGPL-3.0-only
@@ -5859,11 +8977,35 @@ type ListDelegationsParams struct {
 // ListDelegationsParamsState defines parameters for ListDelegations.
 type ListDelegationsParamsState string
 
+// ListDeploysParams defines parameters for ListDeploys.
+type ListDeploysParams struct {
+	ProjectId     *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
+	EnvironmentId *openapi_types.UUID `form:"environment_id,omitempty" json:"environment_id,omitempty"`
+	PlanId        *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+	State         *DeployState        `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// GetFocusBudgetParams defines parameters for GetFocusBudget.
+type GetFocusBudgetParams struct {
+	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+}
+
+// GetFocusMetricsParams defines parameters for GetFocusMetrics.
+type GetFocusMetricsParams struct {
+	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+}
+
 // ReceiveRoutineWebhookJSONBody defines parameters for ReceiveRoutineWebhook.
 type ReceiveRoutineWebhookJSONBody map[string]interface{}
 
 // ReceiveRoutineWebhookTextBody defines parameters for ReceiveRoutineWebhook.
 type ReceiveRoutineWebhookTextBody = string
+
+// HostUploadTestRunAttachmentMultipartBody defines parameters for HostUploadTestRunAttachment.
+type HostUploadTestRunAttachmentMultipartBody struct {
+	// File The attachment
+	File openapi_types.File `json:"file"`
+}
 
 // ListActiveLeasesParams defines parameters for ListActiveLeases.
 type ListActiveLeasesParams struct {
@@ -5948,22 +9090,57 @@ type ListPlannerEventsParams struct {
 	To   time.Time `form:"to" json:"to"`
 }
 
+// ListFocusPlansParams defines parameters for ListFocusPlans.
+type ListFocusPlansParams struct {
+	State *ListFocusPlansParamsState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListFocusPlansParamsState defines parameters for ListFocusPlans.
+type ListFocusPlansParamsState string
+
+// GetPlanDocumentParams defines parameters for GetPlanDocument.
+type GetPlanDocumentParams struct {
+	Since *int `form:"since,omitempty" json:"since,omitempty"`
+}
+
 // ListPreviewsParams defines parameters for ListPreviews.
 type ListPreviewsParams struct {
 	AgentId *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
+}
+
+// ListProjectsParams defines parameters for ListProjects.
+type ListProjectsParams struct {
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+}
+
+// GetProjectRulesParams defines parameters for GetProjectRules.
+type GetProjectRulesParams struct {
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
+
+	// Sections Comma-separated section keys or titles
+	Sections *string `form:"sections,omitempty" json:"sections,omitempty"`
+}
+
+// ListProjectRulesProposalsParams defines parameters for ListProjectRulesProposals.
+type ListProjectRulesProposalsParams struct {
+	Status *ProjectRulesProposalStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
 // ListQuestionsParams defines parameters for ListQuestions.
 type ListQuestionsParams struct {
 	// State Filter by state: open, answered, escalated, withdrawn, expired
 	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// PlanId Focus plans (COLONY_FEATURE_FOCUS): only this plan's questions, newest first (the plan's Questions tab, docs/27 12.3). Combines with state.
+	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
 }
 
 // ListRunsParams defines parameters for ListRuns.
 type ListRunsParams struct {
-	AgentId   *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
-	HostId    *openapi_types.UUID `form:"host_id,omitempty" json:"host_id,omitempty"`
-	ChannelId *openapi_types.UUID `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+	AgentId      *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
+	HostId       *openapi_types.UUID `form:"host_id,omitempty" json:"host_id,omitempty"`
+	ChannelId    *openapi_types.UUID `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+	ThreadRootId *openapi_types.UUID `form:"thread_root_id,omitempty" json:"thread_root_id,omitempty"`
 
 	// OwnerId The person whose agents ran (round 38). A person who is not an admin always sees only their own agents' runs.
 	OwnerId *openapi_types.UUID   `form:"owner_id,omitempty" json:"owner_id,omitempty"`
@@ -5992,6 +9169,54 @@ type SearchParams struct {
 // SearchParamsMode defines parameters for Search.
 type SearchParamsMode string
 
+// ListSessionsParams defines parameters for ListSessions.
+type ListSessionsParams struct {
+	Status        *ListSessionsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	AgentId       *openapi_types.UUID       `form:"agent_id,omitempty" json:"agent_id,omitempty"`
+	ProjectId     *openapi_types.UUID       `form:"project_id,omitempty" json:"project_id,omitempty"`
+	PlanId        *openapi_types.UUID       `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+	Q             *string                   `form:"q,omitempty" json:"q,omitempty"`
+	IncludeClosed *bool                     `form:"include_closed,omitempty" json:"include_closed,omitempty"`
+	Limit         *int                      `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSessionsParamsStatus defines parameters for ListSessions.
+type ListSessionsParamsStatus string
+
+// GetSessionContextParams defines parameters for GetSessionContext.
+type GetSessionContextParams struct {
+	Thread openapi_types.UUID `form:"thread" json:"thread"`
+	Run    *string            `form:"run,omitempty" json:"run,omitempty"`
+}
+
+// GetSessionLogParams defines parameters for GetSessionLog.
+type GetSessionLogParams struct {
+	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
+	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetSessionSinceParams defines parameters for GetSessionSince.
+type GetSessionSinceParams struct {
+	Run *string `form:"run,omitempty" json:"run,omitempty"`
+}
+
+// ListTestRunsParams defines parameters for ListTestRuns.
+type ListTestRunsParams struct {
+	ProjectId  *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
+	PlanId     *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+	WorkItemId *openapi_types.UUID `form:"work_item_id,omitempty" json:"work_item_id,omitempty"`
+	HostId     *openapi_types.UUID `form:"host_id,omitempty" json:"host_id,omitempty"`
+	Commit     *string             `form:"commit,omitempty" json:"commit,omitempty"`
+	Status     *TestRunStatus      `form:"status,omitempty" json:"status,omitempty"`
+	Limit      *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// UploadTestRunAttachmentMultipartBody defines parameters for UploadTestRunAttachment.
+type UploadTestRunAttachmentMultipartBody struct {
+	// File The attachment
+	File openapi_types.File `json:"file"`
+}
+
 // GetUsageParams defines parameters for GetUsage.
 type GetUsageParams struct {
 	GroupBy *GetUsageParamsGroupBy `form:"group_by,omitempty" json:"group_by,omitempty"`
@@ -6012,6 +9237,16 @@ type ListWikiPagesParams struct {
 
 // ListWikiPagesParamsDeleted defines parameters for ListWikiPages.
 type ListWikiPagesParamsDeleted int
+
+// ListWorkItemsParams defines parameters for ListWorkItems.
+type ListWorkItemsParams struct {
+	PlanId openapi_types.UUID `form:"plan_id" json:"plan_id"`
+}
+
+// GetWorkContextParams defines parameters for GetWorkContext.
+type GetWorkContextParams struct {
+	ThreadRootId openapi_types.UUID `form:"thread_root_id" json:"thread_root_id"`
+}
 
 // ListToolCallsParams defines parameters for ListToolCalls.
 type ListToolCallsParams struct {
@@ -6051,6 +9286,9 @@ type EmergencyClearJSONRequestBody = EmergencyClearRequest
 
 // UpdateAgentRulesJSONRequestBody defines body for UpdateAgentRules for application/json ContentType.
 type UpdateAgentRulesJSONRequestBody = UpdateAgentRulesRequest
+
+// UpdateAgentRoleRulesJSONRequestBody defines body for UpdateAgentRoleRules for application/json ContentType.
+type UpdateAgentRoleRulesJSONRequestBody = UpdateAgentRulesRequest
 
 // ReportAgentActivityJSONRequestBody defines body for ReportAgentActivity for application/json ContentType.
 type ReportAgentActivityJSONRequestBody = AgentActivityRequest
@@ -6161,8 +9399,32 @@ type UpdateCompactionSummaryJSONRequestBody = UpdateCompactionSummaryRequest
 // UpdateDelegationSettingsJSONRequestBody defines body for UpdateDelegationSettings for application/json ContentType.
 type UpdateDelegationSettingsJSONRequestBody = UpdateDelegationSettingsRequest
 
+// CreateDeployJSONRequestBody defines body for CreateDeploy for application/json ContentType.
+type CreateDeployJSONRequestBody = CreateDeployRequest
+
+// ApproveDeployJSONRequestBody defines body for ApproveDeploy for application/json ContentType.
+type ApproveDeployJSONRequestBody = DecideDeployRequest
+
+// RejectDeployJSONRequestBody defines body for RejectDeploy for application/json ContentType.
+type RejectDeployJSONRequestBody = DecideDeployRequest
+
+// StopDeployJSONRequestBody defines body for StopDeploy for application/json ContentType.
+type StopDeployJSONRequestBody = DecideDeployRequest
+
 // OpenDMJSONRequestBody defines body for OpenDM for application/json ContentType.
 type OpenDMJSONRequestBody = OpenDMRequest
+
+// CreateFocusABBaselineJSONRequestBody defines body for CreateFocusABBaseline for application/json ContentType.
+type CreateFocusABBaselineJSONRequestBody = FocusCreateABBaseline
+
+// SetFocusAgentBudgetAccountJSONRequestBody defines body for SetFocusAgentBudgetAccount for application/json ContentType.
+type SetFocusAgentBudgetAccountJSONRequestBody = FocusAgentBudgetAccountRequest
+
+// CreateFocusBudgetOverrideJSONRequestBody defines body for CreateFocusBudgetOverride for application/json ContentType.
+type CreateFocusBudgetOverrideJSONRequestBody = FocusCreateBudgetOverride
+
+// UpdateFocusBudgetSettingsJSONRequestBody defines body for UpdateFocusBudgetSettings for application/json ContentType.
+type UpdateFocusBudgetSettingsJSONRequestBody = FocusBudgetSettingsUpdate
 
 // SetGitMappingJSONRequestBody defines body for SetGitMapping for application/json ContentType.
 type SetGitMappingJSONRequestBody = SetGitRepoMappingRequest
@@ -6176,14 +9438,32 @@ type ReceiveRoutineWebhookTextRequestBody = ReceiveRoutineWebhookTextBody
 // PostHostClaudeLoginResultJSONRequestBody defines body for PostHostClaudeLoginResult for application/json ContentType.
 type PostHostClaudeLoginResultJSONRequestBody = HostClaudeLoginResult
 
+// HostFinishDeployJSONRequestBody defines body for HostFinishDeploy for application/json ContentType.
+type HostFinishDeployJSONRequestBody = HostFinishDeployRequest
+
+// HostAppendDeployLogsJSONRequestBody defines body for HostAppendDeployLogs for application/json ContentType.
+type HostAppendDeployLogsJSONRequestBody = HostDeployLogsRequest
+
 // PostHostFsResultJSONRequestBody defines body for PostHostFsResult for application/json ContentType.
 type PostHostFsResultJSONRequestBody = HostDirListing
 
 // HostReportPreviewJSONRequestBody defines body for HostReportPreview for application/json ContentType.
 type HostReportPreviewJSONRequestBody = HostPreviewReport
 
+// HostReportProjectLocationsJSONRequestBody defines body for HostReportProjectLocations for application/json ContentType.
+type HostReportProjectLocationsJSONRequestBody = HostProjectLocations
+
 // HostReportJSONRequestBody defines body for HostReport for application/json ContentType.
 type HostReportJSONRequestBody = HostReport
+
+// HostUploadTestRunAttachmentMultipartRequestBody defines body for HostUploadTestRunAttachment for multipart/form-data ContentType.
+type HostUploadTestRunAttachmentMultipartRequestBody HostUploadTestRunAttachmentMultipartBody
+
+// HostReportTestCasesJSONRequestBody defines body for HostReportTestCases for application/json ContentType.
+type HostReportTestCasesJSONRequestBody = ReportTestCasesRequest
+
+// HostFinishTestRunJSONRequestBody defines body for HostFinishTestRun for application/json ContentType.
+type HostFinishTestRunJSONRequestBody = FinishTestRunRequest
 
 // EnrollHostJSONRequestBody defines body for EnrollHost for application/json ContentType.
 type EnrollHostJSONRequestBody = EnrollRequest
@@ -6269,14 +9549,80 @@ type CreatePlannerTaskJSONRequestBody = CreatePlannerTaskRequest
 // UpdatePlannerTaskJSONRequestBody defines body for UpdatePlannerTask for application/json ContentType.
 type UpdatePlannerTaskJSONRequestBody = UpdatePlannerTaskRequest
 
+// CreateFocusPlanJSONRequestBody defines body for CreateFocusPlan for application/json ContentType.
+type CreateFocusPlanJSONRequestBody = FocusCreatePlanRequest
+
+// SyncPlanBranchJSONRequestBody defines body for SyncPlanBranch for application/json ContentType.
+type SyncPlanBranchJSONRequestBody = FocusPlanBranchSyncRequest
+
+// DecidePlanBreakdownJSONRequestBody defines body for DecidePlanBreakdown for application/json ContentType.
+type DecidePlanBreakdownJSONRequestBody = FocusBreakdownDecision
+
+// RequestPlanDeleteJSONRequestBody defines body for RequestPlanDelete for application/json ContentType.
+type RequestPlanDeleteJSONRequestBody = FocusCreatePlanDeleteRequest
+
+// DecidePlanDeleteJSONRequestBody defines body for DecidePlanDelete for application/json ContentType.
+type DecidePlanDeleteJSONRequestBody = FocusDecidePlanDeleteRequest
+
+// GoPlanJSONRequestBody defines body for GoPlan for application/json ContentType.
+type GoPlanJSONRequestBody = FocusGoRequest
+
+// SubmitPlanRevisionJSONRequestBody defines body for SubmitPlanRevision for application/json ContentType.
+type SubmitPlanRevisionJSONRequestBody = FocusSubmitPlanRevisionRequest
+
+// CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
+type CreateProjectJSONRequestBody = CreateProjectRequest
+
+// UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
+type UpdateProjectJSONRequestBody = UpdateProjectRequest
+
+// CreateProjectEnvironmentJSONRequestBody defines body for CreateProjectEnvironment for application/json ContentType.
+type CreateProjectEnvironmentJSONRequestBody = ProjectEnvironmentInput
+
+// UpdateProjectEnvironmentJSONRequestBody defines body for UpdateProjectEnvironment for application/json ContentType.
+type UpdateProjectEnvironmentJSONRequestBody = ProjectEnvironmentInput
+
+// SaveProjectRulesJSONRequestBody defines body for SaveProjectRules for application/json ContentType.
+type SaveProjectRulesJSONRequestBody = SaveProjectRulesRequest
+
+// AcceptProjectRulesProposalJSONRequestBody defines body for AcceptProjectRulesProposal for application/json ContentType.
+type AcceptProjectRulesProposalJSONRequestBody = DecideProjectRulesProposalRequest
+
+// RejectProjectRulesProposalJSONRequestBody defines body for RejectProjectRulesProposal for application/json ContentType.
+type RejectProjectRulesProposalJSONRequestBody = DecideProjectRulesProposalRequest
+
+// CreateProjectTestSuiteJSONRequestBody defines body for CreateProjectTestSuite for application/json ContentType.
+type CreateProjectTestSuiteJSONRequestBody = ProjectTestSuiteInput
+
 // AnswerQuestionJSONRequestBody defines body for AnswerQuestion for application/json ContentType.
 type AnswerQuestionJSONRequestBody = AnswerQuestionRequest
+
+// FlagQuestionJSONRequestBody defines body for FlagQuestion for application/json ContentType.
+type FlagQuestionJSONRequestBody = FlagQuestionRequest
 
 // CreateScheduleJSONRequestBody defines body for CreateSchedule for application/json ContentType.
 type CreateScheduleJSONRequestBody = CreateScheduleRequest
 
 // PreviewScheduleJSONRequestBody defines body for PreviewSchedule for application/json ContentType.
 type PreviewScheduleJSONRequestBody = SchedulePreviewRequest
+
+// EnsureSessionJSONRequestBody defines body for EnsureSession for application/json ContentType.
+type EnsureSessionJSONRequestBody = EnsureSessionRequest
+
+// HandoverSessionJSONRequestBody defines body for HandoverSession for application/json ContentType.
+type HandoverSessionJSONRequestBody = HandoverSessionRequest
+
+// PromoteSessionLogEntryJSONRequestBody defines body for PromoteSessionLogEntry for application/json ContentType.
+type PromoteSessionLogEntryJSONRequestBody = PromoteSessionLogRequest
+
+// RenameSessionJSONRequestBody defines body for RenameSession for application/json ContentType.
+type RenameSessionJSONRequestBody = RenameSessionRequest
+
+// PauseSessionJSONRequestBody defines body for PauseSession for application/json ContentType.
+type PauseSessionJSONRequestBody = PauseSessionRequest
+
+// RecordSessionRunFailedJSONRequestBody defines body for RecordSessionRunFailed for application/json ContentType.
+type RecordSessionRunFailedJSONRequestBody = RunFailedSessionRequest
 
 // UpdateCompactionSettingsJSONRequestBody defines body for UpdateCompactionSettings for application/json ContentType.
 type UpdateCompactionSettingsJSONRequestBody = UpdateCompactionSettingsRequest
@@ -6308,6 +9654,21 @@ type SetSidebarItemJSONRequestBody = SetSidebarItemRequest
 // ReorderSidebarItemsJSONRequestBody defines body for ReorderSidebarItems for application/json ContentType.
 type ReorderSidebarItemsJSONRequestBody = ReorderSidebarItemsRequest
 
+// StartTestRunJSONRequestBody defines body for StartTestRun for application/json ContentType.
+type StartTestRunJSONRequestBody = TestRunInput
+
+// RequestTestRunJSONRequestBody defines body for RequestTestRun for application/json ContentType.
+type RequestTestRunJSONRequestBody = TestRunInput
+
+// UploadTestRunAttachmentMultipartRequestBody defines body for UploadTestRunAttachment for multipart/form-data ContentType.
+type UploadTestRunAttachmentMultipartRequestBody UploadTestRunAttachmentMultipartBody
+
+// ReportTestCasesJSONRequestBody defines body for ReportTestCases for application/json ContentType.
+type ReportTestCasesJSONRequestBody = ReportTestCasesRequest
+
+// FinishTestRunJSONRequestBody defines body for FinishTestRun for application/json ContentType.
+type FinishTestRunJSONRequestBody = FinishTestRunRequest
+
 // CreateWikiPageJSONRequestBody defines body for CreateWikiPage for application/json ContentType.
 type CreateWikiPageJSONRequestBody = CreateWikiPageRequest
 
@@ -6316,6 +9677,24 @@ type EditWikiPageJSONRequestBody = EditWikiPageRequest
 
 // AppendWikiPageJSONRequestBody defines body for AppendWikiPage for application/json ContentType.
 type AppendWikiPageJSONRequestBody = AppendWikiPageRequest
+
+// CreateWorkItemJSONRequestBody defines body for CreateWorkItem for application/json ContentType.
+type CreateWorkItemJSONRequestBody = FocusCreateWorkItem
+
+// AssignWorkItemJSONRequestBody defines body for AssignWorkItem for application/json ContentType.
+type AssignWorkItemJSONRequestBody = FocusWorkAssign
+
+// CancelWorkItemJSONRequestBody defines body for CancelWorkItem for application/json ContentType.
+type CancelWorkItemJSONRequestBody = FocusWorkCancel
+
+// IntegrateWorkItemJSONRequestBody defines body for IntegrateWorkItem for application/json ContentType.
+type IntegrateWorkItemJSONRequestBody = FocusWorkIntegrated
+
+// ReviewWorkItemJSONRequestBody defines body for ReviewWorkItem for application/json ContentType.
+type ReviewWorkItemJSONRequestBody = FocusWorkVerdict
+
+// TestWorkItemJSONRequestBody defines body for TestWorkItem for application/json ContentType.
+type TestWorkItemJSONRequestBody = FocusWorkVerdict
 
 // CreateConnectorJSONRequestBody defines body for CreateConnector for application/json ContentType.
 type CreateConnectorJSONRequestBody = CreateConnectorRequest
