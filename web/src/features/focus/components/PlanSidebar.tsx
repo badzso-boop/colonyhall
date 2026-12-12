@@ -58,6 +58,8 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
       });
     case "question_digest":
       return t("attention.question_digest");
+    case "rules_proposals":
+      return t("attention.rules_proposals", { count: item.waiting_count ?? 1 });
     case "plan_ready_proposed":
     default:
       return t("attention.plan_ready_proposed");
@@ -199,6 +201,10 @@ export function PlanSidebar({
                     onClick={() => {
                       if (item.kind === "deploy_approval" && item.project_id) {
                         navigate(`/projects/${item.project_id}`);
+                        return;
+                      }
+                      if (item.kind === "rules_proposals" && item.project_id) {
+                        navigate(`/projects/${item.project_id}?tab=rules`);
                         return;
                       }
                       onSelectPlan(item.plan_id, attentionTab(item));

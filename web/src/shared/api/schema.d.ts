@@ -10735,7 +10735,7 @@ export interface components {
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused" | "deploy_approval" | "question_digest" | "plan_acceptance";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused" | "deploy_approval" | "question_digest" | "plan_acceptance" | "rules_proposals";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -10762,7 +10762,7 @@ export interface components {
             budget_used_pct?: number;
             /** Format: double */
             budget_allowance_pct?: number;
-            /** @description work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong */
+            /** @description work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong; rules_proposals: the project's open rules proposals (admins only; plan_id is nil, plan_ref the project's name) */
             waiting_count?: number;
             /** @description question_digest: those answers (newest first); the PWA lists them with a "wrong" button */
             question_ids?: string[];

@@ -9910,7 +9910,7 @@ components:
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused, deploy_approval, question_digest, plan_acceptance] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused, deploy_approval, question_digest, plan_acceptance, rules_proposals] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }
@@ -9928,7 +9928,7 @@ components:
         account_key: { type: string }
         budget_used_pct: { type: number, format: double }
         budget_allowance_pct: { type: number, format: double }
-        waiting_count: { type: integer, description: "work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong" }
+        waiting_count: { type: integer, description: "work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong; rules_proposals: the project's open rules proposals (admins only; plan_id is nil, plan_ref the project's name)" }
         question_ids: { type: array, items: { type: string, format: uuid }, description: "question_digest: those answers (newest first); the PWA lists them with a \"wrong\" button" }
         created_at: { type: string, format: date-time }
     FocusAttentionList:

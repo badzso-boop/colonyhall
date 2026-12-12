@@ -46,7 +46,8 @@
     "deployReject": "Reject",
     "deployDecidedToast": "Deployment decision recorded.",
     "question_digest": "Orchestrator's daily digest",
-    "questionDigestSummary": "{{count}} question(s) answered from the plan in the last day: check them and mark any wrong one."
+    "questionDigestSummary": "{{count}} question(s) answered from the plan in the last day: check them and mark any wrong one.",
+    "rules_proposals": "Rules proposals waiting for a decision ({{count}})"
   },
   "tabs": {
     "label": "Focus panes",

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Ujj Norbert
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { json, renderWithProviders, stubApi } from "@/shared/testing";
 import FocusPage from "./FocusPage";
 
@@ -680,4 +680,60 @@ test("FocusPage renders deploy_approval attention card and approves/rejects inli
       ),
     ).toBe(true),
   );
+});
+
+test("FocusPage: the rules proposals card opens the project's Rules tab", async () => {
+  const owner = {
+    id: "u1",
+    kind: "human",
+    handle: "norbi",
+    display_name: "Norbi",
+    role: "owner",
+    state: "active",
+    created_at: "",
+  };
+  stubApi(({ path }) => {
+    if (path === "/version")
+      return json({ version: "dev", features: { focus: true } });
+    if (path === "/auth/session")
+      return json({ actor: owner, csrf_token: "x" });
+    if (path === "/actors") return json({ actors: [owner] });
+    if (path === "/channels") return json({ channels: [] });
+    if (path === "/hosts") return json({ hosts: [] });
+    if (path === "/sessions") return json({ sessions: [] });
+    if (path === "/projects") return json({ projects: [] });
+    if (path === "/plans") return json({ plans: [] });
+    if (path === "/focus/attention")
+      return json({
+        items: [
+          {
+            id: "rules:proj1",
+            kind: "rules_proposals",
+            priority: 8,
+            plan_id: "00000000-0000-0000-0000-000000000000",
+            plan_ref: "quiz-app",
+            plan_title: "Quiz platform",
+            project_id: "proj1",
+            waiting_count: 3,
+            created_at: "2026-12-11T10:00:00Z",
+          },
+        ],
+      });
+    return undefined;
+  });
+  function Rules() {
+    const loc = useLocation();
+    return <p>{`project page ${loc.pathname}${loc.search}`}</p>;
+  }
+  renderWithProviders(
+    <Routes>
+      <Route path="focus" element={<FocusPage />} />
+      <Route path="projects/:projectId" element={<Rules />} />
+    </Routes>,
+    { path: "/focus" },
+  );
+  fireEvent.click(await screen.findByText("Szabályjavaslat vár döntésre (3)"));
+  expect(
+    await screen.findByText("project page /projects/proj1?tab=rules"),
+  ).toBeTruthy();
 });

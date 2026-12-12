@@ -42,6 +42,10 @@ type Service struct {
 	Tx       db.TxRunner
 	IDs      ids.Generator
 	Clock    clock.Clock
+	// Notify tells an agent something in its DM with the human who acted
+	// (the steward learns of a rejected proposal, docs/27 13.17); nil: no
+	// notice.
+	Notify func(ctx context.Context, by identity.Actor, to ids.ID, body string) error
 }
 
 // ProjectInput creates a project.

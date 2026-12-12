@@ -7658,7 +7658,7 @@ Type: string
 | `environment_name` | string |  |  |
 | `git_ref` | string |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`, `deploy_approval`, `question_digest`, `plan_acceptance`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`, `deploy_approval`, `question_digest`, `plan_acceptance`, `rules_proposals`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
@@ -7666,7 +7666,7 @@ Type: string
 | `project_id` | string (uuid) |  |  |
 | `question_ids` | string (uuid)[] |  | question_digest: those answers (newest first); the PWA lists them with a "wrong" button |
 | `reason` | string |  | A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it |
-| `waiting_count` | integer |  | work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong |
+| `waiting_count` | integer |  | work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong; rules_proposals: the project's open rules proposals (admins only; plan_id is nil, plan_ref the project's name) |
 | `work_item_id` | string (uuid) |  |  |
 | `work_item_ref` | string |  | P-12/3 |
 | `work_item_title` | string |  |  |

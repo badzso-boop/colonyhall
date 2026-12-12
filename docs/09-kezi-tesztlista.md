@@ -389,6 +389,7 @@ Előfeltétel: a szerveren `COLONY_GITEA_WRITE_TOKEN`; két projekt két Gitea-r
 - [ ] **K-203** **A beolvadt záró PR kártyája eltűnik:** elfogadás után az egyik záró PR merge-e után fél percen belül csak egy „Záró PR merge-re vár” kártya marad, az Átvétel fül az elsőnél „beolvasztva” jelzést mutat.
 - [ ] **K-204** **Az ellenőr küszöbei:** Adminisztráció → Beállítások → Fókusz: „Elakadt az S feladat” = 30, „A karmesternek szóló kérdés” = 40 → Mentés előtt a változáslista két sort mutat. Egy kiosztott S feladat 30 perc mozdulatlanság után jelzést kap a szálában; egy kódoló karmesternek szóló kérdése 30 perc után még nyitott, 40 perc után emberhez kerül („within 40 minutes”).
 - [ ] **K-205** **`runs_list`:** az ellenőr agent a `runs_list` eszközzel (`plan`, `task`) megkapja a kódoló legutóbbi futásait (idő, `@handle`, feladat, állapot); a karmester szerepnek az eszköz nem érhető el.
+- [ ] **K-206** **Szabályjavaslatok kártyája és elutasítás:** a szabálygazda két javaslata után a Fókusz oldal „Figyelmed kell” listájában „Szabályjavaslat vár döntésre (2)” kártya áll a projekt nevével, rákattintva a projekt Szabályok füle nyílik. Az egyik elutasítása megjegyzéssel: a szabálygazda DM-jében rendszerüzenet jön („rejected your rules proposal … Note: …”), és az agent felébred; a kártyán (1) marad, a második döntés után eltűnik.
 
 ---
 

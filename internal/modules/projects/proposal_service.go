@@ -6,6 +6,7 @@ package projects
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -225,7 +226,24 @@ func (s *Service) RejectProposal(ctx context.Context, by identity.Actor, project
 	if err != nil {
 		return Proposal{}, err
 	}
+	s.noticeRejected(ctx, by, p, pr)
 	return pr, nil
+}
+
+// noticeRejected tells the proposing agent (the steward) that a human
+// rejected its proposal, with the note, so it can propose again. Best
+// effort: the rejection stands either way, and project_rules_proposals
+// shows it too.
+func (s *Service) noticeRejected(ctx context.Context, by identity.Actor, p Project, pr Proposal) {
+	if s.Notify == nil || pr.AuthorID == by.ID {
+		return
+	}
+	body := fmt.Sprintf("@%s rejected your rules proposal for %s, section %q.", by.Handle, p.Name, pr.Key)
+	if pr.DecisionNote != "" {
+		body += " Note: " + pr.DecisionNote
+	}
+	body += " Read it with project_rules_proposals; propose again if the note asks for a change."
+	_ = s.Notify(ctx, by, pr.AuthorID, body)
 }
 
 func (s *Service) decide(ctx context.Context, pr *Proposal, status string, by ids.ID, at time.Time, note string, version int) error {
