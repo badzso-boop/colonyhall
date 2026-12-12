@@ -7,9 +7,11 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"colonyhall/internal/modules/files"
 	"colonyhall/internal/modules/hosts"
 	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/modules/testruns"
@@ -150,10 +152,45 @@ func testTestRuns(t *testing.T, b Backend) {
 		}
 	}
 
+	// Attachments (Q-59 option A): an artifact (no channel, an expiry)
+	// linked to its run once.
+	exp := t0.Add(14 * 24 * time.Hour)
+	art := files.File{ID: gen.New(), WorkspaceID: f.ws.ID, UploadedBy: f.agent.ID, Name: "shot.png", Mime: "image/png",
+		Size: 9, SHA256: strings.Repeat("c", 64), CreatedAt: t0, Kind: files.KindArtifact, ExpiresAt: &exp}
+	must(t, b.Files.Insert(ctx, art))
+	gotArt, err := b.Files.ByID(ctx, art.ID)
+	must(t, err)
+	if gotArt.Kind != files.KindArtifact || gotArt.ChannelID != ids.Nil || gotArt.ExpiresAt == nil || !gotArt.ExpiresAt.Equal(exp) {
+		t.Fatalf("artifact round trip = %+v", gotArt)
+	}
+	sys := b.System(context.Background())
+	if due, err := b.Files.ExpiredArtifacts(sys, exp.Add(-time.Second), 10); err != nil || len(due) != 0 {
+		t.Fatalf("expired before its time = %+v, %v", due, err)
+	}
+	due, err := b.Files.ExpiredArtifacts(sys, exp, 10)
+	if err != nil || len(due) != 1 || due[0].ID != art.ID {
+		t.Fatalf("expired at its time = %+v, %v", due, err)
+	}
+	must(t, st.InsertAttachment(ctx, testruns.RunAttachment{WorkspaceID: f.ws.ID, RunID: run1.ID, FileID: art.ID, CreatedAt: t0}))
+	if err := st.InsertAttachment(ctx, testruns.RunAttachment{WorkspaceID: f.ws.ID, RunID: run1.ID, FileID: art.ID, CreatedAt: t0}); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("attachment linked twice: %v, want ErrConflict", err)
+	}
+	linked, err := st.AttachmentFileIDs(ctx, f.ws.ID, run1.ID)
+	must(t, err)
+	if len(linked) != 1 || linked[0] != art.ID {
+		t.Fatalf("attachments = %v", linked)
+	}
+	if none, err := st.AttachmentFileIDs(ctx, f.ws.ID, gen.New()); err != nil || len(none) != 0 {
+		t.Fatalf("another run's attachments = %v, %v", none, err)
+	}
+
 	// Another workspace sees nothing.
 	other := gen.New()
 	if _, err := st.GetRun(db.WithWorkspace(context.Background(), other), other, run1.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("cross-workspace get: %v", err)
+	}
+	if got, err := st.AttachmentFileIDs(db.WithWorkspace(context.Background(), other), other, run1.ID); err != nil || len(got) != 0 {
+		t.Fatalf("cross-workspace attachments = %v, %v", got, err)
 	}
 }
 

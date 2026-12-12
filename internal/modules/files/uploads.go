@@ -57,59 +57,11 @@ func (s *Service) upload(ctx context.Context, by identity.Actor, channelID ids.I
 	if by.Halted {
 		return File{}, identity.ErrHalted
 	}
-	var err error
-	cleanName := SanitizeFileName(filename)
-	maxBytes := s.MaxUploadBytes()
-
-	// Read first 512 bytes for MIME detection while streaming into hash and buffer
-	var headBuf [512]byte
-	headN, err := io.ReadFull(r, headBuf[:])
-	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return File{}, err
-	}
-	if headN == 0 {
-		return File{}, ErrEmptyContent
-	}
-
-	mimeType := "application/octet-stream"
-	if s.DetectMime != nil {
-		mimeType = s.DetectMime(headBuf[:headN])
-	}
-
-	// The head is hashed with the rest below: combined starts with it.
-	hasher := sha256.New()
-
-	// Buffer or stream to temp in StorageBackend
-	// We combine the head with the rest of the stream
-	combined := io.MultiReader(bytes.NewReader(headBuf[:headN]), r)
-
-	// We wrap in a LimitedReader that allows 1 extra byte beyond maxBytes to detect overflow
-	lr := &io.LimitedReader{R: combined, N: maxBytes + 1}
-
-	// Storage.Put needs the hash up front, so the upload is staged in a
-	// temporary file ($TMPDIR; the hardened container points it at the
-	// files volume), never in memory: parallel uploads must fit the
-	// container's memory limit (round 40).
-	tmp, err := os.CreateTemp("", "colonyhall-upload-*")
-	if err != nil {
-		return File{}, fmt.Errorf("create temp file: %w", err)
-	}
-	defer func() {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-	}()
-	n, err := io.Copy(tmp, io.TeeReader(lr, hasher))
+	st, err := s.stage(filename, r)
 	if err != nil {
 		return File{}, err
 	}
-	if n > maxBytes {
-		return File{}, ErrFileTooLarge
-	}
-	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		return File{}, err
-	}
-
-	sha256Hex := hex.EncodeToString(hasher.Sum(nil))
+	defer st.close()
 
 	now := s.Clock.Now()
 	f := File{
@@ -117,11 +69,12 @@ func (s *Service) upload(ctx context.Context, by identity.Actor, channelID ids.I
 		WorkspaceID: by.WorkspaceID,
 		UploadedBy:  by.ID,
 		ChannelID:   channelID,
-		Name:        cleanName,
-		Mime:        mimeType,
-		Size:        n,
-		SHA256:      sha256Hex,
+		Name:        st.name,
+		Mime:        st.mime,
+		Size:        st.size,
+		SHA256:      st.sha256,
 		CreatedAt:   now,
+		Kind:        KindUpload,
 	}
 
 	evPayload := UploadedPayload{
@@ -135,7 +88,7 @@ func (s *Service) upload(ctx context.Context, by identity.Actor, channelID ids.I
 		SHA256:      f.SHA256,
 	}
 
-	err = s.storeNew(ctx, by.ID, newFile{file: f, content: tmp,
+	err = s.storeNew(ctx, by.ID, newFile{file: f, content: st.content,
 		evType: EventFileUploaded, evChannel: f.ChannelID, evAgg: f.ID, evPayload: evPayload})
 	if err != nil {
 		return File{}, err
@@ -149,7 +102,8 @@ func (s *Service) Get(ctx context.Context, by identity.Actor, fileID ids.ID) (Fi
 	if err != nil {
 		return File{}, err
 	}
-	if f.WorkspaceID != by.WorkspaceID {
+	if f.WorkspaceID != by.WorkspaceID || f.Kind == KindArtifact {
+		// A test run's attachment is read through its run only.
 		return File{}, ErrNotFound
 	}
 	if f.DeletedAt != nil {
@@ -263,4 +217,72 @@ func (s *Service) ListByChannel(ctx context.Context, by identity.Actor, channelI
 		return filtered, nil
 	}
 	return list, nil
+}
+
+// staged is an upload read to a temporary file, hashed and sized.
+type staged struct {
+	name, mime, sha256 string
+	size               int64
+	content            *os.File
+}
+
+func (st staged) close() {
+	_ = st.content.Close()
+	_ = os.Remove(st.content.Name())
+}
+
+// stage reads r into a temporary file within the upload limit, detecting
+// its MIME type and hashing it.
+func (s *Service) stage(filename string, r io.Reader) (staged, error) {
+	cleanName := SanitizeFileName(filename)
+	maxBytes := s.MaxUploadBytes()
+
+	// Read first 512 bytes for MIME detection while streaming into hash and buffer
+	var headBuf [512]byte
+	headN, err := io.ReadFull(r, headBuf[:])
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return staged{}, err
+	}
+	if headN == 0 {
+		return staged{}, ErrEmptyContent
+	}
+
+	mimeType := "application/octet-stream"
+	if s.DetectMime != nil {
+		mimeType = s.DetectMime(headBuf[:headN])
+	}
+
+	// The head is hashed with the rest below: combined starts with it.
+	hasher := sha256.New()
+
+	// Buffer or stream to temp in StorageBackend
+	// We combine the head with the rest of the stream
+	combined := io.MultiReader(bytes.NewReader(headBuf[:headN]), r)
+
+	// We wrap in a LimitedReader that allows 1 extra byte beyond maxBytes to detect overflow
+	lr := &io.LimitedReader{R: combined, N: maxBytes + 1}
+
+	// Storage.Put needs the hash up front, so the upload is staged in a
+	// temporary file ($TMPDIR; the hardened container points it at the
+	// files volume), never in memory: parallel uploads must fit the
+	// container's memory limit (round 40).
+	tmp, err := os.CreateTemp("", "colonyhall-upload-*")
+	if err != nil {
+		return staged{}, fmt.Errorf("create temp file: %w", err)
+	}
+	out := staged{name: cleanName, mime: mimeType, content: tmp}
+	n, err := io.Copy(tmp, io.TeeReader(lr, hasher))
+	if err == nil && n > maxBytes {
+		err = ErrFileTooLarge
+	}
+	if err == nil {
+		_, err = tmp.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		out.close()
+		return staged{}, err
+	}
+	out.size = n
+	out.sha256 = hex.EncodeToString(hasher.Sum(nil))
+	return out, nil
 }

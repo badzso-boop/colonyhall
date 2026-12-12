@@ -298,6 +298,28 @@ func (q *Queries) InsertTestRun(ctx context.Context, arg InsertTestRunParams) er
 	return err
 }
 
+const insertTestRunAttachment = `-- name: InsertTestRunAttachment :exec
+INSERT INTO test_run_attachment (workspace_id, run_id, file_id, created_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type InsertTestRunAttachmentParams struct {
+	WorkspaceID uuid.UUID
+	RunID       uuid.UUID
+	FileID      uuid.UUID
+	CreatedAt   time.Time
+}
+
+func (q *Queries) InsertTestRunAttachment(ctx context.Context, arg InsertTestRunAttachmentParams) error {
+	_, err := q.db.Exec(ctx, insertTestRunAttachment,
+		arg.WorkspaceID,
+		arg.RunID,
+		arg.FileID,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const listTestCaseResults = `-- name: ListTestCaseResults :many
 SELECT id, workspace_id, run_id, seq, file, name, status, duration_ms, message, location, retried, attachments, created_at FROM test_case_result
 WHERE workspace_id = $1 AND run_id = $2
@@ -474,6 +496,37 @@ func (q *Queries) QueuedTestRunsForHost(ctx context.Context, arg QueuedTestRunsF
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const testRunAttachmentFileIDs = `-- name: TestRunAttachmentFileIDs :many
+SELECT file_id FROM test_run_attachment
+WHERE workspace_id = $1 AND run_id = $2
+ORDER BY created_at, file_id
+`
+
+type TestRunAttachmentFileIDsParams struct {
+	WorkspaceID uuid.UUID
+	RunID       uuid.UUID
+}
+
+func (q *Queries) TestRunAttachmentFileIDs(ctx context.Context, arg TestRunAttachmentFileIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, testRunAttachmentFileIDs, arg.WorkspaceID, arg.RunID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var file_id uuid.UUID
+		if err := rows.Scan(&file_id); err != nil {
+			return nil, err
+		}
+		items = append(items, file_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

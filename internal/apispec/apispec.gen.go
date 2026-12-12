@@ -8294,6 +8294,14 @@ type TestRunLevel string
 // TestRunSource defines model for TestRun.Source.
 type TestRunSource string
 
+// TestRunAttachment defines model for TestRunAttachment.
+type TestRunAttachment struct {
+	ContentType string             `json:"content_type"`
+	FileId      openapi_types.UUID `json:"file_id"`
+	Name        string             `json:"name"`
+	Size        int64              `json:"size"`
+}
+
 // TestRunInput defines model for TestRunInput.
 type TestRunInput struct {
 	Command *string `json:"command,omitempty"`
@@ -8833,6 +8841,12 @@ type ReceiveRoutineWebhookJSONBody map[string]interface{}
 // ReceiveRoutineWebhookTextBody defines parameters for ReceiveRoutineWebhook.
 type ReceiveRoutineWebhookTextBody = string
 
+// HostUploadTestRunAttachmentMultipartBody defines parameters for HostUploadTestRunAttachment.
+type HostUploadTestRunAttachmentMultipartBody struct {
+	// File The attachment
+	File openapi_types.File `json:"file"`
+}
+
 // ListActiveLeasesParams defines parameters for ListActiveLeases.
 type ListActiveLeasesParams struct {
 	State *ListActiveLeasesParamsState `form:"state,omitempty" json:"state,omitempty"`
@@ -9027,6 +9041,12 @@ type ListTestRunsParams struct {
 	Commit     *string             `form:"commit,omitempty" json:"commit,omitempty"`
 	Status     *TestRunStatus      `form:"status,omitempty" json:"status,omitempty"`
 	Limit      *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// UploadTestRunAttachmentMultipartBody defines parameters for UploadTestRunAttachment.
+type UploadTestRunAttachmentMultipartBody struct {
+	// File The attachment
+	File openapi_types.File `json:"file"`
 }
 
 // GetUsageParams defines parameters for GetUsage.
@@ -9268,6 +9288,9 @@ type HostReportProjectLocationsJSONRequestBody = HostProjectLocations
 // HostReportJSONRequestBody defines body for HostReport for application/json ContentType.
 type HostReportJSONRequestBody = HostReport
 
+// HostUploadTestRunAttachmentMultipartRequestBody defines body for HostUploadTestRunAttachment for multipart/form-data ContentType.
+type HostUploadTestRunAttachmentMultipartRequestBody HostUploadTestRunAttachmentMultipartBody
+
 // HostReportTestCasesJSONRequestBody defines body for HostReportTestCases for application/json ContentType.
 type HostReportTestCasesJSONRequestBody = ReportTestCasesRequest
 
@@ -9459,6 +9482,9 @@ type StartTestRunJSONRequestBody = TestRunInput
 
 // RequestTestRunJSONRequestBody defines body for RequestTestRun for application/json ContentType.
 type RequestTestRunJSONRequestBody = TestRunInput
+
+// UploadTestRunAttachmentMultipartRequestBody defines body for UploadTestRunAttachment for multipart/form-data ContentType.
+type UploadTestRunAttachmentMultipartRequestBody UploadTestRunAttachmentMultipartBody
 
 // ReportTestCasesJSONRequestBody defines body for ReportTestCases for application/json ContentType.
 type ReportTestCasesJSONRequestBody = ReportTestCasesRequest

@@ -20,16 +20,35 @@ type File struct {
 	ID          ids.ID
 	WorkspaceID ids.ID
 	UploadedBy  ids.ID
-	ChannelID   ids.ID
-	Name        string
-	Mime        string
-	Size        int64
-	SHA256      string
-	CreatedAt   time.Time
-	HumanOnly   bool
+	// ChannelID is ids.Nil for an artifact.
+	ChannelID ids.ID
+	Name      string
+	Mime      string
+	Size      int64
+	SHA256    string
+	CreatedAt time.Time
+	HumanOnly bool
 	// DeletedAt is set when the uploader deleted the file (round 54).
 	DeletedAt *time.Time
+	// Kind is KindUpload (a channel's file) or KindArtifact (a test run's
+	// attachment: no channel, read through its run only).
+	Kind Kind
+	// ExpiresAt is when an artifact is deleted; nil: never.
+	ExpiresAt *time.Time
 }
+
+// Kind tells a channel's file from a test run's attachment.
+type Kind string
+
+// File kinds.
+const (
+	KindUpload   Kind = "upload"
+	KindArtifact Kind = "artifact"
+)
+
+// DefaultArtifactTTL is how long a test run's attachment is kept
+// (docs/27 §10.5, "Megőrzés").
+const DefaultArtifactTTL = 14 * 24 * time.Hour
 
 // FileFetchState represents the state of a file fetch request.
 type FileFetchState string

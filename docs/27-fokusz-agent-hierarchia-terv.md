@@ -619,7 +619,7 @@ Ha egy eszköz nem ad gépi kimenetet, a nézet a nyers kimenetet mutatja (mint 
 
 **Hol kapcsolódik a folyamathoz.** A kódoló `work_submit`-je, a kódreviewer döntése, a tesztelő jegyzőkönyve és az integrálás merge-e mind egy-egy tesztfutásra hivatkozik; a feladatlapon és az átvételi fülön ugyanez a nézet látszik, a feladathoz tartozó futásra szűrve. Az átvételnél az ember látja, hogy az `E` pontok mögött milyen automatikus tesztek futottak.
 
-**Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a nagy csatolmányok (videó, trace) a fájltárban, lejárattal (alapból 14 nap), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
+**Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a csatolmányok (képernyőkép, videó, trace) a fájltárban, lejárattal (alapból 14 nap; 13.17), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
 
 ## 11. Az ellenőr
 
@@ -848,6 +848,17 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Környezetek 
 - **Adatmodell és `projects` (`00092_deploy.sql`):** a `project_environment` már a 1. részben létrejött; a #55 a `deploy_request` (pillanatkép a környezet beállításairól, hogy környezet-törlés után is megmaradjon a napló) és a csak-hozzáadás `deploy_run_log` táblát adja hozzá, külön `approval_request` sor helyett a `deploy_request.state` (`awaiting_approval` / `rejected` / `queued` / `running` / `succeeded` / `failed` / `error` / `stopped` / `cancelled`) és a `/api/v1/focus/attention` `deploy_approval` kártya kezeli a jóváhagyást.
 - **Végpontok és MCP:** `GET/POST /api/v1/deploys`, `GET /deploys/{id}`, `GET /deploys/{id}/logs`, `POST /deploys/{id}/{approve,reject,stop}`, valamint őr végpontok (`/host/deploys`, `claim`, `logs`, `finish`) `host.deploy.request` WebSocket-ébresztéssel. MCP-n a `deploy_request` mellett a `deploy_status` eszköz is a `tester` (és `general`) szerep rendelkezésére áll; mindkettő és minden új tábla a `COLONY_FEATURE_FOCUS` kapcsoló mögött van.
 - **Őr és titkok:** az őr csak `projects.run_deploys: true` esetén futtat telepítéseket (a repó adott `git_ref` / `commit_sha` munkafájában), a `secret_names`-ben felsorolt kulcsokat a helyi `0600`-as `deploy.env` fájlból (`projects.deploy_env_file`) tölti be, értéküket és a szokásos tokenmintákat kitakarja a naplóból, a `ttl_minutes` lejáratát pedig szerveroldali (`ExpireDue`) és őroldali `compose down` bontja le.
+
+### 13.17 A tesztfutások csatolmányai (10c maradéka, Q-59 „A” változat, 2026-12-12)
+
+A Q-59-re határidőig nem jött válasz, így az alapértelmezett „A” változat készült el: a csatolmány a fájltárban van, csatorna nélkül, lejárattal, és csak a futáson át olvasható.
+
+- **Adatmodell (`00094_test_run_attachments.sql`):** a `file.channel_id` nullázható lett, új oszlop a `kind` (`upload` | `artifact`) és az `expires_at`; feltöltött (`upload`) fájlnak továbbra is kötelező a csatorna (CHECK). Új append-only tábla a `test_run_attachment` (futás ↔ fájl), RLS-sel.
+- **Végpontok:** `POST /test-runs/{id}/attachments` (a futtató vagy admin, futó futásnál; multipart), `POST /host/test-runs/{id}/attachments` (az őr géptokennel, a kért futásnál; a fájl a kérő nevén van), `GET /test-runs/{id}/attachments/{fileId}` (bárki, aki a futást olvashatja; kép inline, minden más letöltésként, `sandbox` CSP-vel).
+- **Ellenőrzés:** egy eset csatolmánya csak a saját futásába feltöltött fájlra mutathat (különben 400), így a futtató nem tehet közzé a futás olvasóinak egy privát csatornabeli fájlt. Az artifact a csatornás fájlútvonalakon (`/files/{id}`) nem látszik, és a „Saját fájlok” listában sincs benne; a munkaterület tárhelyébe beleszámít. Futásonként legfeljebb 200 csatolmány.
+- **Lejárat:** alapból 14 nap; a karbantartó ciklus óránként törli (soft delete) a lejártakat, a tartalmat a meglévő fájltár-söprés viszi el.
+- **Őr:** a Playwright-jelentés csatolmányait (képernyőkép, videó, trace) az eset jelentése előtt feltölti; csak a projekt mappáján belüli fájlt (a szimbolikus linkeket feloldva), legfeljebb 25 MB-ig és esetenként 10-et. Ami nem mehet fel, arról figyelmeztetést ír, az eset ettől még megérkezik.
+- **PWA:** az eset részleteinél a kép, a videó és a trace a futás útvonaláról töltődik be.
 
 ## 14. Biztonság, keretek, hibák
 

@@ -45,6 +45,7 @@ var appendOnly = map[string][]string{
 	"test_run": {"status", "exit_code", "runner_id", "total", "passed", "failed", "skipped", "flaky",
 		"duration_ms", "started_at", "finished_at"},
 	"test_case_result":     nil,
+	"test_run_attachment":  nil,
 	"focus_plan_revision":  nil,
 	"agent_role_rules":     nil,
 	"work_item_event":      nil,

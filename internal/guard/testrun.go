@@ -145,7 +145,8 @@ func RunTests(ctx context.Context, c *Client, opt TestRunOptions) (TestRunResult
 		}
 		defer unlock()
 	}
-	rep := &caseReporter{ctx: ctx, c: c, seen: map[string]bool{}, runID: opt.RunID, host: opt.RunID != ""}
+	rep := &caseReporter{ctx: ctx, c: c, seen: map[string]bool{}, runID: opt.RunID, host: opt.RunID != "",
+		dir: opt.Dir, stderr: opt.Stderr}
 	if !opt.Offline && opt.RunID == "" {
 		in := apispec.TestRunInput{Level: apispec.TestRunInputLevel(opt.Level), Command: &opt.Command,
 			Ref: nonEmpty(opt.Ref), Commit: nonEmpty(opt.Commit)}
@@ -320,10 +321,13 @@ func printCase(w io.Writer, c testreport.Case) {
 // caseReporter collects finished cases and sends them in batches; a case
 // key is reported once (the server refuses a repeat).
 type caseReporter struct {
-	ctx     context.Context
-	c       *Client
-	runID   string
-	host    bool // the run was claimed with the host token
+	ctx   context.Context
+	c     *Client
+	runID string
+	host  bool // the run was claimed with the host token
+	// dir is the project folder: only attachments inside it are sent.
+	dir     string
+	stderr  io.Writer
 	mu      sync.Mutex
 	cases   []testreport.Case
 	pending []testreport.Case
@@ -373,7 +377,11 @@ func (r *caseReporter) flush(final bool) {
 		n := min(len(r.pending), testBatchCases)
 		batch := make([]apispec.TestCaseInput, 0, n)
 		for _, c := range r.pending[:n] {
-			batch = append(batch, caseToAPI(c))
+			in := caseToAPI(c)
+			if atts := r.uploadAttachments(ctx, c); len(atts) > 0 {
+				in.Attachments = &atts
+			}
+			batch = append(batch, in)
 		}
 		if err := r.c.ReportTestCases(ctx, r.runID, r.host, batch); err != nil {
 			r.err = errors.Join(r.err, fmt.Errorf("report test cases: %w", err))
@@ -392,7 +400,7 @@ func caseToAPI(c testreport.Case) apispec.TestCaseInput {
 		t := true
 		out.Retried = &t
 	}
-	// Attachments need the file upload first; they come with the live view.
+	// Attachments are uploaded first (caseReporter.uploadAttachments).
 	return out
 }
 
