@@ -32,7 +32,9 @@ func orEmpty[T any](l []T) []T {
 }
 
 func toRun(r sqlcgen.WorkPlanRun) work.Run {
-	return work.Run{PlanID: r.PlanID, WorkspaceID: r.WorkspaceID, Version: r.Version, OrchestratorID: r.OrchestratorID, WorkerIDs: orEmpty(r.WorkerIds),
+	finals := []work.FinalPR{}
+	_ = json.Unmarshal(r.FinalPrs, &finals) // a jsonb array by the column's check
+	return work.Run{FinalPRs: finals, PlanID: r.PlanID, WorkspaceID: r.WorkspaceID, Version: r.Version, OrchestratorID: r.OrchestratorID, WorkerIDs: orEmpty(r.WorkerIds),
 		Parallelism: int(r.Parallelism), BudgetRuns: ptr.Int(r.BudgetRuns), RunsUsed: int(r.RunsUsed), BudgetWarned: r.BudgetWarned,
 		TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState,
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
@@ -106,7 +108,15 @@ func (s *Store) InsertRun(ctx context.Context, r work.Run) error {
 
 // UpdateRun implements work.Store.
 func (s *Store) UpdateRun(ctx context.Context, r *work.Run) error {
-	n, err := s.q(ctx).UpdateWorkRun(ctx, sqlcgen.UpdateWorkRunParams{RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned,
+	finals := r.FinalPRs
+	if finals == nil {
+		finals = []work.FinalPR{}
+	}
+	finalsJSON, err := json.Marshal(finals)
+	if err != nil {
+		return err
+	}
+	n, err := s.q(ctx).UpdateWorkRun(ctx, sqlcgen.UpdateWorkRunParams{FinalPrs: finalsJSON, RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned,
 		BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, UpdatedAt: r.UpdatedAt,
 		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, DigestAt: r.DigestAt, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID,

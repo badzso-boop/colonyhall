@@ -108,9 +108,20 @@ func (s *Service) planAttention(ctx context.Context, by identity.Actor, p plans.
 	if r.FinalPRURL != "" && (p.State == plans.StateInProgress || p.State == plans.StateAcceptance && r.AcceptedAt != nil) {
 		// The final pull request waits for a human merge (9.2, D-27); an
 		// accepted plan closes once it is merged (10.4).
-		c := card("final_pr", AttentionFinalPR, 7, r.UpdatedAt)
-		c.Reason = ptr.To(r.FinalPRURL)
-		out = append(out, c)
+		// One card per repository the plan changed (17/5).
+		finals := r.FinalPRs
+		if len(finals) == 0 {
+			finals = []FinalPR{{URL: r.FinalPRURL}}
+		}
+		for i, f := range finals {
+			key := "final_pr"
+			if i > 0 {
+				key = fmt.Sprintf("final_pr_%d", f.Number)
+			}
+			c := card(key, AttentionFinalPR, 7, r.UpdatedAt)
+			c.Reason = ptr.To(f.URL)
+			out = append(out, c)
+		}
 	}
 	for _, it := range items {
 		kind, prio := "", 4

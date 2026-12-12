@@ -5720,6 +5720,14 @@ type FocusDecidePlanDeleteRequest struct {
 // FocusDecidePlanDeleteRequestDecision defines model for FocusDecidePlanDeleteRequest.Decision.
 type FocusDecidePlanDeleteRequestDecision string
 
+// FocusFinalPR defines model for FocusFinalPR.
+type FocusFinalPR struct {
+	Number    int                 `json:"number"`
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
+	RepoUrl   string              `json:"repo_url"`
+	Url       string              `json:"url"`
+}
+
 // FocusGateSummary defines model for FocusGateSummary.
 type FocusGateSummary struct {
 	CompletedPlans         int      `json:"completed_plans"`
@@ -6030,8 +6038,11 @@ type FocusPlanRun struct {
 	// DocumenterId The plan's documenter (9.5); absent: none
 	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
 
-	// FinalPrUrl The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it
-	FinalPrUrl     *string            `json:"final_pr_url,omitempty"`
+	// FinalPrUrl The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it. With several repositories, the main project's (the first of final_prs)
+	FinalPrUrl *string `json:"final_pr_url,omitempty"`
+
+	// FinalPrs 17/5: one final pull request per repository the plan changed, the main project's first; the accepted plan closes once all are merged. Empty before the last item is integrated
+	FinalPrs       []FocusFinalPR     `json:"final_prs"`
 	OrchestratorId openapi_types.UUID `json:"orchestrator_id"`
 	Parallelism    int                `json:"parallelism"`
 	PlanId         openapi_types.UUID `json:"plan_id"`

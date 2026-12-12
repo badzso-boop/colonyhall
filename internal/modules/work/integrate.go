@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -402,58 +403,132 @@ func (s *Service) integrationFailed(ctx context.Context, by identity.Actor, p pl
 	})
 }
 
-// finalPR opens the plan's final pull request from the plan branch to the
-// default branch (9.2) once (in the plan's project, or the last item's), and puts a card on the Focus list. Only a
-// human merges it. A provider error is posted (without its details) so a
-// human can open it by hand.
-func (s *Service) finalPR(ctx context.Context, by identity.Actor, p plans.Plan, last Item) {
+// finalTarget is one repository the plan changed: the main project's
+// first (17/5).
+type finalTarget struct {
+	projectID ids.ID
+	url, base string
+	items     []Item
+}
+
+// finalTargets are the repositories of the plan's integrated items, the
+// plan's own project first, then in the order the items were numbered.
+func (s *Service) finalTargets(ctx context.Context, by identity.Actor, p plans.Plan, items []Item) []finalTarget {
+	var out []finalTarget
+	index := map[string]int{}
+	ordered := slices.Clone(items)
+	slices.SortStableFunc(ordered, func(a, b Item) int {
+		main := func(it Item) int {
+			if p.ProjectID != nil && (it.ProjectID == nil || *it.ProjectID == *p.ProjectID) {
+				return 0
+			}
+			return 1
+		}
+		if c := main(a) - main(b); c != 0 {
+			return c
+		}
+		return a.Number - b.Number
+	})
+	for _, it := range ordered {
+		if it.State != StateIntegrated {
+			continue
+		}
+		url, base, ok := s.repoFor(ctx, by, p, it)
+		if !ok {
+			continue
+		}
+		i, seen := index[url]
+		if !seen {
+			pid := p.ProjectID
+			if it.ProjectID != nil {
+				pid = it.ProjectID
+			}
+			t := finalTarget{url: url, base: base}
+			if pid != nil {
+				t.projectID = *pid
+			}
+			index[url], i = len(out), len(out)
+			out = append(out, t)
+		}
+		out[i].items = append(out[i].items, it)
+	}
+	return out
+}
+
+// finalPR opens the final pull requests once every item is integrated: one
+// per repository the plan changed (17/5), each from the plan branch to that
+// repository's default branch, merged only by a human (9.2, D-27).
+func (s *Service) finalPR(ctx context.Context, by identity.Actor, p plans.Plan, _ Item) {
 	if s.Git == nil || p.PlanBranch == "" {
 		return
 	}
 	r, err := s.Store.GetRun(ctx, p.WorkspaceID, p.ID)
-	if err != nil || r.FinalPRNumber != 0 {
-		return
-	}
-	url, base, ok := s.repoFor(ctx, by, p, last) // the plan's project, else the last item's
-	if !ok {
-		return
-	}
-	g, ok := s.Git.Repo(ctx, p.WorkspaceID, url)
-	if !ok {
+	if err != nil || r.FinalPRNumber != 0 || len(r.FinalPRs) > 0 {
 		return
 	}
 	items, err := s.Store.ListItems(ctx, p.WorkspaceID, p.ID)
 	if err != nil {
 		return
 	}
-	pr, err := g.OpenPull(ctx, p.PlanBranch, base, p.Ref()+" · "+p.Title, s.finalBody(p, items))
-	if err != nil {
-		body := fmt.Sprintf("%s: the final pull request from `%s` to `%s` could not be opened; open it by hand.", p.Ref(), p.PlanBranch, base)
-		_, _ = s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil)
+	targets := s.finalTargets(ctx, by, p, items)
+	var opened []FinalPR
+	for _, t := range targets {
+		g, ok := s.Git.Repo(ctx, p.WorkspaceID, t.url)
+		if !ok {
+			continue
+		}
+		pr, err := g.OpenPull(ctx, p.PlanBranch, t.base, p.Ref()+" · "+p.Title, s.finalBody(p, t.items, len(targets) > 1))
+		if err != nil {
+			body := fmt.Sprintf("%s: the final pull request from `%s` to `%s` in %s could not be opened; open it by hand.",
+				p.Ref(), p.PlanBranch, t.base, t.url)
+			_, _ = s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil)
+			continue
+		}
+		opened = append(opened, FinalPR{ProjectID: t.projectID, RepoURL: t.url, Base: t.base, Number: pr.Number, URL: pr.URL})
+	}
+	if len(opened) == 0 {
 		return
 	}
 	_ = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		r, err := s.Store.GetRun(ctx, p.WorkspaceID, p.ID)
-		if err != nil || r.FinalPRNumber != 0 {
+		if err != nil || r.FinalPRNumber != 0 || len(r.FinalPRs) > 0 {
 			return nil, err
 		}
-		r.FinalPRNumber, r.FinalPRURL, r.UpdatedAt = pr.Number, pr.URL, s.Clock.Now()
+		r.FinalPRNumber, r.FinalPRURL, r.FinalPRs, r.UpdatedAt = opened[0].Number, opened[0].URL, opened, s.Clock.Now()
 		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
-		body := fmt.Sprintf("%s: every work item is in `%s`. The final pull request to `%s` waits for a human merge: %s",
-			p.Ref(), p.PlanBranch, base, pr.URL)
+		var body string
+		if len(opened) == 1 {
+			body = fmt.Sprintf("%s: every work item is in `%s`. The final pull request to `%s` waits for a human merge: %s",
+				p.Ref(), p.PlanBranch, opened[0].Base, opened[0].URL)
+		} else {
+			var sb strings.Builder
+			fmt.Fprintf(&sb, "%s: every work item is in `%s`. The plan changes %d repositories; each final pull request waits for a human merge:",
+				p.Ref(), p.PlanBranch, len(opened))
+			for _, f := range opened {
+				fmt.Fprintf(&sb, "\n- %s (to `%s`)", f.URL, f.Base)
+			}
+			body = sb.String()
+		}
 		if _, err := s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil); err != nil {
 			return nil, err
 		}
-		ev, err := s.runEvent(by, EventFinalPR, p, r, pr.URL)
-		return []eventlog.Event{ev}, err
+		var evs []eventlog.Event
+		for _, f := range opened {
+			ev, err := s.runEvent(by, EventFinalPR, p, r, f.URL)
+			if err != nil {
+				return nil, err
+			}
+			evs = append(evs, ev)
+		}
+		return evs, nil
 	})
 }
 
 // finalBody is the final pull request's description: the work items with
 // their pull requests, review rounds and test steps.
-func (s *Service) finalBody(p plans.Plan, items []Item) string {
+func (s *Service) finalBody(p plans.Plan, items []Item, several bool) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s · %s\n\nPlan: `%s`\n\n## Work items\n\n", p.Ref(), p.Title, p.FilePath)
 	for _, it := range items {
@@ -465,6 +540,9 @@ func (s *Service) finalBody(p plans.Plan, items []Item) string {
 			test = "no test step"
 		}
 		fmt.Fprintf(&sb, "- %s %s: %s (review rounds: %d, %s)\n", Ref(p.Number, it.Number), it.Title, it.PRURL, it.Rounds+1, test)
+	}
+	if several {
+		sb.WriteString("\nThe plan changes other repositories too; each has its own final pull request (docs/27 17/5).\n")
 	}
 	sb.WriteString("\nOpened by Colonyhall (docs/27 9.2). Only a human merges this pull request.\n")
 	return sb.String()

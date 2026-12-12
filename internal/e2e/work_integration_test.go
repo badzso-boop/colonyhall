@@ -84,7 +84,7 @@ func (f *fakeWriter) OpenPull(_ context.Context, owner, repo, head, base, _, bod
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, p := range f.pulls {
-		if p.Head == head && p.Base == base && p.State == "open" {
+		if p.Head == head && p.Base == base && p.State == "open" && strings.HasPrefix(p.URL, "https://git.example.com/"+owner+"/"+repo+"/") {
 			return *p, nil
 		}
 	}
@@ -422,5 +422,122 @@ func TestWorkIntegrationAsCode(t *testing.T) {
 	}
 	if n := closeDue(); n != 0 || len(e.attentionItems(t, "work_final_pr")) != 0 {
 		t.Fatalf("a closed plan is no longer watched: %d", n)
+	}
+}
+
+// The Focus plan, 17/5 (Norbi's decision, 2026-12-12): a plan that changes
+// two projects gets a final pull request in each repository, the plan's own
+// project first; the run lists both, each has its card, and the accepted
+// plan closes only once both are merged.
+func TestWorkFinalPRPerProject(t *testing.T) {
+	fw := newFakeWriter()
+	e := newEnvWith(t, func(o *server.Options) { o.FeatureFocus = true; o.GitWriter = fw })
+	owner := server.DevAdminToken
+	ctx := context.Background()
+	projects := map[string]string{}
+	for _, name := range []string{"quiz-cli", "quiz-app"} {
+		var pr apispec.Project
+		if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": name,
+			"repos": []map[string]any{{"url": "https://git.example.com/acme/" + name, "provider": "gitea"}}}, &pr); st != http.StatusCreated {
+			t.Fatalf("project %s: %d", name, st)
+		}
+		projects[name] = pr.Id.String()
+	}
+	planID, _ := readyPlanIn(t, e, "quiz-app") // the plan's own (main) project
+	base := "/api/v1/plans/" + planID
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	if st := e.do("POST", base+"/go", owner, map[string]any{"orchestrator_id": orch.id, "worker_ids": []string{w1.id},
+		"parallelism": 1, "approve_breakdown": false}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	// The first item is in the other project: the main one still comes first.
+	for _, args := range []map[string]any{
+		{"title": "The CLI lists the results", "project": "quiz-cli", "refs": []string{"K2", "E2"}, "areas": []string{"cmd/"}},
+		{"title": "Save the result", "project": "quiz-app", "refs": []string{"K1", "E1"}, "areas": []string{"backend/quiz/"}},
+	} {
+		args["plan"], args["size"] = "P-1", "S"
+		if text, isErr := e.mcpCall(orch.token, "work_create", args); isErr {
+			t.Fatalf("work_create: %s", text)
+		}
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
+		t.Fatalf("breakdown: %s", text)
+	}
+	for n, sha := range map[int]string{1: "aaa1111aaa", 2: "bbb2222bbb"} {
+		ref := fmt.Sprintf("P-1/%d", n)
+		if text, isErr := e.mcpCall(w1.token, "work_start", map[string]any{"task": ref}); isErr {
+			t.Fatalf("work_start %s: %s", ref, text)
+		}
+		var it apispec.FocusWorkItem
+		for _, x := range e.items(t, planID) {
+			if x.Number == n {
+				it = x
+			}
+		}
+		fw.push(it.Branch, sha)
+		submit := map[string]any{"task": ref, "summary": "Did " + ref + ".", "checklist": []map[string]any{{"item": "tests", "status": "ok"}},
+			"commit": sha, "test_run": e.passedRun(t, w1.token, it.Id.String())}
+		if text, isErr := e.mcpCall(w1.token, "work_submit", submit); isErr {
+			t.Fatalf("work_submit %s: %s", ref, text)
+		}
+		if st := e.do("POST", "/api/v1/work/"+it.Id.String()+"/review", owner, map[string]any{"pass": true}, nil); st != http.StatusOK {
+			t.Fatalf("review %s: %d", ref, st)
+		}
+		fw.setChecks(sha, provider.ChecksSuccess)
+		for range 2 {
+			if _, err := e.app.Work.IntegrateDue(ctx, t.Logf); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var run apispec.FocusPlanRun
+	if st := e.do("GET", base+"/run", owner, nil, &run); st != http.StatusOK || len(run.FinalPrs) != 2 {
+		t.Fatalf("two final pull requests: %d %+v (pulls %+v)", st, run, fw.pulls)
+	}
+	app, cli := run.FinalPrs[0], run.FinalPrs[1]
+	if app.RepoUrl != "https://git.example.com/acme/quiz-app" || cli.RepoUrl != "https://git.example.com/acme/quiz-cli" ||
+		run.FinalPrUrl == nil || *run.FinalPrUrl != app.Url || !strings.Contains(app.Url, "/acme/quiz-app/") || !strings.Contains(cli.Url, "/acme/quiz-cli/") ||
+		app.ProjectId == nil || app.ProjectId.String() != projects["quiz-app"] {
+		t.Fatalf("the main project's first: %+v", run.FinalPrs)
+	}
+	fw.mu.Lock()
+	appPR, cliPR := fw.pulls[app.Number-1], fw.pulls[cli.Number-1]
+	fw.mu.Unlock()
+	if appPR.Base != "main" || cliPR.Base != "main" || appPR.Head != cliPR.Head {
+		t.Fatalf("both from the plan branch to main: %+v %+v", appPR, cliPR)
+	}
+	if st := e.do("POST", base+"/acceptances", owner, map[string]any{"accept": true}, nil); st != http.StatusCreated {
+		t.Fatalf("accept: %d", st)
+	}
+	if att := e.attentionItems(t, "work_final_pr"); len(att) != 2 {
+		t.Fatalf("a card per final pull request: %+v", att)
+	}
+	closeDue := func() int {
+		t.Helper()
+		n, err := e.app.Work.CloseDue(ctx, t.Logf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	fw.mu.Lock()
+	appPR.State, appPR.Merged = "closed", true
+	fw.mu.Unlock()
+	if n := closeDue(); n != 0 {
+		t.Fatal("closed with the other project's final pull request open")
+	}
+	fw.mu.Lock()
+	cliPR.State, cliPR.Merged = "closed", true
+	fw.mu.Unlock()
+	if n := closeDue(); n != 1 {
+		t.Fatal("not closed once every final pull request is merged")
+	}
+	var pl apispec.FocusPlanDetail
+	if st := e.do("GET", base, owner, nil, &pl); st != http.StatusOK || pl.Plan.State != apispec.FocusPlanStateClosed {
+		t.Fatalf("the plan: %d %s", st, pl.Plan.State)
 	}
 }

@@ -1539,6 +1539,7 @@ type WorkPlanRun struct {
 	ApiPrNumber         int32
 	ApiPrUrl            string
 	ApiPrReported       string
+	FinalPrs            []byte
 }
 
 type WorkSignal struct {

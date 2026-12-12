@@ -200,7 +200,8 @@
     "page": "{{n}} / {{total}}",
     "history": "Earlier decisions",
     "decisionAccepted": "Accepted",
-    "decisionSentBack": "Sent back"
+    "decisionSentBack": "Sent back",
+    "finalPrIn": "Final PR: {{repo}}"
   },
   "api": {
     "noRepo": "The server cannot read the plan's repository with its git token, so the API panel is not available.",

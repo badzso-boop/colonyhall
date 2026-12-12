@@ -42,6 +42,7 @@ const run = {
   breakdown_note: "",
   approved_by: "u1",
   final_pr_url: "https://git.example.com/pulls/9",
+  final_prs: [] as { url: string; repo_url: string; number: number }[],
   created_at: "2026-12-10T10:00:00Z",
   updated_at: "2026-12-10T10:00:00Z",
 };
@@ -218,4 +219,38 @@ test("AcceptanceTab pages the points on a phone and shows a closed plan's decisi
   ).toBeTruthy();
   expect(await screen.findByText("Visszaküldve")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Elfogad" })).toBeNull();
+});
+
+test("AcceptanceTab links the final pull request of every repository the plan changed (17/5)", async () => {
+  const finals = [
+    {
+      url: "https://git.example.com/acme/quiz-app/pulls/9",
+      repo_url: "https://git.example.com/acme/quiz-app",
+      number: 9,
+    },
+    {
+      url: "https://git.example.com/acme/quiz-cli/pulls/4",
+      repo_url: "https://git.example.com/acme/quiz-cli",
+      number: 4,
+    },
+  ];
+  stub((c) =>
+    c.path === "/work"
+      ? json({
+          run: { ...run, final_pr_url: finals[0]!.url, final_prs: finals },
+          items: [],
+        })
+      : undefined,
+  );
+  renderWithProviders(<AcceptanceTab plan={plan} />);
+  expect(
+    (
+      await screen.findByRole("link", { name: "Záró PR: acme/quiz-app" })
+    ).getAttribute("href"),
+  ).toBe(finals[0]!.url);
+  expect(
+    screen
+      .getByRole("link", { name: "Záró PR: acme/quiz-cli" })
+      .getAttribute("href"),
+  ).toBe(finals[1]!.url);
 });

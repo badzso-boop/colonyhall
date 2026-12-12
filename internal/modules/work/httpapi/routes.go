@@ -349,7 +349,7 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BudgetRuns:  r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		FinalPrUrl: textutil.EmptyAsNull(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID,
+		FinalPrUrl: textutil.EmptyAsNull(r.FinalPRURL), FinalPrs: toFinalPRs(r.FinalPRs), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID,
 		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt, ApiPrUrl: textutil.EmptyAsNull(r.APIPRURL),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
@@ -396,6 +396,17 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 	}
 	if out.DependsOn == nil {
 		out.DependsOn = []ids.ID{}
+	}
+	return out
+}
+
+func toFinalPRs(fs []work.FinalPR) []apispec.FocusFinalPR {
+	out := make([]apispec.FocusFinalPR, len(fs))
+	for i, f := range fs {
+		out[i] = apispec.FocusFinalPR{RepoUrl: f.RepoURL, Number: f.Number, Url: f.URL}
+		if f.ProjectID != ids.Nil {
+			out[i].ProjectId = ptr.To(f.ProjectID)
+		}
 	}
 	return out
 }

@@ -59,6 +59,10 @@ func cloneRun(r work.Run) work.Run {
 	if r.TesterIDs == nil {
 		r.TesterIDs = []ids.ID{}
 	}
+	r.FinalPRs = slices.Clone(r.FinalPRs)
+	if r.FinalPRs == nil {
+		r.FinalPRs = []work.FinalPR{}
+	}
 	return r
 }
 
@@ -113,6 +117,10 @@ func (s *Store) UpdateRun(_ context.Context, r *work.Run) error {
 	o.FinalPRNumber, o.FinalPRURL, o.DigestAt = r.FinalPRNumber, r.FinalPRURL, r.DigestAt
 	o.AcceptedAt, o.AcceptedBy, o.ClosedAt = r.AcceptedAt, r.AcceptedBy, r.ClosedAt
 	o.APIBranch, o.APIPRNumber, o.APIPRURL, o.APIPRReported = r.APIBranch, r.APIPRNumber, r.APIPRURL, r.APIPRReported
+	o.FinalPRs = slices.Clone(r.FinalPRs)
+	if o.FinalPRs == nil {
+		o.FinalPRs = []work.FinalPR{}
+	}
 	o.Version++
 	r.Version = o.Version
 	s.runs[r.PlanID] = o

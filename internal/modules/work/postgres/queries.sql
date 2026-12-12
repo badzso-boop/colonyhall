@@ -14,7 +14,7 @@ UPDATE work_plan_run SET runs_used = @runs_used, budget_warned = @budget_warned,
     final_pr_number = @final_pr_number, final_pr_url = @final_pr_url, digest_at = sqlc.narg(digest_at), updated_at = @updated_at,
     accepted_at = sqlc.narg(accepted_at), accepted_by = sqlc.narg(accepted_by), closed_at = sqlc.narg(closed_at),
     api_branch = @api_branch, api_pr_number = @api_pr_number, api_pr_url = @api_pr_url, api_pr_reported = @api_pr_reported,
-    version = version + 1
+    final_prs = @final_prs, version = version + 1
 WHERE workspace_id = @workspace_id AND plan_id = @plan_id AND version = @version;
 
 -- name: GetWorkRun :one

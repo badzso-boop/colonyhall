@@ -9545,7 +9545,7 @@ components:
         approve_breakdown: { type: boolean, default: true, description: "A human approves the breakdown before assignment (open question 1)" }
     FocusPlanRun:
       type: object
-      required: [plan_id, orchestrator_id, worker_ids, reviewer_ids, tester_ids, parallelism, runs_used, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, created_at, updated_at]
+      required: [plan_id, orchestrator_id, worker_ids, reviewer_ids, tester_ids, final_prs, parallelism, runs_used, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, created_at, updated_at]
       properties:
         plan_id: { type: string, format: uuid }
         orchestrator_id: { type: string, format: uuid }
@@ -9565,7 +9565,11 @@ components:
         breakdown_proposed_at: { type: string, format: date-time }
         breakdown_approved_by: { type: string, format: uuid }
         breakdown_approved_at: { type: string, format: date-time }
-        final_pr_url: { type: string, description: "The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it" }
+        final_pr_url: { type: string, description: "The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it. With several repositories, the main project's (the first of final_prs)" }
+        final_prs:
+          type: array
+          description: "17/5: one final pull request per repository the plan changed, the main project's first; the accepted plan closes once all are merged. Empty before the last item is integrated"
+          items: { $ref: "#/components/schemas/FocusFinalPR" }
         accepted_at: { type: string, format: date-time, description: "The human's acceptance (10.4); the plan closes once the final pull request is merged" }
         accepted_by: { type: string, format: uuid }
         closed_at: { type: string, format: date-time, description: "When the accepted plan closed" }
@@ -9742,6 +9746,14 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/FocusTestReport" } }
+    FocusFinalPR:
+      type: object
+      required: [repo_url, number, url]
+      properties:
+        project_id: { type: string, format: uuid }
+        repo_url: { type: string }
+        number: { type: integer }
+        url: { type: string }
     FocusApiPair:
       type: object
       required: [name, value, enabled]

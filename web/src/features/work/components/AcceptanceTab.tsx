@@ -32,6 +32,11 @@ import {
 } from "../api";
 import { actorLabel, testerResults, type TesterResult } from "../model";
 
+/** The repository's name from its URL (https://host/owner/name → owner/name). */
+function repoName(url: string): string {
+  return url.replace(/^[a-z]+:\/\/[^/]+\//i, "").replace(/\.git$/, "");
+}
+
 interface Mark {
   ok?: boolean;
   note: string;
@@ -76,6 +81,13 @@ export function AcceptanceTab({
     return <Skeleton className="h-40 w-full" />;
 
   const run = work.data?.run;
+  // One final pull request per repository the plan changed (17/5); a run from before them has the one URL.
+  const finals =
+    run && run.final_prs.length > 0
+      ? run.final_prs
+      : run?.final_pr_url
+        ? [{ url: run.final_pr_url, repo_url: "", number: 0 }]
+        : [];
   const waiting = plan.state === "acceptance" && !run?.accepted_at;
   const failed = points.filter((p) => marks[p.ref!]?.ok === false).length;
   const canAccept = waiting && failed === 0;
@@ -128,16 +140,24 @@ export function AcceptanceTab({
       ) : waiting ? (
         <p className="text-meta text-fg-muted">{t("acceptance.intro")}</p>
       ) : null}
-      {run?.final_pr_url ? (
-        <a
-          className="inline-flex items-center gap-1 text-meta text-accent hover:underline"
-          href={run.final_pr_url}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ExternalLink className="size-3.5" />
-          {t("acceptance.finalPr")}
-        </a>
+      {finals.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {finals.map((f) => (
+            <li key={f.url}>
+              <a
+                className="inline-flex items-center gap-1 text-meta text-accent hover:underline"
+                href={f.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink className="size-3.5" />
+                {finals.length > 1
+                  ? t("acceptance.finalPrIn", { repo: repoName(f.repo_url) })
+                  : t("acceptance.finalPr")}
+              </a>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {waiting && points.length === 0 ? (

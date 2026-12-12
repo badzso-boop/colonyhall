@@ -380,6 +380,12 @@ Előfeltétel: a szerveren `COLONY_GITEA_WRITE_TOKEN`; egy futó terv, aminek a 
 - [ ] **K-199** **API-panel, szerkesztés:** egy kérés URL-jét és egy ellenőrzését átírva a „Mentés” után a fejlécben megjelenik a panel PR-jének linkje (a Gitea-ban egy `colony-api/…` ág, PR a terv ágára, csak a `.bru` fájl változott, a többi blokk érintetlen); egy második szerkesztés ugyanerre a PR-re kerül. A CI zöldje után legfeljebb fél percen belül a PR beolvad, a terv szálában üzenet jön, a link eltűnik, és a panel a terv ágát olvassa. Ha közben más is módosította a fájlt, a mentés „A fájl közben megváltozott” hibát ad.
 - [ ] **K-200** **CLI-panel:** a „CLI” nézet a forgatókönyv lépéseit mutatja a parancsokkal; a felső parancsot a gépen futtatva (`colony test … -- colony scenario run -junit cli.xml …`) a lépések mellett megjelenik az eredmény, egy bukott lépésnél a kimenettel.
 
+## 39. Több projektet érintő terv (Fókusz, 17/5, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: a szerveren `COLONY_GITEA_WRITE_TOKEN`; két projekt két Gitea-repóval; egy terv az egyik projektben (`plan_create` `project`-tel), egy-egy feladattal mindkét projektben.
+
+- [ ] **K-201** **Záró PR projektenként:** az utolsó feladat integrálása után mindkét repóban nyílik egy záró PR a terv ágáról az alapágra (a terv saját projektjéé az első), a terv szálában egy üzenet mindkét linkkel; a „Figyelmed kell” listában két „Záró PR merge-re vár” kártya áll (elfogadás után), az Átvétel fül mindkét PR-t a repó nevével linkeli. Az egyik PR merge-e után a terv nem zárul le; a második után legfeljebb fél percen belül „Lezárva”.
+
 ---
 
 ## Futások
