@@ -16,9 +16,10 @@ import (
 
 // Store implements testruns.Store in memory.
 type Store struct {
-	mu    sync.RWMutex
-	runs  []testruns.Run
-	cases []testruns.CaseResult
+	mu          sync.RWMutex
+	runs        []testruns.Run
+	cases       []testruns.CaseResult
+	attachments []testruns.RunAttachment
 }
 
 var _ testruns.Store = (*Store)(nil)
@@ -208,5 +209,31 @@ func (s *Store) QueuedForHost(_ context.Context, workspaceID, hostID ids.ID) ([]
 		}
 	}
 	slices.SortStableFunc(out, func(a, b testruns.Run) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return out, nil
+}
+
+// InsertAttachment implements testruns.Store.
+func (s *Store) InsertAttachment(_ context.Context, a testruns.RunAttachment) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, x := range s.attachments {
+		if x.RunID == a.RunID && x.FileID == a.FileID {
+			return db.ErrConflict
+		}
+	}
+	s.attachments = append(s.attachments, a)
+	return nil
+}
+
+// AttachmentFileIDs implements testruns.Store.
+func (s *Store) AttachmentFileIDs(_ context.Context, workspaceID, runID ids.ID) ([]ids.ID, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []ids.ID
+	for _, a := range s.attachments {
+		if a.WorkspaceID == workspaceID && a.RunID == runID {
+			out = append(out, a.FileID)
+		}
+	}
 	return out, nil
 }

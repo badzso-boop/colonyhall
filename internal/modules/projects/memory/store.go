@@ -22,6 +22,7 @@ type Store struct {
 	mu           sync.RWMutex
 	projects     map[ids.ID]projects.Project
 	versions     []projects.RulesVersion
+	proposals    []projects.Proposal
 	locations    map[ids.ID]projects.Location
 	environments map[ids.ID]projects.Environment
 	suites       map[ids.ID]projects.TestSuite

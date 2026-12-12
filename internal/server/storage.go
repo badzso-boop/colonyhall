@@ -120,6 +120,15 @@ func (s storageStates) HostStorage(ctx context.Context, workspaceID ids.ID) (hos
 // content may be shared across workspaces).
 func (a *App) maintainStorage(ctx context.Context) {
 	ctx = system.Context(ctx)
+	// Expired test-run attachments first: the recount below and the sweep
+	// then free their space in the same pass.
+	if n, err := a.Files.ExpireArtifacts(ctx); err != nil {
+		if ctx.Err() == nil {
+			a.logger.Warn("test-run attachment expiry failed", "err", err)
+		}
+	} else if n > 0 {
+		a.logger.Info("expired test-run attachments", "count", n)
+	}
 	list, ok, err := a.DBStats.Workspaces(ctx)
 	if err != nil {
 		if ctx.Err() == nil {

@@ -91,3 +91,26 @@ DELETE FROM project_test_suite WHERE workspace_id = $1 AND project_id = $2 AND i
 
 -- name: ListTestSuites :many
 SELECT * FROM project_test_suite WHERE workspace_id = $1 AND project_id = $2 ORDER BY kind, path;
+
+-- name: InsertProposal :exec
+INSERT INTO project_rules_proposal (id, workspace_id, project_id, base_version, section_key, title, body, remove,
+    base_title, base_body, summary, sources, kind, status, author_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16);
+
+-- name: GetProposal :one
+SELECT * FROM project_rules_proposal WHERE workspace_id = $1 AND project_id = $2 AND id = $3;
+
+-- name: ListProposals :many
+SELECT * FROM project_rules_proposal
+WHERE workspace_id = $1 AND project_id = $2 AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+ORDER BY created_at DESC, id DESC LIMIT sqlc.arg('limit');
+
+-- name: DecideProposal :execrows
+UPDATE project_rules_proposal
+SET status = $4, decided_by = $5, decided_at = $6, decision_note = $7, accepted_version = $8
+WHERE workspace_id = $1 AND project_id = $2 AND id = $3 AND status = 'open';
+
+-- name: OpenProposalIDs :many
+SELECT id FROM project_rules_proposal
+WHERE workspace_id = $1 AND project_id = $2 AND section_key = $3 AND status = 'open'
+ORDER BY created_at;

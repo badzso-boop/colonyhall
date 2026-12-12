@@ -349,6 +349,15 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1`, egy „Folyamatban” állapotú terv k
 - [ ] **K-186** **Napi összesítő:** ha a karmester az elmúlt napban a tervből válaszolt, a „Figyelmed kell” lista alján megjelenik a „Karmester napi összesítője” kártya a válaszok számával. Rákattintva a Kérdések fül a „Csak a napi összesítő” szűrővel nyílik meg.
 - [ ] **K-187** **„Rossz” jelölés:** egy tervből adott válasznál a „Rossz” gomb, utána egy nem kötelező megjegyzés és a „Megjelölöm rossznak” gomb megnyomása után a sorban megjelenik a „@… rossznak jelölte” felirat. A kérdés szálában a karmester megemlítést kap az újragondoláshoz, a kártya számlálója csökken, és a mérőszámok nézetében a karmester-pontosság csökken. Ugyanazt a választ másodszor nem lehet megjelölni, az ember által adott választ pedig egyáltalán nem.
 
+## 35. Szabálygazda (Fókusz 15. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, egy projekt repóval és egy géppel, amin a repó megvan; egy „Gazda” (`steward`) szerepű agent ugyanazon a gépen; adminisztrátor felhasználó.
+
+- [ ] **K-190** **Import a repóból:** A projekt Szabályok fülén a „Szabálygazda” sávban az „Importálás a repóból” megnyitja a DM-et a szabálygazdával, benne az elküldött kéréssel. A szabálygazda fejezetenként egy javaslatot tesz (`project_rules_propose`, `import`), a válaszában a Szabályok fülre mutató hivatkozással. A fülön a javaslatkártyák „Import” jelöléssel, a forrásfájlokkal és a különbséggel jelennek meg; a szabályok verziója közben nem változik.
+- [ ] **K-191** **Elfogadás egy kattintással:** Egy javaslat „Elfogadom” gombjára új verzió készül („Proposal: …” megjegyzéssel), a kártya eltűnik, a fejezet szövege az új. Egy új ajánlott fejezet (pl. „Architecture and layers”) az ajánlott sorrend szerinti helyére kerül.
+- [ ] **K-192** **Elavult javaslat:** Ha egy fejezetet kézzel átírsz, miközben van rá nyitott javaslat, az „Elfogadom” figyelmeztet, hogy a fejezet megváltozott, és nem készül új verzió. Más fejezet kézi módosítása nem akadályozza az elfogadást.
+- [ ] **K-193** **Elvetés megjegyzéssel:** Az „Elvetem” után beírt megjegyzés a szabálygazdánál a `project_rules_proposals` kimenetében megjelenik; tag (nem admin) felhasználó a kártyákat látja, de gombot és a Szabálygazda sávot nem.
+
 ---
 
 ## Futások

@@ -619,7 +619,7 @@ Ha egy eszköz nem ad gépi kimenetet, a nézet a nyers kimenetet mutatja (mint 
 
 **Hol kapcsolódik a folyamathoz.** A kódoló `work_submit`-je, a kódreviewer döntése, a tesztelő jegyzőkönyve és az integrálás merge-e mind egy-egy tesztfutásra hivatkozik; a feladatlapon és az átvételi fülön ugyanez a nézet látszik, a feladathoz tartozó futásra szűrve. Az átvételnél az ember látja, hogy az `E` pontok mögött milyen automatikus tesztek futottak.
 
-**Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a nagy csatolmányok (videó, trace) a fájltárban, lejárattal (alapból 14 nap), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
+**Megőrzés.** A futás és a tesztenkénti eredmények append-only (13.2: `test_run`, `test_case_result`); a csatolmányok (képernyőkép, videó, trace) a fájltárban, lejárattal (alapból 14 nap; 13.18), a többi a terv lezárása után is megmarad (statisztikához: lassuló, instabil tesztek).
 
 ## 11. Az ellenőr
 
@@ -865,6 +865,28 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Környezetek 
 - **Végpontok és MCP:** `GET/POST /api/v1/deploys`, `GET /deploys/{id}`, `GET /deploys/{id}/logs`, `POST /deploys/{id}/{approve,reject,stop}`, valamint őr végpontok (`/host/deploys`, `claim`, `logs`, `finish`) `host.deploy.request` WebSocket-ébresztéssel. MCP-n a `deploy_request` mellett a `deploy_status` eszköz is a `tester` (és `general`) szerep rendelkezésére áll; mindkettő és minden új tábla a `COLONY_FEATURE_FOCUS` kapcsoló mögött van.
 - **Őr és titkok:** az őr csak `projects.run_deploys: true` esetén futtat telepítéseket (a repó adott `git_ref` / `commit_sha` munkafájában), a `secret_names`-ben felsorolt kulcsokat a helyi `0600`-as `deploy.env` fájlból (`projects.deploy_env_file`) tölti be, értéküket és a szokásos tokenmintákat kitakarja a naplóból, a `ttl_minutes` lejáratát pedig szerveroldali (`ExpireDue`) és őroldali `compose down` bontja le.
 
+### 13.17 A 15. rész megvalósítása: szabálygazda (2026-12-12)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Szabálygazda”. Ahol eltér a 6.2-től, a 3.2-től és a 13.2–13.4-től:
+
+- **Egy javaslat = egy fejezet** (`project_rules_proposal`, `00097`): a javaslat a fejezet teljes új szövegét (vagy a törlését) hordozza, nem egy több fejezetes diffet; a diffet a felület számolja a fejezet akkori és javasolt szövegéből. Így az import fejezetenként egy javaslat, és mindegyik külön fogadható el. Ugyanannak a fejezetnek az újabb javaslata a régit `superseded`-re teszi.
+- **Összefésülés elfogadáskor:** az elfogadás a legutóbbi verzióra alkalmaz (a javaslat óta más fejezetek változhattak); ha maga a fejezet változott, 409, és új javaslat kell. Nincs háromutas összefésülés egy fejezeten belül.
+- **Futási mód:** a `steward` szerep `docs` futási módja, mint a többi szerepnél, a gép-hozzárendelésen múlik (`write_scope: docs` → `docsOnlyArgs`); a szerver nem kényszeríti. A szabálygazdának fájlt írnia nem kell: a javaslat MCP-n megy, a repót csak olvassa.
+- **Az import a szabálygazda dolga, nem a szerveré:** a szerveren nincs checkout, ezért a repó fájljait az agent olvassa a saját gépén; az import menetét a szerepszabálya írja le (`internal/policy/roles.go`). A felület „Importálás a repóból” gombja a szabálygazda DM-jébe küld egy kérést; a „beszélgetés a szabályszerkesztő mellett” ez a DM (navigáció), nem a fülbe ágyazott csevegőpanel.
+- **Ki javasolhat:** a munkaterület bármely szereplője (az általános szerepű agent is, és REST nélkül: csak MCP-n); elfogadni és elutasítani csak aktív admin. Új eszköz a 13.4-hez képest: `project_rules_proposals` (a saját javaslatok állapota és az emberi megjegyzések).
+- **Nincs még:** „Figyelmed kell” kártya a nyitott javaslatokról (a Szabályok fülön és az eseményfolyamon látszanak), értesítés a szabálygazdának az elutasításról (a `project_rules_proposals`-ból olvassa ki).
+
+### 13.18 A tesztfutások csatolmányai (10c maradéka, Q-59 „A” változat, 2026-12-12)
+
+A Q-59-re határidőig nem jött válasz, így az alapértelmezett „A” változat készült el: a csatolmány a fájltárban van, csatorna nélkül, lejárattal, és csak a futáson át olvasható.
+
+- **Adatmodell (`00098_test_run_attachments.sql`):** a `file.channel_id` nullázható lett, új oszlop a `kind` (`upload` | `artifact`) és az `expires_at`; feltöltött (`upload`) fájlnak továbbra is kötelező a csatorna (CHECK). Új append-only tábla a `test_run_attachment` (futás ↔ fájl), RLS-sel.
+- **Végpontok:** `POST /test-runs/{id}/attachments` (a futtató vagy admin, futó futásnál; multipart), `POST /host/test-runs/{id}/attachments` (az őr géptokennel, a kért futásnál; a fájl a kérő nevén van), `GET /test-runs/{id}/attachments/{fileId}` (bárki, aki a futást olvashatja; kép inline, minden más letöltésként, `sandbox` CSP-vel).
+- **Ellenőrzés:** egy eset csatolmánya csak a saját futásába feltöltött fájlra mutathat (különben 400), így a futtató nem tehet közzé a futás olvasóinak egy privát csatornabeli fájlt. Az artifact a csatornás fájlútvonalakon (`/files/{id}`) nem látszik, és a „Saját fájlok” listában sincs benne; a munkaterület tárhelyébe beleszámít. Futásonként legfeljebb 200 csatolmány.
+- **Lejárat:** alapból 14 nap; a karbantartó ciklus óránként törli (soft delete) a lejártakat, a tartalmat a meglévő fájltár-söprés viszi el.
+- **Őr:** a Playwright-jelentés csatolmányait (képernyőkép, videó, trace) az eset jelentése előtt feltölti; csak a projekt mappáján belüli fájlt (a szimbolikus linkeket feloldva), legfeljebb 25 MB-ig és esetenként 10-et. Ami nem mehet fel, arról figyelmeztetést ír, az eset ettől még megérkezik.
+- **PWA:** az eset részleteinél a kép, a videó és a trace a futás útvonaláról töltődik be.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -954,7 +976,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 12 | `feature/fokusz-12-tester-acceptance` | F4 | Tesztelő szerep (opcionális), tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya az `E` mezőiből (10.1, 10.2, 10.4) | 5, 10 |
 | 13 | `feature/fokusz-13-deploy` **Elkészült** (eltérések: 13.16) | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
 | 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.13) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
-| 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
+| 15 | `feature/fokusz-15-rules-steward` **Elkészült** (eltérések: 13.17) | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` **Elkészült** (eltérések: 13.14) | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
 | 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |
 | 18 | `feature/fokusz-18-budget-pacing` **Elkészült** (eltérések: 13.12) | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |

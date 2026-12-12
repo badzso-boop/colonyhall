@@ -331,8 +331,9 @@ export function classifyAttachment(att: TestAttachment): AttachmentKind {
   return "other";
 }
 
-export function attachmentUrl(fileId: string): string {
-  return `/api/v1/files/${fileId}/content`;
+/** A test run's attachment is read through its run (Q-59 option A). */
+export function attachmentUrl(runId: string, fileId: string): string {
+  return `/api/v1/test-runs/${encodeURIComponent(runId)}/attachments/${encodeURIComponent(fileId)}`;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

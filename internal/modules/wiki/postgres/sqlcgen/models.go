@@ -617,7 +617,7 @@ type File struct {
 	ID               uuid.UUID
 	WorkspaceID      uuid.UUID
 	UploadedBy       uuid.UUID
-	ChannelID        uuid.UUID
+	ChannelID        *uuid.UUID
 	Name             string
 	Mime             string
 	Size             int64
@@ -626,6 +626,8 @@ type File struct {
 	HumanOnly        bool
 	DeletedAt        *time.Time
 	ContentRemovedAt *time.Time
+	Kind             string
+	ExpiresAt        *time.Time
 }
 
 type FileFetchRequest struct {
@@ -1003,6 +1005,29 @@ type ProjectRepo struct {
 	Position      int32
 }
 
+type ProjectRulesProposal struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	ProjectID       uuid.UUID
+	BaseVersion     int32
+	SectionKey      string
+	Title           string
+	Body            string
+	Remove          bool
+	BaseTitle       string
+	BaseBody        string
+	Summary         string
+	Sources         []string
+	Kind            string
+	Status          string
+	AuthorID        uuid.UUID
+	CreatedAt       time.Time
+	DecidedBy       *uuid.UUID
+	DecidedAt       *time.Time
+	DecisionNote    string
+	AcceptedVersion int32
+}
+
 type ProjectRulesVersion struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
@@ -1271,6 +1296,13 @@ type TestRun struct {
 	CreatedAt   time.Time
 	StartedAt   *time.Time
 	FinishedAt  *time.Time
+}
+
+type TestRunAttachment struct {
+	WorkspaceID uuid.UUID
+	RunID       uuid.UUID
+	FileID      uuid.UUID
+	CreatedAt   time.Time
 }
 
 type ThreadRead struct {

@@ -750,7 +750,7 @@ A `COLONY_FEATURE_FOCUS` kapcsolóval a `question` modul egy `Plans` porton át 
 5. **Időkorlát:** a karmesternek szóló tervbeli kérdés 15 perc (`OrchestratorAnswerTimeout`, a 4.3 `orchestrator_answer_timeout` alapértéke) után emberhez kerül (`escalation_note`: „the orchestrator did not answer within 15 minutes”); a többi agentnek szóló kérdésnél marad a 30 perc.
 6. **A feladat `open_questions` mezője** a `question.asked` (+1) és a `question.answered` / `withdrawn` / `expired` (−1) eseményből követi a nyitott kérdéseket (a `work` modul eseményfeldolgozója).
 7. **Kérdések fül (7b):** `GET /questions?plan_id=` a terv kérdéseit adja, a legújabbal kezdve (a `state` szűrővel kombinálható). A PWA a terv „Kérdések” fülén mutatja (`features/questions`, `PlanQuestionsTab`), „Folyamatban” állapotú tervnél.
-8. **„Rossz” jelölés és napi összesítő (7b):** `POST /questions/{id}/flag` (`{note?}`) csak embertől és csak egyszer fogadható el, a karmester tervből adott (`from_plan`), megválaszolt válaszára; más esetben 409. Migráció: `00093_question_flag.sql` (`flagged_by`, `flagged_at`, `flag_note`), esemény: `question.flagged`. A kérdés szálában a válaszoló karmester megemlítést kap, hogy gondolja újra a feladatot. A `GET /focus/attention` tervenként egy `question_digest` kártyát ad (9-es prioritás, csak embernek), ha az elmúlt 24 órában volt még meg nem jelölt, tervből adott válasz (`waiting_count`, `question_ids`). A Mérőszámok nézet `questions_bad_count` és `questions_correct_pct` értéke ebből számol (karmester-pontosság, 16.0 kapu).
+8. **„Rossz” jelölés és napi összesítő (7b):** `POST /questions/{id}/flag` (`{note?}`) csak embertől és csak egyszer fogadható el, a karmester tervből adott (`from_plan`), megválaszolt válaszára; más esetben 409. Migráció: `00100_question_flag.sql` (`flagged_by`, `flagged_at`, `flag_note`), esemény: `question.flagged`. A kérdés szálában a válaszoló karmester megemlítést kap, hogy gondolja újra a feladatot. A `GET /focus/attention` tervenként egy `question_digest` kártyát ad (9-es prioritás, csak embernek), ha az elmúlt 24 órában volt még meg nem jelölt, tervből adott válasz (`waiting_count`, `question_ids`). A Mérőszámok nézet `questions_bad_count` és `questions_correct_pct` értéke ebből számol (karmester-pontosság, 16.0 kapu).
 
 ## Feladat-delegáció és admin jóváhagyás (megvalósítva, 2026-10-26)
 
@@ -1714,11 +1714,22 @@ A Fókusz-terv (`docs/27-fokusz-agent-hierarchia-terv.md`) első része: a proje
   - `project_rules(project, sections?, version?)`: a projekt név vagy azonosító. A fejezetek kulcs vagy cím szerint választhatók, kis- és nagybetű nem számít. A válasz Markdown, fejléce `# Rules of <név>, version N`; a munkatételek erre a számra hivatkoznak.
 - **PWA (`features/projects`):** Projektek oldal (lista, admin létrehozó ablak) és projektoldal négy füllel:
   - Áttekintés (repók, parancsok, csatorna, helyek a gépeken; szerkesztés, archiválás);
-  - Szabályok (fejezetes szerkesztő az ajánlott fejezetekkel, előnézet, előzmények különbségnézettel);
+  - Szabályok (fejezetes szerkesztő az ajánlott fejezetekkel, előnézet, előzmények különbségnézettel; a 15. résztől a szabálygazda javaslatai, lásd lent);
   - Környezetek;
   - Tesztkészletek.
 
   Az oldalsáv-bejegyzés a `PageEntry.feature` mezővel csak bekapcsolt `focus` mellett látszik; ugyanígy a Ctrl+K palettán és a Beállítások oldalon.
+
+### Szabálygazda (Fókusz 15. rész, `00097_project_rules_proposal.sql`)
+
+A Fókusz-terv 6.2 fejezete (F6); a tervtől való eltérések: `docs/27` 13.17. Csak `COLONY_FEATURE_FOCUS=1` mellett.
+
+- **Adat:** `project_rules_proposal` (RLS): egy javaslat **egy fejezetet** cserél vagy töröl (`section_key`, `title`, `body`, `remove`) a legutóbbi verzióhoz képest (`base_version`), a fejezet akkori alakjával (`base_title`, `base_body`: a különbség bal oldala és az elfogadáskori ellenőrzés alapja), egy sor indoklással (`summary`), a forrásfájlokkal (`sources`, importnál) és a fajtájával (`kind`: `edit` | `import`). Állapot: `open` → `accepted` | `rejected` | `superseded`; csak a döntés oszlopai változnak (`status`, `decided_by`, `decided_at`, `decision_note`, `accepted_version`).
+- **Javaslat** (`projects.Service.ProposeRules`): a munkaterület bármely nem leállított szereplője tehet (a szabálygazda MCP-n), archivált projektre nem. Elutasul: rossz kulcs vagy hossz, üres szöveg, nem létező fejezet törlése, változatlan fejezet. Új ajánlott fejezet cím nélkül az ajánlott (angol) címet kapja, meglévőnél a régi cím marad. Ugyanannak a fejezetnek a korábbi nyitott javaslata `superseded` lesz. Esemény: `project.rules_proposed`.
+- **Elfogadás** (`AcceptProposal`, csak aktív admin): a javaslatot a **legutóbbi** verzióra alkalmazza (közben más fejezetek változhattak), új verzió lesz belőle (megjegyzés: a megadott, vagy „Proposal: <indoklás>”); ha a fejezet maga változott a javaslat óta, 409 (`ErrProposalStale`: új javaslat kell). Az új ajánlott fejezet az ajánlott sorrend szerinti helyére kerül, az egyéni a végére. Esemény: `project.rules_saved` (`object_id` a javaslat). **Elutasítás** (`RejectProposal`): megjegyzéssel a szabálygazdának; esemény `project.rules_proposal_decided`. Lezárt javaslatra mindkettő 409.
+- **REST:** `GET /api/v1/projects/{projectId}/rules/proposals?status=`, `POST …/rules/proposals/{proposalId}/accept`, `POST …/reject` (törzs: opcionális `note`).
+- **MCP:** `project_rules_propose(project, section, title?, body?, remove?, summary?, sources?, import?)` (a válasz a javaslat azonosítója és a `/app/projects/<id>?tab=rules` hivatkozás), `project_rules_proposals(project, status?)` (az emberi megjegyzésekkel). A `steward` szerep eszközkészlete: a közös eszközök + ez a kettő; a szerepszabálya leírja az importot (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `*/RULES.md` → az ajánlott fejezetek, fejezetenként egy javaslat, hivatkozás az eredetire, gépi ellenőrzésnél csak hivatkozás).
+- **PWA:** a Szabályok fül tetején a „Szabálygazda” sáv (adminnak; a `steward` szerepű agentek közül választható): „Importálás a repóból” megnyitja a DM-et a szabálygazdával, és elküldi benne a kérést; „Beszélgetés” csak megnyitja. Alatta a nyitott javaslatok kártyái: fejezet, fajta (új / módosítás / törlés, import), indoklás, források, különbség (`DiffView`), „Elfogadom” és „Elvetem” (megjegyzéssel); elavult fejezetnél figyelmeztetés. A projektoldal a `?tab=rules` paraméterrel a Szabályok fülön nyílik.
 
 ## Tervek (Fókusz 3. rész, `internal/modules/plans`, `internal/planfile`, `00080_plans.sql`)
 

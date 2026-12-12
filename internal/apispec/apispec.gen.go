@@ -1337,22 +1337,22 @@ func (e FocusPlanBranchSyncResultStatus) Valid() bool {
 
 // Defines values for FocusPlanChangeKind.
 const (
-	Added      FocusPlanChangeKind = "added"
-	Appended   FocusPlanChangeKind = "appended"
-	Deleted    FocusPlanChangeKind = "deleted"
-	Superseded FocusPlanChangeKind = "superseded"
+	FocusPlanChangeKindAdded      FocusPlanChangeKind = "added"
+	FocusPlanChangeKindAppended   FocusPlanChangeKind = "appended"
+	FocusPlanChangeKindDeleted    FocusPlanChangeKind = "deleted"
+	FocusPlanChangeKindSuperseded FocusPlanChangeKind = "superseded"
 )
 
 // Valid indicates whether the value is a known member of the FocusPlanChangeKind enum.
 func (e FocusPlanChangeKind) Valid() bool {
 	switch e {
-	case Added:
+	case FocusPlanChangeKindAdded:
 		return true
-	case Appended:
+	case FocusPlanChangeKindAppended:
 		return true
-	case Deleted:
+	case FocusPlanChangeKindDeleted:
 		return true
-	case Superseded:
+	case FocusPlanChangeKindSuperseded:
 		return true
 	default:
 		return false
@@ -2226,6 +2226,48 @@ func (e ProjectRepoProvider) Valid() bool {
 	case ProjectRepoProviderGithub:
 		return true
 	case ProjectRepoProviderOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRulesProposalKind.
+const (
+	ProjectRulesProposalKindEdit   ProjectRulesProposalKind = "edit"
+	ProjectRulesProposalKindImport ProjectRulesProposalKind = "import"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRulesProposalKind enum.
+func (e ProjectRulesProposalKind) Valid() bool {
+	switch e {
+	case ProjectRulesProposalKindEdit:
+		return true
+	case ProjectRulesProposalKindImport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRulesProposalStatus.
+const (
+	ProjectRulesProposalStatusAccepted   ProjectRulesProposalStatus = "accepted"
+	ProjectRulesProposalStatusOpen       ProjectRulesProposalStatus = "open"
+	ProjectRulesProposalStatusRejected   ProjectRulesProposalStatus = "rejected"
+	ProjectRulesProposalStatusSuperseded ProjectRulesProposalStatus = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRulesProposalStatus enum.
+func (e ProjectRulesProposalStatus) Valid() bool {
+	switch e {
+	case ProjectRulesProposalStatusAccepted:
+		return true
+	case ProjectRulesProposalStatusOpen:
+		return true
+	case ProjectRulesProposalStatusRejected:
+		return true
+	case ProjectRulesProposalStatusSuperseded:
 		return true
 	default:
 		return false
@@ -3527,6 +3569,12 @@ type AcceptInviteRequest struct {
 	Token       string  `json:"token"`
 }
 
+// AcceptProjectRulesProposalResult defines model for AcceptProjectRulesProposalResult.
+type AcceptProjectRulesProposalResult struct {
+	Proposal ProjectRulesProposal `json:"proposal"`
+	Version  ProjectRulesVersion  `json:"version"`
+}
+
 // AckRequest defines model for AckRequest.
 type AckRequest struct {
 	Ids []openapi_types.UUID `json:"ids"`
@@ -4637,6 +4685,12 @@ type DecideApprovalRequest struct {
 // DecideDeployRequest defines model for DecideDeployRequest.
 type DecideDeployRequest struct {
 	Reason *string `json:"reason,omitempty"`
+}
+
+// DecideProjectRulesProposalRequest defines model for DecideProjectRulesProposalRequest.
+type DecideProjectRulesProposalRequest struct {
+	// Note Accept: the version note (the proposal's summary without it). Reject: why, for the steward.
+	Note *string `json:"note,omitempty"`
 }
 
 // Decision defines model for Decision.
@@ -7195,6 +7249,59 @@ type ProjectRepo struct {
 // ProjectRepoProvider defines model for ProjectRepo.Provider.
 type ProjectRepoProvider string
 
+// ProjectRulesProposal defines model for ProjectRulesProposal.
+type ProjectRulesProposal struct {
+	// AcceptedVersion The rules version the accepted proposal became (0 otherwise)
+	AcceptedVersion int                `json:"accepted_version"`
+	AuthorId        openapi_types.UUID `json:"author_id"`
+
+	// BaseBody The section's Markdown in base_version
+	BaseBody string `json:"base_body"`
+
+	// BaseTitle The section's title in base_version (empty: the section is new)
+	BaseTitle string `json:"base_title"`
+
+	// BaseVersion The rules version the proposal was written against (0: none yet)
+	BaseVersion int `json:"base_version"`
+
+	// Body The section's proposed Markdown (empty when it removes the section)
+	Body         string              `json:"body"`
+	CreatedAt    time.Time           `json:"created_at"`
+	DecidedAt    *time.Time          `json:"decided_at,omitempty"`
+	DecidedBy    *openapi_types.UUID `json:"decided_by,omitempty"`
+	DecisionNote string              `json:"decision_note"`
+	Id           openapi_types.UUID  `json:"id"`
+
+	// Key The section key
+	Key       string                   `json:"key"`
+	Kind      ProjectRulesProposalKind `json:"kind"`
+	ProjectId openapi_types.UUID       `json:"project_id"`
+
+	// Remove The proposal deletes the section
+	Remove bool `json:"remove"`
+
+	// Sources Repository files an import summarizes (e.g. CLAUDE.md, migrations/RULES.md)
+	Sources []string                   `json:"sources"`
+	Status  ProjectRulesProposalStatus `json:"status"`
+
+	// Summary Why the change
+	Summary string `json:"summary"`
+
+	// Title The section's proposed title (empty when it removes the section)
+	Title string `json:"title"`
+}
+
+// ProjectRulesProposalKind defines model for ProjectRulesProposal.Kind.
+type ProjectRulesProposalKind string
+
+// ProjectRulesProposalList defines model for ProjectRulesProposalList.
+type ProjectRulesProposalList struct {
+	Proposals []ProjectRulesProposal `json:"proposals"`
+}
+
+// ProjectRulesProposalStatus defines model for ProjectRulesProposalStatus.
+type ProjectRulesProposalStatus string
+
 // ProjectRulesSection defines model for ProjectRulesSection.
 type ProjectRulesSection struct {
 	// Body Markdown
@@ -8347,6 +8454,14 @@ type TestRunLevel string
 // TestRunSource defines model for TestRun.Source.
 type TestRunSource string
 
+// TestRunAttachment defines model for TestRunAttachment.
+type TestRunAttachment struct {
+	ContentType string             `json:"content_type"`
+	FileId      openapi_types.UUID `json:"file_id"`
+	Name        string             `json:"name"`
+	Size        int64              `json:"size"`
+}
+
 // TestRunInput defines model for TestRunInput.
 type TestRunInput struct {
 	Command *string `json:"command,omitempty"`
@@ -8886,6 +9001,12 @@ type ReceiveRoutineWebhookJSONBody map[string]interface{}
 // ReceiveRoutineWebhookTextBody defines parameters for ReceiveRoutineWebhook.
 type ReceiveRoutineWebhookTextBody = string
 
+// HostUploadTestRunAttachmentMultipartBody defines parameters for HostUploadTestRunAttachment.
+type HostUploadTestRunAttachmentMultipartBody struct {
+	// File The attachment
+	File openapi_types.File `json:"file"`
+}
+
 // ListActiveLeasesParams defines parameters for ListActiveLeases.
 type ListActiveLeasesParams struct {
 	State *ListActiveLeasesParamsState `form:"state,omitempty" json:"state,omitempty"`
@@ -9000,6 +9121,11 @@ type GetProjectRulesParams struct {
 	Sections *string `form:"sections,omitempty" json:"sections,omitempty"`
 }
 
+// ListProjectRulesProposalsParams defines parameters for ListProjectRulesProposals.
+type ListProjectRulesProposalsParams struct {
+	Status *ProjectRulesProposalStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // ListQuestionsParams defines parameters for ListQuestions.
 type ListQuestionsParams struct {
 	// State Filter by state: open, answered, escalated, withdrawn, expired
@@ -9083,6 +9209,12 @@ type ListTestRunsParams struct {
 	Commit     *string             `form:"commit,omitempty" json:"commit,omitempty"`
 	Status     *TestRunStatus      `form:"status,omitempty" json:"status,omitempty"`
 	Limit      *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// UploadTestRunAttachmentMultipartBody defines parameters for UploadTestRunAttachment.
+type UploadTestRunAttachmentMultipartBody struct {
+	// File The attachment
+	File openapi_types.File `json:"file"`
 }
 
 // GetUsageParams defines parameters for GetUsage.
@@ -9324,6 +9456,9 @@ type HostReportProjectLocationsJSONRequestBody = HostProjectLocations
 // HostReportJSONRequestBody defines body for HostReport for application/json ContentType.
 type HostReportJSONRequestBody = HostReport
 
+// HostUploadTestRunAttachmentMultipartRequestBody defines body for HostUploadTestRunAttachment for multipart/form-data ContentType.
+type HostUploadTestRunAttachmentMultipartRequestBody HostUploadTestRunAttachmentMultipartBody
+
 // HostReportTestCasesJSONRequestBody defines body for HostReportTestCases for application/json ContentType.
 type HostReportTestCasesJSONRequestBody = ReportTestCasesRequest
 
@@ -9450,6 +9585,12 @@ type UpdateProjectEnvironmentJSONRequestBody = ProjectEnvironmentInput
 // SaveProjectRulesJSONRequestBody defines body for SaveProjectRules for application/json ContentType.
 type SaveProjectRulesJSONRequestBody = SaveProjectRulesRequest
 
+// AcceptProjectRulesProposalJSONRequestBody defines body for AcceptProjectRulesProposal for application/json ContentType.
+type AcceptProjectRulesProposalJSONRequestBody = DecideProjectRulesProposalRequest
+
+// RejectProjectRulesProposalJSONRequestBody defines body for RejectProjectRulesProposal for application/json ContentType.
+type RejectProjectRulesProposalJSONRequestBody = DecideProjectRulesProposalRequest
+
 // CreateProjectTestSuiteJSONRequestBody defines body for CreateProjectTestSuite for application/json ContentType.
 type CreateProjectTestSuiteJSONRequestBody = ProjectTestSuiteInput
 
@@ -9518,6 +9659,9 @@ type StartTestRunJSONRequestBody = TestRunInput
 
 // RequestTestRunJSONRequestBody defines body for RequestTestRun for application/json ContentType.
 type RequestTestRunJSONRequestBody = TestRunInput
+
+// UploadTestRunAttachmentMultipartRequestBody defines body for UploadTestRunAttachment for multipart/form-data ContentType.
+type UploadTestRunAttachmentMultipartRequestBody UploadTestRunAttachmentMultipartBody
 
 // ReportTestCasesJSONRequestBody defines body for ReportTestCases for application/json ContentType.
 type ReportTestCasesJSONRequestBody = ReportTestCasesRequest

@@ -61,6 +61,7 @@ function api(role: string, extra: ApiHandler = () => undefined, rules: unknown =
     if (path === "/projects/p1/locations") return json({ locations: [{ id: "l1", host_id: "h1", path: "~/quiz-app", reported_at: "2026-12-02T08:00:00Z" }] });
     if (path === "/projects/p1/rules" && method === "GET") return rules ? json(rules) : json({ title: "not found" }, 404);
     if (path === "/projects/p1/rules" && method === "POST") return json(v(1, "x"), 201);
+    if (path === "/projects/p1/rules/proposals") return json({ proposals: [] });
     if (path === "/projects/p1/rules/versions") return json({ versions: [v(1, "Régi"), v(2, "Új", "pontosítás")] });
     if (path === "/projects/p1/environments" && method === "GET") return json({ environments: [env] });
     if (path.startsWith("/projects/p1/environments")) return method === "DELETE" ? new Response(null, { status: 204 }) : json(env);
@@ -71,12 +72,13 @@ function api(role: string, extra: ApiHandler = () => undefined, rules: unknown =
   });
 }
 
-const show = () =>
+const show = (path = "/projects/p1") =>
   renderWithProviders(
     <Routes>
       <Route path="/projects/:projectId" element={<ProjectPage />} />
+      <Route path="/c/:channelId" element={<p>dm open</p>} />
     </Routes>,
-    { path: "/projects/p1" },
+    { path },
   );
 const openTab = async (name: string) => fireEvent.mouseDown(await screen.findByRole("tab", { name }), { button: 0 });
 const sent = (calls: ApiCall[], method: string, path: string) => calls.filter((c) => c.method === method && c.path === path).at(-1)?.body;
@@ -205,6 +207,135 @@ test("an admin adds and removes a test suite", async () => {
   await waitFor(() => expect(sent(calls, "POST", "/projects/p1/test-suites")).toEqual({ kind: "cli", path: "tests/cli/", command: "" }));
   fireEvent.click(screen.getByRole("button", { name: "bruno/ törlése" }));
   await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/projects/p1/test-suites/s1")).toBe(true));
+});
+
+const steward = {
+  id: "a9",
+  handle: "gazda",
+  display_name: "Gazda",
+  kind: "agent",
+  role: "member",
+  agent_role: "steward",
+  state: "active",
+};
+const proposal = (id: string, extra: Record<string, unknown>) => ({
+  id,
+  project_id: "p1",
+  base_version: 1,
+  key: "testing",
+  title: "Tesztírás",
+  body: "Minden javításhoz teszt.",
+  remove: false,
+  base_title: "Tesztírás",
+  base_body: "Régi szabály.",
+  summary: "szigorúbb",
+  sources: ["CLAUDE.md"],
+  kind: "import",
+  status: "open",
+  author_id: "a9",
+  created_at: "2026-12-02T08:00:00Z",
+  decision_note: "",
+  accepted_version: 0,
+  ...extra,
+});
+
+function stewardApi(role: string) {
+  return api(
+    role,
+    ({ path }) => {
+      if (path === "/actors") return json({ actors: [me(role), steward] });
+      if (path === "/projects/p1/rules/proposals")
+        return json({
+          proposals: [
+            proposal("pr1", {}),
+            proposal("pr2", {
+              key: "git",
+              title: "",
+              body: "",
+              remove: true,
+              base_title: "Git",
+              base_body: "Ágak.",
+              summary: "",
+              sources: [],
+              kind: "edit",
+            }),
+          ],
+        });
+      if (path.endsWith("/accept"))
+        return json({ proposal: proposal("pr1", {}), version: v(2, "x") });
+      if (path.endsWith("/reject")) return json(proposal("pr2", {}));
+      if (path === "/dms") return json({ id: "dm1" });
+      if (path === "/channels/dm1/messages") return json({}, 201);
+      return undefined;
+    },
+    v(1, "Régi szabály."),
+  );
+}
+
+test("?tab=rules opens the steward's proposals as diffs; an admin accepts one and rejects one with a note", async () => {
+  const calls = stewardApi("admin");
+  show("/projects/p1?tab=rules");
+  const card = await screen.findByRole("article", {
+    name: "Javaslat: Tesztírás",
+  });
+  expect(within(card).getByText("Módosítás")).toBeTruthy();
+  expect(within(card).getByText("Import")).toBeTruthy();
+  expect(within(card).getByText("CLAUDE.md")).toBeTruthy();
+  expect(within(card).getByText("+ Minden javításhoz teszt.")).toBeTruthy();
+  expect(within(card).getByText("− Régi szabály.")).toBeTruthy();
+  fireEvent.click(within(card).getByRole("button", { name: "Elfogadom" }));
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (c) =>
+          c.method === "POST" &&
+          c.path === "/projects/p1/rules/proposals/pr1/accept",
+      ),
+    ).toBe(true),
+  );
+
+  const removal = screen.getByRole("article", { name: "Javaslat: Git" });
+  expect(within(removal).getByText("Törlés")).toBeTruthy();
+  fireEvent.click(within(removal).getByRole("button", { name: "Elvetem" }));
+  fireEvent.change(
+    within(removal).getByRole("textbox", {
+      name: "Miért (a szabálygazda olvassa)",
+    }),
+    { target: { value: "kell még" } },
+  );
+  fireEvent.click(within(removal).getByRole("button", { name: "Elvetem" }));
+  await waitFor(() =>
+    expect(
+      sent(calls, "POST", "/projects/p1/rules/proposals/pr2/reject"),
+    ).toEqual({ note: "kell még" }),
+  );
+});
+
+test("a member sees the proposals but cannot decide or call the steward", async () => {
+  stewardApi("member");
+  show("/projects/p1?tab=rules");
+  const card = await screen.findByRole("article", {
+    name: "Javaslat: Tesztírás",
+  });
+  expect(within(card).queryByRole("button", { name: "Elfogadom" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Importálás a repóból" }),
+  ).toBeNull();
+});
+
+test("the import button sends the request in the steward's DM and opens it", async () => {
+  const calls = stewardApi("admin");
+  show("/projects/p1?tab=rules");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Importálás a repóból" }),
+  );
+  expect(await screen.findByText("dm open")).toBeTruthy();
+  expect(sent(calls, "POST", "/dms")).toEqual({ actor_ids: ["a9"] });
+  const msg = sent(calls, "POST", "/channels/dm1/messages") as {
+    body: string;
+  };
+  expect(msg.body).toContain("quiz-app");
+  expect(msg.body).toContain("*/RULES.md");
 });
 
 test("renders deploy history, opens deploy dialog, approves/rejects/stops, and views logs", async () => {

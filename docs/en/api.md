@@ -35,7 +35,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [planner](#planner) (11)
 - [plans](#plans) (17)
 - [previews](#previews) (11)
-- [projects](#projects) (18)
+- [projects](#projects) (21)
 - [question](#question) (3)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
@@ -43,7 +43,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [search](#search) (1)
 - [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
-- [testruns](#testruns) (11)
+- [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (20)
 - [workshop](#workshop) (29)
@@ -3687,6 +3687,55 @@ Request body (`application/json`, required): [SaveProjectRulesRequest](#saveproj
 | --- | --- |
 | 201 | Saved: [ProjectRulesVersion](#projectrulesversion) (`application/json`) |
 
+### `GET /projects/{projectId}/rules/proposals`
+
+`listProjectRulesProposals` · Auth: signed in
+
+Focus (docs/27 6.2, part 15). The rules steward's proposals, newest first (at most 200); only those in status when given. Each changes one section against the version it was written for, with that section as it was (the diff's left side).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `status` | query | [ProjectRulesProposalStatus](#projectrulesproposalstatus) |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectRulesProposalList](#projectrulesproposallist) (`application/json`) |
+
+### `POST /projects/{projectId}/rules/proposals/{proposalId}/accept`
+
+`acceptProjectRulesProposal` · Auth: signed in
+
+Focus. Admins only. Applies an open proposal to the latest rules as a new version (other sections may have changed since). 409 when the proposal is no longer open, or its section changed since it was written (ask for a new proposal).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `proposalId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [DecideProjectRulesProposalRequest](#decideprojectrulesproposalrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Accepted: [AcceptProjectRulesProposalResult](#acceptprojectrulesproposalresult) (`application/json`) |
+
+### `POST /projects/{projectId}/rules/proposals/{proposalId}/reject`
+
+`rejectProjectRulesProposal` · Auth: signed in
+
+Focus. Admins only. Closes an open proposal without changing the rules; the note tells the steward why. 409 when it is no longer open.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `proposalId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [DecideProjectRulesProposalRequest](#decideprojectrulesproposalrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Rejected: [ProjectRulesProposal](#projectrulesproposal) (`application/json`) |
+
 ### `GET /projects/{projectId}/rules/versions`
 
 `listProjectRulesVersions` · Auth: signed in
@@ -4470,6 +4519,23 @@ machine, oldest first. 404 while the Focus switch is off.
 | --- | --- |
 | 200 | Oldest first: [TestRunList](#testrunlist) (`application/json`) |
 
+### `POST /host/test-runs/{testRunId}/attachments`
+
+`hostUploadTestRunAttachment` · Auth: signed in
+
+Focus. Guard (host token), for a run this machine claimed. Same as `uploadTestRunAttachment`; the file is recorded as uploaded by the run's requester.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`multipart/form-data`, required): object
+
+| Response | Body |
+| --- | --- |
+| 201 | Stored: [TestRunAttachment](#testrunattachment) (`application/json`) |
+| 507 | Round 54: the upload would take the workspace over its storage quota. Do not retry: make room first (delete files in My files) or ask the owner to raise the quota.: [Problem](#problem) (`application/problem+json`) |
+
 ### `POST /host/test-runs/{testRunId}/cases`
 
 `hostReportTestCases` · Auth: signed in
@@ -4580,6 +4646,42 @@ Any member.
 | Response | Body |
 | --- | --- |
 | 200 | The run: [TestRun](#testrun) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/attachments`
+
+`uploadTestRunAttachment` · Auth: signed in
+
+The run's runner or an admin, while the run is running. Stores a
+case's screenshot, video or trace (multipart/form-data, field
+`file`) in the file store as an artifact: no channel, deleted after
+14 days, counted in the workspace's storage. A reported case may
+point only at files uploaded to its run (`attachments[].file_id`).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`multipart/form-data`, required): object
+
+| Response | Body |
+| --- | --- |
+| 201 | Stored: [TestRunAttachment](#testrunattachment) (`application/json`) |
+| 507 | Round 54: the upload would take the workspace over its storage quota. Do not retry: make room first (delete files in My files) or ask the owner to raise the quota.: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /test-runs/{testRunId}/attachments/{fileId}`
+
+`downloadTestRunAttachment` · Auth: signed in
+
+Any member. The content of a file uploaded to the run; 404 when it is not the run's, or it expired. Images are served inline, everything else as a download.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+| `fileId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | The content: string (binary) (`*/*`) |
 
 ### `GET /test-runs/{testRunId}/cases`
 
@@ -5559,6 +5661,13 @@ Owner and admins. Audited.
 | `handle` | string | yes |  |
 | `password` | string | yes |  |
 | `token` | string | yes |  |
+
+### AcceptProjectRulesProposalResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `proposal` | [ProjectRulesProposal](#projectrulesproposal) | yes |  |
+| `version` | [ProjectRulesVersion](#projectrulesversion) | yes |  |
 
 ### AckRequest
 
@@ -6567,6 +6676,12 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `reason` | string |  |  |
+
+### DecideProjectRulesProposalRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string |  | Accept: the version note (the proposal's summary without it). Reject: why, for the steward. |
 
 ### Decision
 
@@ -9045,6 +9160,42 @@ The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty 
 | `provider` | string | yes | One of: `github`, `gitea`, `other`. |
 | `url` | string | yes |  |
 
+### ProjectRulesProposal
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accepted_version` | integer | yes | The rules version the accepted proposal became (0 otherwise) |
+| `author_id` | string (uuid) | yes |  |
+| `base_body` | string | yes | The section's Markdown in base_version |
+| `base_title` | string | yes | The section's title in base_version (empty: the section is new) |
+| `base_version` | integer | yes | The rules version the proposal was written against (0: none yet) |
+| `body` | string | yes | The section's proposed Markdown (empty when it removes the section) |
+| `created_at` | string (date-time) | yes |  |
+| `decided_at` | string (date-time) |  |  |
+| `decided_by` | string (uuid) |  |  |
+| `decision_note` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `key` | string | yes | The section key |
+| `kind` | string | yes | One of: `edit`, `import`. |
+| `project_id` | string (uuid) | yes |  |
+| `remove` | boolean | yes | The proposal deletes the section |
+| `sources` | string[] | yes | Repository files an import summarizes (e.g. CLAUDE.md, migrations/RULES.md) |
+| `status` | [ProjectRulesProposalStatus](#projectrulesproposalstatus) | yes | One of: `open`, `accepted`, `rejected`, `superseded`. |
+| `summary` | string | yes | Why the change |
+| `title` | string | yes | The section's proposed title (empty when it removes the section) |
+
+### ProjectRulesProposalList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `proposals` | [ProjectRulesProposal](#projectrulesproposal)[] | yes |  |
+
+### ProjectRulesProposalStatus
+
+One of: `open`, `accepted`, `rejected`, `superseded`
+
+Type: string
+
 ### ProjectRulesSection
 
 | Field | Type | Required | Description |
@@ -10066,6 +10217,15 @@ Type: string
 | `total` | integer | yes |  |
 | `url` | string | yes | The CI run's page (CI runs only) |
 | `work_item_id` | string (uuid) |  |  |
+
+### TestRunAttachment
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `content_type` | string | yes |  |
+| `file_id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `size` | integer (int64) | yes |  |
 
 ### TestRunInput
 
