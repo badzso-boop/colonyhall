@@ -4346,6 +4346,49 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectRulesVersionList" } } } }
 
+  /projects/{projectId}/rules/proposals:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listProjectRulesProposals
+      tags: [projects]
+      description: "Focus (docs/27 6.2, part 15). The rules steward's proposals, newest first (at most 200); only those in status when given. Each changes one section against the version it was written for, with that section as it was (the diff's left side)."
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/ProjectRulesProposalStatus" } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectRulesProposalList" } } } }
+
+  /projects/{projectId}/rules/proposals/{proposalId}/accept:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: proposalId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: acceptProjectRulesProposal
+      tags: [projects]
+      description: "Focus. Admins only. Applies an open proposal to the latest rules as a new version (other sections may have changed since). 409 when the proposal is no longer open, or its section changed since it was written (ask for a new proposal)."
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/DecideProjectRulesProposalRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/AcceptProjectRulesProposalResult" } } } }
+
+  /projects/{projectId}/rules/proposals/{proposalId}/reject:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: proposalId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rejectProjectRulesProposal
+      tags: [projects]
+      description: "Focus. Admins only. Closes an open proposal without changing the rules; the note tells the steward why. 409 when it is no longer open."
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/DecideProjectRulesProposalRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Rejected, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectRulesProposal" } } } }
+
   /projects/{projectId}/locations:
     parameters:
       - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9010,6 +9053,47 @@ components:
         sections: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/ProjectRulesSection" } }
         note: { type: string, maxLength: 300, description: "What changed, shown in the version history" }
         base_version: { type: integer, minimum: 0, description: "The version the editor started from (0: none yet); refused with 409 when a newer one exists" }
+    ProjectRulesProposalStatus:
+      type: string
+      enum: [open, accepted, rejected, superseded]
+    ProjectRulesProposal:
+      type: object
+      required: [id, project_id, base_version, key, title, body, remove, base_title, base_body, summary, sources, kind, status, author_id, created_at, decision_note, accepted_version]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        base_version: { type: integer, description: "The rules version the proposal was written against (0: none yet)" }
+        key: { type: string, description: The section key }
+        title: { type: string, description: "The section's proposed title (empty when it removes the section)" }
+        body: { type: string, description: "The section's proposed Markdown (empty when it removes the section)" }
+        remove: { type: boolean, description: The proposal deletes the section }
+        base_title: { type: string, description: "The section's title in base_version (empty: the section is new)" }
+        base_body: { type: string, description: "The section's Markdown in base_version" }
+        summary: { type: string, description: Why the change }
+        sources: { type: array, items: { type: string }, description: "Repository files an import summarizes (e.g. CLAUDE.md, migrations/RULES.md)" }
+        kind: { type: string, enum: [edit, import] }
+        status: { $ref: "#/components/schemas/ProjectRulesProposalStatus" }
+        author_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        decided_by: { type: string, format: uuid }
+        decided_at: { type: string, format: date-time }
+        decision_note: { type: string }
+        accepted_version: { type: integer, description: "The rules version the accepted proposal became (0 otherwise)" }
+    ProjectRulesProposalList:
+      type: object
+      required: [proposals]
+      properties:
+        proposals: { type: array, items: { $ref: "#/components/schemas/ProjectRulesProposal" } }
+    DecideProjectRulesProposalRequest:
+      type: object
+      properties:
+        note: { type: string, maxLength: 300, description: "Accept: the version note (the proposal's summary without it). Reject: why, for the steward." }
+    AcceptProjectRulesProposalResult:
+      type: object
+      required: [proposal, version]
+      properties:
+        proposal: { $ref: "#/components/schemas/ProjectRulesProposal" }
+        version: { $ref: "#/components/schemas/ProjectRulesVersion" }
     ProjectLocation:
       type: object
       required: [id, host_id, path, reported_at]

@@ -1699,11 +1699,22 @@ A Fókusz-terv (`docs/27-fokusz-agent-hierarchia-terv.md`) első része: a proje
   - `project_rules(project, sections?, version?)`: a projekt név vagy azonosító. A fejezetek kulcs vagy cím szerint választhatók, kis- és nagybetű nem számít. A válasz Markdown, fejléce `# Rules of <név>, version N`; a munkatételek erre a számra hivatkoznak.
 - **PWA (`features/projects`):** Projektek oldal (lista, admin létrehozó ablak) és projektoldal négy füllel:
   - Áttekintés (repók, parancsok, csatorna, helyek a gépeken; szerkesztés, archiválás);
-  - Szabályok (fejezetes szerkesztő az ajánlott fejezetekkel, előnézet, előzmények különbségnézettel);
+  - Szabályok (fejezetes szerkesztő az ajánlott fejezetekkel, előnézet, előzmények különbségnézettel; a 15. résztől a szabálygazda javaslatai, lásd lent);
   - Környezetek;
   - Tesztkészletek.
 
   Az oldalsáv-bejegyzés a `PageEntry.feature` mezővel csak bekapcsolt `focus` mellett látszik; ugyanígy a Ctrl+K palettán és a Beállítások oldalon.
+
+### Szabálygazda (Fókusz 15. rész, `00097_project_rules_proposal.sql`)
+
+A Fókusz-terv 6.2 fejezete (F6); a tervtől való eltérések: `docs/27` 13.17. Csak `COLONY_FEATURE_FOCUS=1` mellett.
+
+- **Adat:** `project_rules_proposal` (RLS): egy javaslat **egy fejezetet** cserél vagy töröl (`section_key`, `title`, `body`, `remove`) a legutóbbi verzióhoz képest (`base_version`), a fejezet akkori alakjával (`base_title`, `base_body`: a különbség bal oldala és az elfogadáskori ellenőrzés alapja), egy sor indoklással (`summary`), a forrásfájlokkal (`sources`, importnál) és a fajtájával (`kind`: `edit` | `import`). Állapot: `open` → `accepted` | `rejected` | `superseded`; csak a döntés oszlopai változnak (`status`, `decided_by`, `decided_at`, `decision_note`, `accepted_version`).
+- **Javaslat** (`projects.Service.ProposeRules`): a munkaterület bármely nem leállított szereplője tehet (a szabálygazda MCP-n), archivált projektre nem. Elutasul: rossz kulcs vagy hossz, üres szöveg, nem létező fejezet törlése, változatlan fejezet. Új ajánlott fejezet cím nélkül az ajánlott (angol) címet kapja, meglévőnél a régi cím marad. Ugyanannak a fejezetnek a korábbi nyitott javaslata `superseded` lesz. Esemény: `project.rules_proposed`.
+- **Elfogadás** (`AcceptProposal`, csak aktív admin): a javaslatot a **legutóbbi** verzióra alkalmazza (közben más fejezetek változhattak), új verzió lesz belőle (megjegyzés: a megadott, vagy „Proposal: <indoklás>”); ha a fejezet maga változott a javaslat óta, 409 (`ErrProposalStale`: új javaslat kell). Az új ajánlott fejezet az ajánlott sorrend szerinti helyére kerül, az egyéni a végére. Esemény: `project.rules_saved` (`object_id` a javaslat). **Elutasítás** (`RejectProposal`): megjegyzéssel a szabálygazdának; esemény `project.rules_proposal_decided`. Lezárt javaslatra mindkettő 409.
+- **REST:** `GET /api/v1/projects/{projectId}/rules/proposals?status=`, `POST …/rules/proposals/{proposalId}/accept`, `POST …/reject` (törzs: opcionális `note`).
+- **MCP:** `project_rules_propose(project, section, title?, body?, remove?, summary?, sources?, import?)` (a válasz a javaslat azonosítója és a `/app/projects/<id>?tab=rules` hivatkozás), `project_rules_proposals(project, status?)` (az emberi megjegyzésekkel). A `steward` szerep eszközkészlete: a közös eszközök + ez a kettő; a szerepszabálya leírja az importot (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `*/RULES.md` → az ajánlott fejezetek, fejezetenként egy javaslat, hivatkozás az eredetire, gépi ellenőrzésnél csak hivatkozás).
+- **PWA:** a Szabályok fül tetején a „Szabálygazda” sáv (adminnak; a `steward` szerepű agentek közül választható): „Importálás a repóból” megnyitja a DM-et a szabálygazdával, és elküldi benne a kérést; „Beszélgetés” csak megnyitja. Alatta a nyitott javaslatok kártyái: fejezet, fajta (új / módosítás / törlés, import), indoklás, források, különbség (`DiffView`), „Elfogadom” és „Elvetem” (megjegyzéssel); elavult fejezetnél figyelmeztetés. A projektoldal a `?tab=rules` paraméterrel a Szabályok fülön nyílik.
 
 ## Tervek (Fókusz 3. rész, `internal/modules/plans`, `internal/planfile`, `00080_plans.sql`)
 
@@ -1756,6 +1767,7 @@ A Fókusz-terv 4.2, 7.1–7.3, 7.5–7.6, 8., 13. és 14. pontja (F2). Minden v�
 - **Eseménykezelő:** archivált kódoló futó feladatai `new` állapotba kerülnek és újraosztódnak; ember üzenete egy feladat szálában „emberi beavatkozás” jelzést és naplóbejegyzést ad; megszakított terv a nyitott feladatait megszakítja, folytatott terv újraütemez.
 - **Figyelmed kell:** `work_rounds` (1), `breakdown_proposed` (2), `work_review` (4; csak ha a feladat nem ment reviewer agenthez), `work_test`/`work_integration` (4), `work_blocked` (5).
 - **MCP:** mindenki `work_get`, `work_list`; karmester `work_create`, `work_update`, `work_assign`, `work_cancel`, `work_breakdown_submit`, `plan_status_post`; kódoló `work_start`, `work_block`, `work_submit`; reviewer `work_diff`, `review_pass`, `review_fail` (8. rész).
+- **Egyidejű írások (`00096_work_version.sql`):** a `work_item` és a `work_plan_run` minden írása optimista zár. A sor `version` oszlopa csak akkor engedi az írást, ha még az a verzió, amit az író beolvasott, és minden írás növeli (`Store.UpdateItem`, `UpdateRun`). Az állapotváltás (`MoveItem`) ezen felül a beolvasott állapotot is megköveteli. Ha közben más már módosította a sort, az író `db.ErrConflict`-ot kap (REST: 409); állapotváltásnál `ErrState`-et. Az eseménykezelő (pl. a futásszámláló) ilyenkor nem lépteti az eseménymutatót, hanem újrapróbál; a háttérhurok a következő körben ismétel. Így két író (ember, ütemező, eseménykezelő, integráló hurok) nem írja felül csendben egymás változását.
 
 ### Kódreviewer (Fókusz 8. rész, `00084_work_review.sql`)
 

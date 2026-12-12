@@ -80,26 +80,9 @@ type Created struct {
 	File string
 }
 
-func active(by identity.Actor) error {
-	if by.Halted || by.State == identity.StatePaused || by.State == identity.StateStopped {
-		return identity.ErrHalted
-	}
-	return nil
-}
-
-func human(by identity.Actor) error {
-	if err := active(by); err != nil {
-		return err
-	}
-	if by.Kind != identity.KindHuman {
-		return ErrForbidden
-	}
-	return nil
-}
-
 // Create makes a plan with the next number, its thread and the template file.
 func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput) (Created, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return Created{}, err
 	}
 	title := strings.TrimSpace(in.Title)
@@ -211,7 +194,7 @@ func (s *Service) List(ctx context.Context, by identity.Actor, state string) ([]
 
 // mayWrite: the plan's architect, or any human.
 func mayWrite(by identity.Actor, p Plan) error {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return err
 	}
 	if by.Kind == identity.KindHuman || (p.ArchitectID != nil && *p.ArchitectID == by.ID) {
@@ -444,7 +427,7 @@ const (
 // once. On approval the request's id is the deleted= mark the architect
 // writes on the listed blocks.
 func (s *Service) DecideDelete(ctx context.Context, by identity.Actor, planID, requestID ids.ID, decision string) (DeleteRequest, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return DeleteRequest{}, err
 	}
 	p, err := s.Get(ctx, by, planID)
@@ -488,6 +471,12 @@ func (s *Service) DeleteRequests(ctx context.Context, by identity.Actor, planID 
 		return nil, err
 	}
 	return s.Store.ListDeleteRequests(ctx, p.WorkspaceID, p.ID)
+}
+
+// PendingDeleteRequests lists the workspace's undecided delete requests,
+// every plan's, oldest first: one read for the attention list (12.4).
+func (s *Service) PendingDeleteRequests(ctx context.Context, by identity.Actor) ([]DeleteRequest, error) {
+	return s.Store.ListPendingDeleteRequests(ctx, by.WorkspaceID)
 }
 
 // Readiness lists why a plan cannot be Ready yet (4.1): chapters 1-6 of the
@@ -561,7 +550,7 @@ func (s *Service) ProposeReady(ctx context.Context, by identity.Actor, planID id
 // Ready is the human's "Mehet" (4.1): chapters 1-8 freeze. The rest of the
 // "Mehet" dialog (orchestrator, workers, budget) comes with part 5.
 func (s *Service) Ready(ctx context.Context, by identity.Actor, planID ids.ID) (Plan, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Plan{}, err
 	}
 	p, err := s.Get(ctx, by, planID)
@@ -655,7 +644,7 @@ func (s *Service) Advance(ctx context.Context, by identity.Actor, planID ids.ID,
 }
 
 func (s *Service) move(ctx context.Context, by identity.Actor, planID ids.ID, f func(p *Plan) bool) (Plan, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Plan{}, err
 	}
 	p, err := s.Get(ctx, by, planID)

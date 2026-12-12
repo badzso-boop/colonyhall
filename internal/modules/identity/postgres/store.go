@@ -10,6 +10,7 @@ import (
 	"errors"
 	"time"
 
+	"colonyhall/internal/platform/ptr"
 	"colonyhall/internal/platform/textutil"
 
 	"github.com/jackc/pgx/v5"
@@ -88,7 +89,7 @@ func (s *Store) ListActors(ctx context.Context, workspaceID ids.ID) ([]identity.
 func (s *Store) CreateToken(ctx context.Context, t identity.Token) error {
 	return s.q(ctx).CreateToken(ctx, sqlcgen.CreateTokenParams{
 		ID: t.ID, ActorID: t.ActorID, TokenHash: t.Hash, Label: t.Label, CreatedAt: t.CreatedAt,
-		HostID: ids.NilAsNull(t.HostID), ExpiresAt: t.ExpiresAt, Prefix: strOrNil(t.Prefix),
+		HostID: ids.NilAsNull(t.HostID), ExpiresAt: t.ExpiresAt, Prefix: textutil.EmptyAsNull(t.Prefix),
 	})
 }
 
@@ -100,13 +101,6 @@ func (s *Store) TouchToken(ctx context.Context, hash []byte, at, notBefore time.
 // TouchSession records a session's use unless it was recorded after notBefore.
 func (s *Store) TouchSession(ctx context.Context, id ids.ID, at, notBefore time.Time) error {
 	return s.q(ctx).TouchSession(ctx, sqlcgen.TouchSessionParams{ID: id, At: &at, NotBefore: &notBefore})
-}
-
-func strOrNil(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // ActorByTokenHash finds the actor owning a non-revoked token.
@@ -133,7 +127,7 @@ func toActor(r sqlcgen.Actor) identity.Actor {
 		AvatarEmoji: r.AvatarEmoji,
 		Timezone:    r.Timezone,
 		StatusText:  r.StatusText,
-		Color:       deref(r.Color),
+		Color:       ptr.Value(r.Color),
 		ArchivedAt:  r.ArchivedAt,
 		ArchivedBy:  derefID(r.ArchivedBy),
 		OwnerID:     derefID(r.OwnerID),
@@ -176,13 +170,6 @@ func (s *Store) ArchiveActor(ctx context.Context, id, by ids.ID, at time.Time) e
 // RevokeActorTokens revokes every API token of the actor.
 func (s *Store) RevokeActorTokens(ctx context.Context, actorID ids.ID, at time.Time) error {
 	return s.q(ctx).RevokeActorTokens(ctx, sqlcgen.RevokeActorTokensParams{ActorID: actorID, At: &at})
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 func one(r sqlcgen.Actor, err error) (identity.Actor, error) {

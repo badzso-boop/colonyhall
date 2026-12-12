@@ -14,6 +14,7 @@ import (
 	"colonyhall/internal/planfile"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/textutil"
 )
 
 // Store implements plans.Store on Postgres.
@@ -22,20 +23,6 @@ type Store struct{ DB *db.Postgres }
 var _ plans.Store = (*Store)(nil)
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
-
-func conflict(err error) error {
-	if db.IsUniqueViolation(err) {
-		return db.ErrConflict
-	}
-	return err
-}
-
-func strPtr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
 
 func toPlan(r sqlcgen.FocusPlan) plans.Plan {
 	p := plans.Plan{ID: r.ID, WorkspaceID: r.WorkspaceID, Number: int(r.Number), Title: r.Title, Slug: r.Slug, State: r.State,
@@ -76,15 +63,15 @@ func (s *Store) NextNumber(ctx context.Context, ws ids.ID) (int, error) {
 
 // Insert implements plans.Store.
 func (s *Store) Insert(ctx context.Context, p plans.Plan) error {
-	return conflict(s.q(ctx).InsertPlan(ctx, sqlcgen.InsertPlanParams{ID: p.ID, WorkspaceID: p.WorkspaceID, Number: int32(p.Number),
-		Title: p.Title, Slug: p.Slug, State: p.State, PausedFrom: strPtr(p.PausedFrom), ProjectID: p.ProjectID, ArchitectID: p.ArchitectID,
+	return db.Conflict(s.q(ctx).InsertPlan(ctx, sqlcgen.InsertPlanParams{ID: p.ID, WorkspaceID: p.WorkspaceID, Number: int32(p.Number),
+		Title: p.Title, Slug: p.Slug, State: p.State, PausedFrom: textutil.EmptyAsNull(p.PausedFrom), ProjectID: p.ProjectID, ArchitectID: p.ArchitectID,
 		ChannelID: p.ChannelID, ThreadRootID: p.ThreadRootID, FilePath: p.FilePath, PlanBranch: p.PlanBranch, CreatedBy: p.CreatedBy,
 		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, ReadyProposedAt: p.ReadyProposedAt, ReadyAt: p.ReadyAt, ReadyBy: p.ReadyBy}))
 }
 
 // UpdateState implements plans.Store.
 func (s *Store) UpdateState(ctx context.Context, p plans.Plan) error {
-	n, err := s.q(ctx).UpdatePlanState(ctx, sqlcgen.UpdatePlanStateParams{State: p.State, PausedFrom: strPtr(p.PausedFrom),
+	n, err := s.q(ctx).UpdatePlanState(ctx, sqlcgen.UpdatePlanStateParams{State: p.State, PausedFrom: textutil.EmptyAsNull(p.PausedFrom),
 		PlanBranch: p.PlanBranch, ReadyProposedAt: p.ReadyProposedAt, ReadyAt: p.ReadyAt, ReadyBy: p.ReadyBy,
 		UpdatedAt: p.UpdatedAt, WorkspaceID: p.WorkspaceID, ID: p.ID})
 	if err == nil && n == 0 {
@@ -121,7 +108,7 @@ func (s *Store) InsertRevision(ctx context.Context, r plans.Revision) error {
 	if err != nil {
 		return err
 	}
-	return conflict(s.q(ctx).InsertPlanRevision(ctx, sqlcgen.InsertPlanRevisionParams{ID: r.ID, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID,
+	return db.Conflict(s.q(ctx).InsertPlanRevision(ctx, sqlcgen.InsertPlanRevisionParams{ID: r.ID, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID,
 		Revision: int32(r.Revision), CommitSha: r.CommitSHA, Content: r.Content, Valid: r.Valid, Problems: probs,
 		SubmittedBy: r.SubmittedBy, CreatedAt: r.CreatedAt}))
 }
@@ -173,7 +160,7 @@ func (s *Store) ListRevisions(ctx context.Context, ws, planID ids.ID, limit int)
 
 // InsertDeleteRequest implements plans.Store.
 func (s *Store) InsertDeleteRequest(ctx context.Context, r plans.DeleteRequest) error {
-	return conflict(s.q(ctx).InsertPlanDeleteRequest(ctx, sqlcgen.InsertPlanDeleteRequestParams{ID: r.ID, WorkspaceID: r.WorkspaceID,
+	return db.Conflict(s.q(ctx).InsertPlanDeleteRequest(ctx, sqlcgen.InsertPlanDeleteRequestParams{ID: r.ID, WorkspaceID: r.WorkspaceID,
 		PlanID: r.PlanID, BlockIds: r.BlockIDs, Reason: r.Reason, RequestMessageID: r.RequestMessageID, RequestedBy: r.RequestedBy,
 		State: r.State, CreatedAt: r.CreatedAt}))
 }
@@ -196,6 +183,16 @@ func (s *Store) DecideDeleteRequest(ctx context.Context, r plans.DeleteRequest) 
 func (s *Store) GetDeleteRequest(ctx context.Context, ws, id ids.ID) (plans.DeleteRequest, error) {
 	r, err := s.q(ctx).GetPlanDeleteRequest(ctx, sqlcgen.GetPlanDeleteRequestParams{WorkspaceID: ws, ID: id})
 	return notFound(toRequest(r), err)
+}
+
+// ListPendingDeleteRequests implements plans.Store.
+func (s *Store) ListPendingDeleteRequests(ctx context.Context, ws ids.ID) ([]plans.DeleteRequest, error) {
+	rows, err := s.q(ctx).ListPendingPlanDeleteRequests(ctx, ws)
+	out := make([]plans.DeleteRequest, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRequest(r))
+	}
+	return out, err
 }
 
 // ListDeleteRequests implements plans.Store.

@@ -17,6 +17,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/ptr"
 )
 
 var heavyDirs = map[string]bool{
@@ -131,16 +132,12 @@ func opPtr(op apispec.AgentFsResponseOp) *apispec.AgentFsResponseOp {
 	return &op
 }
 
-func strPtr(s string) *string {
-	return &s
-}
-
 // ListDirectory lists a single level of entries within the selected scope root and subpath.
 func (a *Agent) ListDirectory(rootArg, pathArg string) (*apispec.AgentFsResponse, error) {
 	home := a.homeDir()
 	scopeRoots := a.ScopeRoots()
 	if len(scopeRoots) == 0 {
-		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: strPtr("denied")}, nil
+		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: ptr.To("denied")}, nil
 	}
 
 	var apiRoots []apispec.FsRoot
@@ -163,7 +160,7 @@ func (a *Agent) ListDirectory(rootArg, pathArg string) (*apispec.AgentFsResponse
 
 	root, ok := a.findScopeRoot(scopeRoots, rootArg)
 	if !ok {
-		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: strPtr("denied")}, nil
+		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: ptr.To("denied")}, nil
 	}
 
 	cleanRel := filepath.Clean(filepath.ToSlash(pathArg))
@@ -171,7 +168,7 @@ func (a *Agent) ListDirectory(rootArg, pathArg string) (*apispec.AgentFsResponse
 		cleanRel = ""
 	}
 	if filepath.IsAbs(cleanRel) || strings.HasPrefix(cleanRel, "..") {
-		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: strPtr("denied")}, nil
+		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: ptr.To("denied")}, nil
 	}
 
 	targetDir := root.Path
@@ -304,7 +301,7 @@ func (a *Agent) SearchFiles(query string) (*apispec.AgentFsResponse, error) {
 	home := a.homeDir()
 	scopeRoots := a.ScopeRoots()
 	if len(scopeRoots) == 0 {
-		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpSearch), ErrorCode: strPtr("denied")}, nil
+		return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpSearch), ErrorCode: ptr.To("denied")}, nil
 	}
 
 	startTime := time.Now()
@@ -416,16 +413,16 @@ func (a *Agent) GitStatus(ctx context.Context) (*apispec.AgentFsResponse, error)
 		if err != nil {
 			headSha, err2 := gitExec(tctx, root.Path, append(cmdPrefix, "rev-parse", "--short", "HEAD")...)
 			if err2 == nil {
-				st.Branch = strPtr("detached (" + headSha + ")")
+				st.Branch = ptr.To("detached (" + headSha + ")")
 			} else if errors.Is(tctx.Err(), context.DeadlineExceeded) {
-				st.ErrorCode = strPtr("timeout")
+				st.ErrorCode = ptr.To("timeout")
 				statuses = append(statuses, st)
 				continue
 			} else {
-				st.Branch = strPtr("unknown")
+				st.Branch = ptr.To("unknown")
 			}
 		} else {
-			st.Branch = strPtr(branchOut)
+			st.Branch = ptr.To(branchOut)
 		}
 
 		// 2. Ahead / Behind
@@ -444,7 +441,7 @@ func (a *Agent) GitStatus(ctx context.Context) (*apispec.AgentFsResponse, error)
 		statusOut, err := gitExecRaw(tctx, root.Path, append(cmdPrefix, "status", "--porcelain=v1", "-z")...)
 		if err != nil {
 			if errors.Is(tctx.Err(), context.DeadlineExceeded) {
-				st.ErrorCode = strPtr("timeout")
+				st.ErrorCode = ptr.To("timeout")
 			}
 		} else {
 			var files []apispec.FsGitFile
@@ -501,19 +498,19 @@ func (a *Agent) ExecuteFsOperation(ctx context.Context, pending *apispec.AgentFs
 	case apispec.AgentFsPendingRequestOpList:
 		res, err := a.ListDirectory(root, path)
 		if err != nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: strPtr("denied")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpList), ErrorCode: ptr.To("denied")}
 		}
 		return res
 	case apispec.AgentFsPendingRequestOpSearch:
 		res, err := a.SearchFiles(query)
 		if err != nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpSearch), ErrorCode: strPtr("denied")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpSearch), ErrorCode: ptr.To("denied")}
 		}
 		return res
 	case apispec.AgentFsPendingRequestOpGitStatus:
 		res, err := a.GitStatus(ctx)
 		if err != nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpGitStatus), ErrorCode: strPtr("denied")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpGitStatus), ErrorCode: ptr.To("denied")}
 		}
 		return res
 	case apispec.AgentFsPendingRequestOpTermList:
@@ -530,7 +527,7 @@ func (a *Agent) ExecuteFsOperation(ctx context.Context, pending *apispec.AgentFs
 		}
 		list, err := a.Terminals.List(handle)
 		if err != nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermList), ErrorCode: strPtr("error")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermList), ErrorCode: ptr.To("error")}
 		}
 		now := time.Now()
 		summaries := make([]apispec.TerminalSummary, 0, len(list))
@@ -576,7 +573,7 @@ func (a *Agent) ExecuteFsOperation(ctx context.Context, pending *apispec.AgentFs
 		}
 	case apispec.AgentFsPendingRequestOpTermOutput:
 		if a.Terminals == nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermOutput), ErrorCode: strPtr("not_found")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermOutput), ErrorCode: ptr.To("not_found")}
 		}
 		name := ""
 		if pending.Name != nil {
@@ -595,7 +592,7 @@ func (a *Agent) ExecuteFsOperation(ctx context.Context, pending *apispec.AgentFs
 		}
 		out, err := a.Terminals.Output(handle, name, lines)
 		if err != nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermOutput), ErrorCode: strPtr("not_found")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermOutput), ErrorCode: ptr.To("not_found")}
 		}
 		filtered := FilterTerminalOutput(out)
 		return &apispec.AgentFsResponse{
@@ -604,7 +601,7 @@ func (a *Agent) ExecuteFsOperation(ctx context.Context, pending *apispec.AgentFs
 		}
 	case apispec.AgentFsPendingRequestOpTermKill:
 		if a.Terminals == nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermKill), ErrorCode: strPtr("not_found")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermKill), ErrorCode: ptr.To("not_found")}
 		}
 		name := ""
 		if pending.Name != nil {
@@ -620,7 +617,7 @@ func (a *Agent) ExecuteFsOperation(ctx context.Context, pending *apispec.AgentFs
 		}
 		err := a.Terminals.Kill(handle, name, killedBy)
 		if err != nil {
-			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermKill), ErrorCode: strPtr("error")}
+			return &apispec.AgentFsResponse{Op: opPtr(apispec.AgentFsResponseOpTermKill), ErrorCode: ptr.To("error")}
 		}
 		killed := true
 		return &apispec.AgentFsResponse{
@@ -628,7 +625,7 @@ func (a *Agent) ExecuteFsOperation(ctx context.Context, pending *apispec.AgentFs
 			Killed: &killed,
 		}
 	default:
-		return &apispec.AgentFsResponse{ErrorCode: strPtr("denied")}
+		return &apispec.AgentFsResponse{ErrorCode: ptr.To("denied")}
 	}
 }
 

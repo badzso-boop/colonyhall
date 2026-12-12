@@ -12,6 +12,7 @@ import (
 	"colonyhall/internal/modules/testruns/postgres/sqlcgen"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
 )
 
 // Store implements testruns.Store on Postgres.
@@ -20,22 +21,6 @@ type Store struct{ DB *db.Postgres }
 var _ testruns.Store = (*Store)(nil)
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
-
-func int32Ptr(p *int) *int32 {
-	if p == nil {
-		return nil
-	}
-	v := int32(*p) //nolint:gosec // exit codes fit in int32
-	return &v
-}
-
-func intPtr(p *int32) *int {
-	if p == nil {
-		return nil
-	}
-	v := int(*p)
-	return &v
-}
 
 func idOrNil(p *ids.ID) ids.ID {
 	if p == nil {
@@ -51,7 +36,7 @@ func toRun(r sqlcgen.TestRun) testruns.Run {
 		Source: testruns.Source(r.Source), HostID: idOrNil(r.HostID),
 		RequestedBy: r.RequestedBy, RunnerID: idOrNil(r.RunnerID),
 		Ref: r.Ref, Commit: r.CommitSha, Level: testruns.Level(r.Level), Command: r.Command, Format: r.Format,
-		Status: testruns.Status(r.Status), ExitCode: intPtr(r.ExitCode), URL: r.Url,
+		Status: testruns.Status(r.Status), ExitCode: ptr.Int(r.ExitCode), URL: r.Url,
 		Counts: testruns.Counts{Total: int(r.Total), Passed: int(r.Passed), Failed: int(r.Failed),
 			Skipped: int(r.Skipped), Flaky: int(r.Flaky)},
 		DurationMS: r.DurationMs, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
@@ -74,7 +59,7 @@ func (s *Store) InsertRun(ctx context.Context, r testruns.Run) error {
 		Source: string(r.Source), HostID: ids.NilAsNull(r.HostID),
 		RequestedBy: r.RequestedBy, RunnerID: ids.NilAsNull(r.RunnerID),
 		Ref: r.Ref, CommitSha: r.Commit, Level: string(r.Level), Command: r.Command, Format: r.Format,
-		Status: string(r.Status), ExitCode: int32Ptr(r.ExitCode), Url: r.URL,
+		Status: string(r.Status), ExitCode: ptr.Int32(r.ExitCode), Url: r.URL,
 		Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), //nolint:gosec // bounded counts
 		Skipped: int32(r.Counts.Skipped), Flaky: int32(r.Counts.Flaky), //nolint:gosec // bounded counts
 		DurationMs: r.DurationMS, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
@@ -89,7 +74,7 @@ func (s *Store) InsertRun(ctx context.Context, r testruns.Run) error {
 func (s *Store) UpdateRun(ctx context.Context, r testruns.Run) error {
 	return db.Affected(s.q(ctx).UpdateTestRun(ctx, sqlcgen.UpdateTestRunParams{
 		WorkspaceID: r.WorkspaceID, ID: r.ID,
-		Status: string(r.Status), ExitCode: int32Ptr(r.ExitCode), RunnerID: ids.NilAsNull(r.RunnerID),
+		Status: string(r.Status), ExitCode: ptr.Int32(r.ExitCode), RunnerID: ids.NilAsNull(r.RunnerID),
 		Total: int32(r.Counts.Total), Passed: int32(r.Counts.Passed), Failed: int32(r.Counts.Failed), //nolint:gosec // bounded counts
 		Skipped: int32(r.Counts.Skipped), Flaky: int32(r.Counts.Flaky), //nolint:gosec // bounded counts
 		DurationMs: r.DurationMS, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,

@@ -341,6 +341,15 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, jóváhagyott gép (őr `pr
 - [ ] **K-183** **Ügynöki staging telepítés és jóváhagyás:** A `tester` agent `deploy_request` hívása `staging`-re az első alkalommal `Jóváhagyásra vár` állapotba kerül, és megjelenik a Fókusz „Figyelmed kell” listáján (`Telepítési jóváhagyás`); a „Jóváhagyás” gombra sorba áll, az őr lefuttatja a repóban tárolt parancsot, a naplóban a titkok `[REDACTED]`-ként szerepelnek. Második kérés ugyanarra a tervre már jóváhagyás nélkül elindul.
 - [ ] **K-184** **Éles védelem, foglalás és TTL leállítás:** A `tester` agent `prod` környezetre hívott `deploy_request`-je elutasításra kerül (`403`), ember a Projekt → Környezetek „Telepítés” dialógusból azonnal el tudja indítani. Foglalt `lease` esetén `409`-es ütközést ad, TTL lejárat vagy a „Leállítás” gomb után a compose/folyamat leáll.
 
+## 35. Szabálygazda (Fókusz 15. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, egy projekt repóval és egy géppel, amin a repó megvan; egy „Gazda” (`steward`) szerepű agent ugyanazon a gépen; adminisztrátor felhasználó.
+
+- [ ] **K-190** **Import a repóból:** A projekt Szabályok fülén a „Szabálygazda” sávban az „Importálás a repóból” megnyitja a DM-et a szabálygazdával, benne az elküldött kéréssel. A szabálygazda fejezetenként egy javaslatot tesz (`project_rules_propose`, `import`), a válaszában a Szabályok fülre mutató hivatkozással. A fülön a javaslatkártyák „Import” jelöléssel, a forrásfájlokkal és a különbséggel jelennek meg; a szabályok verziója közben nem változik.
+- [ ] **K-191** **Elfogadás egy kattintással:** Egy javaslat „Elfogadom” gombjára új verzió készül („Proposal: …” megjegyzéssel), a kártya eltűnik, a fejezet szövege az új. Egy új ajánlott fejezet (pl. „Architecture and layers”) az ajánlott sorrend szerinti helyére kerül.
+- [ ] **K-192** **Elavult javaslat:** Ha egy fejezetet kézzel átírsz, miközben van rá nyitott javaslat, az „Elfogadom” figyelmeztet, hogy a fejezet megváltozott, és nem készül új verzió. Más fejezet kézi módosítása nem akadályozza az elfogadást.
+- [ ] **K-193** **Elvetés megjegyzéssel:** Az „Elvetem” után beírt megjegyzés a szabálygazdánál a `project_rules_proposals` kimenetében megjelenik; tag (nem admin) felhasználó a kártyákat látja, de gombot és a Szabálygazda sávot nem.
+
 ---
 
 ## Futások

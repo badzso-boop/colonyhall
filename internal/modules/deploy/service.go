@@ -42,35 +42,11 @@ type Service struct {
 	Clock    clock.Clock
 }
 
-func active(by identity.Actor) error {
-	if by.Halted || by.ArchivedAt != nil || by.State == identity.StatePaused || by.State == identity.StateStopped {
-		return identity.ErrHalted
-	}
-	return nil
-}
-
-func human(by identity.Actor) error {
-	if err := active(by); err != nil {
-		return err
-	}
-	if by.Kind != identity.KindHuman {
-		return ErrForbidden
-	}
-	return nil
-}
-
 func canAgentDeploy(by identity.Actor) bool {
 	if by.Kind != identity.KindAgent {
 		return false
 	}
 	return by.AgentRole == "" || by.AgentRole == "general" || by.AgentRole == "tester"
-}
-
-func (s *Service) clockNow() time.Time {
-	if s.Clock != nil {
-		return s.Clock.Now()
-	}
-	return time.Now().UTC()
 }
 
 func (s *Service) newID() ids.ID {
@@ -130,7 +106,7 @@ func (s *Service) deployEvent(wsID, actorID ids.ID, eventType string, r Request,
 
 // Request creates a deployment request from either a human (REST) or a tester/general agent (REST/MCP).
 func (s *Service) Request(ctx context.Context, by identity.Actor, in RequestInput) (Request, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return Request{}, err
 	}
 	if by.Kind == identity.KindAgent && !canAgentDeploy(by) {
@@ -174,7 +150,7 @@ func (s *Service) Request(ctx context.Context, by identity.Actor, in RequestInpu
 		return Request{}, ErrInvalidInput
 	}
 
-	now := s.clockNow()
+	now := s.Clock.Now()
 	needApproval, err := s.needsApproval(ctx, by, env, in.PlanID)
 	if err != nil {
 		return Request{}, err
@@ -336,11 +312,11 @@ func (s *Service) Logs(ctx context.Context, by identity.Actor, deployID ids.ID) 
 
 // Approve lets a human approve an awaiting_approval deploy request, acquire its lease, and queue it.
 func (s *Service) Approve(ctx context.Context, by identity.Actor, id ids.ID, reason string) (Request, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Request{}, err
 	}
 	var updated Request
-	now := s.clockNow()
+	now := s.Clock.Now()
 	// Check current state and acquire any mandatory lease before transaction update.
 	cur, err := s.Store.Get(ctx, by.WorkspaceID, id)
 	if errors.Is(err, db.ErrNotFound) {
@@ -393,11 +369,11 @@ func (s *Service) Approve(ctx context.Context, by identity.Actor, id ids.ID, rea
 
 // Reject lets a human reject an awaiting_approval deploy request.
 func (s *Service) Reject(ctx context.Context, by identity.Actor, id ids.ID, reason string) (Request, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Request{}, err
 	}
 	var updated Request
-	now := s.clockNow()
+	now := s.Clock.Now()
 	if err := s.inTx(ctx, func(txCtx context.Context) (*eventlog.Event, error) {
 		locked, err := s.Store.GetForUpdate(txCtx, by.WorkspaceID, id)
 		if errors.Is(err, db.ErrNotFound) {
@@ -427,14 +403,14 @@ func (s *Service) Reject(ctx context.Context, by identity.Actor, id ids.ID, reas
 
 // Stop cancels a queued/awaiting deploy or stops a running/TTL-active deploy, triggering host teardown if needed.
 func (s *Service) Stop(ctx context.Context, by identity.Actor, id ids.ID, reason string) (Request, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return Request{}, err
 	}
 	if by.Kind == identity.KindAgent && !canAgentDeploy(by) {
 		return Request{}, ErrForbidden
 	}
 	var updated Request
-	now := s.clockNow()
+	now := s.Clock.Now()
 	if err := s.inTx(ctx, func(txCtx context.Context) (*eventlog.Event, error) {
 		locked, err := s.Store.GetForUpdate(txCtx, by.WorkspaceID, id)
 		if errors.Is(err, db.ErrNotFound) {
@@ -486,7 +462,7 @@ func (s *Service) HostQueued(ctx context.Context, h HostRef) ([]Request, error) 
 // HostClaim marks a queued deploy on host h as running.
 func (s *Service) HostClaim(ctx context.Context, h HostRef, id ids.ID) (Request, error) {
 	var updated Request
-	now := s.clockNow()
+	now := s.Clock.Now()
 	if err := s.inTx(ctx, func(txCtx context.Context) (*eventlog.Event, error) {
 		locked, err := s.Store.GetForUpdate(txCtx, h.WorkspaceID, id)
 		if errors.Is(err, db.ErrNotFound) {
@@ -539,7 +515,7 @@ func (s *Service) HostAppendLogs(ctx context.Context, h HostRef, id ids.ID, entr
 		if err != nil {
 			return nil, err
 		}
-		now := s.clockNow()
+		now := s.Clock.Now()
 		for _, in := range entries {
 			stream := strings.TrimSpace(in.Stream)
 			if stream == "" {
@@ -574,7 +550,7 @@ func (s *Service) HostFinish(ctx context.Context, h HostRef, id ids.ID, in Finis
 		return Request{}, ErrInvalidInput
 	}
 	var updated Request
-	now := s.clockNow()
+	now := s.Clock.Now()
 	if err := s.inTx(ctx, func(txCtx context.Context) (*eventlog.Event, error) {
 		locked, err := s.Store.GetForUpdate(txCtx, h.WorkspaceID, id)
 		if errors.Is(err, db.ErrNotFound) {
@@ -634,7 +610,7 @@ func (s *Service) HostFinish(ctx context.Context, h HostRef, id ids.ID, in Finis
 // ExpireDue stops deploys whose TTL has passed and signals their guard host for teardown.
 // Background system-mode loop only.
 func (s *Service) ExpireDue(ctx context.Context) (int, error) {
-	now := s.clockNow()
+	now := s.Clock.Now()
 	due, err := s.Store.DueExpire(ctx, now)
 	if err != nil {
 		return 0, err

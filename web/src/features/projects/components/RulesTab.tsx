@@ -28,6 +28,7 @@ import {
   type RulesSection,
   type RulesVersion,
 } from "../api";
+import { RulesProposals } from "./RulesProposals";
 import {
   recommendedSections,
   rulesText,
@@ -44,9 +45,11 @@ const isRecommended = (key: string) =>
 /** Szabályok: the latest rules, the editor (admins) and the version history with diffs. */
 export function RulesTab({
   projectId,
+  projectName,
   canEdit,
 }: {
   projectId: string;
+  projectName: string;
   canEdit: boolean;
 }) {
   const { t } = useTranslation("projects");
@@ -71,24 +74,35 @@ export function RulesTab({
         onDone={() => setEditing(false)}
       />
     );
+  const proposals = (
+    <RulesProposals
+      projectId={projectId}
+      projectName={projectName}
+      canEdit={canEdit}
+    />
+  );
   if (!latest) {
     return (
-      <EmptyState
-        icon={<BookText className="size-8" />}
-        title={t("rules.none")}
-        body={t("rules.noneBody")}
-        action={
-          canEdit ? (
-            <Button variant="primary" onClick={() => setEditing(true)}>
-              {t("rules.start")}
-            </Button>
-          ) : undefined
-        }
-      />
+      <div className="flex flex-col gap-3">
+        {proposals}
+        <EmptyState
+          icon={<BookText className="size-8" />}
+          title={t("rules.none")}
+          body={t("rules.noneBody")}
+          action={
+            canEdit ? (
+              <Button variant="primary" onClick={() => setEditing(true)}>
+                {t("rules.start")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
     );
   }
   return (
     <div className="flex flex-col gap-3">
+      {proposals}
       <div className="flex flex-wrap items-center gap-2">
         <VersionLine v={latest} />
         <span className="ml-auto flex gap-2">

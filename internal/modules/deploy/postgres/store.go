@@ -12,6 +12,7 @@ import (
 	"colonyhall/internal/modules/deploy/postgres/sqlcgen"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
 )
 
 // Store implements deploy.Store on Postgres.
@@ -20,22 +21,6 @@ type Store struct{ DB *db.Postgres }
 var _ deploy.Store = (*Store)(nil)
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
-
-func int32Ptr(p *int) *int32 {
-	if p == nil {
-		return nil
-	}
-	v := int32(*p) //nolint:gosec // exit codes fit in int32
-	return &v
-}
-
-func intPtr(p *int32) *int {
-	if p == nil {
-		return nil
-	}
-	v := int(*p)
-	return &v
-}
 
 func toRequest(r sqlcgen.DeployRequest) deploy.Request {
 	secrets := append([]string(nil), r.SecretNames...)
@@ -69,7 +54,7 @@ func toRequest(r sqlcgen.DeployRequest) deploy.Request {
 		RunID:           r.RunID,
 		LeaseID:         r.LeaseID,
 		ExpiresAt:       r.ExpiresAt,
-		ExitCode:        intPtr(r.ExitCode),
+		ExitCode:        ptr.Int(r.ExitCode),
 		ErrorMessage:    r.ErrorMessage,
 		StartedAt:       r.StartedAt,
 		FinishedAt:      r.FinishedAt,
@@ -121,7 +106,7 @@ func (s *Store) Insert(ctx context.Context, r deploy.Request) error {
 		RunID:           r.RunID,
 		LeaseID:         r.LeaseID,
 		ExpiresAt:       r.ExpiresAt,
-		ExitCode:        int32Ptr(r.ExitCode),
+		ExitCode:        ptr.Int32(r.ExitCode),
 		ErrorMessage:    r.ErrorMessage,
 		StartedAt:       r.StartedAt,
 		FinishedAt:      r.FinishedAt,
@@ -149,7 +134,7 @@ func (s *Store) Update(ctx context.Context, r deploy.Request) error {
 		RunID:           r.RunID,
 		LeaseID:         r.LeaseID,
 		ExpiresAt:       r.ExpiresAt,
-		ExitCode:        int32Ptr(r.ExitCode),
+		ExitCode:        ptr.Int32(r.ExitCode),
 		ErrorMessage:    r.ErrorMessage,
 		StartedAt:       r.StartedAt,
 		FinishedAt:      r.FinishedAt,

@@ -1005,6 +1005,29 @@ type ProjectRepo struct {
 	Position      int32
 }
 
+type ProjectRulesProposal struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	ProjectID       uuid.UUID
+	BaseVersion     int32
+	SectionKey      string
+	Title           string
+	Body            string
+	Remove          bool
+	BaseTitle       string
+	BaseBody        string
+	Summary         string
+	Sources         []string
+	Kind            string
+	Status          string
+	AuthorID        uuid.UUID
+	CreatedAt       time.Time
+	DecidedBy       *uuid.UUID
+	DecidedAt       *time.Time
+	DecisionNote    string
+	AcceptedVersion int32
+}
+
 type ProjectRulesVersion struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
@@ -1443,6 +1466,7 @@ type WorkItem struct {
 	BudgetWaitReason string
 	BudgetWaitUntil  *time.Time
 	FailedRuns       int32
+	Version          int64
 }
 
 type WorkItemEvent struct {
@@ -1483,6 +1507,7 @@ type WorkPlanRun struct {
 	DocumenterID        *uuid.UUID
 	SupervisorID        *uuid.UUID
 	DigestAt            *time.Time
+	Version             int64
 }
 
 type WorkSignal struct {

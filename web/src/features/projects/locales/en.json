@@ -98,6 +98,31 @@
       "review_checklist": "Review checklist",
       "testing_guide": "Testing guide",
       "documentation": "Documentation"
+    },
+    "proposals": {
+      "title": "Proposals waiting",
+      "card": "Proposal: {{title}}",
+      "change": {
+        "add": "New section",
+        "change": "Change",
+        "remove": "Removal"
+      },
+      "import": "Import",
+      "sources": "From",
+      "renamed": "Renamed: {{from}} → {{to}}",
+      "diff": "Proposed change: {{title}}",
+      "base": "Written against version {{n}}.",
+      "stale": "This section changed since the proposal was written. Ask the steward for a new proposal.",
+      "accept": "Accept",
+      "reject": "Reject",
+      "rejectNote": "Why (the steward reads it)"
+    },
+    "steward": {
+      "label": "Rules steward",
+      "none": "No rules steward yet: create an agent with the Steward role to import and edit the rules by conversation.",
+      "import": "Import from the repository",
+      "talk": "Talk to the steward",
+      "importMessage": "Please import the rules of the project {{name}} from its repository's rule files (CLAUDE.md, AGENTS.md, CONTRIBUTING.md and every */RULES.md): one proposal per section, linking the original files."
     }
   },
   "env": {

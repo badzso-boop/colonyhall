@@ -34,6 +34,18 @@ type Store interface {
 	// ListRulesVersions returns the newest versions first, at most limit.
 	ListRulesVersions(ctx context.Context, workspaceID, projectID ids.ID, limit int) ([]RulesVersion, error)
 
+	// InsertProposal stores a new rules proposal.
+	InsertProposal(ctx context.Context, p Proposal) error
+	GetProposal(ctx context.Context, workspaceID, projectID, id ids.ID) (Proposal, error)
+	// ListProposals returns the project's proposals, newest first, at most
+	// limit; only those in status when it is not empty.
+	ListProposals(ctx context.Context, workspaceID, projectID ids.ID, status string, limit int) ([]Proposal, error)
+	// DecideProposal closes an open proposal (accepted, rejected or
+	// superseded); db.ErrConflict when it is no longer open.
+	DecideProposal(ctx context.Context, d ProposalDecision) error
+	// OpenProposalIDs returns the open proposals of one section.
+	OpenProposalIDs(ctx context.Context, workspaceID, projectID ids.ID, key string) ([]ids.ID, error)
+
 	// UpsertLocation stores a machine's checkout (same project, machine
 	// and path: the report time is refreshed).
 	UpsertLocation(ctx context.Context, l Location) error
