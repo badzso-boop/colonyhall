@@ -27,4 +27,9 @@ type RunReported struct {
 	TotalTokens int64  `json:"total_tokens"`
 	DurationMS  int    `json:"duration_ms"`
 	Status      string `json:"status"`
+	// ThreadRootID is the thread the run answered in (Focus: a plan's run
+	// budget counts the runs in its threads, docs/27 14).
+	ThreadRootID   string   `json:"thread_root_id,omitempty"`
+	AccountKey     string   `json:"account_key,omitempty"`
+	WeeklyDeltaPct *float64 `json:"weekly_delta_pct,omitempty"`
 }

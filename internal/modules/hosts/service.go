@@ -45,6 +45,8 @@ type Service struct {
 	Previews  PreviewProvider
 	// Storage reports the workspace storage state in the host config.
 	Storage StorageStates
+	// OnReport runs after SaveReport succeeds (wired to Focus budget pacing).
+	OnReport func(ctx context.Context, h Host, r Report)
 }
 
 // admin checks that by may manage hosts: a human admin who is not halted.
@@ -579,7 +581,7 @@ func (s *Service) CreateAgentConfig(ctx context.Context, by identity.Actor, agen
 		return AgentConfig{}, err
 	}
 	a.AgentID = agent.ID
-	cfg := AgentConfig{Assignment: a, Handle: agent.Handle, Grants: []Grant{}}
+	cfg := AgentConfig{Assignment: a, Handle: agent.Handle, AgentRole: agent.AgentRole, Grants: []Grant{}}
 	if a.PartnerID != ids.Nil {
 		p, err := s.Directory.ActorByID(ctx, a.PartnerID)
 		if err != nil {
@@ -816,7 +818,25 @@ func (s *Service) SaveReport(ctx context.Context, h Host, r Report) error {
 	if r.Rejected == nil {
 		r.Rejected = []Rejected{}
 	}
-	return s.Store.SaveReport(ctx, h.ID, r, s.Clock.Now())
+	if len(r.BudgetAccounts) > 10 {
+		r.BudgetAccounts = r.BudgetAccounts[:10]
+	}
+	for i := range r.BudgetAccounts {
+		ba := &r.BudgetAccounts[i]
+		ba.AccountKey = textutil.Truncate(strings.TrimSpace(ba.AccountKey), 120)
+		ba.Client = textutil.Truncate(strings.TrimSpace(ba.Client), 40)
+		if ba.Label != nil {
+			l := textutil.Truncate(strings.TrimSpace(*ba.Label), 120)
+			ba.Label = &l
+		}
+	}
+	if err := s.Store.SaveReport(ctx, h.ID, r, s.Clock.Now()); err != nil {
+		return err
+	}
+	if s.OnReport != nil {
+		s.OnReport(ctx, h, r)
+	}
+	return nil
 }
 
 // Config is what a guard needs to run its agents. Version changes whenever
@@ -903,8 +923,10 @@ func (s *Service) agentConfigs(ctx context.Context, hostID ids.ID) ([]AgentConfi
 		return nil, err
 	}
 	handles := map[ids.ID]string{}
+	roles := map[ids.ID]string{}
 	for _, a := range actors {
 		handles[a.ID] = a.Handle
+		roles[a.ID] = a.AgentRole
 	}
 	out := make([]AgentConfig, 0, len(as))
 	for _, a := range as {
@@ -912,7 +934,7 @@ func (s *Service) agentConfigs(ctx context.Context, hostID ids.ID) ([]AgentConfi
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, AgentConfig{Assignment: a, Handle: handles[a.AgentID], PartnerHandle: handles[a.PartnerID], Grants: gs})
+		out = append(out, AgentConfig{Assignment: a, Handle: handles[a.AgentID], PartnerHandle: handles[a.PartnerID], AgentRole: roles[a.AgentID], Grants: gs})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Handle < out[j].Handle })
 	return out, nil
@@ -952,6 +974,28 @@ func clipList(list []string, maxItems, maxLen int) []string {
 // HostByID returns a host by its id.
 func (s *Service) HostByID(ctx context.Context, id ids.ID) (Host, error) {
 	return s.Store.HostByID(ctx, id)
+}
+
+// WorkspaceHosts returns all hosts of a workspace (internal module read).
+func (s *Service) WorkspaceHosts(ctx context.Context, workspaceID ids.ID) ([]Host, error) {
+	return s.Store.ListHosts(ctx, workspaceID)
+}
+
+// WorkspaceAssignments returns all agent-host assignments in a workspace.
+func (s *Service) WorkspaceAssignments(ctx context.Context, workspaceID ids.ID) ([]Assignment, error) {
+	list, err := s.Store.ListHosts(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	var out []Assignment
+	for _, h := range list {
+		as, err := s.Store.AssignmentsForHost(ctx, h.ID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, as...)
+	}
+	return out, nil
 }
 
 // ActiveGrants returns non-revoked grants for the agent on the host.

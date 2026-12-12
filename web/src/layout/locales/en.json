@@ -4,13 +4,16 @@
   "toggleSidebar": "Show or hide the sidebar",
   "workspace": "Workspace",
   "pages": {
+    "focus": "Focus",
     "search": "Search",
     "tasks": "Tasks",
+    "sessions": "Sessions",
     "calendar": "Calendar",
     "notes": "Notes",
     "schedules": "Schedules",
     "wiki": "Wiki",
     "decisions": "Decisions",
+    "projects": "Projects",
     "leases": "Leases",
     "rules": "Rules",
     "design": "Design system",
@@ -32,6 +35,7 @@
   "claude": "Claude 5 h: {{five}} % · resets {{reset}} · weekly {{week}} %",
   "windows": {
     "tasks": "Tasks",
+    "sessions": "Sessions",
     "calendar": "Calendar",
     "notes": "Notes",
     "opacity": {
@@ -153,6 +157,14 @@
       "body": "Switch off what you don't want to see in the sidebar. A hidden page is still reachable by its address and the command palette (Ctrl+K). The choice belongs to your account: every device you sign in from shows the same.",
       "showAll": "Show all",
       "failed": "Could not save the sidebar setting."
+    },
+    "defaultView": {
+      "title": "Default view",
+      "body": "Choose whether opening the app starts in Channels or Focus. Channels stay the default until A/B metrics decide.",
+      "label": "Landing view",
+      "channels": "Channels (default)",
+      "focus": "Focus",
+      "enableFocusFirst": "Enable the Focus sidebar toggle above to set it as your landing view."
     },
     "workspace": {
       "title": "Workspace",

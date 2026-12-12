@@ -12,6 +12,7 @@ import { GrantBar } from "@/features/approvals";
 import { CompactionLive } from "@/features/compaction";
 import { useActors, useSession } from "@/features/identity";
 import { PreviewHeaderButton } from "@/features/previews";
+import { ThreadSessionBadge } from "@/features/sessions";
 import { useChannels, useMarkThreadRead, useThread } from "../api";
 import { forgetThread, rememberThread } from "../openThreads";
 import { useAttachments } from "../attachments";
@@ -27,7 +28,7 @@ import { MessageItem } from "./MessageItem";
 const NEAR_BOTTOM = 80;
 
 /** The thread pane (round 31, part 5): the root, its replies, a composer of its own. */
-export function ThreadPane({ rootId }: { rootId: string }) {
+export function ThreadPane({ rootId, hideClose = false }: { rootId: string; hideClose?: boolean }) {
   const { t, i18n } = useTranslation("conversation");
   const locale = localeOf(i18n.language);
   const [, dispatch] = usePanes();
@@ -95,9 +96,10 @@ export function ThreadPane({ rootId }: { rootId: string }) {
       <h2 className="text-title font-semibold">{t("message.thread")}</h2>
       {channel && channel.kind !== "dm" ? <span className="truncate text-ui text-fg-muted"># {channel.name}</span> : null}
       <span className="ml-auto flex shrink-0 items-center gap-1">
+        <ThreadSessionBadge threadRootId={rootId} />
         {human && channelId ? <PreviewHeaderButton channelId={channelId} threadRootId={rootId} target="thread" /> : null}
         {host.actions?.(rootId)}
-        <IconButton label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => host.close(rootId)} />
+        {hideClose ? null : <IconButton label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => host.close(rootId)} />}
       </span>
     </header>
   );

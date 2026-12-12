@@ -82,6 +82,8 @@ type Agent struct {
 
 	// HostConfigVersion, when set (host mode), returns the host config version.
 	HostConfigVersion func() string
+	// ProjectCheckout, when set (host mode), resolves a project's local checkout path.
+	ProjectCheckout func(projectID string) string
 
 	// File fetch options and scope
 	Sandbox          bool
@@ -103,6 +105,16 @@ type Agent struct {
 
 	ClaudeLimiter         *ClaudeLimiter
 	notedRateLimitThreads map[string]bool
+	// BudgetAccountKey & AgyWeeklySnapshot track Focus (7.7) per-run weekly delta.
+	BudgetAccountKey  string
+	AgyWeeklySnapshot func(model string) (pct float64, resetsAt time.Time, ok bool)
+	runWeeklyBefore   struct {
+		ok     bool
+		pct    float64
+		resets time.Time
+	}
+	runStartHasSession    bool
+	runStartContextTokens int64
 	// RunSlots is the machine-wide limit of concurrent runs
 	// (max_concurrent_runs); nil means no limit.
 	RunSlots         *RunSlots

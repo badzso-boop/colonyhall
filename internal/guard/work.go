@@ -172,9 +172,12 @@ func (a *Agent) work(ctx context.Context, it PromptItem, task string) error {
 				origOnStep(s)
 			}
 		}
+		workPrompt := WorkPromptWithTools(a.getMe().Handle, promptBranch, p.AllowWebRead, allowPlanner, it, task, p.Grants...)
 		started := time.Now()
+		a.beginWeeklyRun(a.Cfg.WorkModel)
+		a.beginSessionTelemetry(false, int64(len(workPrompt)/4))
 		res, err := a.Adapter.Work(rtc, WorkRequest{
-			Prompt:         WorkPromptWithTools(a.getMe().Handle, promptBranch, p.AllowWebRead, allowPlanner, it, task, p.Grants...),
+			Prompt:         workPrompt,
 			Model:          a.Cfg.WorkModel,
 			Dir:            p.Dir,
 			PermissionMode: a.Cfg.PermissionMode,

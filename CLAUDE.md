@@ -69,6 +69,7 @@ A Go a `/usr/local/go/bin`-ben van, a `golangci-lint` a `~/go/bin`-ben (mindkett
 | `make web-coverage` | A PWA Vitest-tesztjei lefedettségméréssel; a küszöb (sorok és utasítások 75%) alatt elbukik |
 | `make check-migrations` | Már lefutott migráció nem változott, az új migráció száma az alapág fölött van (a `make lint` része) |
 | `colony setup [--server\|--guard\|--both] [--yes] [--dry-run] [--answers F]` | Telepítő (41. kör): szerver (Docker Compose) és/vagy őr; újrafuttatható, hiba után folytatja; részletek: `docs/16-telepites.md` |
+| `colony test [-level unit\|integration\|e2e] [-format F] [-report FILE] [-offline] -- PARANCS` | Fókusz (10.5): a projekt tesztparancsa a gépen, a kimenet a terminálba, a tesztenkénti eredmény élőben a szerverre (`COLONY_SERVER`, `COLONY_TOKEN` személyes token); egy projekt egy szintje gépenként egyszerre egyszer fut |
 | `colony doctor [--json]` / `colony upgrade` / `colony uninstall [--server] [--purge]` | Az őr ellenőrzése javítási tanácsokkal (a Gépek oldalon is) / frissítés kiadásból / eltávolítás |
 | `make release-local VERSION=v1.2.3` | A kiadás csomagjai helyben a `dist/`-be (ugyanaz a `scripts/release.sh`, mint a GitHub-workflow) |
 | `make test-install` / `make shellcheck` | Az `install.sh` tesztjei Debian, Ubuntu és Fedora konténerben (Docker kell) / shellcheck minden szkriptre |

@@ -11,8 +11,45 @@ export const steps = ["profile", "machine", "access", "instructions", "limits", 
 export type Step = (typeof steps)[number];
 export type GrantAccess = "read" | "write";
 
+export type AgentRole = Schemas["FocusAgentRole"];
+
+export const agentRoles: readonly AgentRole[] = ["general", "architect", "orchestrator", "worker", "reviewer", "tester", "supervisor", "documenter", "steward"];
+
+export const suggestedModelsByRole: Partial<Record<AgentRole, Record<Draft["client"], string>>> = {
+  architect: { "claude-code": "opus", antigravity: "gemini-3-pro" },
+  orchestrator: { "claude-code": "opus", antigravity: "gemini-3-pro" },
+  worker: { "claude-code": "sonnet", antigravity: "gemini-3-flash" },
+  reviewer: { "claude-code": "sonnet", antigravity: "gemini-3-pro" },
+  tester: { "claude-code": "sonnet", antigravity: "gemini-3-flash" },
+  supervisor: { "claude-code": "sonnet", antigravity: "gemini-3-flash" },
+  documenter: { "claude-code": "haiku", antigravity: "gemini-3-flash" },
+  steward: { "claude-code": "sonnet", antigravity: "gemini-3-flash" },
+};
+
+export function suggestedModelForRole(role: AgentRole, client: Draft["client"]): string {
+  return suggestedModelsByRole[role]?.[client] ?? "";
+}
+
+export function roleAssignmentWarnings(d: Draft): string[] {
+  if (d.agentRole === "general") return [];
+  if (d.apiKey) {
+    if (d.agentRole === "architect" || d.agentRole === "worker" || d.agentRole === "tester" || d.agentRole === "documenter" || d.agentRole === "steward") {
+      return ["role_needs_host"];
+    }
+    return [];
+  }
+  const out: string[] = [];
+  const fullAccess = d.mode === "direct" && !d.sandbox;
+  if ((d.agentRole === "architect" || d.agentRole === "tester") && !fullAccess) out.push("role_needs_full_access");
+  if (d.agentRole === "architect" && d.docsOnly) out.push("role_architect_needs_plan_branch_push");
+  if (d.agentRole === "worker" && d.docsOnly) out.push("role_worker_needs_code_write");
+  if ((d.agentRole === "orchestrator" || d.agentRole === "reviewer" || d.agentRole === "supervisor") && d.allowPreview) out.push("role_readonly_no_preview");
+  return out;
+}
+
 export type Draft = {
   handle: string;
+  agentRole: AgentRole;
   displayName: string;
   avatarEmoji: string;
   /** "" = the machine's colour. */
@@ -48,7 +85,7 @@ export type Draft = {
 
 export function emptyDraft(hostId = ""): Draft {
   return {
-    handle: "", displayName: "", avatarEmoji: "", color: "", description: "", apiKey: false, hostId,
+    handle: "", agentRole: "general", displayName: "", avatarEmoji: "", color: "", description: "", apiKey: false, hostId,
     client: "claude-code", model: "", workModel: "", mode: "compact", allowWork: true, permissionMode: "auto",
     sandbox: true, rootDir: "", worktreeRepo: "", grants: new Map(), approvals: "none", allowPreview: false, allowWebRead: false,
     docsOnly: false, partnerId: "", ownerId: "", instructions: "", maxSessionTokens: 150000, dailyTokenLimit: 0, channelIds: [],
@@ -128,6 +165,7 @@ export function firstInvalidStep(d: Draft, handles: HandleInfo): Step | null {
 export function toRequest(d: Draft): Schemas["CreateAgentRequest"] {
   const req: Schemas["CreateAgentRequest"] = {
     handle: d.handle,
+    ...(d.agentRole !== "general" ? { agent_role: d.agentRole } : {}),
     ...(d.displayName.trim() ? { display_name: d.displayName.trim() } : {}),
     ...(d.avatarEmoji ? { avatar_emoji: d.avatarEmoji } : {}),
     ...(d.color ? { color: d.color as Schemas["Hue"] } : {}),
@@ -167,7 +205,7 @@ export function fromAgent(actor: Actor, config: HostAgent | undefined, instructi
   const d = emptyDraft(config?.host_id ?? "");
   return {
     ...d,
-    handle: actor.handle, displayName: actor.display_name, avatarEmoji: actor.avatar_emoji ?? "", color: actor.color ?? "",
+    handle: actor.handle, agentRole: actor.agent_role ?? "general", displayName: actor.display_name, avatarEmoji: actor.avatar_emoji ?? "", color: actor.color ?? "",
     description: actor.description ?? "", apiKey: !config, instructions, ownerId: actor.owner_id ?? "",
     ...(config
       ? {
