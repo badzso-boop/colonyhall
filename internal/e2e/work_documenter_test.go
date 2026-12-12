@@ -187,8 +187,8 @@ func TestWorkDocumenter(t *testing.T) {
 	if got := e.items(t, planID)[3]; got.State != "integrated" || fw.merged[3] != "ddd4444ddd" {
 		t.Fatalf("the documentation merged: %+v merged=%v", got, fw.merged)
 	}
-	if att := e.attention(t); !slices.Contains(att, "work_final_pr") {
-		t.Fatalf("the final pull request after the documentation: %v", att)
+	if att := e.attention(t); !slices.Contains(att, "plan_acceptance") {
+		t.Fatalf("the acceptance after the documentation: %v", att)
 	}
 }
 

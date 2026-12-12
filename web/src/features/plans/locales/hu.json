@@ -4,6 +4,9 @@
     "ready": "Mehet",
     "breakdown": "Bontás",
     "in_progress": "Folyamatban",
+    "integration_test": "Integrációs teszt",
+    "acceptance": "Átvételre vár",
+    "closed": "Lezárva",
     "paused": "Szünetel",
     "cancelled": "Elvetve",
     "proposedReady": "Mehetre javasolva"

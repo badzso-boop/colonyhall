@@ -16,6 +16,9 @@
       "ready": "Ready",
       "breakdown": "Breakdown",
       "in_progress": "In progress",
+      "integration_test": "Integration test",
+      "acceptance": "Waiting for acceptance",
+      "closed": "Closed",
       "paused": "Paused",
       "cancelled": "Cancelled"
     }
@@ -31,6 +34,7 @@
     "work_blocked": "Blocked: {{ref}}",
     "plan_paused": "Plan paused: only a human resumes it",
     "work_final_pr": "Final PR waiting for merge",
+    "plan_acceptance": "Waiting for your acceptance: try it and accept it",
     "work_budget_exhausted": "Daily budget exhausted",
     "budgetSummary": "Daily budget used ({{used}}/{{allow}}%): {{count}} task(s) waiting.",
     "budgetAdd10": "+10% today",

@@ -1022,6 +1022,7 @@ const (
 	BreakdownProposed   FocusAttentionItemKind = "breakdown_proposed"
 	DeleteRequest       FocusAttentionItemKind = "delete_request"
 	DeployApproval      FocusAttentionItemKind = "deploy_approval"
+	PlanAcceptance      FocusAttentionItemKind = "plan_acceptance"
 	PlanPaused          FocusAttentionItemKind = "plan_paused"
 	PlanReadyProposed   FocusAttentionItemKind = "plan_ready_proposed"
 	QuestionDigest      FocusAttentionItemKind = "question_digest"
@@ -1042,6 +1043,8 @@ func (e FocusAttentionItemKind) Valid() bool {
 	case DeleteRequest:
 		return true
 	case DeployApproval:
+		return true
+	case PlanAcceptance:
 		return true
 	case PlanPaused:
 		return true
@@ -1208,20 +1211,26 @@ func (e FocusDecidePlanDeleteRequestDecision) Valid() bool {
 
 // Defines values for FocusPlanPausedFrom.
 const (
-	FocusPlanPausedFromBreakdown  FocusPlanPausedFrom = "breakdown"
-	FocusPlanPausedFromDraft      FocusPlanPausedFrom = "draft"
-	FocusPlanPausedFromInProgress FocusPlanPausedFrom = "in_progress"
-	FocusPlanPausedFromReady      FocusPlanPausedFrom = "ready"
+	FocusPlanPausedFromAcceptance      FocusPlanPausedFrom = "acceptance"
+	FocusPlanPausedFromBreakdown       FocusPlanPausedFrom = "breakdown"
+	FocusPlanPausedFromDraft           FocusPlanPausedFrom = "draft"
+	FocusPlanPausedFromInProgress      FocusPlanPausedFrom = "in_progress"
+	FocusPlanPausedFromIntegrationTest FocusPlanPausedFrom = "integration_test"
+	FocusPlanPausedFromReady           FocusPlanPausedFrom = "ready"
 )
 
 // Valid indicates whether the value is a known member of the FocusPlanPausedFrom enum.
 func (e FocusPlanPausedFrom) Valid() bool {
 	switch e {
+	case FocusPlanPausedFromAcceptance:
+		return true
 	case FocusPlanPausedFromBreakdown:
 		return true
 	case FocusPlanPausedFromDraft:
 		return true
 	case FocusPlanPausedFromInProgress:
+		return true
+	case FocusPlanPausedFromIntegrationTest:
 		return true
 	case FocusPlanPausedFromReady:
 		return true
@@ -1232,24 +1241,33 @@ func (e FocusPlanPausedFrom) Valid() bool {
 
 // Defines values for FocusPlanState.
 const (
-	FocusPlanStateBreakdown  FocusPlanState = "breakdown"
-	FocusPlanStateCancelled  FocusPlanState = "cancelled"
-	FocusPlanStateDraft      FocusPlanState = "draft"
-	FocusPlanStateInProgress FocusPlanState = "in_progress"
-	FocusPlanStatePaused     FocusPlanState = "paused"
-	FocusPlanStateReady      FocusPlanState = "ready"
+	FocusPlanStateAcceptance      FocusPlanState = "acceptance"
+	FocusPlanStateBreakdown       FocusPlanState = "breakdown"
+	FocusPlanStateCancelled       FocusPlanState = "cancelled"
+	FocusPlanStateClosed          FocusPlanState = "closed"
+	FocusPlanStateDraft           FocusPlanState = "draft"
+	FocusPlanStateInProgress      FocusPlanState = "in_progress"
+	FocusPlanStateIntegrationTest FocusPlanState = "integration_test"
+	FocusPlanStatePaused          FocusPlanState = "paused"
+	FocusPlanStateReady           FocusPlanState = "ready"
 )
 
 // Valid indicates whether the value is a known member of the FocusPlanState enum.
 func (e FocusPlanState) Valid() bool {
 	switch e {
+	case FocusPlanStateAcceptance:
+		return true
 	case FocusPlanStateBreakdown:
 		return true
 	case FocusPlanStateCancelled:
 		return true
+	case FocusPlanStateClosed:
+		return true
 	case FocusPlanStateDraft:
 		return true
 	case FocusPlanStateInProgress:
+		return true
+	case FocusPlanStateIntegrationTest:
 		return true
 	case FocusPlanStatePaused:
 		return true
@@ -3416,24 +3434,33 @@ func (e ListSavedParamsFilter) Valid() bool {
 
 // Defines values for ListFocusPlansParamsState.
 const (
-	ListFocusPlansParamsStateBreakdown  ListFocusPlansParamsState = "breakdown"
-	ListFocusPlansParamsStateCancelled  ListFocusPlansParamsState = "cancelled"
-	ListFocusPlansParamsStateDraft      ListFocusPlansParamsState = "draft"
-	ListFocusPlansParamsStateInProgress ListFocusPlansParamsState = "in_progress"
-	ListFocusPlansParamsStatePaused     ListFocusPlansParamsState = "paused"
-	ListFocusPlansParamsStateReady      ListFocusPlansParamsState = "ready"
+	ListFocusPlansParamsStateAcceptance      ListFocusPlansParamsState = "acceptance"
+	ListFocusPlansParamsStateBreakdown       ListFocusPlansParamsState = "breakdown"
+	ListFocusPlansParamsStateCancelled       ListFocusPlansParamsState = "cancelled"
+	ListFocusPlansParamsStateClosed          ListFocusPlansParamsState = "closed"
+	ListFocusPlansParamsStateDraft           ListFocusPlansParamsState = "draft"
+	ListFocusPlansParamsStateInProgress      ListFocusPlansParamsState = "in_progress"
+	ListFocusPlansParamsStateIntegrationTest ListFocusPlansParamsState = "integration_test"
+	ListFocusPlansParamsStatePaused          ListFocusPlansParamsState = "paused"
+	ListFocusPlansParamsStateReady           ListFocusPlansParamsState = "ready"
 )
 
 // Valid indicates whether the value is a known member of the ListFocusPlansParamsState enum.
 func (e ListFocusPlansParamsState) Valid() bool {
 	switch e {
+	case ListFocusPlansParamsStateAcceptance:
+		return true
 	case ListFocusPlansParamsStateBreakdown:
 		return true
 	case ListFocusPlansParamsStateCancelled:
 		return true
+	case ListFocusPlansParamsStateClosed:
+		return true
 	case ListFocusPlansParamsStateDraft:
 		return true
 	case ListFocusPlansParamsStateInProgress:
+		return true
+	case ListFocusPlansParamsStateIntegrationTest:
 		return true
 	case ListFocusPlansParamsStatePaused:
 		return true
@@ -5512,6 +5539,9 @@ type FocusGoRequest struct {
 	SupervisorId      *openapi_types.UUID `json:"supervisor_id,omitempty"`
 	TargetEnvironment *string             `json:"target_environment,omitempty"`
 
+	// TesterIds Agents with the tester (or general) role (10.1), with no other role in the plan: an item with a test step goes to one of them after review, and the plan branch gets an integration test. None: a human tests, and the plan goes to acceptance without an integration test
+	TesterIds *[]openapi_types.UUID `json:"tester_ids,omitempty"`
+
 	// WorkerIds Agents with the worker (or general) role, in order of preference
 	WorkerIds []openapi_types.UUID `json:"worker_ids"`
 }
@@ -5784,14 +5814,30 @@ type FocusPlanRun struct {
 	RunsUsed    int                  `json:"runs_used"`
 
 	// SupervisorId The plan's supervisor agent (11); absent: none
-	SupervisorId      *openapi_types.UUID  `json:"supervisor_id,omitempty"`
-	TargetEnvironment string               `json:"target_environment"`
-	UpdatedAt         time.Time            `json:"updated_at"`
-	WorkerIds         []openapi_types.UUID `json:"worker_ids"`
+	SupervisorId      *openapi_types.UUID `json:"supervisor_id,omitempty"`
+	TargetEnvironment string              `json:"target_environment"`
+
+	// TesterIds The plan's testers (10.1); empty: a human tests
+	TesterIds []openapi_types.UUID `json:"tester_ids"`
+	UpdatedAt time.Time            `json:"updated_at"`
+	WorkerIds []openapi_types.UUID `json:"worker_ids"`
 }
 
 // FocusPlanRunBreakdownState defines model for FocusPlanRun.BreakdownState.
 type FocusPlanRunBreakdownState string
+
+// FocusPlanTest defines model for FocusPlanTest.
+type FocusPlanTest struct {
+	// Commit The plan branch commit tested
+	Commit      *string               `json:"commit,omitempty"`
+	Environment *string               `json:"environment,omitempty"`
+	FileIds     *[]openapi_types.UUID `json:"file_ids,omitempty"`
+
+	// Note A failure needs a failed step or a note
+	Note  *string          `json:"note,omitempty"`
+	Pass  bool             `json:"pass"`
+	Steps *[]FocusTestStep `json:"steps,omitempty"`
+}
 
 // FocusRoleRule defines model for FocusRoleRule.
 type FocusRoleRule struct {
@@ -5842,6 +5888,40 @@ type FocusSubmitPlanRevisionResult struct {
 	// Duplicate The same commit and content as the last revision; nothing new was stored
 	Duplicate bool              `json:"duplicate"`
 	Revision  FocusPlanRevision `json:"revision"`
+}
+
+// FocusTestReport defines model for FocusTestReport.
+type FocusTestReport struct {
+	Commit      string               `json:"commit"`
+	CreatedAt   time.Time            `json:"created_at"`
+	Environment string               `json:"environment"`
+	FileIds     []openapi_types.UUID `json:"file_ids"`
+	Id          openapi_types.UUID   `json:"id"`
+	Note        string               `json:"note"`
+	Pass        bool                 `json:"pass"`
+	PlanId      openapi_types.UUID   `json:"plan_id"`
+	Steps       []FocusTestStep      `json:"steps"`
+	TesterId    openapi_types.UUID   `json:"tester_id"`
+
+	// WorkItemId The item tested; absent: the plan branch's integration test
+	WorkItemId *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
+// FocusTestReportList defines model for FocusTestReportList.
+type FocusTestReportList struct {
+	Items []FocusTestReport `json:"items"`
+}
+
+// FocusTestStep defines model for FocusTestStep.
+type FocusTestStep struct {
+	// Action What was tried
+	Action   string  `json:"action"`
+	Actual   *string `json:"actual,omitempty"`
+	Expected *string `json:"expected,omitempty"`
+	Ok       bool    `json:"ok"`
+
+	// Ref The plan's E point the step checks (E3)
+	Ref *string `json:"ref,omitempty"`
 }
 
 // FocusWorkAssign defines model for FocusWorkAssign.
@@ -5973,6 +6053,9 @@ type FocusWorkItem struct {
 	TestKind     string              `json:"test_kind"`
 	TestRunId    *openapi_types.UUID `json:"test_run_id,omitempty"`
 
+	// TesterId The plan's tester the item went to (10.1); absent: a human tests
+	TesterId *openapi_types.UUID `json:"tester_id,omitempty"`
+
 	// ThreadRootId The item's thread, where its worker runs
 	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
 	Title        string              `json:"title"`
@@ -6023,10 +6106,19 @@ type FocusWorkVerdict struct {
 	// Commit The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it
 	Commit *string `json:"commit,omitempty"`
 
+	// Environment Where the test ran (local-preview, a staging environment); only for a test
+	Environment *string `json:"environment,omitempty"`
+
+	// FileIds Files uploaded before (screenshots, logs, request/response dumps); only for a test
+	FileIds *[]openapi_types.UUID `json:"file_ids,omitempty"`
+
 	// Findings A fail needs at least one blocking finding
 	Findings *[]FocusWorkFinding `json:"findings,omitempty"`
 	Note     *string             `json:"note,omitempty"`
 	Pass     bool                `json:"pass"`
+
+	// Steps A test's report (10.1): each step tried; only for a test. A failed test's failed steps become blocking findings when none is given
+	Steps *[]FocusTestStep `json:"steps,omitempty"`
 }
 
 // FolderGrant defines model for FolderGrant.
@@ -9566,6 +9658,9 @@ type DecidePlanDeleteJSONRequestBody = FocusDecidePlanDeleteRequest
 
 // GoPlanJSONRequestBody defines body for GoPlan for application/json ContentType.
 type GoPlanJSONRequestBody = FocusGoRequest
+
+// ReportPlanIntegrationTestJSONRequestBody defines body for ReportPlanIntegrationTest for application/json ContentType.
+type ReportPlanIntegrationTestJSONRequestBody = FocusPlanTest
 
 // SubmitPlanRevisionJSONRequestBody defines body for SubmitPlanRevision for application/json ContentType.
 type SubmitPlanRevisionJSONRequestBody = FocusSubmitPlanRevisionRequest

@@ -16,6 +16,9 @@
       "ready": "Mehet",
       "breakdown": "Bontás",
       "in_progress": "Folyamatban",
+      "integration_test": "Integrációs teszt",
+      "acceptance": "Átvételre vár",
+      "closed": "Lezárva",
       "paused": "Szünetel",
       "cancelled": "Elvetve"
     }
@@ -31,6 +34,7 @@
     "work_blocked": "Blokkolva: {{ref}}",
     "plan_paused": "A terv szünetel: csak ember indíthatja újra",
     "work_final_pr": "Záró PR merge-re vár",
+    "plan_acceptance": "Átvételre vár: próbáld ki és vedd át",
     "work_budget_exhausted": "Napi keret elfogyott",
     "budgetSummary": "Napi keret elfogyott ({{used}}/{{allow}}%): {{count}} feladat vár.",
     "budgetAdd10": "+10% ma",

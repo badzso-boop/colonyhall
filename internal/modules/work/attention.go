@@ -26,6 +26,7 @@ const (
 	AttentionIntegration = "work_integration"
 	AttentionBlocked     = "work_blocked"
 	AttentionBudget      = "work_budget_exhausted"
+	AttentionAcceptance  = "plan_acceptance"
 )
 
 // Attention is one card: a plan's (Item is nil) or one of its items'.
@@ -95,6 +96,15 @@ func (s *Service) planAttention(ctx context.Context, by identity.Actor, p plans.
 		}
 		out = append(out, c)
 	}
+	if p.State == plans.StateAcceptance {
+		// The plan waits for a human's acceptance (10.4); the reason is the
+		// final pull request, merged after the acceptance.
+		c := card("acceptance", AttentionAcceptance, 5, p.UpdatedAt)
+		if r.FinalPRURL != "" {
+			c.Reason = ptr.To(r.FinalPRURL)
+		}
+		out = append(out, c)
+	}
 	if r.FinalPRURL != "" && p.State == plans.StateInProgress {
 		// The final pull request waits for a human merge (9.2, D-27).
 		c := card("final_pr", AttentionFinalPR, 7, r.UpdatedAt)
@@ -110,6 +120,8 @@ func (s *Service) planAttention(ctx context.Context, by identity.Actor, p plans.
 			continue // the plan's reviewer has it (9.1); no human card
 		case it.State == StateReview:
 			kind = AttentionReview
+		case it.State == StateTest && it.TesterID != nil:
+			continue // the plan's tester has it (10.1); no human card
 		case it.State == StateTest:
 			kind = AttentionTest
 		case it.State == StateIntegration && it.PRNumber > 0:

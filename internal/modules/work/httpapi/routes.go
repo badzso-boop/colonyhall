@@ -21,7 +21,7 @@ import (
 
 func init() {
 	httpx.RegisterStatus(http.StatusNotFound, work.ErrNotFound, work.ErrRunNotFound)
-	httpx.RegisterForbidden(work.ErrForbidden, work.ErrNotAssignee, work.ErrNotReviewer, work.ErrNotSupervisor)
+	httpx.RegisterForbidden(work.ErrForbidden, work.ErrNotAssignee, work.ErrNotReviewer, work.ErrNotTester, work.ErrNotSupervisor)
 	httpx.RegisterStatus(http.StatusConflict, work.ErrState, work.ErrPlanState, work.ErrRunExists, work.ErrBreakdownState,
 		work.ErrStaleCommit)
 	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrNotInChannel, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
@@ -46,9 +46,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			return
 		}
 		gi := work.GoInput{OrchestratorID: in.OrchestratorId, WorkerIDs: in.WorkerIds, BudgetRuns: in.BudgetRuns, ApproveBreakdown: true}
-		if in.ReviewerIds != nil {
-			gi.ReviewerIDs = *in.ReviewerIds
-		}
+		gi.ReviewerIDs, gi.TesterIDs = ptr.Value(in.ReviewerIds), ptr.Value(in.TesterIds)
 		gi.DocumenterID = in.DocumenterId
 		gi.SupervisorID = in.SupervisorId
 		if in.Parallelism != nil {
@@ -273,6 +271,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			if in.Note != nil {
 				v.Note = *in.Note
 			}
+			v.Steps, v.Environment, v.FileIDs = fromSteps(ptr.Value(in.Steps)), ptr.Value(in.Environment), ptr.Value(in.FileIds)
 			if in.Findings != nil {
 				for _, f := range *in.Findings {
 					v.Findings = append(v.Findings, work.Finding{File: ptr.Value(f.File), Line: ptr.Value(f.Line),
@@ -330,17 +329,22 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 	}))
 
 	registerBudgetRoutes(mux, svc, wrap)
+	registerTestRoutes(mux, svc, wrap)
 	registerMetricsRoutes(mux, svc, wrap)
 }
 
 // ToRun converts a plan's "Mehet".
 func ToRun(r work.Run) apispec.FocusPlanRun {
-	reviewers := r.ReviewerIDs
+	reviewers, testers := r.ReviewerIDs, r.TesterIDs
 	if reviewers == nil {
 		reviewers = []ids.ID{}
 	}
-	return apispec.FocusPlanRun{PlanId: r.PlanID, OrchestratorId: r.OrchestratorID, WorkerIds: r.WorkerIDs, ReviewerIds: reviewers, Parallelism: r.Parallelism,
-		BudgetRuns: r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
+	if testers == nil {
+		testers = []ids.ID{}
+	}
+	return apispec.FocusPlanRun{PlanId: r.PlanID, OrchestratorId: r.OrchestratorID, WorkerIds: r.WorkerIDs, ReviewerIds: reviewers, TesterIds: testers,
+		Parallelism: r.Parallelism,
+		BudgetRuns:  r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
 		FinalPrUrl: textutil.EmptyAsNull(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
@@ -352,7 +356,7 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		Description: it.Description, ProjectId: it.ProjectID, AssigneeId: it.AssigneeID, State: apispec.FocusWorkItemState(it.State),
 		Size: apispec.FocusWorkItemSize(it.Size), Wave: it.Wave, SkipTest: it.SkipTest, TestKind: it.TestKind, Environment: it.Environment,
 		Refs: it.Refs, Areas: it.Areas, RuleSections: it.RuleSections, DependsOn: it.DependsOn, RulesVersion: it.RulesVersion,
-		Branch: it.Branch, PrUrl: it.PRURL, CommitSha: it.CommitSHA, ReviewerId: it.ReviewerID, ReviewCommit: it.ReviewCommit, Rounds: it.Rounds, OpenQuestions: it.OpenQuestions,
+		Branch: it.Branch, PrUrl: it.PRURL, CommitSha: it.CommitSHA, ReviewerId: it.ReviewerID, TesterId: it.TesterID, ReviewCommit: it.ReviewCommit, Rounds: it.Rounds, OpenQuestions: it.OpenQuestions,
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, TestRunId: it.TestRunID,
 		ThreadRootId: it.ThreadRootID, CreatedBy: it.CreatedBy, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
 		AssignedAt: it.AssignedAt, StartedAt: it.StartedAt, BudgetWaitUntil: it.BudgetWaitUntil,

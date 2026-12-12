@@ -40,6 +40,8 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
       return t("attention.work_blocked", { ref: item.work_item_ref ?? "" });
     case "work_final_pr":
       return t("attention.work_final_pr");
+    case "plan_acceptance":
+      return t("attention.plan_acceptance");
     case "plan_paused":
       return t("attention.plan_paused");
     case "work_budget_exhausted":
@@ -56,7 +58,10 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
 
 function attentionTab(item: AttentionItem): "plan" | "work" | "questions" {
   if (item.kind === "question_digest") return "questions";
-  return item.kind === "delete_request" || item.kind === "plan_ready_proposed" || item.kind === "plan_paused" ? "plan" : "work";
+  return item.kind === "delete_request" || item.kind === "plan_ready_proposed" || item.kind === "plan_paused" ||
+    item.kind === "plan_acceptance"
+    ? "plan"
+    : "work";
 }
 
 /** Left column (desktop) & Attention tab (mobile): Needs-attention queue + filterable Plans list. */
@@ -237,6 +242,9 @@ export function PlanSidebar({
             <option value="ready">{t("sidebar.filters.ready")}</option>
             <option value="breakdown">{t("sidebar.filters.breakdown")}</option>
             <option value="in_progress">{t("sidebar.filters.in_progress")}</option>
+            <option value="integration_test">{t("sidebar.filters.integration_test")}</option>
+            <option value="acceptance">{t("sidebar.filters.acceptance")}</option>
+            <option value="closed">{t("sidebar.filters.closed")}</option>
             <option value="paused">{t("sidebar.filters.paused")}</option>
             <option value="cancelled">{t("sidebar.filters.cancelled")}</option>
           </Select>

@@ -288,8 +288,14 @@ func TestWorkIntegrationAsCode(t *testing.T) {
 	if st := e.do("GET", base+"/run", owner, nil, &run); st != http.StatusOK || run.FinalPrUrl == nil || *run.FinalPrUrl != fw.pulls[2].URL {
 		t.Fatalf("the run's final pull request: %d %+v", st, run)
 	}
-	if att := e.attention(t); !slices.Contains(att, "work_final_pr") {
-		t.Fatalf("the final pull request's card: %v", att)
+	// Without a tester the plan waits for a human's acceptance right away
+	// (part 12a); the acceptance card carries the final pull request.
+	if att := e.attentionItems(t, "plan_acceptance"); len(att) != 1 || att[0].Reason == nil || *att[0].Reason != fw.pulls[2].URL {
+		t.Fatalf("the acceptance card with the final pull request: %+v", att)
+	}
+	var pl apispec.FocusPlanDetail
+	if st := e.do("GET", base, owner, nil, &pl); st != http.StatusOK || pl.Plan.State != apispec.FocusPlanStateAcceptance {
+		t.Fatalf("the plan waits for acceptance: %d %s", st, pl.Plan.State)
 	}
 	integrate()
 	if len(fw.pulls) != 3 || len(fw.merged) != 2 {

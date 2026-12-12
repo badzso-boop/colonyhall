@@ -24,6 +24,9 @@ type GoInput struct {
 	// ReviewerIDs are the plan's code reviewers (9.1); none: a human
 	// reviews, as in F2.
 	ReviewerIDs []ids.ID
+	// TesterIDs are the plan's testers (10.1); none: a human tests, and the
+	// plan goes to acceptance without an integration test.
+	TesterIDs []ids.ID
 	// DocumenterID is the plan's documenter (9.5); nil: none.
 	DocumenterID *ids.ID
 	// SupervisorID is the plan's supervisor agent (11); nil: the server's
@@ -107,6 +110,21 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 		}
 		seen[rv] = true
 	}
+	// A tester has no other role in the plan (3.1): it tries the others' work.
+	if len(in.TesterIDs) > MaxWorkers {
+		return Run{}, ErrRunInvalid
+	}
+	for _, tid := range in.TesterIDs {
+		a, err := s.Actors.ActorByID(ctx, tid)
+		if err != nil || a.WorkspaceID != by.WorkspaceID || !roleFits(a, "tester") || tid == orch.ID || seen[tid] ||
+			(in.DocumenterID != nil && *in.DocumenterID == tid) || (in.SupervisorID != nil && *in.SupervisorID == tid) {
+			return Run{}, ErrRunInvalid
+		}
+		if ok, err := inChannel(a); err != nil || !ok {
+			return Run{}, errors.Join(ErrNotInChannel, err)
+		}
+		seen[tid] = true
+	}
 	// The documenter may also be a reviewer (3.5), never the orchestrator
 	// or a worker; nobody reviews their own item (pickReviewer).
 	if in.DocumenterID != nil {
@@ -131,7 +149,7 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 	}
 	now := s.Clock.Now()
 	r := Run{
-		PlanID: p.ID, WorkspaceID: by.WorkspaceID, OrchestratorID: orch.ID, WorkerIDs: in.WorkerIDs, ReviewerIDs: in.ReviewerIDs,
+		PlanID: p.ID, WorkspaceID: by.WorkspaceID, OrchestratorID: orch.ID, WorkerIDs: in.WorkerIDs, ReviewerIDs: in.ReviewerIDs, TesterIDs: in.TesterIDs,
 		DocumenterID: in.DocumenterID, SupervisorID: in.SupervisorID,
 		Parallelism: in.Parallelism, BudgetRuns: in.BudgetRuns, TargetEnvironment: strings.TrimSpace(in.TargetEnvironment),
 		ApproveBreakdown: in.ApproveBreakdown, BreakdownState: BreakdownOpen, ApprovedBy: by.ID, CreatedAt: now, UpdatedAt: now,
@@ -175,6 +193,15 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 				return nil, err
 			}
 			body += fmt.Sprintf("\nSupervisor: @%s (11): it is woken for each breakdown and submit, flags problems and may pause the plan.", sup.Handle)
+		}
+		if len(r.TesterIDs) > 0 {
+			testers, err := s.handles(ctx, r.TesterIDs)
+			if err != nil {
+				return nil, err
+			}
+			body += fmt.Sprintf("\nTesters: %s (10.1): an item with a test step (test_kind) goes to one of them after review, "+
+				"and the whole plan branch is tested once every item is integrated. Give every item the E points it fulfils.",
+				strings.Join(testers, ", "))
 		}
 		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, orch.ID, body); err != nil {
 			return nil, err

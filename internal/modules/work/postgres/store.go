@@ -38,7 +38,7 @@ func toRun(r sqlcgen.WorkPlanRun) work.Run {
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		ReviewerIDs: orEmpty(r.ReviewerIds), FinalPRNumber: int(r.FinalPrNumber), FinalPRURL: r.FinalPrUrl,
-		DocumenterID: r.DocumenterID, SupervisorID: r.SupervisorID, DigestAt: r.DigestAt}
+		DocumenterID: r.DocumenterID, SupervisorID: r.SupervisorID, DigestAt: r.DigestAt, TesterIDs: orEmpty(r.TesterIds)}
 }
 
 func toItem(r sqlcgen.WorkItem) (work.Item, error) {
@@ -49,7 +49,7 @@ func toItem(r sqlcgen.WorkItem) (work.Item, error) {
 		PRURL: r.PrUrl, CommitSHA: r.CommitSha, Rounds: int(r.Rounds), OpenQuestions: int(r.OpenQuestions), HumanTouch: r.HumanTouch,
 		BlockedReason: r.BlockedReason, Summary: r.Summary, TestRunID: r.TestRunID, ThreadRootID: r.ThreadRootID, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssignedAt: r.AssignedAt, StartedAt: r.StartedAt,
-		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact,
+		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact, TesterID: r.TesterID,
 		BudgetWaitReason: r.BudgetWaitReason, BudgetWaitUntil: r.BudgetWaitUntil, FailedRuns: int(r.FailedRuns),
 		Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
 	if err := json.Unmarshal(r.Checklist, &it.Checklist); err != nil {
@@ -99,7 +99,7 @@ func (s *Store) InsertRun(ctx context.Context, r work.Run) error {
 		ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ReviewerIds: orEmpty(r.ReviewerIDs), DocumenterID: r.DocumenterID,
-		SupervisorID: r.SupervisorID}))
+		SupervisorID: r.SupervisorID, TesterIds: orEmpty(r.TesterIDs)}))
 }
 
 // UpdateRun implements work.Store.
@@ -165,7 +165,7 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
 		ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
 		Kind: kindOr(it.Kind), DocImpact: it.DocImpact, BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
-		FailedRuns: int32(it.FailedRuns)}))
+		FailedRuns: int32(it.FailedRuns), TesterID: it.TesterID}))
 }
 
 // UpdateItem implements work.Store.
@@ -196,7 +196,7 @@ func (s *Store) updateItem(ctx context.Context, it *work.Item, from *string) err
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,
 		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
 		DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns), BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
-		WorkspaceID: it.WorkspaceID, ID: it.ID, Version: it.Version, FromState: from})
+		TesterID: it.TesterID, WorkspaceID: it.WorkspaceID, ID: it.ID, Version: it.Version, FromState: from})
 	if err != nil {
 		return err
 	}
@@ -702,6 +702,36 @@ func (s *Store) ListABBaselines(ctx context.Context, ws ids.ID) ([]work.ABBaseli
 			CreatedBy:     r.CreatedBy,
 			CreatedAt:     r.CreatedAt,
 		})
+	}
+	return out, nil
+}
+
+// InsertTestReport implements work.Store.
+func (s *Store) InsertTestReport(ctx context.Context, t work.TestReport) error {
+	steps, err := json.Marshal(orEmpty(t.Steps))
+	if err != nil {
+		return err
+	}
+	return s.q(ctx).InsertWorkTestReport(ctx, sqlcgen.InsertWorkTestReportParams{ID: t.ID, WorkspaceID: t.WorkspaceID, PlanID: t.PlanID,
+		WorkItemID: t.WorkItemID, TesterID: t.TesterID, Pass: t.Pass, CommitSha: t.Commit, Environment: t.Environment, Note: t.Note,
+		Steps: steps, FileIds: orEmpty(t.FileIDs), CreatedAt: t.CreatedAt})
+}
+
+// ListTestReports implements work.Store.
+func (s *Store) ListTestReports(ctx context.Context, ws, planID ids.ID) ([]work.TestReport, error) {
+	rows, err := s.q(ctx).ListWorkTestReports(ctx, sqlcgen.ListWorkTestReportsParams{WorkspaceID: ws, PlanID: planID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.TestReport, 0, len(rows))
+	for _, r := range rows {
+		t := work.TestReport{ID: r.ID, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID, WorkItemID: r.WorkItemID, TesterID: r.TesterID,
+			Pass: r.Pass, Commit: r.CommitSha, Environment: r.Environment, Note: r.Note, FileIDs: orEmpty(r.FileIds),
+			CreatedAt: r.CreatedAt, Steps: []work.TestStep{}}
+		if err := json.Unmarshal(r.Steps, &t.Steps); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
 	}
 	return out, nil
 }

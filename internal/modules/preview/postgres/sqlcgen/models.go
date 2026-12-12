@@ -1478,6 +1478,7 @@ type WorkItem struct {
 	BudgetWaitUntil  *time.Time
 	FailedRuns       int32
 	Version          int64
+	TesterID         *uuid.UUID
 }
 
 type WorkItemEvent struct {
@@ -1519,6 +1520,7 @@ type WorkPlanRun struct {
 	SupervisorID        *uuid.UUID
 	DigestAt            *time.Time
 	Version             int64
+	TesterIds           []uuid.UUID
 }
 
 type WorkSignal struct {
@@ -1531,6 +1533,21 @@ type WorkSignal struct {
 	Target      string
 	Note        string
 	ActorID     uuid.UUID
+	CreatedAt   time.Time
+}
+
+type WorkTestReport struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+	WorkItemID  *uuid.UUID
+	TesterID    uuid.UUID
+	Pass        bool
+	CommitSha   string
+	Environment string
+	Note        string
+	Steps       []byte
+	FileIds     []uuid.UUID
 	CreatedAt   time.Time
 }
 

@@ -5252,6 +5252,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{planId}/integration-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus (docs/27 4.1, 10.1). The integration test of the whole plan branch, by one of the plan's testers or a human, while the plan is in its integration test (else 409). A pass moves the plan to acceptance; a failure back to in progress, and the orchestrator gets the failed steps. */
+        post: operations["reportPlanIntegrationTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/test-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (10.1). The plan's test reports, oldest first: its items' and the plan branch's integration tests. */
+        get: operations["listPlanTestReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{planId}/breakdown/decision": {
         parameters: {
             query?: never;
@@ -9916,12 +9954,12 @@ export interface components {
             title: string;
             slug: string;
             /** @enum {string} */
-            state: "draft" | "ready" | "breakdown" | "in_progress" | "paused" | "cancelled";
+            state: "draft" | "ready" | "breakdown" | "in_progress" | "integration_test" | "acceptance" | "closed" | "paused" | "cancelled";
             /**
              * @description The state a paused plan returns to
              * @enum {string}
              */
-            paused_from?: "draft" | "ready" | "breakdown" | "in_progress";
+            paused_from?: "draft" | "ready" | "breakdown" | "in_progress" | "integration_test" | "acceptance";
             /** Format: uuid */
             project_id?: string;
             /** Format: uuid */
@@ -10109,6 +10147,8 @@ export interface components {
             worker_ids: string[];
             /** @description Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews */
             reviewer_ids?: string[];
+            /** @description Agents with the tester (or general) role (10.1), with no other role in the plan: an item with a test step goes to one of them after review, and the plan branch gets an integration test. None: a human tests, and the plan goes to acceptance without an integration test */
+            tester_ids?: string[];
             /**
              * Format: uuid
              * @description An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items
@@ -10138,6 +10178,8 @@ export interface components {
             worker_ids: string[];
             /** @description The plan's code reviewers; empty: a human reviews */
             reviewer_ids: string[];
+            /** @description The plan's testers (10.1); empty: a human tests */
+            tester_ids: string[];
             /**
              * Format: uuid
              * @description The plan's documenter (9.5); absent: none
@@ -10249,6 +10291,11 @@ export interface components {
              * @description The plan's reviewer the item went to (9.1); absent: a human reviews
              */
             reviewer_id?: string;
+            /**
+             * Format: uuid
+             * @description The plan's tester the item went to (10.1); absent: a human tests
+             */
+            tester_id?: string;
             /** @description The commit of the item's last review; a pass is bound to it */
             review_commit: string;
             /** @description How many times it came back to fix */
@@ -10344,6 +10391,55 @@ export interface components {
             note?: string;
             /** @description The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it */
             commit?: string;
+            /** @description A test's report (10.1): each step tried; only for a test. A failed test's failed steps become blocking findings when none is given */
+            steps?: components["schemas"]["FocusTestStep"][];
+            /** @description Where the test ran (local-preview, a staging environment); only for a test */
+            environment?: string;
+            /** @description Files uploaded before (screenshots, logs, request/response dumps); only for a test */
+            file_ids?: string[];
+        };
+        FocusTestStep: {
+            /** @description The plan's E point the step checks (E3) */
+            ref?: string;
+            /** @description What was tried */
+            action: string;
+            expected?: string;
+            actual?: string;
+            ok: boolean;
+        };
+        FocusPlanTest: {
+            pass: boolean;
+            /** @description A failure needs a failed step or a note */
+            note?: string;
+            /** @description The plan branch commit tested */
+            commit?: string;
+            environment?: string;
+            steps?: components["schemas"]["FocusTestStep"][];
+            file_ids?: string[];
+        };
+        FocusTestReport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            /**
+             * Format: uuid
+             * @description The item tested; absent: the plan branch's integration test
+             */
+            work_item_id?: string;
+            /** Format: uuid */
+            tester_id: string;
+            pass: boolean;
+            commit: string;
+            environment: string;
+            note: string;
+            steps: components["schemas"]["FocusTestStep"][];
+            file_ids: string[];
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusTestReportList: {
+            items: components["schemas"]["FocusTestReport"][];
         };
         FocusWorkIntegrated: {
             pr_url?: string;
@@ -10386,7 +10482,7 @@ export interface components {
         FocusAttentionItem: {
             id: string;
             /** @enum {string} */
-            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused" | "deploy_approval" | "question_digest";
+            kind: "delete_request" | "plan_ready_proposed" | "breakdown_proposed" | "work_review" | "work_test" | "work_integration" | "work_rounds" | "work_blocked" | "work_final_pr" | "work_budget_exhausted" | "plan_paused" | "deploy_approval" | "question_digest" | "plan_acceptance";
             priority: number;
             /** Format: uuid */
             plan_id: string;
@@ -19077,7 +19173,7 @@ export interface operations {
     listFocusPlans: {
         parameters: {
             query?: {
-                state?: "draft" | "ready" | "breakdown" | "in_progress" | "paused" | "cancelled";
+                state?: "draft" | "ready" | "breakdown" | "in_progress" | "integration_test" | "acceptance" | "closed" | "paused" | "cancelled";
             };
             header?: never;
             path?: never;
@@ -19505,6 +19601,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reportPlanIntegrationTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusPlanTest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusTestReport"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPlanTestReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusTestReportList"];
                 };
             };
             default: components["responses"]["Problem"];

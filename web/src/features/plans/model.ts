@@ -47,9 +47,12 @@ export function planStateTone(state: PlanState): "neutral" | "info" | "success" 
   switch (state) {
     case "ready":
     case "in_progress":
+    case "integration_test":
+    case "closed":
       return "success";
     case "breakdown":
     case "paused":
+    case "acceptance":
       return "warning";
     case "cancelled":
       return "danger";

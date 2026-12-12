@@ -45,7 +45,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
-- [work](#work) (20)
+- [work](#work) (22)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -4976,6 +4976,22 @@ Request body (`application/json`, required): [FocusGoRequest](#focusgorequest)
 | --- | --- |
 | 201 | Created: [FocusPlanRun](#focusplanrun) (`application/json`) |
 
+### `POST /plans/{planId}/integration-test`
+
+`reportPlanIntegrationTest` · Auth: signed in
+
+Focus (docs/27 4.1, 10.1). The integration test of the whole plan branch, by one of the plan's testers or a human, while the plan is in its integration test (else 409). A pass moves the plan to acceptance; a failure back to in progress, and the orchestrator gets the failed steps.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusPlanTest](#focusplantest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusTestReport](#focustestreport) (`application/json`) |
+
 ### `GET /plans/{planId}/run`
 
 `getPlanRun` · Auth: signed in
@@ -4989,6 +5005,20 @@ Focus. The plan's "Mehet": orchestrator, workers, parallelism, budget and the br
 | Response | Body |
 | --- | --- |
 | 200 | OK: [FocusPlanRun](#focusplanrun) (`application/json`) |
+
+### `GET /plans/{planId}/test-reports`
+
+`listPlanTestReports` · Auth: signed in
+
+Focus (10.1). The plan's test reports, oldest first: its items' and the plan branch's integration tests.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusTestReportList](#focustestreportlist) (`application/json`) |
 
 ### `GET /work`
 
@@ -7421,7 +7451,7 @@ Type: string
 | `environment_name` | string |  |  |
 | `git_ref` | string |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`, `deploy_approval`, `question_digest`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`, `deploy_approval`, `question_digest`, `plan_acceptance`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
@@ -7662,6 +7692,7 @@ Type: string
 | `reviewer_ids` | string (uuid)[] |  | Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews |
 | `supervisor_id` | string (uuid) |  | An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only |
 | `target_environment` | string |  |  |
+| `tester_ids` | string (uuid)[] |  | Agents with the tester (or general) role (10.1), with no other role in the plan: an item with a test step goes to one of them after review, and the plan branch gets an integration test. None: a human tests, and the plan goes to acceptance without an integration test |
 | `worker_ids` | string (uuid)[] | yes | Agents with the worker (or general) role, in order of preference |
 
 ### FocusMetricsOverview
@@ -7685,7 +7716,7 @@ Type: string
 | `file_path` | string | yes | docs/plans/p12-<slug>.md in the project's repository |
 | `id` | string (uuid) | yes |  |
 | `number` | integer | yes |  |
-| `paused_from` | string |  | The state a paused plan returns to One of: `draft`, `ready`, `breakdown`, `in_progress`. |
+| `paused_from` | string |  | The state a paused plan returns to One of: `draft`, `ready`, `breakdown`, `in_progress`, `integration_test`, `acceptance`. |
 | `plan_branch` | string | yes | docs/plan-p12-<slug> while Draft/Ready; plan/p12-<slug> from Mehet on |
 | `project_id` | string (uuid) |  |  |
 | `ready_at` | string (date-time) |  |  |
@@ -7693,7 +7724,7 @@ Type: string
 | `ready_proposed_at` | string (date-time) |  |  |
 | `ref` | string | yes | P-12 |
 | `slug` | string | yes |  |
-| `state` | string | yes | One of: `draft`, `ready`, `breakdown`, `in_progress`, `paused`, `cancelled`. |
+| `state` | string | yes | One of: `draft`, `ready`, `breakdown`, `in_progress`, `integration_test`, `acceptance`, `closed`, `paused`, `cancelled`. |
 | `thread_root_id` | string (uuid) | yes |  |
 | `title` | string | yes |  |
 | `updated_at` | string (date-time) | yes |  |
@@ -7898,8 +7929,20 @@ Type: string
 | `runs_used` | integer | yes |  |
 | `supervisor_id` | string (uuid) |  | The plan's supervisor agent (11); absent: none |
 | `target_environment` | string | yes |  |
+| `tester_ids` | string (uuid)[] | yes | The plan's testers (10.1); empty: a human tests |
 | `updated_at` | string (date-time) | yes |  |
 | `worker_ids` | string (uuid)[] | yes |  |
+
+### FocusPlanTest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit` | string |  | The plan branch commit tested |
+| `environment` | string |  |  |
+| `file_ids` | string (uuid)[] |  |  |
+| `note` | string |  | A failure needs a failed step or a note |
+| `pass` | boolean | yes |  |
+| `steps` | [FocusTestStep](#focusteststep)[] |  |  |
 
 ### FocusRoleRule
 
@@ -7954,6 +7997,38 @@ Type: string
 | --- | --- | --- | --- |
 | `duplicate` | boolean | yes | The same commit and content as the last revision; nothing new was stored |
 | `revision` | [FocusPlanRevision](#focusplanrevision) | yes |  |
+
+### FocusTestReport
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `environment` | string | yes |  |
+| `file_ids` | string (uuid)[] | yes |  |
+| `id` | string (uuid) | yes |  |
+| `note` | string | yes |  |
+| `pass` | boolean | yes |  |
+| `plan_id` | string (uuid) | yes |  |
+| `steps` | [FocusTestStep](#focusteststep)[] | yes |  |
+| `tester_id` | string (uuid) | yes |  |
+| `work_item_id` | string (uuid) |  | The item tested; absent: the plan branch's integration test |
+
+### FocusTestReportList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | [FocusTestReport](#focustestreport)[] | yes |  |
+
+### FocusTestStep
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | string | yes | What was tried |
+| `actual` | string |  |  |
+| `expected` | string |  |  |
+| `ok` | boolean | yes |  |
+| `ref` | string |  | The plan's E point the step checks (E3) |
 
 ### FocusWorkAssign
 
@@ -8048,6 +8123,7 @@ Type: string
 | `summary` | string | yes |  |
 | `test_kind` | string | yes |  |
 | `test_run_id` | string (uuid) |  |  |
+| `tester_id` | string (uuid) |  | The plan's tester the item went to (10.1); absent: a human tests |
 | `thread_root_id` | string (uuid) |  | The item's thread, where its worker runs |
 | `title` | string | yes |  |
 | `updated_at` | string (date-time) | yes |  |
@@ -8090,9 +8166,12 @@ Type: string
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `commit` | string |  | The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it |
+| `environment` | string |  | Where the test ran (local-preview, a staging environment); only for a test |
+| `file_ids` | string (uuid)[] |  | Files uploaded before (screenshots, logs, request/response dumps); only for a test |
 | `findings` | [FocusWorkFinding](#focusworkfinding)[] |  | A fail needs at least one blocking finding |
 | `note` | string |  |  |
 | `pass` | boolean | yes |  |
+| `steps` | [FocusTestStep](#focusteststep)[] |  | A test's report (10.1): each step tried; only for a test. A failed test's failed steps become blocking findings when none is given |
 
 ### FolderGrant
 

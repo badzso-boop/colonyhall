@@ -39,7 +39,7 @@ func testWork(t *testing.T, b Backend) {
 	}
 	budget := 40
 	r := work.Run{PlanID: p.ID, WorkspaceID: f.ws.ID, OrchestratorID: f.agent.ID, WorkerIDs: []ids.ID{f.agent.ID},
-		ReviewerIDs: []ids.ID{f.human.ID}, DocumenterID: &f.agent.ID, SupervisorID: &f.human.ID, Parallelism: 1,
+		ReviewerIDs: []ids.ID{f.human.ID}, TesterIDs: []ids.ID{f.agent.ID}, DocumenterID: &f.agent.ID, SupervisorID: &f.human.ID, Parallelism: 1,
 		BudgetRuns: &budget, ApproveBreakdown: true, BreakdownState: work.BreakdownOpen, ApprovedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0}
 	must(t, st.InsertRun(ctx, r))
 	if err := st.InsertRun(ctx, r); !errors.Is(err, db.ErrConflict) {
@@ -57,7 +57,7 @@ func testWork(t *testing.T, b Backend) {
 		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 ||
 		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID || got.FinalPRNumber != 9 || got.FinalPRURL != r.FinalPRURL ||
 		got.DocumenterID == nil || *got.DocumenterID != f.agent.ID || got.SupervisorID == nil || *got.SupervisorID != f.human.ID ||
-		got.DigestAt == nil || !got.DigestAt.Equal(at) {
+		got.DigestAt == nil || !got.DigestAt.Equal(at) || len(got.TesterIDs) != 1 || got.TesterIDs[0] != f.agent.ID {
 		t.Fatalf("run: %+v %v", got, err)
 	}
 	// The run is an optimistic lock too: a stale copy is refused.
@@ -111,6 +111,7 @@ func testWork(t *testing.T, b Backend) {
 	a.ThreadRootID, a.CommitSHA, a.Summary, a.Rounds, a.HumanTouch, a.UpdatedAt = &itemRoot.ID, "abc1234", "done", 2, true, at
 	a.ReviewerID, a.ReviewCommit, a.PRNumber, a.PRURL = &f.human.ID, "0123abc", 7, "https://git.example.com/acme/quiz/pulls/7"
 	a.DocImpact, a.Kind, a.FailedRuns = "users see the results", work.ItemDocs, 2 // the kind never changes
+	a.TesterID = &f.agent.ID
 	a.BudgetWaitReason, a.BudgetWaitUntil = work.WaitDaily, &waitUntil
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
@@ -125,8 +126,34 @@ func testWork(t *testing.T, b Backend) {
 		len(ga.Refs) != 2 || ga.Areas[0] != "migrations/" || ga.Description != "Add the table." ||
 		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" || ga.PRNumber != 7 || ga.PRURL != a.PRURL ||
 		ga.DocImpact != "users see the results" || ga.Kind != work.ItemCode || ga.FailedRuns != 2 ||
-		ga.BudgetWaitReason != work.WaitDaily || ga.BudgetWaitUntil == nil || !ga.BudgetWaitUntil.Equal(waitUntil) {
+		ga.BudgetWaitReason != work.WaitDaily || ga.BudgetWaitUntil == nil || !ga.BudgetWaitUntil.Equal(waitUntil) ||
+		ga.TesterID == nil || *ga.TesterID != f.agent.ID {
 		t.Fatalf("item: %+v %v", ga, err)
+	}
+
+	// Test reports (10.1): an item's and the plan branch's, oldest first;
+	// steps and files round-trip, and an empty report keeps empty lists.
+	itemReport := work.TestReport{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, WorkItemID: &a.ID, TesterID: f.agent.ID,
+		Commit: "abc1234", Environment: "local-preview", Note: "500 on save", FileIDs: []ids.ID{gen.New()},
+		Steps: []work.TestStep{{Ref: "E1", Action: "Save", Expected: "listed", Actual: "500", OK: false}}, CreatedAt: at}
+	planReport := work.TestReport{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, TesterID: f.human.ID, Pass: true,
+		CreatedAt: at.Add(time.Minute)}
+	must(t, st.InsertTestReport(ctx, planReport))
+	must(t, st.InsertTestReport(ctx, itemReport))
+	reports, err := st.ListTestReports(ctx, f.ws.ID, p.ID)
+	if err != nil || len(reports) != 2 || reports[0].ID != itemReport.ID || reports[1].ID != planReport.ID {
+		t.Fatalf("test reports, oldest first: %+v %v", reports, err)
+	}
+	if g := reports[0]; g.WorkItemID == nil || *g.WorkItemID != a.ID || g.Pass || g.Commit != "abc1234" || g.Environment != "local-preview" ||
+		g.Note != "500 on save" || len(g.FileIDs) != 1 || g.FileIDs[0] != itemReport.FileIDs[0] || len(g.Steps) != 1 ||
+		g.Steps[0] != itemReport.Steps[0] || !g.CreatedAt.Equal(at) {
+		t.Fatalf("the item's report: %+v", g)
+	}
+	if g := reports[1]; g.WorkItemID != nil || !g.Pass || g.Steps == nil || g.FileIDs == nil {
+		t.Fatalf("the plan's report: %+v", g)
+	}
+	if other, _ := st.ListTestReports(ctx, f.ws.ID, gen.New()); len(other) != 0 {
+		t.Fatalf("another plan's reports: %+v", other)
 	}
 	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil ||
 		gb.Kind != work.ItemDocs {

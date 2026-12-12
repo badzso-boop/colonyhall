@@ -65,6 +65,11 @@ type Store interface {
 	InsertEvent(ctx context.Context, e Event) error
 	ListEvents(ctx context.Context, workspaceID, itemID ids.ID) ([]Event, error)
 
+	// Test reports (10.1): append-only, of an item or of the plan branch.
+	InsertTestReport(ctx context.Context, t TestReport) error
+	// ListTestReports lists a plan's test reports, oldest first.
+	ListTestReports(ctx context.Context, workspaceID, planID ids.ID) ([]TestReport, error)
+
 	// Budget pacing (part 18, 7.7).
 	GetWorkspaceBudget(ctx context.Context, workspaceID ids.ID) (WorkspaceBudget, error)
 	UpsertWorkspaceBudget(ctx context.Context, b WorkspaceBudget) error

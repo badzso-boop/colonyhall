@@ -19,16 +19,19 @@ import (
 	"colonyhall/internal/platform/ids"
 )
 
-// Plan states (4.1). Breakdown and in progress are driven by the work
-// module (part 5); the later states (testing, acceptance, closed) come
-// with the parts that drive them.
+// Plan states (4.1). Breakdown, in progress, the integration test and
+// acceptance are driven by the work module (parts 5 and 12); closed is the
+// human's acceptance of the plan.
 const (
-	StateDraft      = "draft"
-	StateReady      = "ready"
-	StateBreakdown  = "breakdown"
-	StateInProgress = "in_progress"
-	StatePaused     = "paused"
-	StateCancelled  = "cancelled"
+	StateDraft           = "draft"
+	StateReady           = "ready"
+	StateBreakdown       = "breakdown"
+	StateInProgress      = "in_progress"
+	StateIntegrationTest = "integration_test"
+	StateAcceptance      = "acceptance"
+	StateClosed          = "closed"
+	StatePaused          = "paused"
+	StateCancelled       = "cancelled"
 )
 
 // Delete request states (5.4).
@@ -102,11 +105,14 @@ func (p Plan) Frozen() bool {
 	if st == StatePaused {
 		st = p.PausedFrom
 	}
-	return st == StateReady || st == StateBreakdown || st == StateInProgress
+	return st != StateDraft && st != StateCancelled
 }
 
-// Running: the plan's work may go on (no pause, no cancel).
-func (p Plan) Running() bool { return p.State == StateBreakdown || p.State == StateInProgress }
+// Running: the plan's work may go on (no pause, no cancel): its items, and
+// the tester's integration test of the plan branch.
+func (p Plan) Running() bool {
+	return p.State == StateBreakdown || p.State == StateInProgress || p.State == StateIntegrationTest
+}
 
 // FilePathFor and BranchFor name a plan's file and plan branch (5.1).
 func FilePathFor(number int, slug string) string {

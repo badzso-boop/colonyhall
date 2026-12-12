@@ -575,7 +575,7 @@ func (s *Service) Ready(ctx context.Context, by identity.Actor, planID ids.ID) (
 // Pause, Resume, Cancel and BackToDraft are the human's state changes.
 func (s *Service) Pause(ctx context.Context, by identity.Actor, planID ids.ID) (Plan, error) {
 	return s.move(ctx, by, planID, func(p *Plan) bool {
-		if p.State == StatePaused || p.State == StateCancelled {
+		if p.State == StatePaused || p.State == StateCancelled || p.State == StateClosed {
 			return false
 		}
 		p.PausedFrom, p.State = p.State, StatePaused
@@ -597,7 +597,7 @@ func (s *Service) Resume(ctx context.Context, by identity.Actor, planID ids.ID) 
 // Cancel stops the plan for good; its file and branches stay.
 func (s *Service) Cancel(ctx context.Context, by identity.Actor, planID ids.ID) (Plan, error) {
 	return s.move(ctx, by, planID, func(p *Plan) bool {
-		if p.State == StateCancelled {
+		if p.State == StateCancelled || p.State == StateClosed {
 			return false
 		}
 		p.State, p.PausedFrom = StateCancelled, ""
@@ -608,7 +608,7 @@ func (s *Service) Cancel(ctx context.Context, by identity.Actor, planID ids.ID) 
 // BackToDraft reopens a Ready plan for larger changes (4.1).
 func (s *Service) BackToDraft(ctx context.Context, by identity.Actor, planID ids.ID) (Plan, error) {
 	return s.move(ctx, by, planID, func(p *Plan) bool {
-		if !p.Frozen() {
+		if !p.Frozen() || p.State == StateClosed {
 			return false
 		}
 		p.State, p.PausedFrom, p.ReadyAt, p.ReadyBy, p.ReadyProposedAt = StateDraft, "", nil, nil, nil
