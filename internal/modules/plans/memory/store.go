@@ -221,6 +221,22 @@ func (s *Store) GetDeleteRequest(_ context.Context, ws, id ids.ID) (plans.Delete
 	return cloneReq(r), nil
 }
 
+// ListPendingDeleteRequests implements plans.Store.
+func (s *Store) ListPendingDeleteRequests(_ context.Context, ws ids.ID) ([]plans.DeleteRequest, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []plans.DeleteRequest{}
+	for _, r := range s.requests {
+		if r.WorkspaceID == ws && r.State == plans.RequestPending {
+			out = append(out, cloneReq(r))
+		}
+	}
+	slices.SortFunc(out, func(a, b plans.DeleteRequest) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID.String(), b.ID.String()))
+	})
+	return out, nil
+}
+
 // ListDeleteRequests implements plans.Store.
 func (s *Store) ListDeleteRequests(_ context.Context, ws, planID ids.ID) ([]plans.DeleteRequest, error) {
 	s.mu.RLock()

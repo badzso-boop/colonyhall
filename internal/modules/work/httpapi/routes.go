@@ -15,6 +15,8 @@ import (
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
+	"colonyhall/internal/platform/textutil"
 )
 
 func init() {
@@ -108,7 +110,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			files = *in.ConflictFiles
 		}
 		res, err := svc.ReportBranchSync(r.Context(), httpx.Actor(r), id, work.BranchSyncInput{
-			Status: string(in.Status), BaseBranch: deref(in.BaseBranch), ConflictFiles: files, Note: deref(in.Note),
+			Status: string(in.Status), BaseBranch: ptr.Value(in.BaseBranch), ConflictFiles: files, Note: ptr.Value(in.Note),
 		})
 		if err != nil {
 			httpx.Error(w, r, err)
@@ -159,8 +161,8 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			httpx.Error(w, r, work.ErrForbidden)
 			return
 		}
-		ii := work.ItemInput{Title: in.Title, Description: deref(in.Description), Project: deref(in.Project), Size: string(in.Size),
-			TestKind: deref(in.TestKind), Environment: deref(in.Environment)}
+		ii := work.ItemInput{Title: in.Title, Description: ptr.Value(in.Description), Project: ptr.Value(in.Project), Size: string(in.Size),
+			TestKind: ptr.Value(in.TestKind), Environment: ptr.Value(in.Environment)}
 		for _, l := range []struct {
 			dst *[]string
 			src *[]string
@@ -267,14 +269,14 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			if err := httpx.Decode(r, &in); err != nil {
 				return work.Item{}, err
 			}
-			v := work.Verdict{Pass: in.Pass, Commit: deref(in.Commit)}
+			v := work.Verdict{Pass: in.Pass, Commit: ptr.Value(in.Commit)}
 			if in.Note != nil {
 				v.Note = *in.Note
 			}
 			if in.Findings != nil {
 				for _, f := range *in.Findings {
-					v.Findings = append(v.Findings, work.Finding{File: deref(f.File), Line: derefInt(f.Line),
-						Severity: string(f.Severity), Reason: f.Reason, Ref: deref(f.Ref)})
+					v.Findings = append(v.Findings, work.Finding{File: ptr.Value(f.File), Line: ptr.Value(f.Line),
+						Severity: string(f.Severity), Reason: f.Reason, Ref: ptr.Value(f.Ref)})
 				}
 			}
 			return f(r, by, id, v)
@@ -294,7 +296,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 				return work.Item{}, err
 			}
 		}
-		return svc.Integrated(r.Context(), by, id, deref(in.PrUrl))
+		return svc.Integrated(r.Context(), by, id, ptr.Value(in.PrUrl))
 	})
 
 	mux.Handle("POST /api/v1/work/{workItemId}/cancel", wrap(func(w http.ResponseWriter, r *http.Request) {
@@ -314,7 +316,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			httpx.Error(w, r, work.ErrForbidden)
 			return
 		}
-		it, err := svc.Cancel(r.Context(), by, id.String(), ids.Nil, deref(in.Reason))
+		it, err := svc.Cancel(r.Context(), by, id.String(), ids.Nil, ptr.Value(in.Reason))
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
@@ -331,20 +333,6 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 	registerMetricsRoutes(mux, svc, wrap)
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-func derefInt(n *int) int {
-	if n == nil {
-		return 0
-	}
-	return *n
-}
-
 // ToRun converts a plan's "Mehet".
 func ToRun(r work.Run) apispec.FocusPlanRun {
 	reviewers := r.ReviewerIDs
@@ -355,7 +343,7 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BudgetRuns: r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		FinalPrUrl: opt(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		FinalPrUrl: textutil.EmptyAsNull(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // ToItem converts a work item.
@@ -377,16 +365,16 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		k := apispec.FocusWorkItemKind(it.Kind)
 		out.Kind = &k
 	}
-	out.DocImpact = opt(it.DocImpact)
+	out.DocImpact = textutil.EmptyAsNull(it.DocImpact)
 	if it.PRNumber > 0 {
 		n := it.PRNumber
 		out.PrNumber = &n
 	}
 	for i, c := range it.Checklist {
-		out.Checklist[i] = apispec.FocusWorkCheckItem{Item: c.Item, Status: apispec.FocusWorkCheckItemStatus(c.Status), Note: opt(c.Note)}
+		out.Checklist[i] = apispec.FocusWorkCheckItem{Item: c.Item, Status: apispec.FocusWorkCheckItemStatus(c.Status), Note: textutil.EmptyAsNull(c.Note)}
 	}
 	for i, f := range it.Findings {
-		af := apispec.FocusWorkFinding{File: opt(f.File), Severity: apispec.FocusWorkFindingSeverity(f.Severity), Reason: f.Reason, Ref: opt(f.Ref)}
+		af := apispec.FocusWorkFinding{File: textutil.EmptyAsNull(f.File), Severity: apispec.FocusWorkFindingSeverity(f.Severity), Reason: f.Reason, Ref: textutil.EmptyAsNull(f.Ref)}
 		if f.Line > 0 {
 			n := f.Line
 			af.Line = &n
@@ -402,11 +390,4 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		out.DependsOn = []ids.ID{}
 	}
 	return out
-}
-
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }

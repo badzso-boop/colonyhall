@@ -10,6 +10,7 @@ import (
 	"colonyhall/internal/httpx"
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
 )
 
 func registerMetricsRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http.HandlerFunc) http.Handler) {
@@ -39,16 +40,16 @@ func registerMetricsRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http
 		}
 		b, err := svc.CreateABBaseline(r.Context(), httpx.Actor(r), work.CreateABBaselineInput{
 			Title:         in.Title,
-			Size:          deref(in.Size),
+			Size:          ptr.Value(in.Size),
 			ThreadRootID:  in.ThreadRootId,
-			HumanMessages: derefInt(in.HumanMessages),
-			HumanCards:    derefInt(in.HumanCards),
-			Interruptions: derefInt(in.Interruptions),
-			RunsCount:     derefInt(in.RunsCount),
-			LeadSeconds:   derefInt64(in.LeadSeconds),
-			RepairPRs14d:  derefInt(in.RepairPrs14d),
-			CostUSD:       derefFloat(in.CostUsd),
-			Note:          deref(in.Note),
+			HumanMessages: ptr.Value(in.HumanMessages),
+			HumanCards:    ptr.Value(in.HumanCards),
+			Interruptions: ptr.Value(in.Interruptions),
+			RunsCount:     ptr.Value(in.RunsCount),
+			LeadSeconds:   ptr.Value(in.LeadSeconds),
+			RepairPRs14d:  ptr.Value(in.RepairPrs14d),
+			CostUSD:       ptr.Value(in.CostUsd),
+			Note:          ptr.Value(in.Note),
 		})
 		if err != nil {
 			httpx.Error(w, r, err)
@@ -56,20 +57,6 @@ func registerMetricsRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http
 		}
 		httpx.JSON(w, http.StatusCreated, toABBaseline(b))
 	}))
-}
-
-func derefInt64(p *int64) int64 {
-	if p == nil {
-		return 0
-	}
-	return *p
-}
-
-func derefFloat(p *float64) float64 {
-	if p == nil {
-		return 0
-	}
-	return *p
 }
 
 func toABBaseline(b work.ABBaseline) apispec.FocusABBaseline {

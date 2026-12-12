@@ -4,8 +4,6 @@
 package server
 
 import (
-	"errors"
-	"fmt"
 	"net/http"
 	"sort"
 
@@ -16,6 +14,7 @@ import (
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
 )
 
 // registerFocus mounts Focus-wide aggregation endpoints when COLONY_FEATURE_FOCUS is on.
@@ -23,106 +22,15 @@ func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Ser
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(idSvc, h) }
 
 	// GET /api/v1/focus/attention (docs/27 §12.4): priority-ordered "Needs your attention" items.
-	// In F1 (#46): pending delete requests (priority 3) and plans ready for "Mehet" (priority 6).
-	// In F2 (#47): items past the human round limit (1), a breakdown to approve (2), items waiting
-	// for a human's review, test or merge (4; manual until parts 8, 9 and 12), blocked items (5).
-	// In F5 (#56): a paused plan (1).
+	// The plans module gives the delete requests (3) and the plans ready for
+	// "Mehet" (6), the work module its cards (work.Attention), the deploy
+	// module the deploys waiting for approval (3). Each is read once for the
+	// workspace, not per plan.
 	mux.Handle("GET /api/v1/focus/attention", wrap(func(w http.ResponseWriter, r *http.Request) {
-		actor := httpx.Actor(r)
-		list, err := pnSvc.List(r.Context(), actor, "")
+		items, err := focusAttention(r, httpx.Actor(r), pnSvc, wkSvc, dpSvc)
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
-		}
-		items := []apispec.FocusAttentionItem{}
-		for _, p := range list {
-			if p.State == plans.StateCancelled {
-				continue
-			}
-			reqs, err := pnSvc.DeleteRequests(r.Context(), actor, p.ID)
-			if err != nil {
-				httpx.Error(w, r, err)
-				return
-			}
-			for _, q := range reqs {
-				if q.State != plans.RequestPending {
-					continue
-				}
-				rid := q.ID
-				reason := q.Reason
-				blocks := append([]string(nil), q.BlockIDs...)
-				items = append(items, apispec.FocusAttentionItem{
-					Id:              "del:" + q.ID.String(),
-					Kind:            apispec.DeleteRequest,
-					Priority:        3,
-					PlanId:          p.ID,
-					PlanRef:         p.Ref(),
-					PlanTitle:       p.Title,
-					DeleteRequestId: &rid,
-					BlockIds:        &blocks,
-					Reason:          &reason,
-					CreatedAt:       q.CreatedAt,
-				})
-			}
-			more, err := workAttention(r, actor, wkSvc, p)
-			if err != nil {
-				httpx.Error(w, r, err)
-				return
-			}
-			items = append(items, more...)
-			if p.State == plans.StateDraft && p.ReadyProposedAt != nil {
-				items = append(items, apispec.FocusAttentionItem{
-					Id:        "ready:" + p.ID.String(),
-					Kind:      apispec.PlanReadyProposed,
-					Priority:  6,
-					PlanId:    p.ID,
-					PlanRef:   p.Ref(),
-					PlanTitle: p.Title,
-					CreatedAt: *p.ReadyProposedAt,
-				})
-			}
-		}
-		if dpSvc != nil && actor.Kind == identity.KindHuman {
-			pendingDeploys, derr := dpSvc.ListAwaitingApproval(r.Context(), actor)
-			if derr != nil {
-				httpx.Error(w, r, derr)
-				return
-			}
-			planByID := make(map[ids.ID]plans.Plan, len(list))
-			for _, p := range list {
-				planByID[p.ID] = p
-			}
-			for _, d := range pendingDeploys {
-				did := d.ID
-				pid := d.ProjectID
-				envName := d.EnvironmentName
-				ref := d.GitRef
-				planID := ids.Nil
-				planRef := envName
-				planTitle := d.GitRef
-				if d.PlanID != nil {
-					if pl, ok := planByID[*d.PlanID]; ok {
-						planID = pl.ID
-						planRef = pl.Ref()
-						planTitle = pl.Title
-					}
-				}
-				reason := envName + " · " + d.GitRef
-				items = append(items, apispec.FocusAttentionItem{
-					Id:              "deploy:" + d.ID.String(),
-					Kind:            apispec.DeployApproval,
-					Priority:        3,
-					PlanId:          planID,
-					PlanRef:         planRef,
-					PlanTitle:       planTitle,
-					DeployId:        &did,
-					ProjectId:       &pid,
-					EnvironmentName: &envName,
-					GitRef:          &ref,
-					Reason:          &reason,
-					CreatedAt:       d.CreatedAt,
-				})
-			}
 		}
 		sort.Slice(items, func(i, j int) bool {
 			if items[i].Priority != items[j].Priority {
@@ -134,101 +42,85 @@ func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Ser
 	}))
 }
 
-// workAttention lists a plan's work items a human must act on (12.4).
-func workAttention(r *http.Request, actor identity.Actor, wkSvc *work.Service, p plans.Plan) ([]apispec.FocusAttentionItem, error) {
-	run, err := wkSvc.GetRun(r.Context(), actor, p.ID)
-	if errors.Is(err, work.ErrRunNotFound) {
-		return nil, nil
-	}
+func focusAttention(r *http.Request, actor identity.Actor, pnSvc *plans.Service, wkSvc *work.Service, dpSvc *deploy.Service) ([]apispec.FocusAttentionItem, error) {
+	ctx := r.Context()
+	list, err := pnSvc.List(ctx, actor, "")
 	if err != nil {
 		return nil, err
 	}
-	var out []apispec.FocusAttentionItem
-	if p.State == plans.StateBreakdown && run.BreakdownState == work.BreakdownProposed && run.BreakdownProposedAt != nil {
-		out = append(out, apispec.FocusAttentionItem{Id: "breakdown:" + p.ID.String(), Kind: apispec.BreakdownProposed, Priority: 2,
-			PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title, CreatedAt: *run.BreakdownProposedAt})
+	live := make([]plans.Plan, 0, len(list))
+	planByID := make(map[ids.ID]plans.Plan, len(list))
+	for _, p := range list {
+		planByID[p.ID] = p
+		if p.State != plans.StateCancelled {
+			live = append(live, p)
+		}
 	}
-	if p.State == plans.StatePaused {
-		// The plan is paused (11): by the server, the supervisor or a human;
-		// only a human resumes it. The reason is the last pause signal.
-		item := apispec.FocusAttentionItem{Id: "paused:" + p.ID.String(), Kind: apispec.PlanPaused, Priority: 1,
-			PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title, CreatedAt: p.UpdatedAt}
-		sigs, err := wkSvc.Signals(r.Context(), actor, p.ID)
+	items := []apispec.FocusAttentionItem{}
+	card := func(id string, kind apispec.FocusAttentionItemKind, prio int, p plans.Plan) apispec.FocusAttentionItem {
+		return apispec.FocusAttentionItem{Id: id, Kind: kind, Priority: prio, PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title}
+	}
+
+	reqs, err := pnSvc.PendingDeleteRequests(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range reqs {
+		p, ok := planByID[q.PlanID]
+		if !ok || p.State == plans.StateCancelled {
+			continue
+		}
+		c := card("del:"+q.ID.String(), apispec.DeleteRequest, 3, p)
+		c.DeleteRequestId, c.BlockIds, c.Reason = ptr.To(q.ID), ptr.To(append([]string(nil), q.BlockIDs...)), ptr.To(q.Reason)
+		c.CreatedAt = q.CreatedAt
+		items = append(items, c)
+	}
+	for _, p := range live {
+		if p.State == plans.StateDraft && p.ReadyProposedAt != nil {
+			c := card("ready:"+p.ID.String(), apispec.PlanReadyProposed, 6, p)
+			c.CreatedAt = *p.ReadyProposedAt
+			items = append(items, c)
+		}
+	}
+
+	cards, err := wkSvc.Attention(ctx, actor, live)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range cards {
+		c := card(a.Key, apispec.FocusAttentionItemKind(a.Kind), a.Priority, a.Plan)
+		c.CreatedAt, c.Reason = a.CreatedAt, a.Reason
+		if a.Item != nil {
+			c.WorkItemId, c.WorkItemRef, c.WorkItemTitle = ptr.To(a.Item.ID), ptr.To(work.Ref(a.Plan.Number, a.Item.Number)), ptr.To(a.Item.Title)
+		}
+		if b := a.Budget; b != nil {
+			c.BudgetUsedPct, c.BudgetAllowancePct, c.WaitingCount = ptr.To(b.UsedPct), ptr.To(b.AllowancePct), ptr.To(b.WaitingCount)
+			if b.AccountKey != "" {
+				c.AccountKey = ptr.To(b.AccountKey)
+			}
+		}
+		items = append(items, c)
+	}
+
+	if dpSvc != nil && actor.Kind == identity.KindHuman {
+		pending, err := dpSvc.ListAwaitingApproval(ctx, actor)
 		if err != nil {
 			return nil, err
 		}
-		for i := len(sigs) - 1; i >= 0; i-- {
-			if sigs[i].Pauses() {
-				reason := sigs[i].Note
-				item.Reason = &reason
-				break
+		for _, d := range pending {
+			planRef, planTitle := d.EnvironmentName, d.GitRef
+			p := plans.Plan{ID: ids.Nil}
+			if d.PlanID != nil {
+				if pl, ok := planByID[*d.PlanID]; ok {
+					p, planRef, planTitle = pl, pl.Ref(), pl.Title
+				}
 			}
-		}
-		out = append(out, item)
-	}
-	if run.FinalPRURL != "" && p.State == plans.StateInProgress {
-		// The final pull request waits for a human merge (9.2, D-27).
-		url := run.FinalPRURL
-		out = append(out, apispec.FocusAttentionItem{Id: "final_pr:" + p.ID.String(), Kind: apispec.WorkFinalPr, Priority: 7,
-			PlanId: p.ID, PlanRef: p.Ref(), PlanTitle: p.Title, Reason: &url, CreatedAt: run.UpdatedAt})
-	}
-	items, _, err := wkSvc.List(r.Context(), actor, p.ID)
-	if err != nil {
-		return nil, err
-	}
-	for _, it := range items {
-		var kind apispec.FocusAttentionItemKind
-		prio := 4
-		switch {
-		case it.Rounds >= work.HumanFixRounds && !it.Done():
-			kind, prio = apispec.WorkRounds, 1
-		case it.State == work.StateReview && it.ReviewerID != nil:
-			continue // the plan's reviewer has it (9.1); no human card
-		case it.State == work.StateReview:
-			kind = apispec.WorkReview
-		case it.State == work.StateTest:
-			kind = apispec.WorkTest
-		case it.State == work.StateIntegration && it.PRNumber > 0:
-			continue // the server integrates it (9.2): its pull request is open
-		case it.State == work.StateIntegration:
-			kind = apispec.WorkIntegration
-		case it.State == work.StateBlocked:
-			kind, prio = apispec.WorkBlocked, 5
-		default:
-			continue
-		}
-		id, ref, title := it.ID, work.Ref(p.Number, it.Number), it.Title
-		item := apispec.FocusAttentionItem{Id: string(kind) + ":" + it.ID.String(), Kind: kind, Priority: prio, PlanId: p.ID,
-			PlanRef: p.Ref(), PlanTitle: p.Title, WorkItemId: &id, WorkItemRef: &ref, WorkItemTitle: &title, CreatedAt: it.UpdatedAt}
-		if it.State == work.StateBlocked {
-			reason := it.BlockedReason
-			item.Reason = &reason
-		}
-		out = append(out, item)
-	}
-	if p.State == plans.StateInProgress {
-		if b, err := wkSvc.PlanBudgetAttention(r.Context(), actor, p); err == nil && b != nil {
-			reason := fmt.Sprintf("%.0f/%.0f%% · %d", b.UsedPct, b.AllowancePct, b.WaitingCount)
-			wc := b.WaitingCount
-			it := apispec.FocusAttentionItem{
-				Id:                 "budget:" + p.ID.String(),
-				Kind:               apispec.WorkBudgetExhausted,
-				Priority:           8,
-				PlanId:             p.ID,
-				PlanRef:            p.Ref(),
-				PlanTitle:          p.Title,
-				Reason:             &reason,
-				BudgetUsedPct:      &b.UsedPct,
-				BudgetAllowancePct: &b.AllowancePct,
-				WaitingCount:       &wc,
-				CreatedAt:          b.LatestAt,
-			}
-			if b.AccountKey != "" {
-				ak := b.AccountKey
-				it.AccountKey = &ak
-			}
-			out = append(out, it)
+			c := apispec.FocusAttentionItem{Id: "deploy:" + d.ID.String(), Kind: apispec.DeployApproval, Priority: 3,
+				PlanId: p.ID, PlanRef: planRef, PlanTitle: planTitle, CreatedAt: d.CreatedAt}
+			c.DeployId, c.ProjectId, c.EnvironmentName, c.GitRef = ptr.To(d.ID), ptr.To(d.ProjectID), ptr.To(d.EnvironmentName), ptr.To(d.GitRef)
+			c.Reason = ptr.To(d.EnvironmentName + " · " + d.GitRef)
+			items = append(items, c)
 		}
 	}
-	return out, nil
+	return items, nil
 }

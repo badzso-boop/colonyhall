@@ -86,21 +86,27 @@ func (s *Store) InsertRun(_ context.Context, r work.Run) error {
 	if _, ok := s.runs[r.PlanID]; ok {
 		return db.ErrConflict
 	}
+	r.Version = 0 // a new run starts at version 0, as in Postgres
 	s.runs[r.PlanID] = cloneRun(r)
 	return nil
 }
 
 // UpdateRun implements work.Store.
-func (s *Store) UpdateRun(_ context.Context, r work.Run) error {
+func (s *Store) UpdateRun(_ context.Context, r *work.Run) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o, ok := s.runs[r.PlanID]
 	if !ok || o.WorkspaceID != r.WorkspaceID {
 		return db.ErrNotFound
 	}
+	if o.Version != r.Version {
+		return db.ErrConflict
+	}
 	o.RunsUsed, o.BudgetWarned, o.BreakdownState, o.BreakdownNote = r.RunsUsed, r.BudgetWarned, r.BreakdownState, r.BreakdownNote
 	o.BreakdownProposedAt, o.BreakdownApprovedBy, o.BreakdownApprovedAt, o.UpdatedAt = r.BreakdownProposedAt, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.UpdatedAt
 	o.FinalPRNumber, o.FinalPRURL, o.DigestAt = r.FinalPRNumber, r.FinalPRURL, r.DigestAt
+	o.Version++
+	r.Version = o.Version
 	s.runs[r.PlanID] = o
 	return nil
 }
@@ -139,20 +145,39 @@ func (s *Store) InsertItem(_ context.Context, it work.Item) error {
 			return db.ErrConflict
 		}
 	}
+	it.Version = 0 // a new item starts at version 0, as in Postgres
 	s.items[it.ID] = cloneItem(it)
 	return nil
 }
 
 // UpdateItem implements work.Store.
-func (s *Store) UpdateItem(_ context.Context, it work.Item) error {
+func (s *Store) UpdateItem(_ context.Context, it *work.Item) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.updateItem(it, nil)
+}
+
+// MoveItem implements work.Store.
+func (s *Store) MoveItem(_ context.Context, it *work.Item, from string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.updateItem(it, &from)
+}
+
+// updateItem writes it under s.mu while the stored version is it.Version
+// (and, with from, the stored state is from), and bumps the version.
+func (s *Store) updateItem(it *work.Item, from *string) error {
 	o, ok := s.items[it.ID]
 	if !ok || o.WorkspaceID != it.WorkspaceID {
 		return db.ErrNotFound
 	}
-	it.PlanID, it.Number, it.CreatedBy, it.CreatedAt, it.Kind = o.PlanID, o.Number, o.CreatedBy, o.CreatedAt, o.Kind
-	s.items[it.ID] = cloneItem(it)
+	if o.Version != it.Version || (from != nil && o.State != *from) {
+		return db.ErrConflict
+	}
+	w := *it
+	w.PlanID, w.Number, w.CreatedBy, w.CreatedAt, w.Kind, w.Version = o.PlanID, o.Number, o.CreatedBy, o.CreatedAt, o.Kind, o.Version+1
+	s.items[w.ID] = cloneItem(w)
+	it.Version = w.Version
 	return nil
 }
 

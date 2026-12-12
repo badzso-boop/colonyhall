@@ -1756,6 +1756,7 @@ A Fókusz-terv 4.2, 7.1–7.3, 7.5–7.6, 8., 13. és 14. pontja (F2). Minden v�
 - **Eseménykezelő:** archivált kódoló futó feladatai `new` állapotba kerülnek és újraosztódnak; ember üzenete egy feladat szálában „emberi beavatkozás” jelzést és naplóbejegyzést ad; megszakított terv a nyitott feladatait megszakítja, folytatott terv újraütemez.
 - **Figyelmed kell:** `work_rounds` (1), `breakdown_proposed` (2), `work_review` (4; csak ha a feladat nem ment reviewer agenthez), `work_test`/`work_integration` (4), `work_blocked` (5).
 - **MCP:** mindenki `work_get`, `work_list`; karmester `work_create`, `work_update`, `work_assign`, `work_cancel`, `work_breakdown_submit`, `plan_status_post`; kódoló `work_start`, `work_block`, `work_submit`; reviewer `work_diff`, `review_pass`, `review_fail` (8. rész).
+- **Egyidejű írások (`00096_work_version.sql`):** a `work_item` és a `work_plan_run` minden írása optimista zár. A sor `version` oszlopa csak akkor engedi az írást, ha még az a verzió, amit az író beolvasott, és minden írás növeli (`Store.UpdateItem`, `UpdateRun`). Az állapotváltás (`MoveItem`) ezen felül a beolvasott állapotot is megköveteli. Ha közben más már módosította a sort, az író `db.ErrConflict`-ot kap (REST: 409); állapotváltásnál `ErrState`-et. Az eseménykezelő (pl. a futásszámláló) ilyenkor nem lépteti az eseménymutatót, hanem újrapróbál; a háttérhurok a következő körben ismétel. Így két író (ember, ütemező, eseménykezelő, integráló hurok) nem írja felül csendben egymás változását.
 
 ### Kódreviewer (Fókusz 8. rész, `00084_work_review.sql`)
 

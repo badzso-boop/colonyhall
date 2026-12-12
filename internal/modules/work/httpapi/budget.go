@@ -10,6 +10,7 @@ import (
 	"colonyhall/internal/httpx"
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
 )
 
 func registerBudgetRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http.HandlerFunc) http.Handler) {
@@ -70,13 +71,13 @@ func registerBudgetRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http.
 		}
 		ov, err := svc.CreateBudgetOverride(r.Context(), httpx.Actor(r), work.CreateBudgetOverrideInput{
 			PlanID:       planPtr,
-			AccountKey:   deref(in.AccountKey),
+			AccountKey:   ptr.Value(in.AccountKey),
 			Kind:         string(in.Kind),
 			ExtraPct:     extra,
 			DayShares:    dayShares,
 			AllowWeekend: in.AllowWeekend != nil && *in.AllowWeekend,
 			Until:        in.Until,
-			Reason:       deref(in.Reason),
+			Reason:       ptr.Value(in.Reason),
 		})
 		if err != nil {
 			httpx.Error(w, r, err)
