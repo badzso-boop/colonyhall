@@ -1071,9 +1071,6 @@ type Question struct {
 	WithdrawnAt    *time.Time
 	ExpiredAt      *time.Time
 	AllowExpire    bool
-	FlaggedBy      *uuid.UUID
-	FlaggedAt      *time.Time
-	FlagNote       string
 	PlanID         *uuid.UUID
 	WorkItemID     *uuid.UUID
 	Routed         bool
@@ -1082,6 +1079,9 @@ type Question struct {
 	EscalationNote string
 	MergedInto     *uuid.UUID
 	MergedAt       *time.Time
+	FlaggedBy      *uuid.UUID
+	FlaggedAt      *time.Time
+	FlagNote       string
 }
 
 type Reaction struct {
