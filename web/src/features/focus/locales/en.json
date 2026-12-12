@@ -36,7 +36,11 @@
     "budgetAdd10": "+10% today",
     "budgetUnlimited": "Unlimited today",
     "budgetTomorrow": "Tomorrow",
-    "budgetUpdatedToast": "Budget updated."
+    "budgetUpdatedToast": "Budget updated.",
+    "deploy_approval": "Deploy approval: {{env}}",
+    "deployApprove": "Approve",
+    "deployReject": "Reject",
+    "deployDecidedToast": "Deployment decision recorded."
   },
   "tabs": {
     "label": "Focus panes",

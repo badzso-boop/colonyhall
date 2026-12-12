@@ -678,6 +678,114 @@ func (e DelegationState) Valid() bool {
 	}
 }
 
+// Defines values for DeployApprovalMode.
+const (
+	DeployApprovalModeAlways    DeployApprovalMode = "always"
+	DeployApprovalModeFirst     DeployApprovalMode = "first"
+	DeployApprovalModeHumanOnly DeployApprovalMode = "human_only"
+	DeployApprovalModeNone      DeployApprovalMode = "none"
+)
+
+// Valid indicates whether the value is a known member of the DeployApprovalMode enum.
+func (e DeployApprovalMode) Valid() bool {
+	switch e {
+	case DeployApprovalModeAlways:
+		return true
+	case DeployApprovalModeFirst:
+		return true
+	case DeployApprovalModeHumanOnly:
+		return true
+	case DeployApprovalModeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeployKind.
+const (
+	DeployKindComposeRemote DeployKind = "compose-remote"
+	DeployKindPreview       DeployKind = "preview"
+	DeployKindScript        DeployKind = "script"
+	DeployKindStatic        DeployKind = "static"
+)
+
+// Valid indicates whether the value is a known member of the DeployKind enum.
+func (e DeployKind) Valid() bool {
+	switch e {
+	case DeployKindComposeRemote:
+		return true
+	case DeployKindPreview:
+		return true
+	case DeployKindScript:
+		return true
+	case DeployKindStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeployLogStream.
+const (
+	DeployLogStreamStderr DeployLogStream = "stderr"
+	DeployLogStreamStdout DeployLogStream = "stdout"
+	DeployLogStreamSystem DeployLogStream = "system"
+)
+
+// Valid indicates whether the value is a known member of the DeployLogStream enum.
+func (e DeployLogStream) Valid() bool {
+	switch e {
+	case DeployLogStreamStderr:
+		return true
+	case DeployLogStreamStdout:
+		return true
+	case DeployLogStreamSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeployState.
+const (
+	DeployStateAwaitingApproval DeployState = "awaiting_approval"
+	DeployStateCancelled        DeployState = "cancelled"
+	DeployStateError            DeployState = "error"
+	DeployStateFailed           DeployState = "failed"
+	DeployStateQueued           DeployState = "queued"
+	DeployStateRejected         DeployState = "rejected"
+	DeployStateRunning          DeployState = "running"
+	DeployStateStopped          DeployState = "stopped"
+	DeployStateSucceeded        DeployState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the DeployState enum.
+func (e DeployState) Valid() bool {
+	switch e {
+	case DeployStateAwaitingApproval:
+		return true
+	case DeployStateCancelled:
+		return true
+	case DeployStateError:
+		return true
+	case DeployStateFailed:
+		return true
+	case DeployStateQueued:
+		return true
+	case DeployStateRejected:
+		return true
+	case DeployStateRunning:
+		return true
+	case DeployStateStopped:
+		return true
+	case DeployStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DoctorCheckStatus.
 const (
 	DoctorCheckStatusFail DoctorCheckStatus = "fail"
@@ -913,6 +1021,7 @@ func (e FocusAgentRole) Valid() bool {
 const (
 	BreakdownProposed   FocusAttentionItemKind = "breakdown_proposed"
 	DeleteRequest       FocusAttentionItemKind = "delete_request"
+	DeployApproval      FocusAttentionItemKind = "deploy_approval"
 	PlanPaused          FocusAttentionItemKind = "plan_paused"
 	PlanReadyProposed   FocusAttentionItemKind = "plan_ready_proposed"
 	WorkBlocked         FocusAttentionItemKind = "work_blocked"
@@ -930,6 +1039,8 @@ func (e FocusAttentionItemKind) Valid() bool {
 	case BreakdownProposed:
 		return true
 	case DeleteRequest:
+		return true
+	case DeployApproval:
 		return true
 	case PlanPaused:
 		return true
@@ -1665,6 +1776,30 @@ const (
 func (e HostDirListingOp) Valid() bool {
 	switch e {
 	case HostDirListingOpListDirs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostFinishDeployStatus.
+const (
+	HostFinishDeployStatusError     HostFinishDeployStatus = "error"
+	HostFinishDeployStatusFailed    HostFinishDeployStatus = "failed"
+	HostFinishDeployStatusStopped   HostFinishDeployStatus = "stopped"
+	HostFinishDeployStatusSucceeded HostFinishDeployStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the HostFinishDeployStatus enum.
+func (e HostFinishDeployStatus) Valid() bool {
+	switch e {
+	case HostFinishDeployStatusError:
+		return true
+	case HostFinishDeployStatusFailed:
+		return true
+	case HostFinishDeployStatusStopped:
+		return true
+	case HostFinishDeployStatusSucceeded:
 		return true
 	default:
 		return false
@@ -4294,6 +4429,17 @@ type CreateCustomerRequest struct {
 	Slug string `json:"slug"`
 }
 
+// CreateDeployRequest defines model for CreateDeployRequest.
+type CreateDeployRequest struct {
+	CommitSha       *string             `json:"commit_sha,omitempty"`
+	EnvironmentId   *openapi_types.UUID `json:"environment_id,omitempty"`
+	EnvironmentName *string             `json:"environment_name,omitempty"`
+	GitRef          *string             `json:"git_ref,omitempty"`
+	PlanId          *openapi_types.UUID `json:"plan_id,omitempty"`
+	ProjectId       openapi_types.UUID  `json:"project_id"`
+	WorkItemId      *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
 // CreateExtensionRequest defines model for CreateExtensionRequest.
 type CreateExtensionRequest struct {
 	// BotHandle The bot's handle; default x-<slug>
@@ -4479,6 +4625,11 @@ type DecideApprovalRequest struct {
 	Message  *string          `json:"message,omitempty"`
 }
 
+// DecideDeployRequest defines model for DecideDeployRequest.
+type DecideDeployRequest struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
 // Decision defines model for Decision.
 type Decision struct {
 	AuthorId  openapi_types.UUID `json:"author_id"`
@@ -4574,6 +4725,75 @@ type DelegationSettings struct {
 	GrantMaxHours int       `json:"grant_max_hours"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
+
+// DeployApprovalMode defines model for DeployApprovalMode.
+type DeployApprovalMode string
+
+// DeployKind defines model for DeployKind.
+type DeployKind string
+
+// DeployList defines model for DeployList.
+type DeployList struct {
+	Deploys []DeployRequest `json:"deploys"`
+}
+
+// DeployLogList defines model for DeployLogList.
+type DeployLogList struct {
+	Logs []DeployRunLog `json:"logs"`
+}
+
+// DeployLogStream defines model for DeployLogStream.
+type DeployLogStream string
+
+// DeployRequest defines model for DeployRequest.
+type DeployRequest struct {
+	ApprovalMode    DeployApprovalMode  `json:"approval_mode"`
+	ApprovedAt      *time.Time          `json:"approved_at,omitempty"`
+	ApprovedBy      *openapi_types.UUID `json:"approved_by,omitempty"`
+	CommandPath     string              `json:"command_path"`
+	CommitSha       string              `json:"commit_sha"`
+	CreatedAt       time.Time           `json:"created_at"`
+	DecisionReason  string              `json:"decision_reason"`
+	EnvironmentId   openapi_types.UUID  `json:"environment_id"`
+	EnvironmentName string              `json:"environment_name"`
+	ErrorMessage    string              `json:"error_message"`
+	ExitCode        *int                `json:"exit_code,omitempty"`
+	ExpiresAt       *time.Time          `json:"expires_at,omitempty"`
+	FinishedAt      *time.Time          `json:"finished_at,omitempty"`
+	GitRef          string              `json:"git_ref"`
+	HostId          *openapi_types.UUID `json:"host_id,omitempty"`
+	Id              openapi_types.UUID  `json:"id"`
+	Kind            DeployKind          `json:"kind"`
+	LeaseId         *openapi_types.UUID `json:"lease_id,omitempty"`
+	LeaseName       string              `json:"lease_name"`
+	PlanId          *openapi_types.UUID `json:"plan_id,omitempty"`
+	Production      bool                `json:"production"`
+	ProjectId       openapi_types.UUID  `json:"project_id"`
+	ProjectName     *string             `json:"project_name,omitempty"`
+	RequestedBy     openapi_types.UUID  `json:"requested_by"`
+	RunId           string              `json:"run_id"`
+	SecretNames     []string            `json:"secret_names"`
+	StartedAt       *time.Time          `json:"started_at,omitempty"`
+	State           DeployState         `json:"state"`
+	StoppedAt       *time.Time          `json:"stopped_at,omitempty"`
+	TtlMinutes      int                 `json:"ttl_minutes"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	Url             string              `json:"url"`
+	WorkItemId      *openapi_types.UUID `json:"work_item_id,omitempty"`
+}
+
+// DeployRunLog defines model for DeployRunLog.
+type DeployRunLog struct {
+	CreatedAt time.Time          `json:"created_at"`
+	DeployId  openapi_types.UUID `json:"deploy_id"`
+	Id        openapi_types.UUID `json:"id"`
+	Line      string             `json:"line"`
+	Seq       int                `json:"seq"`
+	Stream    DeployLogStream    `json:"stream"`
+}
+
+// DeployState defines model for DeployState.
+type DeployState string
 
 // DoctorCheck defines model for DoctorCheck.
 type DoctorCheck struct {
@@ -4941,12 +5161,16 @@ type FocusAttentionItem struct {
 	BudgetUsedPct      *float64               `json:"budget_used_pct,omitempty"`
 	CreatedAt          time.Time              `json:"created_at"`
 	DeleteRequestId    *openapi_types.UUID    `json:"delete_request_id,omitempty"`
+	DeployId           *openapi_types.UUID    `json:"deploy_id,omitempty"`
+	EnvironmentName    *string                `json:"environment_name,omitempty"`
+	GitRef             *string                `json:"git_ref,omitempty"`
 	Id                 string                 `json:"id"`
 	Kind               FocusAttentionItemKind `json:"kind"`
 	PlanId             openapi_types.UUID     `json:"plan_id"`
 	PlanRef            string                 `json:"plan_ref"`
 	PlanTitle          string                 `json:"plan_title"`
 	Priority           int                    `json:"priority"`
+	ProjectId          *openapi_types.UUID    `json:"project_id,omitempty"`
 
 	// Reason A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it
 	Reason       *string             `json:"reason,omitempty"`
@@ -5946,6 +6170,17 @@ type HostConfig struct {
 	Version string       `json:"version"`
 }
 
+// HostDeployLogEntry defines model for HostDeployLogEntry.
+type HostDeployLogEntry struct {
+	Line   string           `json:"line"`
+	Stream *DeployLogStream `json:"stream,omitempty"`
+}
+
+// HostDeployLogsRequest defines model for HostDeployLogsRequest.
+type HostDeployLogsRequest struct {
+	Entries []HostDeployLogEntry `json:"entries"`
+}
+
 // HostDirEntry defines model for HostDirEntry.
 type HostDirEntry struct {
 	// Denied A secret-looking folder (.ssh, .gnupg, .aws, .config/colonyhall, the guard's deny list): never grantable, not listable.
@@ -5989,6 +6224,18 @@ type HostDirListingErrorCode string
 
 // HostDirListingOp defines model for HostDirListing.Op.
 type HostDirListingOp string
+
+// HostFinishDeployRequest defines model for HostFinishDeployRequest.
+type HostFinishDeployRequest struct {
+	CommitSha    *string                `json:"commit_sha,omitempty"`
+	ErrorMessage *string                `json:"error_message,omitempty"`
+	ExitCode     *int                   `json:"exit_code,omitempty"`
+	RunId        *string                `json:"run_id,omitempty"`
+	Status       HostFinishDeployStatus `json:"status"`
+}
+
+// HostFinishDeployStatus defines model for HostFinishDeployStatus.
+type HostFinishDeployStatus string
 
 // HostFsPendingRequest defines model for HostFsPendingRequest.
 type HostFsPendingRequest struct {
@@ -8562,6 +8809,14 @@ type ListDelegationsParams struct {
 // ListDelegationsParamsState defines parameters for ListDelegations.
 type ListDelegationsParamsState string
 
+// ListDeploysParams defines parameters for ListDeploys.
+type ListDeploysParams struct {
+	ProjectId     *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
+	EnvironmentId *openapi_types.UUID `form:"environment_id,omitempty" json:"environment_id,omitempty"`
+	PlanId        *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
+	State         *DeployState        `form:"state,omitempty" json:"state,omitempty"`
+}
+
 // GetFocusBudgetParams defines parameters for GetFocusBudget.
 type GetFocusBudgetParams struct {
 	PlanId *openapi_types.UUID `form:"plan_id,omitempty" json:"plan_id,omitempty"`
@@ -8956,6 +9211,18 @@ type UpdateCompactionSummaryJSONRequestBody = UpdateCompactionSummaryRequest
 // UpdateDelegationSettingsJSONRequestBody defines body for UpdateDelegationSettings for application/json ContentType.
 type UpdateDelegationSettingsJSONRequestBody = UpdateDelegationSettingsRequest
 
+// CreateDeployJSONRequestBody defines body for CreateDeploy for application/json ContentType.
+type CreateDeployJSONRequestBody = CreateDeployRequest
+
+// ApproveDeployJSONRequestBody defines body for ApproveDeploy for application/json ContentType.
+type ApproveDeployJSONRequestBody = DecideDeployRequest
+
+// RejectDeployJSONRequestBody defines body for RejectDeploy for application/json ContentType.
+type RejectDeployJSONRequestBody = DecideDeployRequest
+
+// StopDeployJSONRequestBody defines body for StopDeploy for application/json ContentType.
+type StopDeployJSONRequestBody = DecideDeployRequest
+
 // OpenDMJSONRequestBody defines body for OpenDM for application/json ContentType.
 type OpenDMJSONRequestBody = OpenDMRequest
 
@@ -8982,6 +9249,12 @@ type ReceiveRoutineWebhookTextRequestBody = ReceiveRoutineWebhookTextBody
 
 // PostHostClaudeLoginResultJSONRequestBody defines body for PostHostClaudeLoginResult for application/json ContentType.
 type PostHostClaudeLoginResultJSONRequestBody = HostClaudeLoginResult
+
+// HostFinishDeployJSONRequestBody defines body for HostFinishDeploy for application/json ContentType.
+type HostFinishDeployJSONRequestBody = HostFinishDeployRequest
+
+// HostAppendDeployLogsJSONRequestBody defines body for HostAppendDeployLogs for application/json ContentType.
+type HostAppendDeployLogsJSONRequestBody = HostDeployLogsRequest
 
 // PostHostFsResultJSONRequestBody defines body for PostHostFsResult for application/json ContentType.
 type PostHostFsResultJSONRequestBody = HostDirListing

@@ -36,7 +36,11 @@
     "budgetAdd10": "+10% ma",
     "budgetUnlimited": "Ma korlát nélkül",
     "budgetTomorrow": "Holnap",
-    "budgetUpdatedToast": "Keret frissítve."
+    "budgetUpdatedToast": "Keret frissítve.",
+    "deploy_approval": "Telepítési jóváhagyás: {{env}}",
+    "deployApprove": "Jóváhagyás",
+    "deployReject": "Elutasítás",
+    "deployDecidedToast": "Telepítés elbírálva."
   },
   "tabs": {
     "label": "Fókusz panelek",

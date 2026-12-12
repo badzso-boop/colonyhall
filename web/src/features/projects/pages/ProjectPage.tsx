@@ -166,7 +166,12 @@ export default function ProjectPage() {
               <RulesTab projectId={p.id} canEdit={canEdit} />
             </TabPanel>
             <TabPanel value="environments" className="pt-4">
-              <EnvironmentsTab projectId={p.id} canEdit={canEdit} />
+              <EnvironmentsTab
+                projectId={p.id}
+                canEdit={canEdit}
+                defaultRef={p.repos[0]?.default_branch}
+                archived={Boolean(p.archived_at)}
+              />
             </TabPanel>
             <TabPanel value="suites" className="pt-4">
               <SuitesTab projectId={p.id} canEdit={canEdit} />
