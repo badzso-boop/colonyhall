@@ -4,12 +4,16 @@
 package work
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
 
+	"colonyhall/internal/eventlog"
+	"colonyhall/internal/modules/identity"
+	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/planfile"
 	"colonyhall/internal/platform/ids"
 )
@@ -240,4 +244,176 @@ func CheckDocs(items []Item, hasDocumenter bool) []Problem {
 	}
 	sort.Slice(probs, func(i, j int) bool { return probs[i].Item < probs[j].Item })
 	return probs
+}
+
+// BreakdownError carries the problems of a breakdown the checks refused.
+type BreakdownError struct{ Problems []Problem }
+
+func (e *BreakdownError) Error() string {
+	parts := make([]string, 0, len(e.Problems))
+	for _, p := range e.Problems {
+		if p.Item > 0 {
+			parts = append(parts, fmt.Sprintf("item %d: %s", p.Item, p.Text))
+		} else {
+			parts = append(parts, p.Text)
+		}
+	}
+	return ErrBreakdownProblems.Error() + ": " + strings.Join(parts, "; ")
+}
+func (e *BreakdownError) Unwrap() error { return ErrBreakdownProblems }
+
+// Breakdown is a plan's items in waves, for the approval card.
+type Breakdown struct {
+	Run   Run
+	Items []Item
+	Waves int
+}
+
+// SubmitBreakdown is the orchestrator's "the breakdown is done": the
+// machine checks of 7.1 run; a failing breakdown goes back with the list,
+// a passing one waits for a human (or is approved at once when the "Mehet"
+// said no approval is needed).
+func (s *Service) SubmitBreakdown(ctx context.Context, by identity.Actor, planRef string) (Breakdown, error) {
+	p, err := s.Plans.Find(ctx, by, planRef)
+	if err != nil {
+		return Breakdown{}, err
+	}
+	r, err := s.GetRun(ctx, by, p.ID)
+	if err != nil {
+		return Breakdown{}, err
+	}
+	if err := orchestrates(by, r); err != nil {
+		return Breakdown{}, err
+	}
+	if p.State != plans.StateBreakdown || r.BreakdownState != BreakdownOpen {
+		return Breakdown{}, ErrBreakdownState
+	}
+	doc, err := s.Plans.Read(ctx, by, p.ID)
+	if err != nil {
+		return Breakdown{}, err
+	}
+	items, err := s.Store.ListItems(ctx, by.WorkspaceID, p.ID)
+	if err != nil {
+		return Breakdown{}, err
+	}
+	if probs := append(CheckBreakdown(doc.Doc, items), CheckDocs(items, r.DocumenterID != nil)...); len(probs) > 0 {
+		return Breakdown{}, &BreakdownError{Problems: probs}
+	}
+	waves, _ := Waves(items)
+	maxWave := 0
+	var out Breakdown
+	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
+		for i := range items {
+			if w := waves[items[i].ID]; w > 0 && w != items[i].Wave {
+				items[i].Wave = w
+				if err := s.Store.UpdateItem(ctx, items[i]); err != nil {
+					return nil, err
+				}
+			}
+			if items[i].State != StateCancelled && items[i].Wave > maxWave {
+				maxWave = items[i].Wave
+			}
+		}
+		now := s.Clock.Now()
+		r.BreakdownState, r.BreakdownProposedAt, r.BreakdownNote, r.UpdatedAt = BreakdownProposed, &now, "", now
+		if err := s.Store.UpdateRun(ctx, r); err != nil {
+			return nil, err
+		}
+		ev, err := s.runEvent(by, EventBreakdownProposed, p, r, "")
+		if err != nil {
+			return nil, err
+		}
+		evs := []eventlog.Event{ev}
+		live := 0
+		for _, it := range items {
+			if it.State != StateCancelled {
+				live++
+			}
+		}
+		body := fmt.Sprintf("Breakdown %s: %d work items, %d waves.", p.Ref(), live, maxWave)
+		sup := fmt.Sprintf("The breakdown of %s was submitted (%d work items): check the items against the plan's goals and its "+
+			"\"Non-goals\" section (work_list %s, plan_read %s). Does an item reach outside the plan?", p.Ref(), live, p.Ref(), p.Ref())
+		if err := s.wakeSupervisor(ctx, r, p, p.ThreadRootID, sup); err != nil {
+			return nil, err
+		}
+		if r.ApproveBreakdown {
+			body += " Waiting for a human's approval."
+			if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, body); err != nil {
+				return nil, err
+			}
+			return evs, nil
+		}
+		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, body); err != nil {
+			return nil, err
+		}
+		more, err := s.approve(ctx, by, &p, &r)
+		return append(evs, more...), err
+	})
+	out.Run, out.Items, out.Waves = r, items, maxWave
+	return out, err
+}
+
+func (s *Service) approve(ctx context.Context, by identity.Actor, p *plans.Plan, r *Run) ([]eventlog.Event, error) {
+	now := s.Clock.Now()
+	r.BreakdownState, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.UpdatedAt = BreakdownApproved, &by.ID, &now, now
+	if err := s.Store.UpdateRun(ctx, *r); err != nil {
+		return nil, err
+	}
+	np, err := s.Plans.Advance(ctx, by, p.ID, plans.StateBreakdown, plans.StateInProgress)
+	if err != nil {
+		return nil, err
+	}
+	*p = np
+	ev, err := s.runEvent(by, EventBreakdownDecided, *p, *r, "")
+	if err != nil {
+		return nil, err
+	}
+	more, err := s.schedule(ctx, *p, *r, by)
+	return append([]eventlog.Event{ev}, more...), err
+}
+
+// DecideBreakdown is the human's answer to the breakdown card: approve
+// starts the assignment; a change request goes back to the orchestrator.
+func (s *Service) DecideBreakdown(ctx context.Context, by identity.Actor, planID ids.ID, approve bool, note string) (Run, error) {
+	if err := human(by); err != nil {
+		return Run{}, err
+	}
+	note = strings.TrimSpace(note)
+	if len(note) > MaxNote || (!approve && note == "") {
+		return Run{}, ErrInvalid
+	}
+	p, err := s.Plans.Get(ctx, by, planID)
+	if err != nil {
+		return Run{}, err
+	}
+	r, err := s.GetRun(ctx, by, p.ID)
+	if err != nil {
+		return Run{}, err
+	}
+	if p.State != plans.StateBreakdown || r.BreakdownState != BreakdownProposed {
+		return Run{}, ErrBreakdownState
+	}
+	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
+		if approve {
+			return s.approve(ctx, by, &p, &r)
+		}
+		now := s.Clock.Now()
+		r.BreakdownState, r.BreakdownProposedAt, r.BreakdownNote, r.UpdatedAt = BreakdownOpen, nil, note, now
+		if err := s.Store.UpdateRun(ctx, r); err != nil {
+			return nil, err
+		}
+		orch, err := s.Actors.ActorByID(ctx, r.OrchestratorID)
+		if err != nil {
+			return nil, err
+		}
+		body := fmt.Sprintf("@%s @%s asks for changes to the breakdown of %s:\n%s\n"+
+			"Change the items (work_update, work_create, work_cancel), then call work_breakdown_submit again.",
+			orch.Handle, by.Handle, p.Ref(), note)
+		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, orch.ID, body); err != nil {
+			return nil, err
+		}
+		ev, err := s.runEvent(by, EventBreakdownDecided, p, r, note)
+		return []eventlog.Event{ev}, err
+	})
+	return r, err
 }

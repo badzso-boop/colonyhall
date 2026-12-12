@@ -15,6 +15,7 @@ import (
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/textutil"
 )
 
 func init() {
@@ -355,7 +356,7 @@ func ToRun(r work.Run) apispec.FocusPlanRun {
 		BudgetRuns: r.BudgetRuns, RunsUsed: r.RunsUsed, TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown,
 		BreakdownState: apispec.FocusPlanRunBreakdownState(r.BreakdownState), BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
-		FinalPrUrl: opt(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		FinalPrUrl: textutil.EmptyAsNull(r.FinalPRURL), DocumenterId: r.DocumenterID, SupervisorId: r.SupervisorID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // ToItem converts a work item.
@@ -377,16 +378,16 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		k := apispec.FocusWorkItemKind(it.Kind)
 		out.Kind = &k
 	}
-	out.DocImpact = opt(it.DocImpact)
+	out.DocImpact = textutil.EmptyAsNull(it.DocImpact)
 	if it.PRNumber > 0 {
 		n := it.PRNumber
 		out.PrNumber = &n
 	}
 	for i, c := range it.Checklist {
-		out.Checklist[i] = apispec.FocusWorkCheckItem{Item: c.Item, Status: apispec.FocusWorkCheckItemStatus(c.Status), Note: opt(c.Note)}
+		out.Checklist[i] = apispec.FocusWorkCheckItem{Item: c.Item, Status: apispec.FocusWorkCheckItemStatus(c.Status), Note: textutil.EmptyAsNull(c.Note)}
 	}
 	for i, f := range it.Findings {
-		af := apispec.FocusWorkFinding{File: opt(f.File), Severity: apispec.FocusWorkFindingSeverity(f.Severity), Reason: f.Reason, Ref: opt(f.Ref)}
+		af := apispec.FocusWorkFinding{File: textutil.EmptyAsNull(f.File), Severity: apispec.FocusWorkFindingSeverity(f.Severity), Reason: f.Reason, Ref: textutil.EmptyAsNull(f.Ref)}
 		if f.Line > 0 {
 			n := f.Line
 			af.Line = &n
@@ -402,11 +403,4 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		out.DependsOn = []ids.ID{}
 	}
 	return out
-}
-
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }

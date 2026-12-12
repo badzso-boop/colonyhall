@@ -36,6 +36,8 @@ VALUES (@id, @workspace_id, @plan_id, @number, @title, @description, sqlc.narg(p
     @kind, @doc_impact, @budget_wait_reason, sqlc.narg(budget_wait_until), @failed_runs);
 
 -- name: UpdateWorkItem :execrows
+-- from_state, when given, makes the update a compare-and-set on the state:
+-- a state change applies only to the state its caller read.
 UPDATE work_item SET title = @title, description = @description, project_id = sqlc.narg(project_id), assignee_id = sqlc.narg(assignee_id),
     state = @state, size = @size, wave = @wave, skip_test = @skip_test, test_kind = @test_kind, environment = @environment,
     refs = @refs, areas = @areas, rule_sections = @rule_sections, depends_on = @depends_on, rules_version = sqlc.narg(rules_version),
@@ -45,7 +47,8 @@ UPDATE work_item SET title = @title, description = @description, project_id = sq
     assigned_at = sqlc.narg(assigned_at), started_at = sqlc.narg(started_at), reviewer_id = sqlc.narg(reviewer_id),
     review_commit = @review_commit, pr_number = @pr_number, doc_impact = @doc_impact,
     budget_wait_reason = @budget_wait_reason, budget_wait_until = sqlc.narg(budget_wait_until), failed_runs = @failed_runs
-WHERE workspace_id = @workspace_id AND id = @id;
+WHERE workspace_id = @workspace_id AND id = @id
+    AND (sqlc.narg(from_state)::text IS NULL OR state = sqlc.narg(from_state));
 
 -- name: GetWorkItem :one
 SELECT * FROM work_item WHERE workspace_id = @workspace_id AND id = @id;

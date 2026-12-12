@@ -22,6 +22,10 @@ type Store interface {
 
 	InsertItem(ctx context.Context, it Item) error
 	UpdateItem(ctx context.Context, it Item) error
+	// MoveItem is UpdateItem for a state change: it writes only while the
+	// stored state is still from, and returns db.ErrConflict when another
+	// change got there first (or the item is gone).
+	MoveItem(ctx context.Context, it Item, from string) error
 	GetItem(ctx context.Context, workspaceID, id ids.ID) (Item, error)
 	GetItemByNumber(ctx context.Context, workspaceID, planID ids.ID, number int) (Item, error)
 	GetItemByThread(ctx context.Context, workspaceID, threadRootID ids.ID) (Item, error)

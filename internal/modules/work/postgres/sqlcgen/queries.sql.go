@@ -1430,6 +1430,7 @@ UPDATE work_item SET title = $1, description = $2, project_id = $3, assignee_id 
     review_commit = $32, pr_number = $33, doc_impact = $34,
     budget_wait_reason = $35, budget_wait_until = $36, failed_runs = $37
 WHERE workspace_id = $38 AND id = $39
+    AND ($40::text IS NULL OR state = $40)
 `
 
 type UpdateWorkItemParams struct {
@@ -1472,8 +1473,11 @@ type UpdateWorkItemParams struct {
 	FailedRuns       int32
 	WorkspaceID      uuid.UUID
 	ID               uuid.UUID
+	FromState        *string
 }
 
+// from_state, when given, makes the update a compare-and-set on the state:
+// a state change applies only to the state its caller read.
 func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateWorkItem,
 		arg.Title,
@@ -1515,6 +1519,7 @@ func (q *Queries) UpdateWorkItem(ctx context.Context, arg UpdateWorkItemParams) 
 		arg.FailedRuns,
 		arg.WorkspaceID,
 		arg.ID,
+		arg.FromState,
 	)
 	if err != nil {
 		return 0, err

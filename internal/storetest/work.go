@@ -159,6 +159,20 @@ func testWork(t *testing.T, b Backend) {
 	if list, _ := st.InIntegration(sys, 1); len(list) != 1 || list[0].ID != bb.ID {
 		t.Fatalf("the limit: %v", list)
 	}
+	// A state change is a compare-and-set on the state its caller read:
+	// a stale one is refused and changes nothing.
+	fixed := a
+	fixed.State = work.StateFix
+	if err := st.MoveItem(ctx, fixed, work.StateReview); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("move from a stale state: %v, want ErrConflict", err)
+	}
+	if got, err := st.GetItem(ctx, f.ws.ID, a.ID); err != nil || got.State != work.StateIntegration {
+		t.Fatalf("a refused move changed the item: %v %v", got.State, err)
+	}
+	must(t, st.MoveItem(ctx, fixed, work.StateIntegration))
+	if got, err := st.GetItem(ctx, f.ws.ID, a.ID); err != nil || got.State != work.StateFix {
+		t.Fatalf("move from the read state: %v %v", got.State, err)
+	}
 	bb.State = work.StateNew
 	must(t, st.UpdateItem(ctx, bb))
 	a.State = work.StateIntegrated

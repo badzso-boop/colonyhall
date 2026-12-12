@@ -147,9 +147,27 @@ func (s *Store) InsertItem(_ context.Context, it work.Item) error {
 func (s *Store) UpdateItem(_ context.Context, it work.Item) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.updateItem(it, nil)
+}
+
+// MoveItem implements work.Store.
+func (s *Store) MoveItem(_ context.Context, it work.Item, from string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.updateItem(it, &from)
+}
+
+// updateItem writes it under s.mu; with from, only while the stored state is from.
+func (s *Store) updateItem(it work.Item, from *string) error {
 	o, ok := s.items[it.ID]
 	if !ok || o.WorkspaceID != it.WorkspaceID {
+		if from != nil {
+			return db.ErrConflict
+		}
 		return db.ErrNotFound
+	}
+	if from != nil && o.State != *from {
+		return db.ErrConflict
 	}
 	it.PlanID, it.Number, it.CreatedBy, it.CreatedAt, it.Kind = o.PlanID, o.Number, o.CreatedBy, o.CreatedAt, o.Kind
 	s.items[it.ID] = cloneItem(it)
