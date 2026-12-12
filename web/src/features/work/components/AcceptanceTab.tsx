@@ -142,21 +142,37 @@ export function AcceptanceTab({
       ) : null}
       {finals.length > 0 ? (
         <ul className="flex flex-col gap-1">
-          {finals.map((f) => (
-            <li key={f.url}>
-              <a
-                className="inline-flex items-center gap-1 text-meta text-accent hover:underline"
-                href={f.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink className="size-3.5" />
-                {finals.length > 1
-                  ? t("acceptance.finalPrIn", { repo: repoName(f.repo_url) })
-                  : t("acceptance.finalPr")}
-              </a>
-            </li>
-          ))}
+          {finals.map((f) => {
+            const label =
+              finals.length > 1
+                ? t("acceptance.finalPrIn", { repo: repoName(f.repo_url) })
+                : t("acceptance.finalPr");
+            if (!f.url)
+              return (
+                <li key={f.repo_url} className="text-meta text-fg-muted">
+                  {label} · {t("acceptance.finalPrPending")}
+                </li>
+              );
+            return (
+              <li key={f.url} className="text-meta">
+                <a
+                  className="inline-flex items-center gap-1 text-accent hover:underline"
+                  href={f.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink className="size-3.5" />
+                  {label}
+                </a>
+                {"merged" in f && f.merged ? (
+                  <span className="text-fg-muted">
+                    {" "}
+                    · {t("acceptance.finalPrMerged")}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 

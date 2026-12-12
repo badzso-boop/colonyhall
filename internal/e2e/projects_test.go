@@ -125,6 +125,9 @@ func TestProjectEditAndArchive(t *testing.T) {
 	}
 	var p apispec.Project
 	e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "quiz-app", "channel_id": ch.ID}, &p)
+	if p.MergeStyle != "merge" {
+		t.Fatalf("merge commits by default: %q", p.MergeStyle)
+	}
 	if p.ChannelId == nil || p.ChannelId.String() != ch.ID {
 		t.Fatalf("channel set: %+v", p)
 	}
@@ -146,6 +149,14 @@ func TestProjectEditAndArchive(t *testing.T) {
 		t.Fatalf("a channel that does not exist: %d, want 400", st)
 	}
 
+	// The merge style (13.10): merge by default, squash on request, nothing else.
+	var styled apispec.Project
+	if st := e.do("PATCH", base, owner, map[string]any{"merge_style": "squash"}, &styled); st != http.StatusOK || styled.MergeStyle != "squash" {
+		t.Fatalf("squash: %d %+v", st, styled.MergeStyle)
+	}
+	if st := e.do("PATCH", base, owner, map[string]any{"merge_style": "rebase"}, nil); st != http.StatusBadRequest {
+		t.Fatalf("an unknown merge style: %d, want 400", st)
+	}
 	var env apispec.ProjectEnvironment
 	if st := e.do("POST", base+"/environments", owner, map[string]any{"name": "prod", "kind": "script", "production": true,
 		"approval": "none", "secret_names": []string{"DEPLOY_KEY"}}, &env); st != http.StatusCreated || env.Approval != "human_only" {

@@ -475,7 +475,7 @@ func (s *Service) mergeAPIPull(ctx context.Context, r Run) (bool, error) {
 		}
 	}
 	msg := fmt.Sprintf("%s: API collection edits from the Focus API panel", p.Ref())
-	err = g.Merge(ctx, r.APIPRNumber, "merge", p.Ref()+apiPullTitleTail, msg, pr.HeadSHA)
+	err = g.Merge(ctx, r.APIPRNumber, s.mergeStyle(ctx, by, p, Item{}), p.Ref()+apiPullTitleTail, msg, pr.HeadSHA)
 	switch {
 	case errors.Is(err, ErrHeadChanged):
 		return false, nil // the next round sees the new head

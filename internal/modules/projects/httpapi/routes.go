@@ -24,7 +24,7 @@ func init() {
 	httpx.RegisterForbidden(projects.ErrForbidden)
 	httpx.RegisterStatus(http.StatusConflict, projects.ErrNameTaken, projects.ErrEnvironmentTaken, projects.ErrTestSuiteTaken,
 		projects.ErrStaleVersion, projects.ErrArchived, projects.ErrProposalDecided, projects.ErrProposalStale)
-	httpx.RegisterValidation(projects.ErrNameInvalid, projects.ErrDescriptionLong, projects.ErrTypeInvalid, projects.ErrCommandInvalid,
+	httpx.RegisterValidation(projects.ErrNameInvalid, projects.ErrDescriptionLong, projects.ErrMergeStyle, projects.ErrTypeInvalid, projects.ErrCommandInvalid,
 		projects.ErrTestCommandBad, projects.ErrRepoInvalid, projects.ErrTooMany, projects.ErrRulesEmpty, projects.ErrSectionInvalid,
 		projects.ErrSectionDuplicate, projects.ErrNoteTooLong, projects.ErrEnvironmentBad, projects.ErrTestSuiteBad,
 		projects.ErrHostNotFound, projects.ErrChannelNotFound, projects.ErrLocationBad, projects.ErrProposalBad,
@@ -72,6 +72,9 @@ func Register(mux *http.ServeMux, svc *projects.Service, auth identity.RequestAu
 		}
 		if in.Repos != nil {
 			pi.Repos = fromRepos(*in.Repos)
+		}
+		if in.MergeStyle != nil {
+			pi.MergeStyle = string(*in.MergeStyle)
 		}
 		p, err := svc.Create(r.Context(), httpx.Actor(r), pi)
 		if err != nil {
@@ -413,6 +416,10 @@ func decodePatch(r *http.Request) (projects.ProjectPatch, error) {
 		rs := fromRepos(*in.Repos)
 		p.Repos = &rs
 	}
+	if in.MergeStyle != nil {
+		ms := string(*in.MergeStyle)
+		p.MergeStyle = &ms
+	}
 	if v, ok := raw["channel_id"]; ok {
 		if len(v) == 0 || string(v) == "null" {
 			p.ClearChannel = true
@@ -485,7 +492,7 @@ func toProject(p projects.Project) apispec.Project {
 	out := apispec.Project{Id: p.ID, Name: p.Name, Description: p.Description, Commands: apispec.ProjectCommands(p.Commands),
 		ChannelId: p.ChannelID, CreatedBy: p.CreatedBy, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, ArchivedAt: p.ArchivedAt,
 		Types: make([]apispec.ProjectType, len(p.Types)), TestCommands: make([]apispec.ProjectTestCommand, len(p.TestCommands)),
-		Repos: make([]apispec.ProjectRepo, len(p.Repos))}
+		Repos: make([]apispec.ProjectRepo, len(p.Repos)), MergeStyle: apispec.ProjectMergeStyle(p.MergeStyle)}
 	if out.Commands == nil {
 		out.Commands = apispec.ProjectCommands{}
 	}

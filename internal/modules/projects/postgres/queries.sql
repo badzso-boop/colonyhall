@@ -1,9 +1,9 @@
 -- name: InsertProject :exec
-INSERT INTO project (id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+INSERT INTO project (id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, merge_style)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: UpdateProject :execrows
-UPDATE project SET description = $3, types = $4, commands = $5, test_commands = $6, channel_id = $7, updated_at = $8
+UPDATE project SET description = $3, types = $4, commands = $5, test_commands = $6, channel_id = $7, updated_at = $8, merge_style = $9
 WHERE workspace_id = $1 AND id = $2;
 
 -- name: ArchiveProject :execrows

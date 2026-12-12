@@ -53,6 +53,7 @@ type ProjectInput struct {
 	TestCommands []TestCommand
 	ChannelID    *ids.ID
 	Repos        []Repo
+	MergeStyle   string // "": merge
 }
 
 // ProjectPatch changes a project; nil fields stay. ClearChannel removes
@@ -65,6 +66,7 @@ type ProjectPatch struct {
 	ChannelID    *ids.ID
 	ClearChannel bool
 	Repos        *[]Repo
+	MergeStyle   *string
 }
 
 func (s *Service) mayChange(by identity.Actor) error {
@@ -112,7 +114,7 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in ProjectInput
 	now := s.Clock.Now()
 	p := Project{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, Name: strings.TrimSpace(in.Name),
 		Description: strings.TrimSpace(in.Description), Types: in.Types, Commands: in.Commands, TestCommands: in.TestCommands,
-		ChannelID: in.ChannelID, Repos: in.Repos, CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
+		ChannelID: in.ChannelID, Repos: in.Repos, MergeStyle: in.MergeStyle, CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
 	if !ValidName(p.Name) {
 		return Project{}, ErrNameInvalid
 	}
@@ -167,6 +169,9 @@ func (s *Service) Update(ctx context.Context, by identity.Actor, id ids.ID, in P
 	if in.Repos != nil {
 		p.Repos = *in.Repos
 	}
+	if in.MergeStyle != nil {
+		p.MergeStyle = *in.MergeStyle
+	}
 	if err := s.normalize(ctx, by, &p); err != nil {
 		return Project{}, err
 	}
@@ -214,6 +219,12 @@ func (s *Service) Archive(ctx context.Context, by identity.Actor, id ids.ID) (Pr
 func (s *Service) normalize(ctx context.Context, by identity.Actor, p *Project) error {
 	if utf8.RuneCountInString(p.Description) > MaxDescription {
 		return ErrDescriptionLong
+	}
+	if p.MergeStyle == "" {
+		p.MergeStyle = "merge"
+	}
+	if !oneOf(MergeStyles, p.MergeStyle) {
+		return ErrMergeStyle
 	}
 	types := []string{}
 	for _, t := range p.Types {

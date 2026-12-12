@@ -222,6 +222,67 @@ func (q *Queries) DeleteAgentAccount(ctx context.Context, arg DeleteAgentAccount
 	return err
 }
 
+const finalRetryWorkRuns = `-- name: FinalRetryWorkRuns :many
+SELECT plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at, breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, final_pr_number, final_pr_url, documenter_id, supervisor_id, digest_at, version, tester_ids, accepted_at, accepted_by, closed_at, api_branch, api_pr_number, api_pr_url, api_pr_reported, final_prs FROM work_plan_run WHERE final_prs @> '[{"number": 0}]'::jsonb ORDER BY updated_at, plan_id LIMIT $1
+`
+
+// Every workspace's runs with a final pull request that could not be opened
+// yet (number 0 in final_prs, 17/5; the server's loop, system mode).
+func (q *Queries) FinalRetryWorkRuns(ctx context.Context, maxRows int32) ([]WorkPlanRun, error) {
+	rows, err := q.db.Query(ctx, finalRetryWorkRuns, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkPlanRun
+	for rows.Next() {
+		var i WorkPlanRun
+		if err := rows.Scan(
+			&i.PlanID,
+			&i.WorkspaceID,
+			&i.OrchestratorID,
+			&i.WorkerIds,
+			&i.Parallelism,
+			&i.BudgetRuns,
+			&i.RunsUsed,
+			&i.BudgetWarned,
+			&i.TargetEnvironment,
+			&i.ApproveBreakdown,
+			&i.BreakdownState,
+			&i.BreakdownNote,
+			&i.ApprovedBy,
+			&i.BreakdownProposedAt,
+			&i.BreakdownApprovedBy,
+			&i.BreakdownApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ReviewerIds,
+			&i.FinalPrNumber,
+			&i.FinalPrUrl,
+			&i.DocumenterID,
+			&i.SupervisorID,
+			&i.DigestAt,
+			&i.Version,
+			&i.TesterIds,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.ClosedAt,
+			&i.ApiBranch,
+			&i.ApiPrNumber,
+			&i.ApiPrUrl,
+			&i.ApiPrReported,
+			&i.FinalPrs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAccountBudget = `-- name: GetAccountBudget :one
 SELECT id, workspace_id, account_key, client, label, host_id, five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at, warn_pct, reserve_pct, paused, snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_overrun_pct, consecutive_cap_days, last_cap_day, midweek_signal_day, cap_streak_signal_day, updated_at FROM work_account_budget WHERE workspace_id = $1 AND account_key = $2
 `

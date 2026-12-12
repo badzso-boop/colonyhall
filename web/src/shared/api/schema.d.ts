@@ -9844,6 +9844,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            merge_style: components["schemas"]["ProjectMergeStyle"];
             description: string;
             types: components["schemas"]["ProjectType"][];
             commands: components["schemas"]["ProjectCommands"];
@@ -9860,6 +9861,11 @@ export interface components {
             /** Format: date-time */
             archived_at?: string | null;
         };
+        /**
+         * @description How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash
+         * @enum {string}
+         */
+        ProjectMergeStyle: "merge" | "squash";
         ProjectList: {
             projects: components["schemas"]["Project"][];
         };
@@ -9872,6 +9878,7 @@ export interface components {
             /** Format: uuid */
             channel_id?: string | null;
             repos?: components["schemas"]["ProjectRepo"][];
+            merge_style?: components["schemas"]["ProjectMergeStyle"];
         };
         /** @description Fields left out stay; channel_id null removes the channel. */
         UpdateProjectRequest: {
@@ -9882,6 +9889,7 @@ export interface components {
             /** Format: uuid */
             channel_id?: string | null;
             repos?: components["schemas"]["ProjectRepo"][];
+            merge_style?: components["schemas"]["ProjectMergeStyle"];
         };
         ProjectRulesSection: {
             /** @description e.g. migrations, testing, definition_of_done (docs/27 6.2) */
@@ -10583,8 +10591,11 @@ export interface components {
             /** Format: uuid */
             project_id?: string;
             repo_url: string;
+            /** @description 0: not open yet (the provider failed); the server tries again */
             number: number;
             url: string;
+            /** @description Seen merged by the server */
+            merged?: boolean;
         };
         FocusApiPair: {
             name: string;

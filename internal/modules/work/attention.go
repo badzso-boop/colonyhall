@@ -111,9 +111,12 @@ func (s *Service) planAttention(ctx context.Context, by identity.Actor, p plans.
 		// One card per repository the plan changed (17/5).
 		finals := r.FinalPRs
 		if len(finals) == 0 {
-			finals = []FinalPR{{URL: r.FinalPRURL}}
+			finals = []FinalPR{{URL: r.FinalPRURL, Number: r.FinalPRNumber}}
 		}
 		for i, f := range finals {
+			if f.Merged || f.URL == "" {
+				continue // merged (its card goes), or not open yet
+			}
 			key := "final_pr"
 			if i > 0 {
 				key = fmt.Sprintf("final_pr_%d", f.Number)

@@ -42,7 +42,7 @@ func testProjects(t *testing.T, b Backend) {
 	must(t, err)
 	if got.Name != "quiz-app" || len(got.Types) != 2 || got.Commands["ci"] != "make ci" || len(got.TestCommands) != 1 ||
 		got.TestCommands[0].Format != "go-json" || got.ChannelID == nil || *got.ChannelID != f.channel.ID ||
-		len(got.Repos) != 1 || got.Repos[0].Provider != "gitea" || got.ArchivedAt != nil {
+		len(got.Repos) != 1 || got.Repos[0].Provider != "gitea" || got.ArchivedAt != nil || got.MergeStyle != "merge" {
 		t.Fatalf("Get: %+v", got)
 	}
 	if byName, err := st.GetByName(ctx, f.ws.ID, "quiz-app"); err != nil || byName.ID != p.ID {
@@ -56,7 +56,7 @@ func testProjects(t *testing.T, b Backend) {
 	}
 
 	// Update replaces the repositories and clears the channel.
-	got.Description, got.ChannelID, got.UpdatedAt = "Quiz platform v2", nil, t0.Add(time.Hour)
+	got.Description, got.ChannelID, got.UpdatedAt, got.MergeStyle = "Quiz platform v2", nil, t0.Add(time.Hour), "squash"
 	got.Repos = []projects.Repo{
 		{ID: gen.New(), URL: "https://github.com/acme/quiz-web", DefaultBranch: "main", Provider: "github"},
 		{ID: gen.New(), URL: "https://github.com/acme/quiz-api", DefaultBranch: "develop", Provider: "github"},
@@ -64,7 +64,7 @@ func testProjects(t *testing.T, b Backend) {
 	must(t, st.Update(ctx, got))
 	got, err = st.Get(ctx, f.ws.ID, p.ID)
 	must(t, err)
-	if got.Description != "Quiz platform v2" || got.ChannelID != nil || len(got.Repos) != 2 ||
+	if got.Description != "Quiz platform v2" || got.MergeStyle != "squash" || got.ChannelID != nil || len(got.Repos) != 2 ||
 		got.Repos[0].URL != "https://github.com/acme/quiz-web" || got.Repos[1].DefaultBranch != "develop" {
 		t.Fatalf("after Update: %+v", got)
 	}

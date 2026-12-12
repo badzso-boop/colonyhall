@@ -842,3 +842,19 @@ func (s *Store) APIPullRuns(_ context.Context, limit int) ([]work.Run, error) {
 	})
 	return out[:min(len(out), limit)], nil
 }
+
+// FinalRetryRuns implements work.Store.
+func (s *Store) FinalRetryRuns(_ context.Context, limit int) ([]work.Run, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Run{}
+	for _, r := range s.runs {
+		if slices.ContainsFunc(r.FinalPRs, func(f work.FinalPR) bool { return f.Number == 0 }) {
+			out = append(out, cloneRun(r))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Run) int {
+		return cmp.Or(a.UpdatedAt.Compare(b.UpdatedAt), strings.Compare(a.PlanID.String(), b.PlanID.String()))
+	})
+	return out[:min(len(out), limit)], nil
+}

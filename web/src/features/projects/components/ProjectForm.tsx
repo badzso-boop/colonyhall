@@ -39,6 +39,7 @@ function draftOf(p?: Project): Draft {
     test_commands: p?.test_commands ?? [],
     channel_id: p?.channel_id ?? "",
     repos: p?.repos ?? [],
+    merge_style: p?.merge_style ?? "merge",
   };
 }
 
@@ -181,6 +182,17 @@ export function ProjectForm({
                 #{c.name}
               </option>
             ))}
+          </Select>
+        </Field>
+        <Field label={t("form.mergeStyle")}>
+          <Select
+            value={d.merge_style}
+            onChange={(e) =>
+              set({ merge_style: e.target.value as Draft["merge_style"] })
+            }
+          >
+            <option value="merge">{t("form.mergeStyles.merge")}</option>
+            <option value="squash">{t("form.mergeStyles.squash")}</option>
           </Select>
         </Field>
         <fieldset className="flex flex-col gap-2 text-ui">

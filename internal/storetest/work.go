@@ -201,6 +201,23 @@ func testWork(t *testing.T, b Backend) {
 		got.FinalPRs[1] != r.FinalPRs[1] {
 		t.Fatalf("final pull requests: %+v", got.FinalPRs)
 	}
+	// One not open yet (number 0) is retried; a merged one is kept marked (17/5).
+	if retry, err := st.FinalRetryRuns(ctx, 10); err != nil || len(retry) != 0 {
+		t.Fatalf("nothing to retry: %v %+v", err, retry)
+	}
+	r, _ = st.GetRun(ctx, f.ws.ID, p.ID)
+	r.FinalPRs[0].Merged = true
+	r.FinalPRs = append(r.FinalPRs, work.FinalPR{RepoURL: "https://git.example.com/acme/docs", Base: "main"})
+	must(t, st.UpdateRun(ctx, &r))
+	if retry, err := st.FinalRetryRuns(ctx, 10); err != nil || len(retry) != 1 || len(retry[0].FinalPRs) != 3 ||
+		!retry[0].FinalPRs[0].Merged || retry[0].FinalPRs[2].Number != 0 {
+		t.Fatalf("the one to retry: %v %+v", err, retry)
+	}
+	r.FinalPRs = r.FinalPRs[:2]
+	must(t, st.UpdateRun(ctx, &r))
+	if retry, _ := st.FinalRetryRuns(ctx, 10); len(retry) != 0 {
+		t.Fatalf("retried away: %+v", retry)
+	}
 	// The API panel's pull request (12c): watched while open, forgotten after.
 	if open, err := st.APIPullRuns(ctx, 10); err != nil || len(open) != 0 {
 		t.Fatalf("no API pull request yet: %+v %v", open, err)

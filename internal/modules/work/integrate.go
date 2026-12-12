@@ -130,6 +130,11 @@ func (s *Service) IntegrationLoop(ctx context.Context, interval time.Duration, l
 			} else if n > 0 {
 				logf("work: API-panel pull requests merged", "count", n)
 			}
+			if n, err := s.RetryFinalPRs(ctx, logf); err != nil && ctx.Err() == nil {
+				logf("work: final pull request retry round failed", "err", err)
+			} else if n > 0 {
+				logf("work: final pull requests opened on retry", "count", n)
+			}
 			if n, err := s.CloseDue(ctx, logf); err != nil && ctx.Err() == nil {
 				logf("work: closing round failed", "err", err)
 			} else if n > 0 {
@@ -191,6 +196,23 @@ func (s *Service) repoFor(ctx context.Context, by identity.Actor, p plans.Plan, 
 		base = "main"
 	}
 	return pr.Repos[0].URL, base, true
+}
+
+// mergeStyle is how the item's project merges into the plan branch (13.10):
+// merge (a merge commit, also when the project is unknown) or squash.
+func (s *Service) mergeStyle(ctx context.Context, by identity.Actor, p plans.Plan, it Item) string {
+	pid := it.ProjectID
+	if pid == nil {
+		pid = p.ProjectID
+	}
+	if pid == nil || s.Projects == nil {
+		return "merge"
+	}
+	pr, err := s.Projects.Get(ctx, by, *pid)
+	if err != nil || pr.MergeStyle != "squash" {
+		return "merge"
+	}
+	return "squash"
 }
 
 // integrateOne takes the item's next step; it reports whether the item got
@@ -270,7 +292,7 @@ func (s *Service) integrateOne(ctx context.Context, it Item) (bool, error) {
 	}
 	title := ref + " · " + it.Title
 	msg := fmt.Sprintf("%s\n\nPlan: %s %s\nReviewed commit: %s", strings.TrimSpace(it.Summary), p.Ref(), p.Title, it.CommitSHA)
-	err = g.Merge(ctx, it.PRNumber, "merge", title, msg, pr.HeadSHA)
+	err = g.Merge(ctx, it.PRNumber, s.mergeStyle(ctx, by, p, it), title, msg, pr.HeadSHA)
 	switch {
 	case errors.Is(err, ErrNotMergeable):
 		return false, s.integrationFailed(ctx, by, p, r, it,
@@ -471,22 +493,15 @@ func (s *Service) finalPR(ctx context.Context, by identity.Actor, p plans.Plan, 
 		return
 	}
 	targets := s.finalTargets(ctx, by, p, items)
-	var opened []FinalPR
+	var finals []FinalPR
 	for _, t := range targets {
-		g, ok := s.Git.Repo(ctx, p.WorkspaceID, t.url)
-		if !ok {
-			continue
+		f := FinalPR{ProjectID: t.projectID, RepoURL: t.url, Base: t.base}
+		if pr, ok := s.openFinal(ctx, p, t, len(targets) > 1); ok {
+			f.Number, f.URL = pr.Number, pr.URL
 		}
-		pr, err := g.OpenPull(ctx, p.PlanBranch, t.base, p.Ref()+" · "+p.Title, s.finalBody(p, t.items, len(targets) > 1))
-		if err != nil {
-			body := fmt.Sprintf("%s: the final pull request from `%s` to `%s` in %s could not be opened; open it by hand.",
-				p.Ref(), p.PlanBranch, t.base, t.url)
-			_, _ = s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil)
-			continue
-		}
-		opened = append(opened, FinalPR{ProjectID: t.projectID, RepoURL: t.url, Base: t.base, Number: pr.Number, URL: pr.URL})
+		finals = append(finals, f) // number 0: not open yet, the loop tries again
 	}
-	if len(opened) == 0 {
+	if len(finals) == 0 {
 		return
 	}
 	_ = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
@@ -494,28 +509,32 @@ func (s *Service) finalPR(ctx context.Context, by identity.Actor, p plans.Plan, 
 		if err != nil || r.FinalPRNumber != 0 || len(r.FinalPRs) > 0 {
 			return nil, err
 		}
-		r.FinalPRNumber, r.FinalPRURL, r.FinalPRs, r.UpdatedAt = opened[0].Number, opened[0].URL, opened, s.Clock.Now()
+		r.FinalPRs, r.UpdatedAt = finals, s.Clock.Now()
+		if main := openFinals(finals); len(main) > 0 {
+			r.FinalPRNumber, r.FinalPRURL = main[0].Number, main[0].URL
+		}
 		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
-		var body string
-		if len(opened) == 1 {
-			body = fmt.Sprintf("%s: every work item is in `%s`. The final pull request to `%s` waits for a human merge: %s",
-				p.Ref(), p.PlanBranch, opened[0].Base, opened[0].URL)
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "%s: every work item is in `%s`.", p.Ref(), p.PlanBranch)
+		if len(finals) == 1 && finals[0].Number > 0 {
+			fmt.Fprintf(&sb, " The final pull request to `%s` waits for a human merge: %s", finals[0].Base, finals[0].URL)
 		} else {
-			var sb strings.Builder
-			fmt.Fprintf(&sb, "%s: every work item is in `%s`. The plan changes %d repositories; each final pull request waits for a human merge:",
-				p.Ref(), p.PlanBranch, len(opened))
-			for _, f := range opened {
-				fmt.Fprintf(&sb, "\n- %s (to `%s`)", f.URL, f.Base)
+			fmt.Fprintf(&sb, " The plan changes %d repositories; each final pull request waits for a human merge:", len(finals))
+			for _, f := range finals {
+				if f.Number > 0 {
+					fmt.Fprintf(&sb, "\n- %s (to `%s`)", f.URL, f.Base)
+				} else {
+					fmt.Fprintf(&sb, "\n- %s: could not be opened yet; the server tries again (or open it by hand from `%s` to `%s`)", f.RepoURL, p.PlanBranch, f.Base)
+				}
 			}
-			body = sb.String()
 		}
-		if _, err := s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil); err != nil {
+		if _, err := s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, sb.String(), nil); err != nil {
 			return nil, err
 		}
 		var evs []eventlog.Event
-		for _, f := range opened {
+		for _, f := range openFinals(finals) {
 			ev, err := s.runEvent(by, EventFinalPR, p, r, f.URL)
 			if err != nil {
 				return nil, err
@@ -523,6 +542,114 @@ func (s *Service) finalPR(ctx context.Context, by identity.Actor, p plans.Plan, 
 			evs = append(evs, ev)
 		}
 		return evs, nil
+	})
+}
+
+// openFinal opens (or finds the open) final pull request of one repository.
+func (s *Service) openFinal(ctx context.Context, p plans.Plan, t finalTarget, several bool) (Pull, bool) {
+	g, ok := s.Git.Repo(ctx, p.WorkspaceID, t.url)
+	if !ok {
+		return Pull{}, false
+	}
+	pr, err := g.OpenPull(ctx, p.PlanBranch, t.base, p.Ref()+" · "+p.Title, s.finalBody(p, t.items, several))
+	return pr, err == nil
+}
+
+// openFinals are the final pull requests that are open (or merged), in order.
+func openFinals(fs []FinalPR) []FinalPR {
+	var out []FinalPR
+	for _, f := range fs {
+		if f.Number > 0 {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// RetryFinalPRs opens the final pull requests that could not be opened
+// with the others (17/5): the provider failed, the next round tries again.
+// It returns how many it opened; ctx must be in system mode, as IntegrateDue.
+func (s *Service) RetryFinalPRs(ctx context.Context, logf func(msg string, args ...any)) (int, error) {
+	runs, err := s.Store.FinalRetryRuns(ctx, AcceptedBatch)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range runs {
+		opened, err := s.retryFinal(db.WithWorkspace(ctx, r.WorkspaceID), r)
+		if err != nil {
+			if ctx.Err() != nil {
+				return n, ctx.Err()
+			}
+			logf("work: reopening a final pull request failed", "plan_id", r.PlanID.String(), "err", err)
+			continue
+		}
+		n += opened
+	}
+	return n, nil
+}
+
+func (s *Service) retryFinal(ctx context.Context, r Run) (int, error) {
+	by, err := s.Actors.ActorByID(ctx, r.ApprovedBy)
+	if err != nil {
+		return 0, err
+	}
+	p, err := s.Plans.Get(ctx, by, r.PlanID)
+	if err != nil {
+		return 0, err
+	}
+	gone := p.State == plans.StateClosed || p.State == plans.StateCancelled
+	items, err := s.Store.ListItems(ctx, p.WorkspaceID, p.ID)
+	if err != nil {
+		return 0, err
+	}
+	targets := s.finalTargets(ctx, by, p, items)
+	opened := map[string]Pull{}
+	for _, f := range r.FinalPRs {
+		if f.Number > 0 || gone {
+			continue
+		}
+		for _, t := range targets {
+			if t.url == f.RepoURL {
+				if pr, ok := s.openFinal(ctx, p, t, len(r.FinalPRs) > 1); ok {
+					opened[f.RepoURL] = pr
+				}
+			}
+		}
+	}
+	if len(opened) == 0 && !gone {
+		return 0, nil
+	}
+	return len(opened), s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
+		cur, err := s.Store.GetRun(ctx, p.WorkspaceID, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		var kept []FinalPR
+		var evs []eventlog.Event
+		for _, f := range cur.FinalPRs {
+			if pr, ok := opened[f.RepoURL]; ok && f.Number == 0 {
+				f.Number, f.URL = pr.Number, pr.URL
+				body := fmt.Sprintf("%s: the final pull request in %s is open now and waits for a human merge: %s", p.Ref(), f.RepoURL, pr.URL)
+				if _, err := s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil); err != nil {
+					return nil, err
+				}
+				ev, err := s.runEvent(by, EventFinalPR, p, cur, pr.URL)
+				if err != nil {
+					return nil, err
+				}
+				evs = append(evs, ev)
+			}
+			if f.Number == 0 && gone {
+				continue // the plan is over: no longer tried
+			}
+			kept = append(kept, f)
+		}
+		cur.FinalPRs, cur.UpdatedAt = kept, s.Clock.Now()
+		if main := openFinals(kept); cur.FinalPRNumber == 0 && len(main) > 0 {
+			cur.FinalPRNumber, cur.FinalPRURL = main[0].Number, main[0].URL
+		}
+		return evs, s.Store.UpdateRun(ctx, &cur)
 	})
 }
 
