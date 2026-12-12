@@ -754,6 +754,8 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	})
 	trSvc.Projects = testRunProjects{pjSvc}
 	trSvc.Waker = testRunWaker{hostGw}
+	trSvc.Artifacts = testRunArtifacts{fiSvc}
+	trSvc.MaxUploadBytes = fiSvc.MaxUploadBytes()
 	wkSvc := &work.Service{Store: wkStore, Plans: pnSvc, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, TestRuns: trSvc,
 		Deliveries: dlStore, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
 	if opt.FeatureFocus && gitSvc.Writer != nil {

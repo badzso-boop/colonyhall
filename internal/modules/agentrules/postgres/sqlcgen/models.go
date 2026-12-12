@@ -617,7 +617,7 @@ type File struct {
 	ID               uuid.UUID
 	WorkspaceID      uuid.UUID
 	UploadedBy       uuid.UUID
-	ChannelID        uuid.UUID
+	ChannelID        *uuid.UUID
 	Name             string
 	Mime             string
 	Size             int64
@@ -626,6 +626,8 @@ type File struct {
 	HumanOnly        bool
 	DeletedAt        *time.Time
 	ContentRemovedAt *time.Time
+	Kind             string
+	ExpiresAt        *time.Time
 }
 
 type FileFetchRequest struct {
@@ -1283,6 +1285,13 @@ type TestRun struct {
 	CreatedAt   time.Time
 	StartedAt   *time.Time
 	FinishedAt  *time.Time
+}
+
+type TestRunAttachment struct {
+	WorkspaceID uuid.UUID
+	RunID       uuid.UUID
+	FileID      uuid.UUID
+	CreatedAt   time.Time
 }
 
 type ThreadRead struct {

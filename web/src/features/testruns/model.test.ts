@@ -161,7 +161,7 @@ test("location, attachment, formatting and param resolution helpers", () => {
   expect(classifyAttachment({ name: "shot.png", content_type: "image/png", file_id: "f1" })).toBe("image");
   expect(classifyAttachment({ name: "vid.webm", content_type: "video/webm", file_id: "f2" })).toBe("video");
   expect(classifyAttachment({ name: "trace.zip", content_type: "application/zip", file_id: "f3" })).toBe("trace");
-  expect(attachmentUrl("f1")).toBe("/api/v1/files/f1/content");
+  expect(attachmentUrl("r1", "f1")).toBe("/api/v1/test-runs/r1/attachments/f1");
 
   expect(formatDuration(500)).toBe("500 ms");
   expect(formatDuration(2400)).toBe("2.4 s");

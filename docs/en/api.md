@@ -43,7 +43,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [search](#search) (1)
 - [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
-- [testruns](#testruns) (11)
+- [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (20)
 - [workshop](#workshop) (29)
@@ -4502,6 +4502,23 @@ machine, oldest first. 404 while the Focus switch is off.
 | --- | --- |
 | 200 | Oldest first: [TestRunList](#testrunlist) (`application/json`) |
 
+### `POST /host/test-runs/{testRunId}/attachments`
+
+`hostUploadTestRunAttachment` · Auth: signed in
+
+Focus. Guard (host token), for a run this machine claimed. Same as `uploadTestRunAttachment`; the file is recorded as uploaded by the run's requester.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`multipart/form-data`, required): object
+
+| Response | Body |
+| --- | --- |
+| 201 | Stored: [TestRunAttachment](#testrunattachment) (`application/json`) |
+| 507 | Round 54: the upload would take the workspace over its storage quota. Do not retry: make room first (delete files in My files) or ask the owner to raise the quota.: [Problem](#problem) (`application/problem+json`) |
+
 ### `POST /host/test-runs/{testRunId}/cases`
 
 `hostReportTestCases` · Auth: signed in
@@ -4612,6 +4629,42 @@ Any member.
 | Response | Body |
 | --- | --- |
 | 200 | The run: [TestRun](#testrun) (`application/json`) |
+
+### `POST /test-runs/{testRunId}/attachments`
+
+`uploadTestRunAttachment` · Auth: signed in
+
+The run's runner or an admin, while the run is running. Stores a
+case's screenshot, video or trace (multipart/form-data, field
+`file`) in the file store as an artifact: no channel, deleted after
+14 days, counted in the workspace's storage. A reported case may
+point only at files uploaded to its run (`attachments[].file_id`).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+
+Request body (`multipart/form-data`, required): object
+
+| Response | Body |
+| --- | --- |
+| 201 | Stored: [TestRunAttachment](#testrunattachment) (`application/json`) |
+| 507 | Round 54: the upload would take the workspace over its storage quota. Do not retry: make room first (delete files in My files) or ask the owner to raise the quota.: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /test-runs/{testRunId}/attachments/{fileId}`
+
+`downloadTestRunAttachment` · Auth: signed in
+
+Any member. The content of a file uploaded to the run; 404 when it is not the run's, or it expired. Images are served inline, everything else as a download.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `testRunId` | path | string (uuid) | yes |  |
+| `fileId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | The content: string (binary) (`*/*`) |
 
 ### `GET /test-runs/{testRunId}/cases`
 
@@ -10116,6 +10169,15 @@ Type: string
 | `total` | integer | yes |  |
 | `url` | string | yes | The CI run's page (CI runs only) |
 | `work_item_id` | string (uuid) |  |  |
+
+### TestRunAttachment
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `content_type` | string | yes |  |
+| `file_id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `size` | integer (int64) | yes |  |
 
 ### TestRunInput
 

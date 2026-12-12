@@ -31,4 +31,9 @@ type Store interface {
 	// QueuedForHost returns the queued runs a host was asked to run,
 	// oldest first.
 	QueuedForHost(ctx context.Context, workspaceID, hostID ids.ID) ([]Run, error)
+	// InsertAttachment links an uploaded artifact to its run (append-only);
+	// a file linked twice is db.ErrConflict.
+	InsertAttachment(ctx context.Context, a RunAttachment) error
+	// AttachmentFileIDs lists the files uploaded for a run, oldest first.
+	AttachmentFileIDs(ctx context.Context, workspaceID, runID ids.ID) ([]ids.ID, error)
 }

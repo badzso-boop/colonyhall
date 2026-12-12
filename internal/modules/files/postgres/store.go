@@ -33,14 +33,51 @@ func (s *Store) Insert(ctx context.Context, f files.File) error {
 		ID:          uuid.UUID(f.ID),
 		WorkspaceID: uuid.UUID(f.WorkspaceID),
 		UploadedBy:  uuid.UUID(f.UploadedBy),
-		ChannelID:   uuid.UUID(f.ChannelID),
+		ChannelID:   nullID(f.ChannelID),
 		Name:        f.Name,
 		Mime:        f.Mime,
 		Size:        f.Size,
 		Sha256:      f.SHA256,
 		CreatedAt:   f.CreatedAt,
 		HumanOnly:   f.HumanOnly,
+		Kind:        string(kindOrUpload(f.Kind)),
+		ExpiresAt:   f.ExpiresAt,
 	})
+}
+
+func nullID(id ids.ID) *uuid.UUID {
+	if id == ids.Nil {
+		return nil
+	}
+	u := uuid.UUID(id)
+	return &u
+}
+
+func idOf(u *uuid.UUID) ids.ID {
+	if u == nil {
+		return ids.Nil
+	}
+	return ids.ID(*u)
+}
+
+func kindOrUpload(k files.Kind) files.Kind {
+	if k == "" {
+		return files.KindUpload
+	}
+	return k
+}
+
+// ExpiredArtifacts lists live artifacts past their expiry. System mode.
+func (s *Store) ExpiredArtifacts(ctx context.Context, now time.Time, limit int) ([]files.File, error) {
+	rows, err := s.q(ctx).ExpiredArtifacts(ctx, sqlcgen.ExpiredArtifactsParams{Now: &now, MaxRows: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]files.File, len(rows))
+	for i, r := range rows {
+		out[i] = toDomain(r)
+	}
+	return out, nil
 }
 
 // ByID loads a file by ID.
@@ -74,7 +111,7 @@ func (s *Store) ByIDs(ctx context.Context, idList []ids.ID) ([]files.File, error
 
 // ListByChannel returns files uploaded in channel, newest first.
 func (s *Store) ListByChannel(ctx context.Context, channelID ids.ID) ([]files.File, error) {
-	rows, err := s.q(ctx).ListFilesByChannel(ctx, uuid.UUID(channelID))
+	rows, err := s.q(ctx).ListFilesByChannel(ctx, nullID(channelID))
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +346,7 @@ func toDomain(r sqlcgen.File) files.File {
 		ID:          ids.ID(r.ID),
 		WorkspaceID: ids.ID(r.WorkspaceID),
 		UploadedBy:  ids.ID(r.UploadedBy),
-		ChannelID:   ids.ID(r.ChannelID),
+		ChannelID:   idOf(r.ChannelID),
 		Name:        r.Name,
 		Mime:        r.Mime,
 		Size:        r.Size,
@@ -317,6 +354,8 @@ func toDomain(r sqlcgen.File) files.File {
 		CreatedAt:   r.CreatedAt,
 		HumanOnly:   r.HumanOnly,
 		DeletedAt:   r.DeletedAt,
+		Kind:        files.Kind(r.Kind),
+		ExpiresAt:   r.ExpiresAt,
 	}
 }
 
@@ -386,7 +425,7 @@ func (s *Store) ListMine(ctx context.Context, q files.MyFilesQuery) ([]files.MyF
 	for i, r := range rows {
 		out[i] = files.MyFile{
 			File: files.File{ID: ids.ID(r.ID), WorkspaceID: ids.ID(r.WorkspaceID), UploadedBy: ids.ID(r.UploadedBy),
-				ChannelID: ids.ID(r.ChannelID), Name: r.Name, Mime: r.Mime, Size: r.Size, SHA256: r.Sha256,
+				ChannelID: idOf(r.ChannelID), Name: r.Name, Mime: r.Mime, Size: r.Size, SHA256: r.Sha256,
 				CreatedAt: r.CreatedAt, HumanOnly: r.HumanOnly, DeletedAt: r.DeletedAt},
 			MessageID:   ids.ID(r.MessageID),
 			SharedCount: int(r.SharedCount),

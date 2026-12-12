@@ -2581,6 +2581,27 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "201": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
 
+  /host/test-runs/{testRunId}/attachments:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: hostUploadTestRunAttachment
+      tags: [testruns]
+      description: Focus. Guard (host token), for a run this machine claimed. Same as `uploadTestRunAttachment`; the file is recorded as uploaded by the run's requester.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: The attachment }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Stored, content: { application/json: { schema: { $ref: "#/components/schemas/TestRunAttachment" } } } }
+        "507": { $ref: "#/components/responses/StorageFull" }
+
   /host/test-runs/{testRunId}/finish:
     parameters:
       - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2948,6 +2969,48 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "201": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/TestCaseList" } } } }
+
+  /test-runs/{testRunId}/attachments:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: uploadTestRunAttachment
+      tags: [testruns]
+      description: |
+        The run's runner or an admin, while the run is running. Stores a
+        case's screenshot, video or trace (multipart/form-data, field
+        `file`) in the file store as an artifact: no channel, deleted after
+        14 days, counted in the workspace's storage. A reported case may
+        point only at files uploaded to its run (`attachments[].file_id`).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: The attachment }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Stored, content: { application/json: { schema: { $ref: "#/components/schemas/TestRunAttachment" } } } }
+        "507": { $ref: "#/components/responses/StorageFull" }
+
+  /test-runs/{testRunId}/attachments/{fileId}:
+    parameters:
+      - { name: testRunId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadTestRunAttachment
+      tags: [testruns]
+      description: Any member. The content of a file uploaded to the run; 404 when it is not the run's, or it expired. Images are served inline, everything else as a download.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: The content
+          content:
+            "*/*":
+              schema: { type: string, format: binary }
 
   /test-runs/{testRunId}/finish:
     parameters:
@@ -6841,6 +6904,14 @@ components:
         name: { type: string }
         content_type: { type: string }
         file_id: { type: string, format: uuid }
+    TestRunAttachment:
+      type: object
+      required: [file_id, name, content_type, size]
+      properties:
+        file_id: { type: string, format: uuid }
+        name: { type: string }
+        content_type: { type: string }
+        size: { type: integer, format: int64 }
     TestCaseInput:
       type: object
       required: [name, status]

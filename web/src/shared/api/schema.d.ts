@@ -2861,6 +2861,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/host/test-runs/{testRunId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token), for a run this machine claimed. Same as `uploadTestRunAttachment`; the file is recorded as uploaded by the run's requester. */
+        post: operations["hostUploadTestRunAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/host/test-runs/{testRunId}/finish": {
         parameters: {
             query?: never;
@@ -3330,6 +3349,51 @@ export interface paths {
         put?: never;
         /** @description The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`. */
         post: operations["reportTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The run's runner or an admin, while the run is running. Stores a
+         *     case's screenshot, video or trace (multipart/form-data, field
+         *     `file`) in the file store as an artifact: no channel, deleted after
+         *     14 days, counted in the workspace's storage. A reported case may
+         *     point only at files uploaded to its run (`attachments[].file_id`).
+         */
+        post: operations["uploadTestRunAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/attachments/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. The content of a file uploaded to the run; 404 when it is not the run's, or it expired. Images are served inline, everything else as a download. */
+        get: operations["downloadTestRunAttachment"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7615,6 +7679,14 @@ export interface components {
             content_type: string;
             /** Format: uuid */
             file_id: string;
+        };
+        TestRunAttachment: {
+            /** Format: uuid */
+            file_id: string;
+            name: string;
+            content_type: string;
+            /** Format: int64 */
+            size: number;
         };
         TestCaseInput: {
             file?: string;
@@ -15228,6 +15300,40 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    hostUploadTestRunAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The attachment
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunAttachment"];
+                };
+            };
+            507: components["responses"]["StorageFull"];
+            default: components["responses"]["Problem"];
+        };
+    };
     hostFinishTestRun: {
         parameters: {
             query?: never;
@@ -15960,6 +16066,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    uploadTestRunAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The attachment
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunAttachment"];
+                };
+            };
+            507: components["responses"]["StorageFull"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    downloadTestRunAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
             default: components["responses"]["Problem"];

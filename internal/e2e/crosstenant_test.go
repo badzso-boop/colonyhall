@@ -197,8 +197,17 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/test-runs", s.acmeAgent, map[string]any{"level": "unit", "host_id": s.obj["host"],
 		"command": acmeData + " go test", "ref": acmeRef}, &created), http.StatusCreated, "test run")
 	s.obj["testRun"] = created.ID
+	// Its screenshot (Q-59 option A): an artifact read through the run only.
+	st, body := s.multipart(a, s.acmeAgent, "/api/v1/test-runs/"+created.ID+"/attachments", acmeData+" screenshot")
+	must(st, http.StatusCreated, "test run attachment")
+	var att struct {
+		FileID string `json:"file_id"`
+	}
+	_ = json.Unmarshal([]byte(body), &att)
+	s.obj["testRunFile"] = att.FileID
 	must(a.do("POST", "/api/v1/test-runs/"+created.ID+"/cases", s.acmeAgent, map[string]any{"cases": []map[string]any{
-		{"file": acmeData + "_test.go", "name": acmeData + " case", "status": "failed", "message": acmeData + " failure"}}}, nil),
+		{"file": acmeData + "_test.go", "name": acmeData + " case", "status": "failed", "message": acmeData + " failure",
+			"attachments": []map[string]any{{"name": "screenshot", "content_type": "text/plain", "file_id": att.FileID}}}}}, nil),
 		http.StatusCreated, "test case")
 	if err := a.app.Drain(context.Background()); err != nil {
 		t.Fatal(err)
@@ -491,6 +500,9 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 	case "messageId":
 		return s.obj["message"], true
 	case "fileId":
+		if strings.Contains(path, "/test-runs/") {
+			return s.obj["testRunFile"], true
+		}
 		return s.obj["file"], true
 	case "actorId":
 		return s.obj["actor"], true
@@ -1083,6 +1095,7 @@ func (s *ctSuite) intact() {
 	check("/api/v1/agents/"+s.obj["agent"]+"/overview", acmeRef+"-bot")
 	check("/api/v1/hosts", acmeRef+"-pc", `"approved"`)
 	check("/api/v1/files/"+s.obj["file"]+"/content", acmeData+" file")
+	check("/api/v1/test-runs/"+s.obj["testRun"]+"/attachments/"+s.obj["testRunFile"], acmeData+" screenshot")
 	check("/api/v1/leases", acmeData+" lease")
 	check("/api/v1/questions", acmeData+" question")
 	check("/api/v1/git/mappings", acmeRef+"/repo")

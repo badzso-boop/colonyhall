@@ -98,4 +98,7 @@ type Store interface {
 	// content is gone (or still in use: the sweep then skips them too until
 	// another delete). System mode.
 	MarkContentRemoved(ctx context.Context, sha256Hex string, at time.Time) error
+	// ExpiredArtifacts lists live artifacts whose expiry is at or before
+	// now, oldest expiry first. System mode.
+	ExpiredArtifacts(ctx context.Context, now time.Time, limit int) ([]File, error)
 }

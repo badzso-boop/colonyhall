@@ -36,6 +36,11 @@ type Service struct {
 	// Waker tells a machine's guard that a run waits for it; nil: the
 	// guard finds it on its next poll.
 	Waker HostWaker
+	// Artifacts keeps the runs' attachments; nil: attachments are refused.
+	Artifacts ArtifactStore
+	// MaxUploadBytes bounds an attachment's request body (the file store
+	// checks the file itself); 0: 25 MB.
+	MaxUploadBytes int64
 }
 
 // TestSetup is what a project says about one test level.
@@ -297,6 +302,9 @@ func (s *Service) reportCases(ctx context.Context, ws, by, runID ids.ID, in []Ca
 		if err := may(r); err != nil {
 			return err
 		}
+		if err := s.checkAttachments(txCtx, ws, runID, in); err != nil {
+			return err
+		}
 		counts, err := s.store.CountCases(txCtx, ws, runID)
 		if err != nil {
 			return err
@@ -310,7 +318,7 @@ func (s *Service) reportCases(ctx context.Context, ws, by, runID ids.ID, in []Ca
 				File: textutil.Clip(strings.TrimSpace(c.File), MaxNameRunes), Name: textutil.Clip(strings.TrimSpace(c.Name), MaxNameRunes),
 				Status: c.Status, DurationMS: max(c.DurationMS, 0),
 				Message: textutil.Clip(c.Message, MaxMessageRunes), Location: textutil.Clip(c.Location, MaxNameRunes),
-				Retried: c.Retried, Attachments: c.Attachments, CreatedAt: now,
+				Retried: c.Retried, Attachments: clipAttachments(c.Attachments), CreatedAt: now,
 			}
 			out = append(out, cr)
 			brief = append(brief, CaseBrief{Seq: cr.Seq, File: cr.File, Name: cr.Name, Status: string(cr.Status), DurationMS: cr.DurationMS, Location: cr.Location})
@@ -579,4 +587,16 @@ func mapNotFound(err error) error {
 		return ErrNotFound
 	}
 	return err
+}
+
+func clipAttachments(in []Attachment) []Attachment {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]Attachment, len(in))
+	for i, a := range in {
+		out[i] = Attachment{Name: textutil.Clip(strings.TrimSpace(a.Name), MaxNameRunes),
+			ContentType: textutil.Clip(strings.TrimSpace(a.ContentType), MaxRefRunes), FileID: a.FileID}
+	}
+	return out
 }
