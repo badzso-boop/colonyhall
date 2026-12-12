@@ -155,7 +155,33 @@
       "always": "Minden alkalommal",
       "human_only": "Csak ember"
     },
-    "productionBadge": "éles"
+    "productionBadge": "éles",
+    "deployAction": "Telepítés",
+    "deployTitle": "Telepítés: {{name}}",
+    "deployRef": "Git ág vagy ref",
+    "deployCommit": "Commit SHA (nem kötelező)",
+    "deployProdWarning": "Éles környezet: a telepítés azonnal sorba kerül a nevedben.",
+    "deployStart": "Telepítés indítása",
+    "historyTitle": "Telepítési előzmények",
+    "historyEmpty": "Még nincs telepítés.",
+    "approve": "Jóváhagyás",
+    "reject": "Elutasítás",
+    "stop": "Leállítás",
+    "logs": "Napló",
+    "hideLogs": "Napló elrejtése",
+    "logsEmpty": "Nincs rögzített naplósor.",
+    "expiresAt": "Lejárat",
+    "states": {
+      "awaiting_approval": "Jóváhagyásra vár",
+      "rejected": "Elutasítva",
+      "queued": "Sorban áll",
+      "running": "Fut",
+      "succeeded": "Sikerült",
+      "failed": "Sikertelen",
+      "error": "Hiba",
+      "stopped": "Leállítva",
+      "cancelled": "Megszakítva"
+    }
   },
   "suites": {
     "empty": "Nincs tesztkészlet.",

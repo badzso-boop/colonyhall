@@ -11,13 +11,15 @@ import (
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/httpx"
+	"colonyhall/internal/modules/deploy"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/work"
+	"colonyhall/internal/platform/ids"
 )
 
 // registerFocus mounts Focus-wide aggregation endpoints when COLONY_FEATURE_FOCUS is on.
-func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Service, wkSvc *work.Service) {
+func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Service, wkSvc *work.Service, dpSvc *deploy.Service) {
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(idSvc, h) }
 
 	// GET /api/v1/focus/attention (docs/27 §12.4): priority-ordered "Needs your attention" items.
@@ -77,6 +79,48 @@ func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Ser
 					PlanRef:   p.Ref(),
 					PlanTitle: p.Title,
 					CreatedAt: *p.ReadyProposedAt,
+				})
+			}
+		}
+		if dpSvc != nil && actor.Kind == identity.KindHuman {
+			pendingDeploys, derr := dpSvc.ListAwaitingApproval(r.Context(), actor)
+			if derr != nil {
+				httpx.Error(w, r, derr)
+				return
+			}
+			planByID := make(map[ids.ID]plans.Plan, len(list))
+			for _, p := range list {
+				planByID[p.ID] = p
+			}
+			for _, d := range pendingDeploys {
+				did := d.ID
+				pid := d.ProjectID
+				envName := d.EnvironmentName
+				ref := d.GitRef
+				planID := ids.Nil
+				planRef := envName
+				planTitle := d.GitRef
+				if d.PlanID != nil {
+					if pl, ok := planByID[*d.PlanID]; ok {
+						planID = pl.ID
+						planRef = pl.Ref()
+						planTitle = pl.Title
+					}
+				}
+				reason := envName + " · " + d.GitRef
+				items = append(items, apispec.FocusAttentionItem{
+					Id:              "deploy:" + d.ID.String(),
+					Kind:            apispec.DeployApproval,
+					Priority:        3,
+					PlanId:          planID,
+					PlanRef:         planRef,
+					PlanTitle:       planTitle,
+					DeployId:        &did,
+					ProjectId:       &pid,
+					EnvironmentName: &envName,
+					GitRef:          &ref,
+					Reason:          &reason,
+					CreatedAt:       d.CreatedAt,
 				})
 			}
 		}

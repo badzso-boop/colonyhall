@@ -271,8 +271,14 @@ func (s *ctSuite) seed() {
 	}
 	s.obj["rulesProposal"] = proposals.Proposals[0].ID
 	must(a.do("POST", "/api/v1/projects/"+created.ID+"/environments", owner, map[string]any{"name": "staging", "kind": "script",
+		"host_id": s.obj["host"], "ref": "scripts/deploy.sh", "approval": "always",
 		"url": "https://staging.example.com/" + acmeData}, &created), http.StatusCreated, "project environment")
 	s.obj["environment"] = created.ID
+	must(a.do("POST", "/api/v1/deploys", s.acmeAgent, map[string]any{"project_id": s.obj["project"],
+		"environment_id": s.obj["environment"], "git_ref": acmeData + "-branch"}, &created), http.StatusCreated, "deploy request")
+	s.obj["deploy"] = created.ID
+	must(a.do("POST", "/api/v1/host/deploys/"+created.ID+"/logs", s.acmeHost, map[string]any{"entries": []map[string]any{
+		{"stream": "stdout", "line": acmeData + " deploy log"}}}, nil), http.StatusNoContent, "deploy log")
 	must(a.do("POST", "/api/v1/projects/"+s.obj["project"]+"/test-suites", owner, map[string]any{"kind": "api",
 		"path": acmeData + "/bruno"}, &created), http.StatusCreated, "project test suite")
 	s.obj["testSuite"] = created.ID
@@ -591,6 +597,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return s.obj["project"], true
 	case "environmentId":
 		return s.obj["environment"], true
+	case "deployId":
+		return s.obj["deploy"], true
 	case "testSuiteId":
 		return s.obj["testSuite"], true
 	case "proposalId":
@@ -813,6 +821,7 @@ func (s *ctSuite) value(name string, ref *openapi3.SchemaRef) (any, bool) {
 		"reply_message_id": "message", "before_id": "message", "after_id": "message", "actor_id": "actor", "owner_id": "actor",
 		"partner_id": "agent", "compactor_agent_id": "agent", "host_id": "host", "file_id": "file", "error_id": "error",
 		"section_id": "section", "agent_id": "agent", "to_agent_id": "agent", "thread": "message",
+		"project_id": "project", "environment_id": "environment", "deploy_id": "deploy", "plan_id": "focusPlan", "work_item_id": "workItem",
 	}
 	listByName := map[string]string{
 		"actor_ids": "actor", "member_ids": "actor", "channel_ids": "channel", "file_ids": "file", "section_ids": "section",
@@ -921,6 +930,7 @@ func (s *ctSuite) toolArgs(tool *mcp.Tool) map[string]any {
 		"id": s.obj["message"], "ids": []string{s.obj["message"]}, "approval": ids.V7{}.New().String(),
 		"session": s.obj["session"],
 		"project": s.obj["project"], "plan": s.obj["workPlan"], "task": s.obj["workItem"],
+		"deploy_id": s.obj["deploy"], "env": "staging",
 	}
 	args := map[string]any{}
 	for name, p := range sc.Properties {
@@ -1081,6 +1091,8 @@ func (s *ctSuite) intact() {
 	check("/api/v1/projects/"+s.obj["project"]+"/environments", acmeData)
 	check("/api/v1/projects/"+s.obj["project"]+"/rules/proposals?status=open", acmeData+" proposal")
 	check("/api/v1/projects/"+s.obj["project"]+"/test-suites", acmeData)
+	check("/api/v1/deploys", acmeData)
+	check("/api/v1/deploys/"+s.obj["deploy"]+"/logs", acmeData+" deploy log")
 	check("/api/v1/plans", acmeData+" plan")
 	check("/api/v1/plans/"+s.obj["focusPlan"]+"/document", acmeData+" goal")
 	check("/api/v1/plans/"+s.obj["focusPlan"]+"/delete-requests", acmeData+" delete")

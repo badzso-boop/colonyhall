@@ -154,6 +154,12 @@ func (g *HostGateway) PushHostTestRun(hostID ids.ID, runID string) bool {
 	return g.push(hostID, HostFsRequestFrame{Type: "host.testrun.request", RequestID: runID})
 }
 
+// PushHostDeploy tells the host's guard that a deploy request or teardown waits
+// for it (Focus, docs/27 §10.3); the guard fetches its queue with the host token.
+func (g *HostGateway) PushHostDeploy(hostID ids.ID, deployID string) bool {
+	return g.push(hostID, HostFsRequestFrame{Type: "host.deploy.request", RequestID: deployID})
+}
+
 func (g *HostGateway) push(hostID ids.ID, frame HostFsRequestFrame) bool {
 	g.mu.Lock()
 	var recipients []*hostConn

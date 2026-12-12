@@ -34,6 +34,13 @@ type ProjectsConfig struct {
 	// commands come from the server's project settings, so the machine's
 	// owner opts in here.
 	RunTests bool `yaml:"run_tests"`
+	// RunDeploys lets this guard execute queued environment deployments for
+	// checkouts on this machine (docs/27 §10.3).
+	RunDeploys bool `yaml:"run_deploys"`
+	// DeployEnvFile points to a 0600 KEY=VALUE secrets file used to supply
+	// explicitly named secrets to deploy commands (defaults to deploy.env next
+	// to host_token_file if present).
+	DeployEnvFile string `yaml:"deploy_env_file"`
 }
 
 // ProjectPath is a checkout listed in guard.yaml.

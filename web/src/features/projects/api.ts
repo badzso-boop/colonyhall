@@ -13,6 +13,9 @@ export type TestSuite = Schemas["ProjectTestSuite"];
 export type RulesProposal = Schemas["ProjectRulesProposal"];
 export type CreateProject = Schemas["CreateProjectRequest"];
 export type UpdateProject = Schemas["UpdateProjectRequest"];
+export type DeployRequest = Schemas["DeployRequest"];
+export type DeployRunLog = Schemas["DeployRunLog"];
+export type CreateDeployRequest = Schemas["CreateDeployRequest"];
 
 export const projectKeys = {
   all: ["projects"] as const,
@@ -24,6 +27,8 @@ export const projectKeys = {
   locations: (id: string) => ["projects", "locations", id] as const,
   environments: (id: string) => ["projects", "environments", id] as const,
   suites: (id: string) => ["projects", "suites", id] as const,
+  deploys: (id: string) => ["projects", "deploys", id] as const,
+  deployLogs: (deployId: string) => ["projects", "deployLogs", deployId] as const,
 };
 
 const path = (projectId: string) => ({ params: { path: { projectId } } });
@@ -282,5 +287,94 @@ export function useDeleteTestSuite(id: string) {
       );
     },
     onSettled: done,
+  });
+}
+
+export function useDeploys(projectId: string) {
+  return useQuery({
+    queryKey: projectKeys.deploys(projectId),
+    enabled: Boolean(projectId),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/deploys", {
+          params: { query: { project_id: projectId } },
+        }),
+      ).deploys ?? [],
+  });
+}
+
+export function useDeployLogs(deployId: string | null) {
+  return useQuery({
+    queryKey: projectKeys.deployLogs(deployId ?? ""),
+    enabled: Boolean(deployId),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/deploys/{deployId}/logs", {
+          params: { path: { deployId: deployId! } },
+        }),
+      ).logs,
+  });
+}
+
+export function useCreateDeploy(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateDeployRequest) =>
+      unwrap(await api.POST("/deploys", { body })),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: projectKeys.deploys(projectId) });
+      void qc.invalidateQueries({ queryKey: ["focus", "attention"] });
+    },
+  });
+}
+
+export function useApproveDeploy(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ deployId, reason }: { deployId: string; reason?: string }) =>
+      unwrap(
+        await api.POST("/deploys/{deployId}/approve", {
+          params: { path: { deployId } },
+          body: reason ? { reason } : {},
+        }),
+      ),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: projectKeys.deploys(projectId) });
+      void qc.invalidateQueries({ queryKey: ["focus", "attention"] });
+    },
+  });
+}
+
+export function useRejectDeploy(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ deployId, reason }: { deployId: string; reason?: string }) =>
+      unwrap(
+        await api.POST("/deploys/{deployId}/reject", {
+          params: { path: { deployId } },
+          body: reason ? { reason } : {},
+        }),
+      ),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: projectKeys.deploys(projectId) });
+      void qc.invalidateQueries({ queryKey: ["focus", "attention"] });
+    },
+  });
+}
+
+export function useStopDeploy(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ deployId, reason }: { deployId: string; reason?: string }) =>
+      unwrap(
+        await api.POST("/deploys/{deployId}/stop", {
+          params: { path: { deployId } },
+          body: reason ? { reason } : {},
+        }),
+      ),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: projectKeys.deploys(projectId) });
+      void qc.invalidateQueries({ queryKey: ["focus", "attention"] });
+    },
   });
 }

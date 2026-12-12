@@ -109,6 +109,7 @@ type Supervisor struct {
 	// testRunWake is poked by the host WebSocket when a person queued a
 	// test run on this machine.
 	testRunWake chan struct{}
+	deployWake  chan struct{}
 
 	mu               sync.Mutex
 	lastOK           time.Time
@@ -265,11 +266,17 @@ func (s *Supervisor) RunHost(ctx context.Context) error {
 	if s.Cfg.Projects.RunTests {
 		s.testRunWake = make(chan struct{}, 1) // before the host socket can poke it
 	}
+	if s.Cfg.Projects.RunDeploys {
+		s.deployWake = make(chan struct{}, 1)
+	}
 	go s.hostWS().Run(ctx)
 	go s.pollUsage(ctx)
 	go s.locateProjects(ctx)
 	if s.testRunWake != nil {
 		go s.runQueuedTests(ctx)
+	}
+	if s.deployWake != nil {
+		go s.runQueuedDeploys(ctx)
 	}
 	t := time.NewTicker(s.Cfg.ConfigPoll)
 	defer t.Stop()
@@ -316,7 +323,8 @@ func (s *Supervisor) hostWS() *HostWS {
 		Login:      s.login,
 		CheckLogin: NewLoginChecker(run, s.clientBin("claude-code"), filepath.Join(s.stateDir(), "login-check")),
 		OnLogin:    func() { s.report(context.Background()) },
-		OnTestRun:  s.wakeTestRuns}
+		OnTestRun:  s.wakeTestRuns,
+		OnDeploy:   s.wakeDeploys}
 }
 
 func (s *Supervisor) sync(ctx context.Context) {

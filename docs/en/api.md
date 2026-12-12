@@ -23,6 +23,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [decisions](#decisions) (1)
 - [delegation](#delegation) (5)
 - [delivery](#delivery) (2)
+- [deploy](#deploy) (11)
 - [draft](#draft) (3)
 - [files](#files) (18)
 - [git](#git) (4)
@@ -1359,6 +1360,169 @@ Request body (`application/json`, required): [AckRequest](#ackrequest)
 | Response | Body |
 | --- | --- |
 | 200 | Acknowledged: [AckResponse](#ackresponse) (`application/json`) |
+
+## deploy
+
+### `GET /deploys`
+
+`listDeploys` · Auth: signed in
+
+Focus (10.3, 13). List deploy requests for the workspace, optionally filtered by project_id, environment_id, plan_id, or state.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `project_id` | query | string (uuid) |  |  |
+| `environment_id` | query | string (uuid) |  |  |
+| `plan_id` | query | string (uuid) |  |  |
+| `state` | query | [DeployState](#deploystate) |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [DeployList](#deploylist) (`application/json`) |
+
+### `POST /deploys`
+
+`createDeploy` · Auth: signed in
+
+Focus (10.3, 13). Request a deployment. Production / human_only environments are human-only; lease conflicts return 409.
+
+Request body (`application/json`, required): [CreateDeployRequest](#createdeployrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [DeployRequest](#deployrequest) (`application/json`) |
+
+### `GET /deploys/{deployId}`
+
+`getDeploy` · Auth: signed in
+
+Focus (10.3, 13). Read a deploy request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [DeployRequest](#deployrequest) (`application/json`) |
+
+### `POST /deploys/{deployId}/approve`
+
+`approveDeploy` · Auth: signed in
+
+Focus (10.3, 13). Humans only. Approve an awaiting_approval deploy request and queue it for execution on the host.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [DecideDeployRequest](#decidedeployrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Approved: [DeployRequest](#deployrequest) (`application/json`) |
+
+### `GET /deploys/{deployId}/logs`
+
+`listDeployLogs` · Auth: signed in
+
+Focus (10.3, 13). Append-only log entries of a deploy request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [DeployLogList](#deployloglist) (`application/json`) |
+
+### `POST /deploys/{deployId}/reject`
+
+`rejectDeploy` · Auth: signed in
+
+Focus (10.3, 13). Humans only. Reject an awaiting_approval deploy request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [DecideDeployRequest](#decidedeployrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Rejected: [DeployRequest](#deployrequest) (`application/json`) |
+
+### `POST /deploys/{deployId}/stop`
+
+`stopDeploy` · Auth: signed in
+
+Focus (10.3, 13). Stops or cancels an active deploy request and releases any held lease.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [DecideDeployRequest](#decidedeployrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Stopped: [DeployRequest](#deployrequest) (`application/json`) |
+
+### `GET /host/deploys`
+
+`hostQueuedDeploys` · Auth: signed in
+
+Focus. Guard (host token). Queued and stop-due deploy requests assigned to this host, oldest first. 404 when FeatureFocus is off.
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [DeployList](#deploylist) (`application/json`) |
+
+### `POST /host/deploys/{deployId}/claim`
+
+`hostClaimDeploy` · Auth: signed in
+
+Focus. Guard (host token). Claims a queued deploy assigned to this host; 409 if no longer queued.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Running: [DeployRequest](#deployrequest) (`application/json`) |
+
+### `POST /host/deploys/{deployId}/finish`
+
+`hostFinishDeploy` · Auth: signed in
+
+Focus. Guard (host token). Marks a running/active deploy finished or stopped and releases its lease if held.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [HostFinishDeployRequest](#hostfinishdeployrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Updated: [DeployRequest](#deployrequest) (`application/json`) |
+
+### `POST /host/deploys/{deployId}/logs`
+
+`hostAppendDeployLogs` · Auth: signed in
+
+Focus. Guard (host token). Appends redacted deploy log lines for a deploy on this host.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `deployId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [HostDeployLogsRequest](#hostdeploylogsrequest)
+
+| Response | Body |
+| --- | --- |
+| 204 | Recorded |
 
 ## draft
 
@@ -6260,6 +6424,18 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `name` | string | yes |  |
 | `slug` | string | yes | The subdomain: 3–40 lower-case letters, digits and single hyphens, not reserved |
 
+### CreateDeployRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit_sha` | string |  |  |
+| `environment_id` | string (uuid) |  |  |
+| `environment_name` | string |  |  |
+| `git_ref` | string |  |  |
+| `plan_id` | string (uuid) |  |  |
+| `project_id` | string (uuid) | yes |  |
+| `work_item_id` | string (uuid) |  |  |
+
 ### CreateExtensionRequest
 
 | Field | Type | Required | Description |
@@ -6424,6 +6600,12 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `decision` | [ApprovalDecision](#approvaldecision) | yes | One of: `allow`, `deny`. |
 | `message` | string |  |  |
 
+### DecideDeployRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `reason` | string |  |  |
+
 ### DecideProjectRulesProposalRequest
 
 | Field | Type | Required | Description |
@@ -6519,6 +6701,91 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `grant_idle_minutes` | integer | yes | Idle expiry time in minutes (default 60, range 5-1440) |
 | `grant_max_hours` | integer | yes | Maximum lifetime in hours (default 12, range 1-72) |
 | `updated_at` | string (date-time) | yes |  |
+
+### DeployApprovalMode
+
+One of: `none`, `first`, `always`, `human_only`
+
+Type: string
+
+### DeployKind
+
+One of: `preview`, `compose-remote`, `script`, `static`
+
+Type: string
+
+### DeployList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `deploys` | [DeployRequest](#deployrequest)[] | yes |  |
+
+### DeployLogList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `logs` | [DeployRunLog](#deployrunlog)[] | yes |  |
+
+### DeployLogStream
+
+One of: `stdout`, `stderr`, `system`
+
+Type: string
+
+### DeployRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `approval_mode` | [DeployApprovalMode](#deployapprovalmode) | yes | One of: `none`, `first`, `always`, `human_only`. |
+| `approved_at` | string (date-time), nullable |  |  |
+| `approved_by` | string (uuid), nullable |  |  |
+| `command_path` | string | yes |  |
+| `commit_sha` | string | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `decision_reason` | string | yes |  |
+| `environment_id` | string (uuid) | yes |  |
+| `environment_name` | string | yes |  |
+| `error_message` | string | yes |  |
+| `exit_code` | integer, nullable |  |  |
+| `expires_at` | string (date-time), nullable |  |  |
+| `finished_at` | string (date-time), nullable |  |  |
+| `git_ref` | string | yes |  |
+| `host_id` | string (uuid), nullable |  |  |
+| `id` | string (uuid) | yes |  |
+| `kind` | [DeployKind](#deploykind) | yes | One of: `preview`, `compose-remote`, `script`, `static`. |
+| `lease_id` | string (uuid), nullable |  |  |
+| `lease_name` | string | yes |  |
+| `plan_id` | string (uuid), nullable |  |  |
+| `production` | boolean | yes |  |
+| `project_id` | string (uuid) | yes |  |
+| `project_name` | string |  |  |
+| `requested_by` | string (uuid) | yes |  |
+| `run_id` | string | yes |  |
+| `secret_names` | string[] | yes |  |
+| `started_at` | string (date-time), nullable |  |  |
+| `state` | [DeployState](#deploystate) | yes | One of: `awaiting_approval`, `rejected`, `queued`, `running`, `succeeded`, `failed`, `error`, `stopped`, `cancelled`. |
+| `stopped_at` | string (date-time), nullable |  |  |
+| `ttl_minutes` | integer | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `url` | string | yes |  |
+| `work_item_id` | string (uuid), nullable |  |  |
+
+### DeployRunLog
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `created_at` | string (date-time) | yes |  |
+| `deploy_id` | string (uuid) | yes |  |
+| `id` | string (uuid) | yes |  |
+| `line` | string | yes |  |
+| `seq` | integer | yes |  |
+| `stream` | [DeployLogStream](#deploylogstream) | yes | One of: `stdout`, `stderr`, `system`. |
+
+### DeployState
+
+One of: `awaiting_approval`, `rejected`, `queued`, `running`, `succeeded`, `failed`, `error`, `stopped`, `cancelled`
+
+Type: string
 
 ### DoctorCheck
 
@@ -7073,12 +7340,16 @@ Type: string
 | `budget_used_pct` | number (double) |  |  |
 | `created_at` | string (date-time) | yes |  |
 | `delete_request_id` | string (uuid) |  |  |
+| `deploy_id` | string (uuid) |  |  |
+| `environment_name` | string |  |  |
+| `git_ref` | string |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`, `deploy_approval`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
 | `priority` | integer | yes |  |
+| `project_id` | string (uuid) |  |  |
 | `reason` | string |  | A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it |
 | `waiting_count` | integer |  |  |
 | `work_item_id` | string (uuid) |  |  |
@@ -7925,6 +8196,19 @@ Type: string
 | `storage` | [HostStorage](#hoststorage) |  | Round 54: while state is full the guard starts no runs; absent from older servers |
 | `version` | string | yes |  |
 
+### HostDeployLogEntry
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `line` | string | yes |  |
+| `stream` | [DeployLogStream](#deploylogstream) |  | One of: `stdout`, `stderr`, `system`. |
+
+### HostDeployLogsRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entries` | [HostDeployLogEntry](#hostdeploylogentry)[] | yes |  |
+
 ### HostDirEntry
 
 | Field | Type | Required | Description |
@@ -7951,6 +8235,22 @@ Folders only. With an empty `path` the entries are the guard.yaml roots
 | `op` | string | yes | One of: `list_dirs`. |
 | `path` | string |  | The listed folder; empty for the roots. |
 | `truncated` | boolean |  | More than 500 folders; the first 500 by name are listed. |
+
+### HostFinishDeployRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `commit_sha` | string |  |  |
+| `error_message` | string |  |  |
+| `exit_code` | integer, nullable |  |  |
+| `run_id` | string |  |  |
+| `status` | [HostFinishDeployStatus](#hostfinishdeploystatus) | yes | One of: `succeeded`, `failed`, `error`, `stopped`. |
+
+### HostFinishDeployStatus
+
+One of: `succeeded`, `failed`, `error`, `stopped`
+
+Type: string
 
 ### HostFsPendingRequest
 

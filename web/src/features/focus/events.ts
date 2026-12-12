@@ -28,6 +28,10 @@ const focusInvalidatingEvents = [
   "work.branch_sync",
   "work.supervisor",
   "work.ab_baseline_created",
+  "deploy.requested",
+  "deploy.approved",
+  "deploy.rejected",
+  "deploy.stopped",
 ] as const;
 
 export function registerFocusEvents(qc: QueryClient): () => void {

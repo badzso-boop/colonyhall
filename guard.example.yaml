@@ -123,6 +123,9 @@ roots:
 # projects:
 #   scan_depth: 3
 #   run_tests: false
+#   run_deploys: false
+#   # Optional 0600 KEY=VALUE secrets file for deploy environments (defaults to deploy.env next to host_token_file)
+#   deploy_env_file: ~/.config/colonyhall/deploy.env
 #   paths:
 #     - { project: quiz-app, path: ~/work/quiz-app }
 
