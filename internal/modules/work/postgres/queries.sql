@@ -12,6 +12,7 @@ UPDATE work_plan_run SET runs_used = @runs_used, budget_warned = @budget_warned,
     breakdown_note = @breakdown_note, breakdown_proposed_at = sqlc.narg(breakdown_proposed_at),
     breakdown_approved_by = sqlc.narg(breakdown_approved_by), breakdown_approved_at = sqlc.narg(breakdown_approved_at),
     final_pr_number = @final_pr_number, final_pr_url = @final_pr_url, digest_at = sqlc.narg(digest_at), updated_at = @updated_at,
+    accepted_at = sqlc.narg(accepted_at), accepted_by = sqlc.narg(accepted_by), closed_at = sqlc.narg(closed_at),
     version = version + 1
 WHERE workspace_id = @workspace_id AND plan_id = @plan_id AND version = @version;
 
@@ -89,6 +90,12 @@ SELECT * FROM work_item_event WHERE workspace_id = @workspace_id AND item_id = @
 -- name: WorkItemsInIntegration :many
 -- Every workspace's items waiting for integration (the server's loop, system mode).
 SELECT * FROM work_item WHERE state = 'integration' ORDER BY updated_at, id LIMIT @max_rows;
+
+-- name: AcceptedWorkRuns :many
+-- Every workspace's accepted runs not closed yet (10.4): the final pull
+-- request is not merged yet (the server's loop, system mode).
+SELECT * FROM work_plan_run WHERE accepted_at IS NOT NULL AND closed_at IS NULL
+ORDER BY accepted_at, plan_id LIMIT @max_rows;
 
 -- name: WatchedWorkItems :many
 -- Every workspace's items the supervisor watches (the server's loop, system mode).
@@ -254,3 +261,11 @@ VALUES (@id, @workspace_id, @plan_id, sqlc.narg(work_item_id), @tester_id, @pass
 -- name: ListWorkTestReports :many
 -- A plan's test reports, oldest first: its items' and the plan branch's.
 SELECT * FROM work_test_report WHERE workspace_id = @workspace_id AND plan_id = @plan_id ORDER BY created_at, id;
+
+-- name: InsertWorkAcceptance :exec
+INSERT INTO work_acceptance (id, workspace_id, plan_id, decided_by, accept, note, points, created_at)
+VALUES (@id, @workspace_id, @plan_id, @decided_by, @accept, @note, @points, @created_at);
+
+-- name: ListWorkAcceptances :many
+-- A plan's acceptance decisions, oldest first.
+SELECT * FROM work_acceptance WHERE workspace_id = @workspace_id AND plan_id = @plan_id ORDER BY created_at, id;

@@ -26,8 +26,13 @@ export function BreakdownApprovalCard({
   if (run.breakdown_state !== "proposed") {
     if (run.breakdown_state === "open" && run.breakdown_note) {
       return (
-        <Notice tone="warning" icon={<MessageSquareWarning className="size-4" />}>
-          <p className="text-meta">{t("breakdown.lastNote", { note: run.breakdown_note })}</p>
+        <Notice
+          tone="warning"
+          icon={<MessageSquareWarning className="size-4" />}
+        >
+          <p className="text-meta">
+            {t("breakdown.lastNote", { note: run.breakdown_note })}
+          </p>
         </Notice>
       );
     }
@@ -42,7 +47,10 @@ export function BreakdownApprovalCard({
       { planId, body: { decision: "approve" } },
       {
         onSuccess: () => toast(t("breakdown.approvedToast")),
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
@@ -59,7 +67,10 @@ export function BreakdownApprovalCard({
           setNote("");
           setEditingChanges(false);
         },
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
@@ -69,24 +80,41 @@ export function BreakdownApprovalCard({
       <div className="flex flex-col gap-2">
         <div>
           <h3 className="font-semibold text-fg">
-            {t("breakdown.title", { items: liveItems.length, waves: waves.length })}
+            {t("breakdown.title", {
+              items: liveItems.length,
+              waves: waves.length,
+            })}
           </h3>
-          <p className="mt-0.5 text-meta text-fg-muted">{t("breakdown.description")}</p>
+          <p className="mt-0.5 text-meta text-fg-muted">
+            {t("breakdown.description")}
+          </p>
         </div>
 
         {!editingChanges ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="primary" icon={<Check className="size-3.5" />} loading={decide.isPending} onClick={approve}>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Check className="size-3.5" />}
+              loading={decide.isPending}
+              onClick={approve}
+            >
               {t("breakdown.approve")}
             </Button>
-            <Button size="sm" onClick={() => setEditingChanges(true)} disabled={decide.isPending}>
+            <Button
+              size="sm"
+              onClick={() => setEditingChanges(true)}
+              disabled={decide.isPending}
+            >
               {t("breakdown.requestChanges")}
             </Button>
           </div>
         ) : (
           <form onSubmit={sendChanges} className="flex flex-col gap-2">
             <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">{t("breakdown.noteLabel")}</span>
+              <span className="font-medium text-fg">
+                {t("breakdown.noteLabel")}
+              </span>
               <Textarea
                 rows={3}
                 value={note}
@@ -96,10 +124,22 @@ export function BreakdownApprovalCard({
               />
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" size="sm" variant="primary" disabled={!note.trim()} loading={decide.isPending}>
+              <Button
+                type="submit"
+                size="sm"
+                variant="primary"
+                disabled={!note.trim()}
+                loading={decide.isPending}
+              >
                 {t("breakdown.sendChanges")}
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setEditingChanges(false)} disabled={decide.isPending}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setEditingChanges(false)}
+                disabled={decide.isPending}
+              >
                 {t("breakdown.cancelChanges")}
               </Button>
             </div>

@@ -4,7 +4,16 @@
 import type { Actor } from "@/features/identity";
 import type { PlanBlock } from "@/features/plans";
 import type { WorkItem } from "./api";
-import { actorLabel, formatDurationMs, formatElapsed, groupByWave, resolveRefBlocks, reviewSummary, testSummary, workStateTone } from "./model";
+import {
+  actorLabel,
+  formatDurationMs,
+  formatElapsed,
+  groupByWave,
+  resolveRefBlocks,
+  reviewSummary,
+  testSummary,
+  workStateTone,
+} from "./model";
 
 function makeItem(overrides: Partial<WorkItem> = {}): WorkItem {
   return {
@@ -68,7 +77,11 @@ test("groupByWave sorts waves ascending and items by number inside each wave", (
 });
 
 test("reviewSummary and testSummary summarize review and test states", () => {
-  expect(reviewSummary(makeItem({ state: "review" }))).toEqual({ status: "pending", blockingCount: 0, suggestedCount: 0 });
+  expect(reviewSummary(makeItem({ state: "review" }))).toEqual({
+    status: "pending",
+    blockingCount: 0,
+    suggestedCount: 0,
+  });
   expect(
     reviewSummary(
       makeItem({
@@ -80,19 +93,44 @@ test("reviewSummary and testSummary summarize review and test states", () => {
       }),
     ),
   ).toEqual({ status: "failed", blockingCount: 1, suggestedCount: 1 });
-  expect(reviewSummary(makeItem({ state: "integrated" }))).toEqual({ status: "passed", blockingCount: 0, suggestedCount: 0 });
+  expect(reviewSummary(makeItem({ state: "integrated" }))).toEqual({
+    status: "passed",
+    blockingCount: 0,
+    suggestedCount: 0,
+  });
 
-  expect(testSummary(makeItem({ skip_test: true }))).toEqual({ status: "skipped", kind: "api" });
-  expect(testSummary(makeItem({ state: "integration", test_kind: "web" }))).toEqual({ status: "passed", kind: "web" });
+  expect(testSummary(makeItem({ skip_test: true }))).toEqual({
+    status: "skipped",
+    kind: "api",
+  });
   expect(
-    testSummary(makeItem({ state: "fix", test_kind: "web", findings: [{ severity: "blocking", reason: "Fail" }] })),
+    testSummary(makeItem({ state: "integration", test_kind: "web" })),
+  ).toEqual({ status: "passed", kind: "web" });
+  expect(
+    testSummary(
+      makeItem({
+        state: "fix",
+        test_kind: "web",
+        findings: [{ severity: "blocking", reason: "Fail" }],
+      }),
+    ),
   ).toEqual({ status: "failed", kind: "web" });
-  expect(testSummary(makeItem({ state: "test", test_kind: "api" }))).toEqual({ status: "pending", kind: "api" });
+  expect(testSummary(makeItem({ state: "test", test_kind: "api" }))).toEqual({
+    status: "pending",
+    kind: "api",
+  });
 });
 
 test("resolveRefBlocks matches block ids, K/E refs and §numbers", () => {
   const blocks: PlanBlock[] = [
-    { id: "b1", kind: "requirement", number: "3.1", chapter: 3, ref: "K1", text: "Req 1" },
+    {
+      id: "b1",
+      kind: "requirement",
+      number: "3.1",
+      chapter: 3,
+      ref: "K1",
+      text: "Req 1",
+    },
     { id: "b2", kind: "paragraph", number: "4.2", chapter: 4, text: "Sol 2" },
   ];
   const res = resolveRefBlocks(["k1", "§4.2", "b2", "missing"], blocks);
@@ -114,8 +152,30 @@ test("formatElapsed, formatDurationMs, and actorLabel format values cleanly", ()
   expect(formatDurationMs(125000)).toBe("2m 5s");
 
   const actors = new Map<string, Actor>([
-    ["a1", { id: "a1", kind: "agent", handle: "coder-1", display_name: "Coder 1", role: "member", state: "active", created_at: "" }],
-    ["u1", { id: "u1", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" }],
+    [
+      "a1",
+      {
+        id: "a1",
+        kind: "agent",
+        handle: "coder-1",
+        display_name: "Coder 1",
+        role: "member",
+        state: "active",
+        created_at: "",
+      },
+    ],
+    [
+      "u1",
+      {
+        id: "u1",
+        kind: "human",
+        handle: "norbi",
+        display_name: "Norbi",
+        role: "owner",
+        state: "active",
+        created_at: "",
+      },
+    ],
   ]);
   expect(actorLabel(actors, "a1")).toBe("@coder-1");
   expect(actorLabel(actors, "u1")).toBe("Norbi");

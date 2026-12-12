@@ -5212,6 +5212,40 @@ type FocusABComparison struct {
 	Focus          FocusCohortSummary           `json:"focus"`
 }
 
+// FocusAcceptance defines model for FocusAcceptance.
+type FocusAcceptance struct {
+	Accept    bool                   `json:"accept"`
+	CreatedAt time.Time              `json:"created_at"`
+	DecidedBy openapi_types.UUID     `json:"decided_by"`
+	Id        openapi_types.UUID     `json:"id"`
+	Note      string                 `json:"note"`
+	PlanId    openapi_types.UUID     `json:"plan_id"`
+	Points    []FocusAcceptancePoint `json:"points"`
+}
+
+// FocusAcceptanceInput defines model for FocusAcceptanceInput.
+type FocusAcceptanceInput struct {
+	// Accept true: accept (no point may fail); false: send back (a failed point or a note is needed)
+	Accept bool                    `json:"accept"`
+	Note   *string                 `json:"note,omitempty"`
+	Points *[]FocusAcceptancePoint `json:"points,omitempty"`
+}
+
+// FocusAcceptanceList defines model for FocusAcceptanceList.
+type FocusAcceptanceList struct {
+	Items []FocusAcceptance `json:"items"`
+}
+
+// FocusAcceptancePoint defines model for FocusAcceptancePoint.
+type FocusAcceptancePoint struct {
+	// Note The human's note ("the button overflows on a phone")
+	Note *string `json:"note,omitempty"`
+	Ok   bool    `json:"ok"`
+
+	// Ref An E point of the plan (E3)
+	Ref string `json:"ref"`
+}
+
 // FocusAccountBudget defines model for FocusAccountBudget.
 type FocusAccountBudget struct {
 	AccountKey          string                   `json:"account_key"`
@@ -5786,7 +5820,10 @@ type FocusPlanRevisionList struct {
 
 // FocusPlanRun defines model for FocusPlanRun.
 type FocusPlanRun struct {
-	ApproveBreakdown bool `json:"approve_breakdown"`
+	// AcceptedAt The human's acceptance (10.4); the plan closes once the final pull request is merged
+	AcceptedAt       *time.Time          `json:"accepted_at,omitempty"`
+	AcceptedBy       *openapi_types.UUID `json:"accepted_by,omitempty"`
+	ApproveBreakdown bool                `json:"approve_breakdown"`
 
 	// ApprovedBy The human who said "Mehet"
 	ApprovedBy          openapi_types.UUID  `json:"approved_by"`
@@ -5798,7 +5835,10 @@ type FocusPlanRun struct {
 	BreakdownProposedAt *time.Time                 `json:"breakdown_proposed_at,omitempty"`
 	BreakdownState      FocusPlanRunBreakdownState `json:"breakdown_state"`
 	BudgetRuns          *int                       `json:"budget_runs,omitempty"`
-	CreatedAt           time.Time                  `json:"created_at"`
+
+	// ClosedAt When the accepted plan closed
+	ClosedAt  *time.Time `json:"closed_at,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
 
 	// DocumenterId The plan's documenter (9.5); absent: none
 	DocumenterId *openapi_types.UUID `json:"documenter_id,omitempty"`
@@ -9643,6 +9683,9 @@ type UpdatePlannerTaskJSONRequestBody = UpdatePlannerTaskRequest
 
 // CreateFocusPlanJSONRequestBody defines body for CreateFocusPlan for application/json ContentType.
 type CreateFocusPlanJSONRequestBody = FocusCreatePlanRequest
+
+// DecidePlanAcceptanceJSONRequestBody defines body for DecidePlanAcceptance for application/json ContentType.
+type DecidePlanAcceptanceJSONRequestBody = FocusAcceptanceInput
 
 // SyncPlanBranchJSONRequestBody defines body for SyncPlanBranch for application/json ContentType.
 type SyncPlanBranchJSONRequestBody = FocusPlanBranchSyncRequest

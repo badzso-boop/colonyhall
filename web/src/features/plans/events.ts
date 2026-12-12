@@ -17,6 +17,9 @@ const planEvents = [
 
 export function registerPlanEvents(qc: QueryClient): () => void {
   const refetch = () => void qc.invalidateQueries({ queryKey: planKeys.all });
-  const offs = [...planEvents.map((ev) => onUntypedEvent(ev, refetch)), onResync(refetch)];
+  const offs = [
+    ...planEvents.map((ev) => onUntypedEvent(ev, refetch)),
+    onResync(refetch),
+  ];
   return () => offs.forEach((off) => off());
 }

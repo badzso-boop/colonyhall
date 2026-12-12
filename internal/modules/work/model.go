@@ -220,6 +220,9 @@ type Run struct {
 	BreakdownProposedAt *time.Time
 	BreakdownApprovedBy *ids.ID
 	BreakdownApprovedAt *time.Time
+	AcceptedAt          *time.Time // the human's acceptance (10.4); the plan closes once the final PR is merged
+	AcceptedBy          *ids.ID
+	ClosedAt            *time.Time // the plan closed; the loop stops watching the run
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 
@@ -376,6 +379,39 @@ type TestReport struct {
 	Steps       []TestStep
 	FileIDs     []ids.ID
 	CreatedAt   time.Time
+}
+
+// AcceptancePoint is one E point of a human's acceptance (10.4): whether it
+// works, and the human's note ("the button overflows on a phone").
+type AcceptancePoint struct {
+	Ref  string `json:"ref"`
+	OK   bool   `json:"ok"`
+	Note string `json:"note,omitempty"`
+}
+
+// Acceptance is a human's acceptance decision on a plan: accepted, or sent
+// back with the points that failed. Never changed: a second acceptance after
+// a send-back is a new one.
+type Acceptance struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
+	PlanID      ids.ID
+	DecidedBy   ids.ID
+	Accept      bool
+	Note        string
+	Points      []AcceptancePoint
+	CreatedAt   time.Time
+}
+
+// Failed counts the points the human sent back.
+func (a Acceptance) Failed() int {
+	n := 0
+	for _, p := range a.Points {
+		if !p.OK {
+			n++
+		}
+	}
+	return n
 }
 
 // Event is one entry of a work item's log; never changed.

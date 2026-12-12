@@ -5290,6 +5290,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{planId}/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (10.4). The plan's acceptance decisions, oldest first. */
+        get: operations["listPlanAcceptances"];
+        put?: never;
+        /** @description Focus (10.4, 4.1). Humans only, while the plan waits for its acceptance (else 409). Accept: the plan closes once its final pull request is merged (at once when the server watches none). Send back: the plan goes back to in progress, and the orchestrator gets the failed points to break into fix items. */
+        post: operations["decidePlanAcceptance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{planId}/breakdown/decision": {
         parameters: {
             query?: never;
@@ -10212,6 +10232,18 @@ export interface components {
             breakdown_approved_at?: string;
             /** @description The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it */
             final_pr_url?: string;
+            /**
+             * Format: date-time
+             * @description The human's acceptance (10.4); the plan closes once the final pull request is merged
+             */
+            accepted_at?: string;
+            /** Format: uuid */
+            accepted_by?: string;
+            /**
+             * Format: date-time
+             * @description When the accepted plan closed
+             */
+            closed_at?: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -10440,6 +10472,35 @@ export interface components {
         };
         FocusTestReportList: {
             items: components["schemas"]["FocusTestReport"][];
+        };
+        FocusAcceptancePoint: {
+            /** @description An E point of the plan (E3) */
+            ref: string;
+            ok: boolean;
+            /** @description The human's note ("the button overflows on a phone") */
+            note?: string;
+        };
+        FocusAcceptanceInput: {
+            /** @description true: accept (no point may fail); false: send back (a failed point or a note is needed) */
+            accept: boolean;
+            note?: string;
+            points?: components["schemas"]["FocusAcceptancePoint"][];
+        };
+        FocusAcceptance: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            /** Format: uuid */
+            decided_by: string;
+            accept: boolean;
+            note: string;
+            points: components["schemas"]["FocusAcceptancePoint"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        FocusAcceptanceList: {
+            items: components["schemas"]["FocusAcceptance"][];
         };
         FocusWorkIntegrated: {
             pr_url?: string;
@@ -19651,6 +19712,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusTestReportList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPlanAcceptances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusAcceptanceList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    decidePlanAcceptance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusAcceptanceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusAcceptance"];
                 };
             };
             default: components["responses"]["Problem"];

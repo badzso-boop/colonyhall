@@ -5,11 +5,17 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, ChevronDown, ChevronUp, Gauge } from "lucide-react";
 import { Badge, Button, Input, Notice, toast } from "@/shared/ui";
-import { useCreateBudgetOverride, useFocusBudget, type AccountBudget } from "../api";
+import {
+  useCreateBudgetOverride,
+  useFocusBudget,
+  type AccountBudget,
+} from "../api";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
-function accountTone(status: AccountBudget["status"]): "success" | "warning" | "danger" | "neutral" {
+function accountTone(
+  status: AccountBudget["status"],
+): "success" | "warning" | "danger" | "neutral" {
   switch (status) {
     case "reserve_paused":
       return "danger";
@@ -55,7 +61,10 @@ export function BudgetPacingPanel({ planId }: { planId: string }) {
           setReason("");
           setShowSplit(false);
         },
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
@@ -72,22 +81,34 @@ export function BudgetPacingPanel({ planId }: { planId: string }) {
   }
 
   return (
-    <section aria-label={t("pacing.title")} className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3">
+    <section
+      aria-label={t("pacing.title")}
+      className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-meta">
           <Gauge className="size-4 text-fg-muted" aria-hidden />
           <span className="font-semibold text-fg">{t("pacing.title")}</span>
           {data.accounts.map((acc) => (
             <Badge key={acc.account_key} tone={accountTone(acc.status)}>
-              {acc.label || acc.account_key}: {acc.daily_used_pct.toFixed(0)}/{acc.daily_allowance_pct.toFixed(0)}%
-              {acc.daily_overrun_pct > 0 ? ` (+${acc.daily_overrun_pct.toFixed(0)}%)` : ""}
+              {acc.label || acc.account_key}: {acc.daily_used_pct.toFixed(0)}/
+              {acc.daily_allowance_pct.toFixed(0)}%
+              {acc.daily_overrun_pct > 0
+                ? ` (+${acc.daily_overrun_pct.toFixed(0)}%)`
+                : ""}
             </Badge>
           ))}
         </div>
         <Button
           size="sm"
           variant="ghost"
-          icon={expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          icon={
+            expanded ? (
+              <ChevronUp className="size-3.5" />
+            ) : (
+              <ChevronDown className="size-3.5" />
+            )
+          }
           onClick={() => setExpanded((v) => !v)}
         >
           {expanded ? t("pacing.hide") : t("pacing.manage")}
@@ -108,15 +129,33 @@ export function BudgetPacingPanel({ planId }: { planId: string }) {
         <div className="flex flex-col gap-3 border-t border-border pt-2">
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {data.accounts.map((acc) => {
-              const pct = acc.daily_allowance_pct > 0 ? Math.min(100, Math.round((acc.daily_used_pct / acc.daily_allowance_pct) * 100)) : 100;
+              const pct =
+                acc.daily_allowance_pct > 0
+                  ? Math.min(
+                      100,
+                      Math.round(
+                        (acc.daily_used_pct / acc.daily_allowance_pct) * 100,
+                      ),
+                    )
+                  : 100;
               return (
-                <div key={acc.account_key} className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-sunken p-2.5 text-meta">
+                <div
+                  key={acc.account_key}
+                  className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-sunken p-2.5 text-meta"
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-fg">{acc.label || acc.account_key}</span>
-                    <Badge tone={accountTone(acc.status)}>{t(`pacing.status.${acc.status}`)}</Badge>
+                    <span className="font-medium text-fg">
+                      {acc.label || acc.account_key}
+                    </span>
+                    <Badge tone={accountTone(acc.status)}>
+                      {t(`pacing.status.${acc.status}`)}
+                    </Badge>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
-                    <div className="h-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+                    <div
+                      className="h-full bg-accent transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-fg-muted">
                     <span>
@@ -127,11 +166,16 @@ export function BudgetPacingPanel({ planId }: { planId: string }) {
                       })}
                     </span>
                     <span>
-                      5h: {acc.five_hour_pct.toFixed(0)}% · 7d: {acc.seven_day_pct.toFixed(0)}%
+                      5h: {acc.five_hour_pct.toFixed(0)}% · 7d:{" "}
+                      {acc.seven_day_pct.toFixed(0)}%
                     </span>
                   </div>
                   {acc.daily_overrun_pct > 0 ? (
-                    <span className="text-warning">{t("pacing.overrunLine", { overrun: acc.daily_overrun_pct.toFixed(1) })}</span>
+                    <span className="text-warning">
+                      {t("pacing.overrunLine", {
+                        overrun: acc.daily_overrun_pct.toFixed(1),
+                      })}
+                    </span>
                   ) : null}
                 </div>
               );
@@ -146,17 +190,31 @@ export function BudgetPacingPanel({ planId }: { planId: string }) {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-            <Button size="sm" variant="secondary" disabled={overrideMut.isPending} onClick={() => applyOverride({ kind: "today_extra", extra_pct: 10 })}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={overrideMut.isPending}
+              onClick={() =>
+                applyOverride({ kind: "today_extra", extra_pct: 10 })
+              }
+            >
               {t("pacing.add10")}
             </Button>
-            <Button size="sm" variant="secondary" disabled={overrideMut.isPending} onClick={() => applyOverride({ kind: "unlimited_today" })}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={overrideMut.isPending}
+              onClick={() => applyOverride({ kind: "unlimited_today" })}
+            >
               {t("pacing.unlimitedToday")}
             </Button>
             <Button
               size="sm"
               variant="secondary"
               disabled={overrideMut.isPending}
-              onClick={() => applyOverride({ kind: "allow_weekend", allow_weekend: true })}
+              onClick={() =>
+                applyOverride({ kind: "allow_weekend", allow_weekend: true })
+              }
             >
               {t("pacing.allowWeekend")}
             </Button>
@@ -164,11 +222,20 @@ export function BudgetPacingPanel({ planId }: { planId: string }) {
               size="sm"
               variant="ghost"
               disabled={overrideMut.isPending}
-              onClick={() => applyOverride({ kind: "suspend", until: new Date(Date.now() + 24 * 3600 * 1000).toISOString() })}
+              onClick={() =>
+                applyOverride({
+                  kind: "suspend",
+                  until: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+                })
+              }
             >
               {t("pacing.suspendPlan")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setShowSplit((v) => !v)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setShowSplit((v) => !v)}
+            >
               {t("pacing.weeklySplit")}
             </Button>
           </div>
@@ -177,18 +244,27 @@ export function BudgetPacingPanel({ planId }: { planId: string }) {
             <div className="flex flex-wrap items-end gap-2 rounded-md border border-border bg-surface-sunken p-2.5 text-meta">
               {WEEKDAYS.map((d) => (
                 <label key={d} className="flex flex-col gap-1">
-                  <span className="font-medium uppercase text-fg-muted">{d}</span>
+                  <span className="font-medium uppercase text-fg-muted">
+                    {d}
+                  </span>
                   <Input
                     type="number"
                     min={0}
                     max={100}
                     className="w-16"
                     value={shares[d]}
-                    onChange={(e) => setShares((prev) => ({ ...prev, [d]: e.target.value }))}
+                    onChange={(e) =>
+                      setShares((prev) => ({ ...prev, [d]: e.target.value }))
+                    }
                   />
                 </label>
               ))}
-              <Button size="sm" variant="primary" loading={overrideMut.isPending} onClick={submitWeeklySplit}>
+              <Button
+                size="sm"
+                variant="primary"
+                loading={overrideMut.isPending}
+                onClick={submitWeeklySplit}
+              >
                 {t("pacing.saveSplit")}
               </Button>
             </div>

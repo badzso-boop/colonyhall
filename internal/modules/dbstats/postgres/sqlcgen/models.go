@@ -1368,6 +1368,17 @@ type WorkAbBaseline struct {
 	CreatedAt     time.Time
 }
 
+type WorkAcceptance struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	PlanID      uuid.UUID
+	DecidedBy   uuid.UUID
+	Accept      bool
+	Note        string
+	Points      []byte
+	CreatedAt   time.Time
+}
+
 type WorkAccountBudget struct {
 	ID                  uuid.UUID
 	WorkspaceID         uuid.UUID
@@ -1521,6 +1532,9 @@ type WorkPlanRun struct {
 	DigestAt            *time.Time
 	Version             int64
 	TesterIds           []uuid.UUID
+	AcceptedAt          *time.Time
+	AcceptedBy          *uuid.UUID
+	ClosedAt            *time.Time
 }
 
 type WorkSignal struct {

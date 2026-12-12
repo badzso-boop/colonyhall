@@ -5,7 +5,12 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Dialog, Input, Select, Textarea, toast } from "@/shared/ui";
-import { useReviewWorkItem, useTestWorkItem, type WorkFinding, type WorkItem } from "../api";
+import {
+  useReviewWorkItem,
+  useTestWorkItem,
+  type WorkFinding,
+  type WorkItem,
+} from "../api";
 
 export interface WorkVerdictDialogProps {
   open: boolean;
@@ -20,20 +25,32 @@ function emptyFinding(): WorkFinding {
 }
 
 /** Dialog for recording a manual F2 review or test verdict (pass or fail with findings). */
-export function WorkVerdictDialog({ open, onOpenChange, item, mode, initialPass }: WorkVerdictDialogProps) {
+export function WorkVerdictDialog({
+  open,
+  onOpenChange,
+  item,
+  mode,
+  initialPass,
+}: WorkVerdictDialogProps) {
   const { t } = useTranslation("work");
   const review = useReviewWorkItem();
   const test = useTestWorkItem();
   const mut = mode === "review" ? review : test;
 
   const [note, setNote] = useState("");
-  const [findings, setFindings] = useState<WorkFinding[]>(() => (initialPass ? [] : [emptyFinding()]));
+  const [findings, setFindings] = useState<WorkFinding[]>(() =>
+    initialPass ? [] : [emptyFinding()],
+  );
 
-  const hasBlocking = findings.some((f) => f.severity === "blocking" && f.reason.trim().length > 0);
+  const hasBlocking = findings.some(
+    (f) => f.severity === "blocking" && f.reason.trim().length > 0,
+  );
   const canSubmit = initialPass || hasBlocking;
 
   function updateFinding(idx: number, patch: Partial<WorkFinding>) {
-    setFindings((prev) => prev.map((f, i) => (i === idx ? { ...f, ...patch } : f)));
+    setFindings((prev) =>
+      prev.map((f, i) => (i === idx ? { ...f, ...patch } : f)),
+    );
   }
 
   function submit(e: FormEvent) {
@@ -63,7 +80,10 @@ export function WorkVerdictDialog({ open, onOpenChange, item, mode, initialPass 
           setNote("");
           onOpenChange(false);
         },
-        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+        onError: (err) =>
+          toast(err instanceof Error ? err.message : String(err), {
+            tone: "danger",
+          }),
       },
     );
   }
@@ -72,13 +92,18 @@ export function WorkVerdictDialog({ open, onOpenChange, item, mode, initialPass 
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t(mode === "review" ? "verdict.reviewTitle" : "verdict.testTitle", { ref: item.ref })}
+      title={t(
+        mode === "review" ? "verdict.reviewTitle" : "verdict.testTitle",
+        { ref: item.ref },
+      )}
       description={initialPass ? t("verdict.passHint") : t("verdict.failHint")}
       closeLabel={t("verdict.close")}
       size="lg"
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)}>{t("verdict.cancel")}</Button>
+          <Button onClick={() => onOpenChange(false)}>
+            {t("verdict.cancel")}
+          </Button>
           <Button
             type="submit"
             form="work-verdict-form"
@@ -91,36 +116,64 @@ export function WorkVerdictDialog({ open, onOpenChange, item, mode, initialPass 
         </>
       }
     >
-      <form id="work-verdict-form" onSubmit={submit} className="flex flex-col gap-3">
+      <form
+        id="work-verdict-form"
+        onSubmit={submit}
+        className="flex flex-col gap-3"
+      >
         <label className="flex flex-col gap-1 text-meta">
           <span className="font-medium text-fg">{t("verdict.note")}</span>
-          <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Textarea
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </label>
 
         {!initialPass ? (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="text-meta font-medium text-fg">{t("verdict.findings")}</span>
-              <Button type="button" size="sm" icon={<Plus className="size-3.5" />} onClick={() => setFindings((p) => [...p, emptyFinding()])}>
+              <span className="text-meta font-medium text-fg">
+                {t("verdict.findings")}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                icon={<Plus className="size-3.5" />}
+                onClick={() => setFindings((p) => [...p, emptyFinding()])}
+              >
                 {t("verdict.addFinding")}
               </Button>
             </div>
             {findings.map((f, idx) => (
-              <div key={idx} className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken p-2.5">
+              <div
+                key={idx}
+                className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken p-2.5"
+              >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_1fr_5rem_auto]">
                   <Select
                     aria-label={t("verdict.severity.blocking")}
                     value={f.severity}
-                    onChange={(e) => updateFinding(idx, { severity: e.target.value as WorkFinding["severity"] })}
+                    onChange={(e) =>
+                      updateFinding(idx, {
+                        severity: e.target.value as WorkFinding["severity"],
+                      })
+                    }
                   >
-                    <option value="blocking">{t("verdict.severity.blocking")}</option>
-                    <option value="suggested">{t("verdict.severity.suggested")}</option>
+                    <option value="blocking">
+                      {t("verdict.severity.blocking")}
+                    </option>
+                    <option value="suggested">
+                      {t("verdict.severity.suggested")}
+                    </option>
                   </Select>
                   <Input
                     aria-label={t("verdict.file")}
                     placeholder={t("verdict.file")}
                     value={f.file ?? ""}
-                    onChange={(e) => updateFinding(idx, { file: e.target.value })}
+                    onChange={(e) =>
+                      updateFinding(idx, { file: e.target.value })
+                    }
                   />
                   <Input
                     aria-label={t("verdict.line")}
@@ -128,7 +181,13 @@ export function WorkVerdictDialog({ open, onOpenChange, item, mode, initialPass 
                     min={0}
                     placeholder={t("verdict.line")}
                     value={f.line ?? ""}
-                    onChange={(e) => updateFinding(idx, { line: e.target.value ? Number(e.target.value) : undefined })}
+                    onChange={(e) =>
+                      updateFinding(idx, {
+                        line: e.target.value
+                          ? Number(e.target.value)
+                          : undefined,
+                      })
+                    }
                   />
                   {findings.length > 1 ? (
                     <Button
@@ -136,7 +195,9 @@ export function WorkVerdictDialog({ open, onOpenChange, item, mode, initialPass 
                       size="sm"
                       variant="ghost"
                       icon={<Trash2 className="size-3.5" />}
-                      onClick={() => setFindings((prev) => prev.filter((_, i) => i !== idx))}
+                      onClick={() =>
+                        setFindings((prev) => prev.filter((_, i) => i !== idx))
+                      }
                     />
                   ) : null}
                 </div>
@@ -151,7 +212,9 @@ export function WorkVerdictDialog({ open, onOpenChange, item, mode, initialPass 
                   placeholder={t("verdict.reason")}
                   rows={2}
                   value={f.reason}
-                  onChange={(e) => updateFinding(idx, { reason: e.target.value })}
+                  onChange={(e) =>
+                    updateFinding(idx, { reason: e.target.value })
+                  }
                   required={f.severity === "blocking"}
                 />
               </div>

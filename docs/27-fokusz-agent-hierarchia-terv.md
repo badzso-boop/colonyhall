@@ -1,6 +1,6 @@
 # Fókusz: agent-hierarchia a kognitív terhelés csökkentésére: terv
 
-> Állapot: **megvalósítás alatt** (2026-12-12): a 16.1 részei a 12b (átvétel) és a 12c (API-panel) kivételével elkészültek a `COLONY_FEATURE_FOCUS` kapcsoló mögött; az eltérések a 13.7–13.19 pontban, a döntésre váró kérdések a 17. pontban. Előzmény: javaslat (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer, integrátor (a 3. változatban kód lett), tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR (#41) csak a tervet vezeti be (a 3. változat óta nem gyűjtő-PR, lásd 16.1). Ugyanaznap: dokumentáló szerep (9.5) és keretütemezés a 5 órás és a heti keretre (7.7). **3. változat (2026-12-08), Norbi elfogadta az átnézés javaslatait:** a dokumentum külön kerül a main-re, a megvalósítás kis PR-ekben, funkciókapcsoló mögött megy a main-re (16.1); döntési kapu F2 után (16.0); ami determinisztikus (integrálás, telepítés indítása, keretkapu, az ellenőr jelzéseinek nagy része), az kód, nem agent (3.2, 9.2, 11); a kódoló pusholhat a saját ágára (9.3); a terv indulásként fájl (5.1); önkiegyenlítő napi keret (7.7); költségtábla (7.8); a `.colony/session.md` tükörfájl elmarad (19.7); a tervező szerep azonosítója `architect` (3.2).
+> Állapot: **megvalósítás alatt** (2026-12-12): a 16.1 részei a 12c (API-panel) kivételével elkészültek a `COLONY_FEATURE_FOCUS` kapcsoló mögött; az eltérések a 13.7–13.20 pontban, a döntésre váró kérdések a 17. pontban. Előzmény: javaslat (1. változat 2026-12-07, részletezve 2026-12-08, élő tesztnézettel kiegészítve 2026-12-08). Norbi kérése a `#colonyhall-dev` csatornán. A 2. változat Norbi visszajelzése alapján: részletesebb második fele, új szerepek (kódreviewer, integrátor (a 3. változatban kód lett), tesztelő-telepítő), beágyazott tesztelés (weboldal, API Brunóval, CLI terminállal). Ugyanaznap: élő tesztnézet a felületen (10.5), munkamenet-állapot, döntésnapló, egységes formátum és elnevezés (19). A nyitott kérdések a 17. pontban, mindegyiknél javasolt alapértelmezéssel. Kód még nincs; ez a PR (#41) csak a tervet vezeti be (a 3. változat óta nem gyűjtő-PR, lásd 16.1). Ugyanaznap: dokumentáló szerep (9.5) és keretütemezés a 5 órás és a heti keretre (7.7). **3. változat (2026-12-08), Norbi elfogadta az átnézés javaslatait:** a dokumentum külön kerül a main-re, a megvalósítás kis PR-ekben, funkciókapcsoló mögött megy a main-re (16.1); döntési kapu F2 után (16.0); ami determinisztikus (integrálás, telepítés indítása, keretkapu, az ellenőr jelzéseinek nagy része), az kód, nem agent (3.2, 9.2, 11); a kódoló pusholhat a saját ágára (9.3); a terv indulásként fájl (5.1); önkiegyenlítő napi keret (7.7); költségtábla (7.8); a `.colony/session.md` tükörfájl elmarad (19.7); a tervező szerep azonosítója `architect` (3.2).
 
 ## Tartalom
 
@@ -900,6 +900,17 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Tesztelő és
 - **A „Mehet” párbeszéd:** a tesztelő egyelőre csak REST-en adható meg, mint a reviewer, a dokumentáló és az ellenőr; a választók a 12b-ben kerülnek a párbeszédbe.
 - **„Lezárva”:** az állapot (`closed`) a 12a-val bekerült az adatbázisba és az API-ba, de csak a 12b átvétele lépteti bele a tervet.
 
+
+### 13.20 A 12. rész második harmada (12b): átvétel és lezárás (2026-12-12)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Átvétel és lezárás”. Ahol a 12b eltér a 10.4-től és a 4.1-től:
+
+- **A jegyzőkönyv nem a 11. fejezetbe kerül:** a szervernek nincs checkoutja (lásd 13.15, 9. fejezet), ezért az átvételi döntések a `work_acceptance` táblában vannak, és az Átvétel fül mutatja őket. A fájlba írás a 9. fejezetével együtt későbbi lépés.
+- **„Kipróbálom” gomb még nincs:** az E pontokhoz nincs hozzárendelt előnézet, Bruno-kérés vagy parancs; a fül a záró PR-re mutat, és a tesztelő eredményét mutatja pontonként. A gombok a 12c API-paneljével jönnek.
+- **Lezárás:** a „Lezárva” feltétele az elfogadás és a záró PR merge-e (4.1); az ember az Elfogaddal dönt, a lezárást a szerver végzi el a merge észlelésekor (külön „Lezárás” gomb nincs). Ha a szerver nem figyel záró PR-t, az Elfogad azonnal lezár.
+- **Az előnézetek nem állnak le a lezáráskor:** az előnézet az agenthez tartozik, nem a tervhez; a lejárati idejük (alapból 4 óra) után maguktól leállnak. A grant a lezárással megszűnik, mert a lezárt terv nem fut.
+- **A mérőszámok nem fagynak be külön:** a terv mérőszámai eddig is az utolsó integráláskor zárultak (`completed_at`); az `acceptance_sendbacks` a döntésekből számolódik.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -987,7 +998,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 10 | `feature/fokusz-10-testruns-backend` **Elkészült** (eltérések: 13.18) | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |
 | 11 | `feature/fokusz-11-live-test-view` **Elkészült** | F4 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
 | 12a | `feature/fokusz-12-tester-acceptance` **Elkészült** (eltérések: 13.19) | F4 | Tesztelő szerep a „Mehet”-ben, feladat- és tervszintű teszt jegyzőkönyvvel (`test_pass` / `test_fail`), „Integrációs teszt” és „Átvételre vár” állapot, átvételi kártya (10.1, 4.1) | 5, 10 |
-| 12b | `feature/fokusz-12b-acceptance` | F4 | Átvétel fül az `E` mezőkből a tesztelő eredményével és a „Kipróbálom” gombokkal, Elfogad / Visszaküld, „Lezárva”, telefonos lapozó nézet; a „Mehet” párbeszéd szerepválasztói (10.4, 12.3) | 12a |
+| 12b | `feature/fokusz-12b-acceptance` **Elkészült** (eltérések: 13.20) | F4 | Átvétel fül az `E` mezőkből a tesztelő eredményével és a „Kipróbálom” gombokkal, Elfogad / Visszaküld, „Lezárva”, telefonos lapozó nézet; a „Mehet” párbeszéd szerepválasztói (10.4, 12.3) | 12a |
 | 12c | `feature/fokusz-12c-api-panel` | F4 | Tesztkészletek (web, API: Bruno-panel olvasás, küldés és szerkesztés, CLI-forgatókönyv), `api_run`, `local-preview` (10.2, 17/8) | 12a |
 | 13 | `feature/fokusz-13-deploy` **Elkészült** (eltérések: 13.16) | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
 | 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.13) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |

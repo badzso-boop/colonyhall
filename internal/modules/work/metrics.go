@@ -279,6 +279,16 @@ func (s *Service) buildPlanMetric(
 	if err != nil && !errors.Is(err, db.ErrNotFound) {
 		return PlanMetric{}, err
 	}
+	accs, err := s.Store.ListAcceptances(ctx, by.WorkspaceID, p.ID)
+	if err != nil {
+		return PlanMetric{}, err
+	}
+	acceptanceSendbacks := 0
+	for _, a := range accs {
+		if !a.Accept {
+			acceptanceSendbacks += max(1, a.Failed()) // the E points sent back (15); a note alone counts once
+		}
+	}
 
 	var activeCount, integratedCount, sCount, mCount, firstTryCount int
 	threads := map[ids.ID]bool{}
@@ -521,7 +531,7 @@ func (s *Service) buildPlanMetric(
 		QuestionsCorrectPct:       qCorrectPct,
 		ReviewSendbacks:           reviewSendbacks,
 		TestSendbacks:             testSendbacks,
-		AcceptanceSendbacks:       0, // TODO(#54): count acceptance send-backs when PR #54 merges.
+		AcceptanceSendbacks:       acceptanceSendbacks,
 		FirstTryAcceptPct:         firstTryPct,
 		RunsUsed:                  runsCount,
 		RunsPerTask:               round2(float64(runsCount) / divTasks),

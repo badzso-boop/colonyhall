@@ -96,7 +96,7 @@ func (s *Service) planAttention(ctx context.Context, by identity.Actor, p plans.
 		}
 		out = append(out, c)
 	}
-	if p.State == plans.StateAcceptance {
+	if p.State == plans.StateAcceptance && r.AcceptedAt == nil {
 		// The plan waits for a human's acceptance (10.4); the reason is the
 		// final pull request, merged after the acceptance.
 		c := card("acceptance", AttentionAcceptance, 5, p.UpdatedAt)
@@ -105,8 +105,9 @@ func (s *Service) planAttention(ctx context.Context, by identity.Actor, p plans.
 		}
 		out = append(out, c)
 	}
-	if r.FinalPRURL != "" && p.State == plans.StateInProgress {
-		// The final pull request waits for a human merge (9.2, D-27).
+	if r.FinalPRURL != "" && (p.State == plans.StateInProgress || p.State == plans.StateAcceptance && r.AcceptedAt != nil) {
+		// The final pull request waits for a human merge (9.2, D-27); an
+		// accepted plan closes once it is merged (10.4).
 		c := card("final_pr", AttentionFinalPR, 7, r.UpdatedAt)
 		c.Reason = ptr.To(r.FinalPRURL)
 		out = append(out, c)

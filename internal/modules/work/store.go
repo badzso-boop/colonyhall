@@ -69,6 +69,13 @@ type Store interface {
 	InsertTestReport(ctx context.Context, t TestReport) error
 	// ListTestReports lists a plan's test reports, oldest first.
 	ListTestReports(ctx context.Context, workspaceID, planID ids.ID) ([]TestReport, error)
+	// InsertAcceptance records a human's acceptance decision (10.4).
+	InsertAcceptance(ctx context.Context, a Acceptance) error
+	// ListAcceptances lists a plan's acceptance decisions, oldest first.
+	ListAcceptances(ctx context.Context, workspaceID, planID ids.ID) ([]Acceptance, error)
+	// AcceptedRuns lists up to limit accepted runs of every workspace that
+	// are not closed yet, oldest acceptance first (system mode).
+	AcceptedRuns(ctx context.Context, limit int) ([]Run, error)
 
 	// Budget pacing (part 18, 7.7).
 	GetWorkspaceBudget(ctx context.Context, workspaceID ids.ID) (WorkspaceBudget, error)
