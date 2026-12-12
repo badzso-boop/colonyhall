@@ -255,6 +255,21 @@ func (s *ctSuite) seed() {
 	s.obj["project"] = created.ID
 	must(a.do("POST", "/api/v1/projects/"+created.ID+"/rules", owner, map[string]any{"sections": []map[string]any{
 		{"key": "migrations", "title": "Migrations", "body": acmeData + " rules"}}}, nil), http.StatusCreated, "project rules")
+	// Part 15: an open rules proposal by acme's agent.
+	if out, isErr := a.mcpOn(s.acmeAgent, "project_rules_propose", map[string]any{"project": created.ID, "section": "testing",
+		"body": acmeData + " proposal", "summary": acmeData + " why"}); isErr {
+		t.Fatalf("seed project_rules_propose: %s", out)
+	}
+	var proposals struct {
+		Proposals []struct {
+			ID string `json:"id"`
+		} `json:"proposals"`
+	}
+	must(a.do("GET", "/api/v1/projects/"+created.ID+"/rules/proposals", owner, nil, &proposals), http.StatusOK, "rules proposals")
+	if len(proposals.Proposals) != 1 {
+		t.Fatalf("seed: rules proposals %+v", proposals)
+	}
+	s.obj["rulesProposal"] = proposals.Proposals[0].ID
 	must(a.do("POST", "/api/v1/projects/"+created.ID+"/environments", owner, map[string]any{"name": "staging", "kind": "script",
 		"url": "https://staging.example.com/" + acmeData}, &created), http.StatusCreated, "project environment")
 	s.obj["environment"] = created.ID
@@ -578,6 +593,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return s.obj["environment"], true
 	case "testSuiteId":
 		return s.obj["testSuite"], true
+	case "proposalId":
+		return s.obj["rulesProposal"], true
 	case "requestId":
 		// Relay requests live in memory for seconds: acme has none; an id
 		// that exists nowhere still has to be refused cleanly.
@@ -1062,6 +1079,7 @@ func (s *ctSuite) intact() {
 	check("/api/v1/projects", acmeData+" project")
 	check("/api/v1/projects/"+s.obj["project"]+"/rules", acmeData+" rules")
 	check("/api/v1/projects/"+s.obj["project"]+"/environments", acmeData)
+	check("/api/v1/projects/"+s.obj["project"]+"/rules/proposals?status=open", acmeData+" proposal")
 	check("/api/v1/projects/"+s.obj["project"]+"/test-suites", acmeData)
 	check("/api/v1/plans", acmeData+" plan")
 	check("/api/v1/plans/"+s.obj["focusPlan"]+"/document", acmeData+" goal")

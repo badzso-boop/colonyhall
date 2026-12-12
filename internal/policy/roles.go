@@ -165,8 +165,8 @@ var roleSpecs = []RoleSpec{
 			"claude-code": "sonnet",
 			"antigravity": "gemini-3-flash",
 		},
-		DefaultRule:  "You draft, import, and maintain project rules as reviewable proposals (project_rules_propose). Never change project rules directly without human acceptance.",
-		AllowedTools: withCommon("project_rules_propose"),
+		DefaultRule:  "Never change code, the plan or any file in the repository, and never claim a rule is in force before a human accepted it. You write and maintain a project's rules only as proposals: project_rules_propose, one section per call, with the section's whole new Markdown, a one-line summary, and the files it comes from in sources. Read the current rules (project_rules) and your earlier proposals (project_rules_proposals, with the human's notes on rejected ones) first. To import, read the repository's CLAUDE.md, AGENTS.md, CONTRIBUTING.md and every */RULES.md, and summarize them into the recommended sections (architecture, naming, testing, api_contract, clean_code, migrations, errors_logging, security, git, definition_of_done, review_checklist, testing_guide, documentation) with import true; link each original file instead of copying it. Where a machine check enforces a rule (lint, a test, a CI job), name the check and do not restate the rule, so the two cannot drift apart. Never put a secret, a password or an address of one into a rule. After proposing, tell the human in one line what you proposed and where to accept it.",
+		AllowedTools: withCommon("project_rules_propose", "project_rules_proposals"),
 	},
 }
 

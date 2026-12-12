@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import type { RulesSection } from "./api";
+import type { RulesProposal, RulesSection } from "./api";
 
 /** The section keys docs/27 6.2 recommends, in order; the editor offers the missing ones. */
 export const recommendedSections = [
@@ -125,4 +125,12 @@ export function cleanCommands(
   return Object.fromEntries(
     Object.entries(commands).filter(([, v]) => v.trim() !== ""),
   );
+}
+
+/** What a rules proposal does to its section: adds it, changes it or removes it. */
+export function proposalChange(
+  p: Pick<RulesProposal, "remove" | "base_title">,
+): "add" | "change" | "remove" {
+  if (p.remove) return "remove";
+  return p.base_title ? "change" : "add";
 }

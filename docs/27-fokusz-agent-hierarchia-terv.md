@@ -841,6 +841,17 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Mérőszámok
 - **Munkamenet-eleji kontextus (`agent_run.has_session_block`, `start_context_tokens`):** a `#2` (`sessions`) visszamenőleg is mérhetővé tétele érdekében az `agent_run` tábla két bővítő oszlopot kapott; az őr (`internal/guard`) jelentéskor átadja a prompt méretéből számolt induló kontextus-becslést (`len(prompt)/4`) és hogy volt-e aktív `<colonyhall_session>` blokk. A `stale_ratio` a munkamenet-szálas futásokhoz viszonyított `stale` események/munkamenetek aránya, a `blocked → válasz` medián és átlag a `question` tábla válaszidejéből jön.
 - **Felhasználónkénti alapnézet:** a Fókusz be-/kikapcsolása mellett a `sidebar_preference.default_view` (`'channels' | 'focus'`, alapértelmezett `'channels'`) engedi a nyitónézet átállítását a Beállításokban (`/settings`); ha a felhasználó kikapcsolja a Fókuszt, a `default_view` visszaáll `'channels'`-ra.
 
+### 13.17 A 15. rész megvalósítása: szabálygazda (2026-12-12)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Szabálygazda”. Ahol eltér a 6.2-től, a 3.2-től és a 13.2–13.4-től:
+
+- **Egy javaslat = egy fejezet** (`project_rules_proposal`, `00094`): a javaslat a fejezet teljes új szövegét (vagy a törlését) hordozza, nem egy több fejezetes diffet; a diffet a felület számolja a fejezet akkori és javasolt szövegéből. Így az import fejezetenként egy javaslat, és mindegyik külön fogadható el. Ugyanannak a fejezetnek az újabb javaslata a régit `superseded`-re teszi.
+- **Összefésülés elfogadáskor:** az elfogadás a legutóbbi verzióra alkalmaz (a javaslat óta más fejezetek változhattak); ha maga a fejezet változott, 409, és új javaslat kell. Nincs háromutas összefésülés egy fejezeten belül.
+- **Futási mód:** a `steward` szerep `docs` futási módja, mint a többi szerepnél, a gép-hozzárendelésen múlik (`write_scope: docs` → `docsOnlyArgs`); a szerver nem kényszeríti. A szabálygazdának fájlt írnia nem kell: a javaslat MCP-n megy, a repót csak olvassa.
+- **Az import a szabálygazda dolga, nem a szerveré:** a szerveren nincs checkout, ezért a repó fájljait az agent olvassa a saját gépén; az import menetét a szerepszabálya írja le (`internal/policy/roles.go`). A felület „Importálás a repóból” gombja a szabálygazda DM-jébe küld egy kérést; a „beszélgetés a szabályszerkesztő mellett” ez a DM (navigáció), nem a fülbe ágyazott csevegőpanel.
+- **Ki javasolhat:** a munkaterület bármely szereplője (az általános szerepű agent is, és REST nélkül: csak MCP-n); elfogadni és elutasítani csak aktív admin. Új eszköz a 13.4-hez képest: `project_rules_proposals` (a saját javaslatok állapota és az emberi megjegyzések).
+- **Nincs még:** „Figyelmed kell” kártya a nyitott javaslatokról (a Szabályok fülön és az eseményfolyamon látszanak), értesítés a szabálygazdának az elutasításról (a `project_rules_proposals`-ból olvassa ki).
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -930,7 +941,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 12 | `feature/fokusz-12-tester-acceptance` | F4 | Tesztelő szerep (opcionális), tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya az `E` mezőiből (10.1, 10.2, 10.4) | 5, 10 |
 | 13 | `feature/fokusz-13-deploy` | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
 | 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.13) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
-| 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
+| 15 | `feature/fokusz-15-rules-steward` **Elkészült** (eltérések: 13.17) | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` **Elkészült** (eltérések: 13.14) | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |
 | 17 | `feature/fokusz-17-documenter` | F3 | Dokumentáló szerep, „Dokumentáció” szabályfejezet, hullámonkénti és záró dokumentációs feladat, útvonal-ellenőrzés a diffen, „dokumentációs hatás” a `work_submit`-ben (9.5). **Elkészült** (eltérések: 13.11) | 5, 8, 9 |
 | 18 | `feature/fokusz-18-budget-pacing` **Elkészült** (eltérések: 13.12) | F2 | Keretütemezés: fiókonkénti 5 órás és heti keret a szerveren, önkiegyenlítő napi keret 20%-os korláttal, fogyás a futásokból, kapuzott kiosztás, `budget_status`, kártya és emberi felülírás (7.7, 7.8) | 5 |

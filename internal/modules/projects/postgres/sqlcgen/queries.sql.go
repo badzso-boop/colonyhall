@@ -31,6 +31,40 @@ func (q *Queries) ArchiveProject(ctx context.Context, arg ArchiveProjectParams) 
 	return result.RowsAffected(), nil
 }
 
+const decideProposal = `-- name: DecideProposal :execrows
+UPDATE project_rules_proposal
+SET status = $4, decided_by = $5, decided_at = $6, decision_note = $7, accepted_version = $8
+WHERE workspace_id = $1 AND project_id = $2 AND id = $3 AND status = 'open'
+`
+
+type DecideProposalParams struct {
+	WorkspaceID     uuid.UUID
+	ProjectID       uuid.UUID
+	ID              uuid.UUID
+	Status          string
+	DecidedBy       *uuid.UUID
+	DecidedAt       *time.Time
+	DecisionNote    string
+	AcceptedVersion int32
+}
+
+func (q *Queries) DecideProposal(ctx context.Context, arg DecideProposalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, decideProposal,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.ID,
+		arg.Status,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.DecisionNote,
+		arg.AcceptedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteEnvironment = `-- name: DeleteEnvironment :execrows
 DELETE FROM project_environment WHERE workspace_id = $1 AND project_id = $2 AND id = $3
 `
@@ -186,6 +220,44 @@ func (q *Queries) GetProjectByName(ctx context.Context, arg GetProjectByNamePara
 	return i, err
 }
 
+const getProposal = `-- name: GetProposal :one
+SELECT id, workspace_id, project_id, base_version, section_key, title, body, remove, base_title, base_body, summary, sources, kind, status, author_id, created_at, decided_by, decided_at, decision_note, accepted_version FROM project_rules_proposal WHERE workspace_id = $1 AND project_id = $2 AND id = $3
+`
+
+type GetProposalParams struct {
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) GetProposal(ctx context.Context, arg GetProposalParams) (ProjectRulesProposal, error) {
+	row := q.db.QueryRow(ctx, getProposal, arg.WorkspaceID, arg.ProjectID, arg.ID)
+	var i ProjectRulesProposal
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.BaseVersion,
+		&i.SectionKey,
+		&i.Title,
+		&i.Body,
+		&i.Remove,
+		&i.BaseTitle,
+		&i.BaseBody,
+		&i.Summary,
+		&i.Sources,
+		&i.Kind,
+		&i.Status,
+		&i.AuthorID,
+		&i.CreatedAt,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.DecisionNote,
+		&i.AcceptedVersion,
+	)
+	return i, err
+}
+
 const getRulesVersion = `-- name: GetRulesVersion :one
 SELECT id, workspace_id, project_id, version, sections, note, author_id, created_at FROM project_rules_version WHERE workspace_id = $1 AND project_id = $2 AND version = $3
 `
@@ -317,6 +389,53 @@ func (q *Queries) InsertProjectRepo(ctx context.Context, arg InsertProjectRepoPa
 		arg.DefaultBranch,
 		arg.Provider,
 		arg.Position,
+	)
+	return err
+}
+
+const insertProposal = `-- name: InsertProposal :exec
+INSERT INTO project_rules_proposal (id, workspace_id, project_id, base_version, section_key, title, body, remove,
+    base_title, base_body, summary, sources, kind, status, author_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+`
+
+type InsertProposalParams struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	BaseVersion int32
+	SectionKey  string
+	Title       string
+	Body        string
+	Remove      bool
+	BaseTitle   string
+	BaseBody    string
+	Summary     string
+	Sources     []string
+	Kind        string
+	Status      string
+	AuthorID    uuid.UUID
+	CreatedAt   time.Time
+}
+
+func (q *Queries) InsertProposal(ctx context.Context, arg InsertProposalParams) error {
+	_, err := q.db.Exec(ctx, insertProposal,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.BaseVersion,
+		arg.SectionKey,
+		arg.Title,
+		arg.Body,
+		arg.Remove,
+		arg.BaseTitle,
+		arg.BaseBody,
+		arg.Summary,
+		arg.Sources,
+		arg.Kind,
+		arg.Status,
+		arg.AuthorID,
+		arg.CreatedAt,
 	)
 	return err
 }
@@ -606,6 +725,65 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 	return items, nil
 }
 
+const listProposals = `-- name: ListProposals :many
+SELECT id, workspace_id, project_id, base_version, section_key, title, body, remove, base_title, base_body, summary, sources, kind, status, author_id, created_at, decided_by, decided_at, decision_note, accepted_version FROM project_rules_proposal
+WHERE workspace_id = $1 AND project_id = $2 AND ($3::text = '' OR status = $3::text)
+ORDER BY created_at DESC, id DESC LIMIT $4
+`
+
+type ListProposalsParams struct {
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	Status      string
+	Limit       int32
+}
+
+func (q *Queries) ListProposals(ctx context.Context, arg ListProposalsParams) ([]ProjectRulesProposal, error) {
+	rows, err := q.db.Query(ctx, listProposals,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.Status,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectRulesProposal
+	for rows.Next() {
+		var i ProjectRulesProposal
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.BaseVersion,
+			&i.SectionKey,
+			&i.Title,
+			&i.Body,
+			&i.Remove,
+			&i.BaseTitle,
+			&i.BaseBody,
+			&i.Summary,
+			&i.Sources,
+			&i.Kind,
+			&i.Status,
+			&i.AuthorID,
+			&i.CreatedAt,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.DecisionNote,
+			&i.AcceptedVersion,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRulesVersions = `-- name: ListRulesVersions :many
 SELECT id, workspace_id, project_id, version, sections, note, author_id, created_at FROM project_rules_version WHERE workspace_id = $1 AND project_id = $2
 ORDER BY version DESC LIMIT $3
@@ -676,6 +854,38 @@ func (q *Queries) ListTestSuites(ctx context.Context, arg ListTestSuitesParams) 
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openProposalIDs = `-- name: OpenProposalIDs :many
+SELECT id FROM project_rules_proposal
+WHERE workspace_id = $1 AND project_id = $2 AND section_key = $3 AND status = 'open'
+ORDER BY created_at
+`
+
+type OpenProposalIDsParams struct {
+	WorkspaceID uuid.UUID
+	ProjectID   uuid.UUID
+	SectionKey  string
+}
+
+func (q *Queries) OpenProposalIDs(ctx context.Context, arg OpenProposalIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, openProposalIDs, arg.WorkspaceID, arg.ProjectID, arg.SectionKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Archive, ArrowLeft, FolderGit2, Pencil } from "lucide-react";
 import { useSession } from "@/features/identity";
 import { TestRunsView } from "@/features/testruns";
@@ -58,7 +58,12 @@ export default function ProjectPage() {
   const update = useUpdateProject(projectId);
   const archive = useArchiveProject(projectId);
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<string>("overview");
+  // ?tab=rules opens a tab directly (the steward's proposal links point there).
+  const [search] = useSearchParams();
+  const asked = search.get("tab") ?? "";
+  const [tab, setTab] = useState<string>(
+    (tabs as readonly string[]).includes(asked) ? asked : "overview",
+  );
 
   const back = (
     <Link
@@ -163,7 +168,11 @@ export default function ProjectPage() {
               <OverviewTab project={p} />
             </TabPanel>
             <TabPanel value="rules" className="pt-4">
-              <RulesTab projectId={p.id} canEdit={canEdit} />
+              <RulesTab
+                projectId={p.id}
+                projectName={p.name}
+                canEdit={canEdit}
+              />
             </TabPanel>
             <TabPanel value="environments" className="pt-4">
               <EnvironmentsTab projectId={p.id} canEdit={canEdit} />

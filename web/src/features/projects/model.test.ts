@@ -4,6 +4,7 @@
 import {
   cleanCommands,
   parseSecretNames,
+  proposalChange,
   rulesText,
   sectionKey,
   sectionsProblem,
@@ -51,4 +52,10 @@ test("cleanCommands drops empty commands", () => {
   expect(cleanCommands({ ci: "make ci", lint: " " })).toEqual({
     ci: "make ci",
   });
+});
+
+test("a proposal adds, changes or removes its section", () => {
+  expect(proposalChange({ remove: false, base_title: "" })).toBe("add");
+  expect(proposalChange({ remove: false, base_title: "Git" })).toBe("change");
+  expect(proposalChange({ remove: true, base_title: "Git" })).toBe("remove");
 });

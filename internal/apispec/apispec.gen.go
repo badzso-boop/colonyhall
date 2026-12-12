@@ -1223,22 +1223,22 @@ func (e FocusPlanBranchSyncResultStatus) Valid() bool {
 
 // Defines values for FocusPlanChangeKind.
 const (
-	Added      FocusPlanChangeKind = "added"
-	Appended   FocusPlanChangeKind = "appended"
-	Deleted    FocusPlanChangeKind = "deleted"
-	Superseded FocusPlanChangeKind = "superseded"
+	FocusPlanChangeKindAdded      FocusPlanChangeKind = "added"
+	FocusPlanChangeKindAppended   FocusPlanChangeKind = "appended"
+	FocusPlanChangeKindDeleted    FocusPlanChangeKind = "deleted"
+	FocusPlanChangeKindSuperseded FocusPlanChangeKind = "superseded"
 )
 
 // Valid indicates whether the value is a known member of the FocusPlanChangeKind enum.
 func (e FocusPlanChangeKind) Valid() bool {
 	switch e {
-	case Added:
+	case FocusPlanChangeKindAdded:
 		return true
-	case Appended:
+	case FocusPlanChangeKindAppended:
 		return true
-	case Deleted:
+	case FocusPlanChangeKindDeleted:
 		return true
-	case Superseded:
+	case FocusPlanChangeKindSuperseded:
 		return true
 	default:
 		return false
@@ -2088,6 +2088,48 @@ func (e ProjectRepoProvider) Valid() bool {
 	case ProjectRepoProviderGithub:
 		return true
 	case ProjectRepoProviderOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRulesProposalKind.
+const (
+	ProjectRulesProposalKindEdit   ProjectRulesProposalKind = "edit"
+	ProjectRulesProposalKindImport ProjectRulesProposalKind = "import"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRulesProposalKind enum.
+func (e ProjectRulesProposalKind) Valid() bool {
+	switch e {
+	case ProjectRulesProposalKindEdit:
+		return true
+	case ProjectRulesProposalKindImport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectRulesProposalStatus.
+const (
+	ProjectRulesProposalStatusAccepted   ProjectRulesProposalStatus = "accepted"
+	ProjectRulesProposalStatusOpen       ProjectRulesProposalStatus = "open"
+	ProjectRulesProposalStatusRejected   ProjectRulesProposalStatus = "rejected"
+	ProjectRulesProposalStatusSuperseded ProjectRulesProposalStatus = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRulesProposalStatus enum.
+func (e ProjectRulesProposalStatus) Valid() bool {
+	switch e {
+	case ProjectRulesProposalStatusAccepted:
+		return true
+	case ProjectRulesProposalStatusOpen:
+		return true
+	case ProjectRulesProposalStatusRejected:
+		return true
+	case ProjectRulesProposalStatusSuperseded:
 		return true
 	default:
 		return false
@@ -3386,6 +3428,12 @@ type AcceptInviteRequest struct {
 	Token       string  `json:"token"`
 }
 
+// AcceptProjectRulesProposalResult defines model for AcceptProjectRulesProposalResult.
+type AcceptProjectRulesProposalResult struct {
+	Proposal ProjectRulesProposal `json:"proposal"`
+	Version  ProjectRulesVersion  `json:"version"`
+}
+
 // AckRequest defines model for AckRequest.
 type AckRequest struct {
 	Ids []openapi_types.UUID `json:"ids"`
@@ -4477,6 +4525,12 @@ type DayUsage struct {
 type DecideApprovalRequest struct {
 	Decision ApprovalDecision `json:"decision"`
 	Message  *string          `json:"message,omitempty"`
+}
+
+// DecideProjectRulesProposalRequest defines model for DecideProjectRulesProposalRequest.
+type DecideProjectRulesProposalRequest struct {
+	// Note Accept: the version note (the proposal's summary without it). Reject: why, for the steward.
+	Note *string `json:"note,omitempty"`
 }
 
 // Decision defines model for Decision.
@@ -6928,6 +6982,59 @@ type ProjectRepo struct {
 // ProjectRepoProvider defines model for ProjectRepo.Provider.
 type ProjectRepoProvider string
 
+// ProjectRulesProposal defines model for ProjectRulesProposal.
+type ProjectRulesProposal struct {
+	// AcceptedVersion The rules version the accepted proposal became (0 otherwise)
+	AcceptedVersion int                `json:"accepted_version"`
+	AuthorId        openapi_types.UUID `json:"author_id"`
+
+	// BaseBody The section's Markdown in base_version
+	BaseBody string `json:"base_body"`
+
+	// BaseTitle The section's title in base_version (empty: the section is new)
+	BaseTitle string `json:"base_title"`
+
+	// BaseVersion The rules version the proposal was written against (0: none yet)
+	BaseVersion int `json:"base_version"`
+
+	// Body The section's proposed Markdown (empty when it removes the section)
+	Body         string              `json:"body"`
+	CreatedAt    time.Time           `json:"created_at"`
+	DecidedAt    *time.Time          `json:"decided_at,omitempty"`
+	DecidedBy    *openapi_types.UUID `json:"decided_by,omitempty"`
+	DecisionNote string              `json:"decision_note"`
+	Id           openapi_types.UUID  `json:"id"`
+
+	// Key The section key
+	Key       string                   `json:"key"`
+	Kind      ProjectRulesProposalKind `json:"kind"`
+	ProjectId openapi_types.UUID       `json:"project_id"`
+
+	// Remove The proposal deletes the section
+	Remove bool `json:"remove"`
+
+	// Sources Repository files an import summarizes (e.g. CLAUDE.md, migrations/RULES.md)
+	Sources []string                   `json:"sources"`
+	Status  ProjectRulesProposalStatus `json:"status"`
+
+	// Summary Why the change
+	Summary string `json:"summary"`
+
+	// Title The section's proposed title (empty when it removes the section)
+	Title string `json:"title"`
+}
+
+// ProjectRulesProposalKind defines model for ProjectRulesProposal.Kind.
+type ProjectRulesProposalKind string
+
+// ProjectRulesProposalList defines model for ProjectRulesProposalList.
+type ProjectRulesProposalList struct {
+	Proposals []ProjectRulesProposal `json:"proposals"`
+}
+
+// ProjectRulesProposalStatus defines model for ProjectRulesProposalStatus.
+type ProjectRulesProposalStatus string
+
 // ProjectRulesSection defines model for ProjectRulesSection.
 type ProjectRulesSection struct {
 	// Body Markdown
@@ -8692,6 +8799,11 @@ type GetProjectRulesParams struct {
 	Sections *string `form:"sections,omitempty" json:"sections,omitempty"`
 }
 
+// ListProjectRulesProposalsParams defines parameters for ListProjectRulesProposals.
+type ListProjectRulesProposalsParams struct {
+	Status *ProjectRulesProposalStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // ListQuestionsParams defines parameters for ListQuestions.
 type ListQuestionsParams struct {
 	// State Filter by state: open, answered, escalated, withdrawn, expired
@@ -9120,6 +9232,12 @@ type UpdateProjectEnvironmentJSONRequestBody = ProjectEnvironmentInput
 
 // SaveProjectRulesJSONRequestBody defines body for SaveProjectRules for application/json ContentType.
 type SaveProjectRulesJSONRequestBody = SaveProjectRulesRequest
+
+// AcceptProjectRulesProposalJSONRequestBody defines body for AcceptProjectRulesProposal for application/json ContentType.
+type AcceptProjectRulesProposalJSONRequestBody = DecideProjectRulesProposalRequest
+
+// RejectProjectRulesProposalJSONRequestBody defines body for RejectProjectRulesProposal for application/json ContentType.
+type RejectProjectRulesProposalJSONRequestBody = DecideProjectRulesProposalRequest
 
 // CreateProjectTestSuiteJSONRequestBody defines body for CreateProjectTestSuite for application/json ContentType.
 type CreateProjectTestSuiteJSONRequestBody = ProjectTestSuiteInput

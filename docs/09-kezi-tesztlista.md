@@ -334,6 +334,15 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy lezárt/integ
 - [ ] **K-181** **Mérőszámok és A/B felület (`/app/focus/metrics`):** A Fókusz oldalsáv tetején lévő grafikon ikonra kattintva megnyílik a mérőszámok nézet: látható a §16.0 kapu állapota (`>= 2` lezárt terv, `<= 5` nem-F2 kártya, `<= 2,0×` futás/becslés), az A/B összehasonlító kártya (Fókusz vs. Csatornák és az élő csatornás feature szálak listája), a tervenkénti §15.1 tábla és a §19.13 munkamenet-hatékonyság (`stale_ratio`, munkamenet nélküli/eleji kontextusátlag, blokkolt várakozási idő). Adminként új viszonyítási alap menthető a `POST /api/v1/focus/ab-baselines` űrlapon.
 - [ ] **K-182** **Alapértelmezett nyitónézet (`default_view`):** A Beállításokban bekapcsolt Fókusz mellett átállítható az „Alapértelmezett nézet” `Fókusz`-ra; az `/` megnyitása `/app/focus`-ra irányít, és a Fókusz kapcsoló kikapcsolásakor automatikusan `Csatornák`-ra áll vissza.
 
+
+## 35. Szabálygazda (Fókusz 15. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, egy projekt repóval és egy géppel, amin a repó megvan; egy „Gazda” (`steward`) szerepű agent ugyanazon a gépen; adminisztrátor felhasználó.
+
+- [ ] **K-190** **Import a repóból:** A projekt Szabályok fülén a „Szabálygazda” sávban az „Importálás a repóból” megnyitja a DM-et a szabálygazdával, benne az elküldött kéréssel. A szabálygazda fejezetenként egy javaslatot tesz (`project_rules_propose`, `import`), a válaszában a Szabályok fülre mutató hivatkozással. A fülön a javaslatkártyák „Import” jelöléssel, a forrásfájlokkal és a különbséggel jelennek meg; a szabályok verziója közben nem változik.
+- [ ] **K-191** **Elfogadás egy kattintással:** Egy javaslat „Elfogadom” gombjára új verzió készül („Proposal: …” megjegyzéssel), a kártya eltűnik, a fejezet szövege az új. Egy új ajánlott fejezet (pl. „Architecture and layers”) az ajánlott sorrend szerinti helyére kerül.
+- [ ] **K-192** **Elavult javaslat:** Ha egy fejezetet kézzel átírsz, miközben van rá nyitott javaslat, az „Elfogadom” figyelmeztet, hogy a fejezet megváltozott, és nem készül új verzió. Más fejezet kézi módosítása nem akadályozza az elfogadást.
+- [ ] **K-193** **Elvetés megjegyzéssel:** Az „Elvetem” után beírt megjegyzés a szabálygazdánál a `project_rules_proposals` kimenetében megjelenik; tag (nem admin) felhasználó a kártyákat látja, de gombot és a Szabálygazda sávot nem.
 ---
 
 ## Futások

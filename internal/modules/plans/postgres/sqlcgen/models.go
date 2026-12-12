@@ -956,6 +956,29 @@ type ProjectRepo struct {
 	Position      int32
 }
 
+type ProjectRulesProposal struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	ProjectID       uuid.UUID
+	BaseVersion     int32
+	SectionKey      string
+	Title           string
+	Body            string
+	Remove          bool
+	BaseTitle       string
+	BaseBody        string
+	Summary         string
+	Sources         []string
+	Kind            string
+	Status          string
+	AuthorID        uuid.UUID
+	CreatedAt       time.Time
+	DecidedBy       *uuid.UUID
+	DecidedAt       *time.Time
+	DecisionNote    string
+	AcceptedVersion int32
+}
+
 type ProjectRulesVersion struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
