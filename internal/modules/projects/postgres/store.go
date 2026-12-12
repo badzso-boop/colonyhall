@@ -94,7 +94,7 @@ func (s *Store) Insert(ctx context.Context, p projects.Project) error {
 	}
 	if err := s.q(ctx).InsertProject(ctx, sqlcgen.InsertProjectParams{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name,
 		Description: p.Description, Types: types, Commands: cmds, TestCommands: tcs, ChannelID: p.ChannelID, CreatedBy: p.CreatedBy,
-		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, MergeStyle: p.MergeStyle}); err != nil {
+		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, MergeStyle: mergeStyle(p.MergeStyle)}); err != nil {
 		return db.Conflict(err)
 	}
 	return s.writeRepos(ctx, p)
@@ -114,7 +114,7 @@ func (s *Store) Update(ctx context.Context, p projects.Project) error {
 		types = []string{}
 	}
 	if err := db.Affected(s.q(ctx).UpdateProject(ctx, sqlcgen.UpdateProjectParams{WorkspaceID: p.WorkspaceID, ID: p.ID,
-		Description: p.Description, Types: types, Commands: cmds, TestCommands: tcs, ChannelID: p.ChannelID, UpdatedAt: p.UpdatedAt, MergeStyle: p.MergeStyle})); err != nil {
+		Description: p.Description, Types: types, Commands: cmds, TestCommands: tcs, ChannelID: p.ChannelID, UpdatedAt: p.UpdatedAt, MergeStyle: mergeStyle(p.MergeStyle)})); err != nil {
 		return err
 	}
 	return s.writeRepos(ctx, p)
@@ -324,4 +324,13 @@ func (s *Store) ListTestSuites(ctx context.Context, workspaceID, projectID ids.I
 			Command: r.Command, CreatedAt: r.CreatedAt}
 	}
 	return out, nil
+}
+
+// mergeStyle is the stored merge style: merge when the caller left it empty
+// (the service fills it; a direct store user may not).
+func mergeStyle(s string) string {
+	if s == "" {
+		return "merge"
+	}
+	return s
 }

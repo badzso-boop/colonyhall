@@ -64,6 +64,9 @@ func (s *Store) Insert(_ context.Context, p projects.Project) error {
 			return db.ErrConflict
 		}
 	}
+	if p.MergeStyle == "" { // as the Postgres store
+		p.MergeStyle = "merge"
+	}
 	s.projects[p.ID] = clone(p)
 	return nil
 }
@@ -76,7 +79,12 @@ func (s *Store) Update(_ context.Context, p projects.Project) error {
 		return db.ErrNotFound
 	}
 	o.Description, o.Types, o.Commands, o.TestCommands = p.Description, p.Types, p.Commands, p.TestCommands
-	o.ChannelID, o.Repos, o.UpdatedAt, o.MergeStyle = p.ChannelID, p.Repos, p.UpdatedAt, p.MergeStyle
+	o.ChannelID, o.Repos, o.UpdatedAt = p.ChannelID, p.Repos, p.UpdatedAt
+	if p.MergeStyle != "" {
+		o.MergeStyle = p.MergeStyle
+	} else {
+		o.MergeStyle = "merge"
+	}
 	s.projects[p.ID] = clone(o)
 	return nil
 }
