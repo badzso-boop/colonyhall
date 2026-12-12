@@ -557,7 +557,7 @@ type EnvironmentInput struct {
 func (s *Service) checkEnvironment(ctx context.Context, by identity.Actor, in *EnvironmentInput) error {
 	in.Name, in.Ref, in.URL, in.Lease = strings.TrimSpace(in.Name), strings.TrimSpace(in.Ref), strings.TrimSpace(in.URL), strings.TrimSpace(in.Lease)
 	if in.Approval == "" {
-		in.Approval = "always"
+		in.Approval = "first" // once per plan and environment (17/10, Norbi 2026-12-12)
 	}
 	if in.SecretNames == nil {
 		in.SecretNames = []string{}

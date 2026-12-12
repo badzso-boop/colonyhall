@@ -10007,7 +10007,7 @@ export interface components {
             ref?: string;
             url?: string;
             /**
-             * @description Default always
+             * @description Default first: a person approves the first deploy of each plan to this environment (17/10); a production environment is always human_only
              * @enum {string}
              */
             approval?: "none" | "first" | "always" | "human_only";
