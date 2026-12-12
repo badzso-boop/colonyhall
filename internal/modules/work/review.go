@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,7 +33,22 @@ const reviewSection = "review_checklist"
 // review, in the "Mehet" order. false: the plan has no usable reviewer and
 // a human reviews.
 func (s *Service) pickReviewer(ctx context.Context, r Run, it Item) (identity.Actor, bool, error) {
-	if len(r.ReviewerIDs) == 0 {
+	return s.pickAgent(ctx, r, r.ReviewerIDs, it.ReviewerID, it.AssigneeID, func(x Item) *ids.ID {
+		if x.State == StateReview && x.ID != it.ID {
+			return x.ReviewerID
+		}
+		return nil
+	})
+}
+
+// pickAgent chooses one of candidates (the plan's reviewers or testers):
+// prev when it is still one of them and usable, else the usable one with the
+// fewest active items busy counts for it, in the "Mehet" order. An agent is
+// usable when it is not archived or halted and is not exclude (nobody
+// checks their own work, 3.3).
+func (s *Service) pickAgent(ctx context.Context, r Run, candidates []ids.ID, prev, exclude *ids.ID,
+	busy func(Item) *ids.ID) (identity.Actor, bool, error) {
+	if len(candidates) == 0 {
 		return identity.Actor{}, false, nil
 	}
 	usable := func(id ids.ID) (identity.Actor, bool, error) {
@@ -40,12 +56,11 @@ func (s *Service) pickReviewer(ctx context.Context, r Run, it Item) (identity.Ac
 		if err != nil {
 			return identity.Actor{}, false, err
 		}
-		ok := a.Kind == identity.KindAgent && a.ArchivedAt == nil && !a.Halted &&
-			(it.AssigneeID == nil || *it.AssigneeID != a.ID)
+		ok := a.Kind == identity.KindAgent && a.ArchivedAt == nil && !a.Halted && (exclude == nil || *exclude != a.ID)
 		return a, ok, nil
 	}
-	if it.ReviewerID != nil && r.HasReviewer(*it.ReviewerID) {
-		a, ok, err := usable(*it.ReviewerID)
+	if prev != nil && slices.Contains(candidates, *prev) {
+		a, ok, err := usable(*prev)
 		if err != nil || ok {
 			return a, ok, err
 		}
@@ -56,13 +71,13 @@ func (s *Service) pickReviewer(ctx context.Context, r Run, it Item) (identity.Ac
 	}
 	load := map[ids.ID]int{}
 	for _, x := range active {
-		if x.State == StateReview && x.ReviewerID != nil && x.ID != it.ID {
-			load[*x.ReviewerID]++
+		if id := busy(x); id != nil {
+			load[*id]++
 		}
 	}
 	var best identity.Actor
 	found := false
-	for _, id := range r.ReviewerIDs {
+	for _, id := range candidates {
 		a, ok, err := usable(id)
 		if err != nil {
 			return identity.Actor{}, false, err

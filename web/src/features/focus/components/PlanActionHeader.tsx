@@ -44,7 +44,7 @@ export function PlanActionHeader({ detail, onStarted }: { detail: PlanDetail; on
             {t("actions.goReady")}
           </Button>
         ) : null}
-        {plan.state === "ready" || plan.state === "breakdown" || plan.state === "in_progress" ? (
+        {plan.state === "ready" || plan.state === "breakdown" || plan.state === "in_progress" || plan.state === "integration_test" || plan.state === "acceptance" ? (
           <Button size="sm" icon={<Pause className="size-3.5" />} loading={transition.isPending} onClick={() => act("pause")}>
             {t("actions.pause")}
           </Button>
@@ -59,7 +59,7 @@ export function PlanActionHeader({ detail, onStarted }: { detail: PlanDetail; on
             {t("actions.backToDraft")}
           </Button>
         ) : null}
-        {plan.state !== "cancelled" ? (
+        {plan.state !== "cancelled" && plan.state !== "closed" ? (
           <Button size="sm" variant="ghost" icon={<XCircle className="size-3.5" />} loading={transition.isPending} onClick={() => act("cancel")}>
             {t("actions.cancel")}
           </Button>

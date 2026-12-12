@@ -165,6 +165,9 @@ const (
 	MaxDocImpact    = 2000
 	MaxFiles        = 500
 	MaxDeviations   = 50
+	MaxTestSteps    = 100
+	MaxStepText     = 2000
+	MaxTestFiles    = 50
 )
 
 // Errors.
@@ -186,6 +189,7 @@ var (
 	ErrBreakdownState    = errors.New("the breakdown is not waiting for this")
 	ErrStaleCommit       = errors.New("the item has a newer commit than the one you reviewed: call work_diff again")
 	ErrNotReviewer       = errors.New("the item went to another reviewer")
+	ErrNotTester         = errors.New("the item or the plan went to another tester")
 	ErrNoDocumenter      = errors.New("the plan has no documenter: a documentation item needs one in \"Mehet\"")
 	ErrDocImpact         = errors.New("work_submit needs a documentation impact line (doc_impact): what changed for users, the API or operations, or \"none\"")
 	ErrDocsPaths         = errors.New("a documentation item may only change the paths of the project's Documentation rules")
@@ -198,6 +202,7 @@ type Run struct {
 	OrchestratorID      ids.ID
 	WorkerIDs           []ids.ID
 	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
+	TesterIDs           []ids.ID // none: a human tests (10.1)
 	DocumenterID        *ids.ID  // the plan's documenter (9.5); nil: none
 	SupervisorID        *ids.ID  // the plan's supervisor agent (11); nil: the server's rules only
 	DigestAt            *time.Time
@@ -228,16 +233,20 @@ func (r Run) HasWorker(id ids.ID) bool { return slices.Contains(r.WorkerIDs, id)
 // HasReviewer reports whether id is one of the plan's reviewers.
 func (r Run) HasReviewer(id ids.ID) bool { return slices.Contains(r.ReviewerIDs, id) }
 
+// HasTester reports whether id is one of the plan's testers.
+func (r Run) HasTester(id ids.ID) bool { return slices.Contains(r.TesterIDs, id) }
+
 // IsSupervisor reports whether id is the plan's supervisor agent.
 func (r Run) IsSupervisor(id ids.ID) bool { return r.SupervisorID != nil && *r.SupervisorID == id }
 
 // IsDocumenter reports whether id is the plan's documenter.
 func (r Run) IsDocumenter(id ids.ID) bool { return r.DocumenterID != nil && *r.DocumenterID == id }
 
-// Participant reports whether id is the orchestrator, a worker, a reviewer
-// or the documenter.
+// Participant reports whether id is the orchestrator, a worker, a reviewer,
+// a tester, the documenter or the supervisor.
 func (r Run) Participant(id ids.ID) bool {
-	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id) || r.IsDocumenter(id) || r.IsSupervisor(id)
+	return id == r.OrchestratorID || r.HasWorker(id) || r.HasReviewer(id) || r.HasTester(id) || r.IsDocumenter(id) ||
+		r.IsSupervisor(id)
 }
 
 // Item is a work item.
@@ -267,6 +276,7 @@ type Item struct {
 	CommitSHA        string
 	ReviewerID       *ids.ID // the reviewer the item went to; a re-review goes to the same one
 	ReviewCommit     string  // the commit of the last review (9.1): a pass is bound to it
+	TesterID         *ids.ID // the tester the item went to (10.1); a re-test goes to the same one
 	PRNumber         int     // the pull request to the plan branch (9.2); 0: none yet
 	DocImpact        string  // the worker's documentation impact line (9.5)
 	Rounds           int
@@ -338,6 +348,34 @@ type Finding struct {
 	Severity string `json:"severity"` // blocking | suggested
 	Reason   string `json:"reason"`
 	Ref      string `json:"ref,omitempty"`
+}
+
+// TestStep is one step of a tester's report (10.1): what was tried, for
+// which acceptance point, what was expected and what happened.
+type TestStep struct {
+	Ref      string `json:"ref,omitempty"` // an E point of the plan (E3), or empty
+	Action   string `json:"action"`
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	OK       bool   `json:"ok"`
+}
+
+// TestReport is a tester's report on an item, or on the whole plan branch
+// (WorkItemID nil: the integration test, 4.1). Never changed: a re-test is
+// a new report.
+type TestReport struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
+	PlanID      ids.ID
+	WorkItemID  *ids.ID
+	TesterID    ids.ID
+	Pass        bool
+	Commit      string
+	Environment string
+	Note        string
+	Steps       []TestStep
+	FileIDs     []ids.ID
+	CreatedAt   time.Time
 }
 
 // Event is one entry of a work item's log; never changed.

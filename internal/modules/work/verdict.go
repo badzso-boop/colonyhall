@@ -25,6 +25,11 @@ type Verdict struct {
 	// refused when the item has a newer one. An agent's review needs it; a
 	// human may leave it empty (the submitted commit).
 	Commit string
+	// A tester's report (10.1): the steps tried, the environment and the
+	// files uploaded before (screenshots, logs). Only for a test.
+	Steps       []TestStep
+	Environment string
+	FileIDs     []ids.ID
 }
 
 func cleanFindings(in []Finding) ([]Finding, bool) {
@@ -74,10 +79,20 @@ func (s *Service) verdict(ctx context.Context, by identity.Actor, id ids.ID, fro
 	if err := by.CanWrite(); err != nil {
 		return Item{}, err
 	}
+	if from == StateTest && !v.Pass && !blocking(v.Findings) {
+		v.Findings = append(v.Findings, stepFindings(v.Steps)...)
+	}
 	findings, ok := cleanFindings(v.Findings)
 	v.Note, v.Commit = strings.TrimSpace(v.Note), strings.ToLower(strings.TrimSpace(v.Commit))
 	// Only blocking findings send an item back; a pass carries suggestions only.
 	if !ok || len(v.Note) > MaxNote || v.Pass == blocking(findings) {
+		return Item{}, ErrInvalid
+	}
+	if from == StateTest {
+		if !cleanReport(&v) {
+			return Item{}, ErrInvalid
+		}
+	} else if len(v.Steps) > 0 || len(v.FileIDs) > 0 || v.Environment != "" {
 		return Item{}, ErrInvalid
 	}
 	it, p, err := s.Get(ctx, by, id)
@@ -95,6 +110,10 @@ func (s *Service) verdict(ctx context.Context, by identity.Actor, id ids.ID, fro
 		case from == StateReview && it.ReviewerID != nil:
 			if *it.ReviewerID != by.ID {
 				return Item{}, ErrNotReviewer
+			}
+		case from == StateTest && it.TesterID != nil:
+			if *it.TesterID != by.ID {
+				return Item{}, ErrNotTester
 			}
 		case by.AgentRole != role:
 			return Item{}, ErrForbidden
@@ -117,14 +136,36 @@ func (s *Service) verdict(ctx context.Context, by identity.Actor, id ids.ID, fro
 			it.ReviewCommit = it.CommitSHA
 			details["round"] = it.Rounds + 1
 		}
+		if from == StateTest {
+			if err := s.insertReport(ctx, by, p, &it.ID, it.CommitSHA, v); err != nil {
+				return nil, err
+			}
+			details["steps"] = len(v.Steps)
+		}
 		var evs []eventlog.Event
 		if v.Pass {
 			it.State = StateIntegration
 			if from == StateReview && !it.SkipTest && it.TestKind != "" {
 				it.State = StateTest
 			}
+			var tester identity.Actor
+			hasTester := false
+			if it.State == StateTest {
+				if tester, hasTester, err = s.pickTester(ctx, r, it); err != nil {
+					return nil, err
+				}
+				it.TesterID = nil
+				if hasTester {
+					it.TesterID = &tester.ID
+				}
+			}
 			if evs, err = s.moved(ctx, by, p, it, from, v.Note, details); err != nil {
 				return nil, err
+			}
+			if hasTester {
+				if err := s.requestTest(ctx, by, p, r, it, tester); err != nil {
+					return nil, err
+				}
 			}
 		} else {
 			it.State = StateFix
@@ -136,20 +177,26 @@ func (s *Service) verdict(ctx context.Context, by identity.Actor, id ids.ID, fro
 				return nil, err
 			}
 		}
-		if from == StateReview {
-			typ := EventReviewFailed
-			if v.Pass {
-				typ = EventReviewPassed
-			}
-			ev, err := s.itemEvent(by, typ, p, it, from)
-			if err != nil {
-				return nil, err
-			}
-			evs = append(evs, ev)
+		ev, err := s.itemEvent(by, verdictEvent(from, v.Pass), p, it, from)
+		if err != nil {
+			return nil, err
 		}
-		return evs, nil
+		return append(evs, ev), nil
 	})
 	return it, err
+}
+
+// verdictEvent is the event of a review's or a test's verdict.
+func verdictEvent(from string, pass bool) string {
+	switch {
+	case from == StateTest && pass:
+		return EventTestPassed
+	case from == StateTest:
+		return EventTestFailed
+	case pass:
+		return EventReviewPassed
+	}
+	return EventReviewFailed
 }
 
 // sendBack tells the worker what to fix, in the item's thread (the same
@@ -277,6 +324,9 @@ func (s *Service) integrated(ctx context.Context, by identity.Actor, p plans.Pla
 	}
 	body := fmt.Sprintf("%s: all %d work items are integrated.", p.Ref(), live)
 	if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, r.OrchestratorID, body); err != nil {
+		return nil, false, err
+	}
+	if err := s.startIntegrationTest(ctx, by, p, r); err != nil {
 		return nil, false, err
 	}
 	return evs, true, nil

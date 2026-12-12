@@ -31,6 +31,7 @@ type Store struct {
 	dailyMetrics map[string]work.BudgetDaily
 	sigs         []work.Signal
 	baselines    []work.ABBaseline
+	reports      []work.TestReport
 }
 
 var _ work.Store = (*Store)(nil)
@@ -52,6 +53,10 @@ func cloneRun(r work.Run) work.Run {
 	r.ReviewerIDs = slices.Clone(r.ReviewerIDs)
 	if r.ReviewerIDs == nil {
 		r.ReviewerIDs = []ids.ID{}
+	}
+	r.TesterIDs = slices.Clone(r.TesterIDs)
+	if r.TesterIDs == nil {
+		r.TesterIDs = []ids.ID{}
 	}
 	return r
 }
@@ -727,6 +732,41 @@ func (s *Store) ListABBaselines(_ context.Context, ws ids.ID) ([]work.ABBaseline
 			return c
 		}
 		return strings.Compare(b.ID.String(), a.ID.String())
+	})
+	return out, nil
+}
+
+func cloneReport(t work.TestReport) work.TestReport {
+	t.Steps, t.FileIDs = slices.Clone(t.Steps), slices.Clone(t.FileIDs)
+	if t.Steps == nil {
+		t.Steps = []work.TestStep{}
+	}
+	if t.FileIDs == nil {
+		t.FileIDs = []ids.ID{}
+	}
+	return t
+}
+
+// InsertTestReport implements work.Store.
+func (s *Store) InsertTestReport(_ context.Context, t work.TestReport) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reports = append(s.reports, cloneReport(t))
+	return nil
+}
+
+// ListTestReports implements work.Store.
+func (s *Store) ListTestReports(_ context.Context, ws, planID ids.ID) ([]work.TestReport, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.TestReport{}
+	for _, t := range s.reports {
+		if t.WorkspaceID == ws && t.PlanID == planID {
+			out = append(out, cloneReport(t))
+		}
+	}
+	slices.SortStableFunc(out, func(a, b work.TestReport) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID.String(), b.ID.String()))
 	})
 	return out, nil
 }

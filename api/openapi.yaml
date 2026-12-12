@@ -4508,7 +4508,7 @@ paths:
       tags: [plans]
       description: "Focus (COLONY_FEATURE_FOCUS, docs/27 4.1, 5). The workspace's plans, newest first; state filters. Everyone in the workspace reads them."
       parameters:
-        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, ready, breakdown, in_progress, paused, cancelled] } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [draft, ready, breakdown, in_progress, integration_test, acceptance, closed, paused, cancelled] } }
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanList" } } } }
@@ -4705,6 +4705,29 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
+  /plans/{planId}/integration-test:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reportPlanIntegrationTest
+      tags: [work]
+      description: "Focus (docs/27 4.1, 10.1). The integration test of the whole plan branch, by one of the plan's testers or a human, while the plan is in its integration test (else 409). A pass moves the plan to acceptance; a failure back to in progress, and the orchestrator gets the failed steps."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanTest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusTestReport" } } } }
+  /plans/{planId}/test-reports:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPlanTestReports
+      tags: [work]
+      description: "Focus (10.1). The plan's test reports, oldest first: its items' and the plan branch's integration tests."
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusTestReportList" } } } }
   /plans/{planId}/breakdown/decision:
     parameters:
       - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9238,8 +9261,8 @@ components:
         ref: { type: string, description: "P-12" }
         title: { type: string }
         slug: { type: string }
-        state: { type: string, enum: [draft, ready, breakdown, in_progress, paused, cancelled] }
-        paused_from: { type: string, enum: [draft, ready, breakdown, in_progress], description: "The state a paused plan returns to" }
+        state: { type: string, enum: [draft, ready, breakdown, in_progress, integration_test, acceptance, closed, paused, cancelled] }
+        paused_from: { type: string, enum: [draft, ready, breakdown, in_progress, integration_test, acceptance], description: "The state a paused plan returns to" }
         project_id: { type: string, format: uuid }
         architect_id: { type: string, format: uuid }
         channel_id: { type: string, format: uuid }
@@ -9410,6 +9433,7 @@ components:
         orchestrator_id: { type: string, format: uuid, description: "An agent with the orchestrator (or general) role" }
         worker_ids: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the worker (or general) role, in order of preference" }
         reviewer_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the reviewer (or general) role (9.1); a submitted item goes to one of them. None: a human reviews" }
+        tester_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the tester (or general) role (10.1), with no other role in the plan: an item with a test step goes to one of them after review, and the plan branch gets an integration test. None: a human tests, and the plan goes to acceptance without an integration test" }
         documenter_id: { type: string, format: uuid, description: "An agent with the documenter (or general) role (9.5): documentation items go to it, and every code item must be documented by one. None: no documentation items" }
         supervisor_id: { type: string, format: uuid, description: "An agent with the supervisor (or general) role (11), with no other role in the plan: it is woken for each breakdown and submit, flags problems (supervisor_flag) and may pause the plan (plan_pause). None: the server's rule-based signals only" }
         parallelism: { type: integer, minimum: 1, maximum: 20, description: "At most this many items keep workers busy; default: the number of workers" }
@@ -9418,12 +9442,13 @@ components:
         approve_breakdown: { type: boolean, default: true, description: "A human approves the breakdown before assignment (open question 1)" }
     FocusPlanRun:
       type: object
-      required: [plan_id, orchestrator_id, worker_ids, reviewer_ids, parallelism, runs_used, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, created_at, updated_at]
+      required: [plan_id, orchestrator_id, worker_ids, reviewer_ids, tester_ids, parallelism, runs_used, target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, created_at, updated_at]
       properties:
         plan_id: { type: string, format: uuid }
         orchestrator_id: { type: string, format: uuid }
         worker_ids: { type: array, items: { type: string, format: uuid } }
         reviewer_ids: { type: array, items: { type: string, format: uuid }, description: "The plan's code reviewers; empty: a human reviews" }
+        tester_ids: { type: array, items: { type: string, format: uuid }, description: "The plan's testers (10.1); empty: a human tests" }
         documenter_id: { type: string, format: uuid, description: "The plan's documenter (9.5); absent: none" }
         supervisor_id: { type: string, format: uuid, description: "The plan's supervisor agent (11); absent: none" }
         parallelism: { type: integer }
@@ -9497,6 +9522,7 @@ components:
         commit_sha: { type: string, description: "The submitted commit" }
         doc_impact: { type: string, description: "The worker's documentation impact line (9.5)" }
         reviewer_id: { type: string, format: uuid, description: "The plan's reviewer the item went to (9.1); absent: a human reviews" }
+        tester_id: { type: string, format: uuid, description: "The plan's tester the item went to (10.1); absent: a human tests" }
         review_commit: { type: string, description: "The commit of the item's last review; a pass is bound to it" }
         rounds: { type: integer, description: "How many times it came back to fix" }
         open_questions: { type: integer }
@@ -9567,6 +9593,48 @@ components:
         findings: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/FocusWorkFinding" }, description: "A fail needs at least one blocking finding" }
         note: { type: string, maxLength: 4000 }
         commit: { type: string, pattern: "^[0-9a-f]{7,64}$", description: "The commit reviewed (9.1): refused (409) when the item has a newer one. A reviewer agent must give it" }
+        steps: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/FocusTestStep" }, description: "A test's report (10.1): each step tried; only for a test. A failed test's failed steps become blocking findings when none is given" }
+        environment: { type: string, maxLength: 100, description: "Where the test ran (local-preview, a staging environment); only for a test" }
+        file_ids: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: "Files uploaded before (screenshots, logs, request/response dumps); only for a test" }
+    FocusTestStep:
+      type: object
+      required: [action, ok]
+      properties:
+        ref: { type: string, maxLength: 20, description: "The plan's E point the step checks (E3)" }
+        action: { type: string, minLength: 1, maxLength: 2000, description: "What was tried" }
+        expected: { type: string, maxLength: 2000 }
+        actual: { type: string, maxLength: 2000 }
+        ok: { type: boolean }
+    FocusPlanTest:
+      type: object
+      required: [pass]
+      properties:
+        pass: { type: boolean }
+        note: { type: string, maxLength: 4000, description: "A failure needs a failed step or a note" }
+        commit: { type: string, pattern: "^[0-9a-f]{7,64}$", description: "The plan branch commit tested" }
+        environment: { type: string, maxLength: 100 }
+        steps: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/FocusTestStep" } }
+        file_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+    FocusTestReport:
+      type: object
+      required: [id, plan_id, tester_id, pass, commit, environment, note, steps, file_ids, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan_id: { type: string, format: uuid }
+        work_item_id: { type: string, format: uuid, description: "The item tested; absent: the plan branch's integration test" }
+        tester_id: { type: string, format: uuid }
+        pass: { type: boolean }
+        commit: { type: string }
+        environment: { type: string }
+        note: { type: string }
+        steps: { type: array, items: { $ref: "#/components/schemas/FocusTestStep" } }
+        file_ids: { type: array, items: { type: string, format: uuid } }
+        created_at: { type: string, format: date-time }
+    FocusTestReportList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FocusTestReport" } }
     FocusWorkIntegrated:
       type: object
       properties:
@@ -9609,7 +9677,7 @@ components:
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused, deploy_approval, question_digest] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused, deploy_approval, question_digest, plan_acceptance] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }

@@ -103,6 +103,20 @@ func (e *env) items(t *testing.T, planID string) map[int]apispec.FocusWorkItem {
 	return out
 }
 
+// attentionItems lists the "Needs your attention" cards of one kind.
+func (e *env) attentionItems(t *testing.T, kind string) []apispec.FocusAttentionItem {
+	t.Helper()
+	var att apispec.FocusAttentionList
+	e.do("GET", "/api/v1/focus/attention", server.DevAdminToken, nil, &att)
+	var out []apispec.FocusAttentionItem
+	for _, it := range att.Items {
+		if string(it.Kind) == kind {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 func (e *env) attention(t *testing.T) []string {
 	t.Helper()
 	var att apispec.FocusAttentionList

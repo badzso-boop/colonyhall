@@ -1,10 +1,10 @@
 -- name: InsertWorkRun :exec
 INSERT INTO work_plan_run (plan_id, workspace_id, orchestrator_id, worker_ids, parallelism, budget_runs, runs_used, budget_warned,
     target_environment, approve_breakdown, breakdown_state, breakdown_note, approved_by, breakdown_proposed_at,
-    breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, documenter_id, supervisor_id)
+    breakdown_approved_by, breakdown_approved_at, created_at, updated_at, reviewer_ids, documenter_id, supervisor_id, tester_ids)
 VALUES (@plan_id, @workspace_id, @orchestrator_id, @worker_ids, @parallelism, sqlc.narg(budget_runs), @runs_used, @budget_warned,
     @target_environment, @approve_breakdown, @breakdown_state, @breakdown_note, @approved_by, sqlc.narg(breakdown_proposed_at),
-    sqlc.narg(breakdown_approved_by), sqlc.narg(breakdown_approved_at), @created_at, @updated_at, @reviewer_ids, sqlc.narg(documenter_id), sqlc.narg(supervisor_id));
+    sqlc.narg(breakdown_approved_by), sqlc.narg(breakdown_approved_at), @created_at, @updated_at, @reviewer_ids, sqlc.narg(documenter_id), sqlc.narg(supervisor_id), @tester_ids);
 
 -- name: UpdateWorkRun :execrows
 -- An optimistic lock, as UpdateWorkItem.
@@ -22,7 +22,7 @@ SELECT * FROM work_plan_run WHERE workspace_id = @workspace_id AND plan_id = @pl
 SELECT * FROM work_plan_run
 WHERE workspace_id = @workspace_id
   AND (orchestrator_id = @agent_id OR @agent_id::uuid = ANY (worker_ids) OR @agent_id::uuid = ANY (reviewer_ids)
-       OR documenter_id = @agent_id OR supervisor_id = @agent_id)
+       OR @agent_id::uuid = ANY (tester_ids) OR documenter_id = @agent_id OR supervisor_id = @agent_id)
 ORDER BY created_at;
 
 -- name: InsertWorkItem :exec
@@ -30,12 +30,12 @@ INSERT INTO work_item (id, workspace_id, plan_id, number, title, description, pr
     skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha,
     rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id,
     created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number,
-    kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs)
+    kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs, tester_id)
 VALUES (@id, @workspace_id, @plan_id, @number, @title, @description, sqlc.narg(project_id), sqlc.narg(assignee_id), @state, @size, @wave,
     @skip_test, @test_kind, @environment, @refs, @areas, @rule_sections, @depends_on, sqlc.narg(rules_version), @branch, @pr_url, @commit_sha,
     @rounds, @open_questions, @human_touch, @blocked_reason, @summary, @checklist, @findings, sqlc.narg(test_run_id), sqlc.narg(thread_root_id),
     @created_by, @created_at, @updated_at, sqlc.narg(assigned_at), sqlc.narg(started_at), sqlc.narg(reviewer_id), @review_commit, @pr_number,
-    @kind, @doc_impact, @budget_wait_reason, sqlc.narg(budget_wait_until), @failed_runs);
+    @kind, @doc_impact, @budget_wait_reason, sqlc.narg(budget_wait_until), @failed_runs, sqlc.narg(tester_id));
 
 -- name: UpdateWorkItem :execrows
 -- An optimistic lock: the update applies only to the version its caller
@@ -50,7 +50,7 @@ UPDATE work_item SET title = @title, description = @description, project_id = sq
     assigned_at = sqlc.narg(assigned_at), started_at = sqlc.narg(started_at), reviewer_id = sqlc.narg(reviewer_id),
     review_commit = @review_commit, pr_number = @pr_number, doc_impact = @doc_impact,
     budget_wait_reason = @budget_wait_reason, budget_wait_until = sqlc.narg(budget_wait_until), failed_runs = @failed_runs,
-    version = version + 1
+    tester_id = sqlc.narg(tester_id), version = version + 1
 WHERE workspace_id = @workspace_id AND id = @id AND version = @version
     AND (sqlc.narg(from_state)::text IS NULL OR state = sqlc.narg(from_state));
 
@@ -244,3 +244,13 @@ VALUES (@id, @workspace_id, @title, @size, sqlc.narg(thread_root_id), @human_mes
 
 -- name: ListABBaselines :many
 SELECT * FROM work_ab_baseline WHERE workspace_id = @workspace_id ORDER BY created_at DESC, id DESC;
+
+-- name: InsertWorkTestReport :exec
+INSERT INTO work_test_report (id, workspace_id, plan_id, work_item_id, tester_id, pass, commit_sha, environment, note,
+    steps, file_ids, created_at)
+VALUES (@id, @workspace_id, @plan_id, sqlc.narg(work_item_id), @tester_id, @pass, @commit_sha, @environment, @note,
+    @steps, @file_ids, @created_at);
+
+-- name: ListWorkTestReports :many
+-- A plan's test reports, oldest first: its items' and the plan branch's.
+SELECT * FROM work_test_report WHERE workspace_id = @workspace_id AND plan_id = @plan_id ORDER BY created_at, id;

@@ -136,6 +136,9 @@ func (s *Service) onArchived(ctx context.Context, ev eventlog.Event, agentID ids
 			evs = append(evs, more...)
 			touched[p.ID] = true
 		}
+		if err := s.rerouteTests(ctx, by, agentID); err != nil {
+			return nil, err
+		}
 		if err := s.rerouteReviews(ctx, by, agentID); err != nil {
 			return nil, err
 		}

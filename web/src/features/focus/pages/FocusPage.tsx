@@ -108,8 +108,13 @@ export default function FocusPage() {
   const attentionList = attention.data ?? [];
   const activeDetail = detail.data;
   const effectiveState = activeDetail?.plan.state === "paused" ? activeDetail.plan.paused_from : activeDetail?.plan.state;
-  const showWorkTab = effectiveState === "breakdown" || effectiveState === "in_progress";
-  const showQuestionsTab = effectiveState === "in_progress";
+  const showWorkTab =
+    effectiveState === "breakdown" ||
+    effectiveState === "in_progress" ||
+    effectiveState === "integration_test" ||
+    effectiveState === "acceptance" ||
+    effectiveState === "closed";
+  const showQuestionsTab = effectiveState === "in_progress" || effectiveState === "integration_test";
   const effectiveRightTab: RightTab =
     (rightTab === "work" && !showWorkTab) || (rightTab === "questions" && !showQuestionsTab) ? "plan" : rightTab;
 

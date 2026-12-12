@@ -5,8 +5,9 @@
 // 7.6, 8, 13.4): the orchestrator's work_create, work_update, work_assign,
 // work_cancel, work_list, work_breakdown_submit and plan_status_post; the
 // worker's work_start, work_block and work_submit; the reviewer's work_diff,
-// review_pass and review_fail (9.1); the supervisor's plan_pause and
-// supervisor_flag (11); and work_get for all.
+// review_pass and review_fail (9.1); the tester's test_pass and test_fail
+// (10.1); the supervisor's plan_pause and supervisor_flag (11); and
+// work_get for all.
 package mcptools
 
 import (
@@ -595,6 +596,8 @@ func registerReview(s *mcp.Server, svc *work.Service, current CurrentActor) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReviewFailInput) (*mcp.CallToolResult, any, error) {
 		return verdict(ctx, in.Task, work.Verdict{Pass: false, Findings: in.Findings, Note: in.Notes, Commit: in.Commit})
 	})
+
+	registerTestTools(s, svc, current)
 }
 
 func findPlan(ctx context.Context, svc *work.Service, by identity.Actor, ref string) (ids.ID, error) {

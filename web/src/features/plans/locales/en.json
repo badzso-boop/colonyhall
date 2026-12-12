@@ -4,6 +4,9 @@
     "ready": "Ready",
     "breakdown": "Breakdown",
     "in_progress": "In progress",
+    "integration_test": "Integration test",
+    "acceptance": "Waiting for acceptance",
+    "closed": "Closed",
     "paused": "Paused",
     "cancelled": "Cancelled",
     "proposedReady": "Ready proposed"

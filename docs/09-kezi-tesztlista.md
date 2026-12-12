@@ -358,6 +358,13 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, egy projekt repóval és eg
 - [ ] **K-192** **Elavult javaslat:** Ha egy fejezetet kézzel átírsz, miközben van rá nyitott javaslat, az „Elfogadom” figyelmeztet, hogy a fejezet megváltozott, és nem készül új verzió. Más fejezet kézi módosítása nem akadályozza az elfogadást.
 - [ ] **K-193** **Elvetés megjegyzéssel:** Az „Elvetem” után beírt megjegyzés a szabálygazdánál a `project_rules_proposals` kimenetében megjelenik; tag (nem admin) felhasználó a kártyákat látja, de gombot és a Szabálygazda sávot nem.
 
+## 36. Tesztelő és integrációs teszt (Fókusz 12a rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren; egy terv karmesterrel, egy kódolóval és egy `tester` szerepű agenttel, akit a „Mehet” REST-hívása `tester_ids`-ben megnevez; a terv egyik feladata tesztlépéses (`test_kind`); ember (nem agent) felhasználó.
+
+- [ ] **K-194** **Feladat a tesztelőnél:** a review után a tesztlépéses feladat a tesztelőhöz kerül (a feladat szálában „is waiting for your test” üzenet), a „Figyelmed kell” listában nem jelenik meg emberi „Teszt” kártya; a tesztelő `test_fail`-je után a kódoló a bukott lépést („…: expected …, got …”) blokkoló kifogásként kapja, a javítás után pedig ugyanaz a tesztelő teszteli újra.
+- [ ] **K-195** **Integrációs teszt és átvétel:** az utolsó feladat integrálása után a terv állapota „Integrációs teszt”, a tesztelő a terv szálában kérést kap; a `test_fail(plan=…)` után a terv „Folyamatban” lesz, és a karmester megkapja a bukott lépést; a javító feladat integrálása után újra „Integrációs teszt”, a `test_pass(plan=…)` után „Átvételre vár”, és a „Figyelmed kell” listában megjelenik az „Átvételre vár” kártya. Tesztelő nélküli tervnél az utolsó integrálás után a terv egyből „Átvételre vár”.
+
 ---
 
 ## Futások
