@@ -31,6 +31,9 @@ type fakeWriter struct {
 	files     map[int][]string             // pull number -> changed paths
 	tree      map[string]map[string]string // branch -> path -> content (the API panel, part 12c)
 	commits   int
+	// beforeOpen runs once, before the next pull request opens (outside the
+	// lock): a concurrent request in between.
+	beforeOpen func()
 }
 
 func newFakeWriter() *fakeWriter {
@@ -81,6 +84,10 @@ func (f *fakeWriter) CreateBranch(_ context.Context, _, _, branch, from string) 
 }
 
 func (f *fakeWriter) OpenPull(_ context.Context, owner, repo, head, base, _, body string) (provider.Pull, error) {
+	if h := f.beforeOpen; h != nil {
+		f.beforeOpen = nil
+		h()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, p := range f.pulls {

@@ -47,9 +47,10 @@ const saveReq = {
   docs: "",
 };
 
-const testRun = (id: string, format: string) => ({
+const testRun = (id: string, format: string, command = "bru run") => ({
   id,
   format,
+  command,
   status: "failed",
   commit: "abcdef1234",
   created_at: "2026-12-12T10:00:00Z",
@@ -108,7 +109,15 @@ function stub(
       });
     if (c.path === "/test-runs")
       return json({
-        test_runs: [testRun("r2", "junit"), testRun("r1", "bruno-json")],
+        test_runs: [
+          testRun("r3", "junit", "mvn test"),
+          testRun(
+            "r2",
+            "junit",
+            "colony scenario run -junit cli.xml tests/cli/quiz.yaml",
+          ),
+          testRun("r1", "bruno-json"),
+        ],
       });
     if (c.path === "/test-runs/r1/cases")
       return json({
@@ -120,6 +129,10 @@ function stub(
             "expected 201, got 500",
           ),
         ],
+      });
+    if (c.path === "/test-runs/r3/cases")
+      return json({
+        cases: [testCase("tests/cli/quiz.yaml", "help", "failed")],
       });
     if (c.path === "/test-runs/r2/cases")
       return json({

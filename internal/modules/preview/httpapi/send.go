@@ -27,8 +27,11 @@ import (
 const (
 	sendMaxPath    = 2000
 	sendMaxHeaders = 50
-	sendMaxBody    = 1 << 20
-	sendTimeout    = 30 * time.Second
+	sendMaxBody    = 1 << 20 // the answer's body
+	// sendMaxInBody is the request's body: the whole JSON request must fit
+	// httpx.Decode's 1 MiB.
+	sendMaxInBody = 512 << 10
+	sendTimeout   = 30 * time.Second
 )
 
 // errBadSend: the panel's request is not one the sender takes.
@@ -77,7 +80,7 @@ func RegisterSend(mux *http.ServeMux, svc *preview.Service, wrap func(http.Handl
 		hs := ptr.Value(in.Headers)
 		body := ptr.Value(in.Body)
 		if !slices.Contains(sendMethods, method) || !strings.HasPrefix(in.Path, "/") || len(in.Path) > sendMaxPath ||
-			strings.ContainsAny(in.Path, "\r\n") || len(hs) > sendMaxHeaders || len(body) > sendMaxBody {
+			strings.ContainsAny(in.Path, "\r\n") || len(hs) > sendMaxHeaders || len(body) > sendMaxInBody {
 			httpx.Error(w, r, errBadSend)
 			return
 		}

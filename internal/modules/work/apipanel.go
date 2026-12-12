@@ -365,6 +365,13 @@ func (s *Service) SaveAPIRequest(ctx context.Context, by identity.Actor, planID 
 		if err != nil {
 			return nil, err
 		}
+		if r.APIPRNumber > 0 && r.APIPRNumber != pr.Number {
+			// Another first edit opened its pull request meanwhile: the
+			// server follows that one; this one is merged by hand.
+			note := fmt.Sprintf("@%s edited `%s` in the API panel at the same time as another edit; its pull request is not merged by the server, merge it by hand: %s",
+				by.Handle, file, pr.URL)
+			return nil, s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, note)
+		}
 		r.APIBranch, r.APIPRNumber, r.APIPRURL, r.APIPRReported, r.UpdatedAt = newBranch, pr.Number, pr.URL, "", s.Clock.Now()
 		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err

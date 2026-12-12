@@ -77,12 +77,22 @@ const contentTypes: Record<BodyMode, string | undefined> = {
   xml: "application/xml",
 };
 
-/** The latest finished run of a format for the plan, and its cases. */
-export function useLatestCases(planId: string, format: string) {
+/**
+ * The latest finished run of a format for the plan, and its cases; with command, only a run whose command contains
+ * it (the CLI scenarios share the junit format with other suites).
+ */
+export function useLatestCases(
+  planId: string,
+  format: string,
+  command?: string,
+) {
   const runs = useTestRuns({ planId, limit: 30 });
   const run = (runs.data ?? []).find(
     (r) =>
-      r.format === format && r.status !== "queued" && r.status !== "running",
+      r.format === format &&
+      r.status !== "queued" &&
+      r.status !== "running" &&
+      (command === undefined || r.command.includes(command)),
   );
   const cases = useTestCases(run?.id);
   return { run, cases: cases.data?.cases ?? [] };

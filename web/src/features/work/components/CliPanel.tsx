@@ -34,7 +34,7 @@ export function CliPanel({ planId }: { planId: string }) {
   const { t } = useTranslation("work");
   const collection = usePlanApiCollection(planId);
   const [chosen, setChosen] = useState<string>();
-  const { run, cases } = useLatestCases(planId, "junit");
+  const { run, cases } = useLatestCases(planId, "junit", "colony scenario run");
   const files = collection.data?.scenarios ?? [];
   const path = chosen ?? files[0];
   const scenario = usePlanCliScenario(planId, path);

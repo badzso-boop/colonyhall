@@ -7456,6 +7456,7 @@ type PreviewSendHeader struct {
 
 // PreviewSendRequest defines model for PreviewSendRequest.
 type PreviewSendRequest struct {
+	// Body At most 512 KiB (the whole request is at most 1 MiB)
 	Body    *string                  `json:"body,omitempty"`
 	Headers *[]PreviewSendHeader     `json:"headers,omitempty"`
 	Method  PreviewSendRequestMethod `json:"method"`
