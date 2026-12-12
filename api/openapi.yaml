@@ -9306,7 +9306,7 @@ components:
         host_id: { type: string, format: uuid, nullable: true, description: The machine whose guard deploys }
         ref: { type: string, maxLength: 500, description: "The compose file or script in the repository" }
         url: { type: string, maxLength: 500 }
-        approval: { type: string, enum: [none, first, always, human_only], description: Default always }
+        approval: { type: string, enum: [none, first, always, human_only], description: "Default first: a person approves the first deploy of each plan to this environment (17/10); a production environment is always human_only" }
         lease: { type: string, maxLength: 100, description: The lease a deploy takes }
         ttl_minutes: { type: integer, minimum: 0, maximum: 43200, description: "0: no time limit" }
         secret_names: { type: array, maxItems: 50, items: { type: string, pattern: "^[A-Z][A-Z0-9_]{0,99}$" }, description: "Names only; the values stay on the machine (docs/27 13.6)" }

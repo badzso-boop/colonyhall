@@ -9449,7 +9449,7 @@ The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty 
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `approval` | string |  | Default always One of: `none`, `first`, `always`, `human_only`. |
+| `approval` | string |  | Default first: a person approves the first deploy of each plan to this environment (17/10); a production environment is always human_only One of: `none`, `first`, `always`, `human_only`. |
 | `host_id` | string (uuid), nullable |  | The machine whose guard deploys |
 | `kind` | string | yes | One of: `preview`, `compose-remote`, `script`, `static`. |
 | `lease` | string |  | The lease a deploy takes |

@@ -151,7 +151,11 @@ func TestProjectEditAndArchive(t *testing.T) {
 		"approval": "none", "secret_names": []string{"DEPLOY_KEY"}}, &env); st != http.StatusCreated || env.Approval != "human_only" {
 		t.Fatalf("a production environment is approved by a person: %d %+v", st, env)
 	}
-	if st := e.do("POST", base+"/environments", owner, map[string]any{"name": "staging", "kind": "script",
+	if st := e.do("POST", base+"/environments", owner, map[string]any{"name": "staging", "kind": "script"}, &env); st != http.StatusCreated ||
+		env.Approval != "first" {
+		t.Fatalf("an environment is approved the first time per plan by default (17/10): %d %+v", st, env)
+	}
+	if st := e.do("POST", base+"/environments", owner, map[string]any{"name": "staging-2", "kind": "script",
 		"secret_names": []string{"lowercase"}}, nil); st != http.StatusBadRequest {
 		t.Fatalf("a secret name that is not an env var name: %d, want 400", st)
 	}

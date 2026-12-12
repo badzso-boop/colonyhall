@@ -204,7 +204,7 @@ function EnvironmentForm({
     host_id: env?.host_id ?? null,
     ref: env?.ref ?? "",
     url: env?.url ?? "",
-    approval: env?.approval ?? "always",
+    approval: env?.approval ?? "first",
     lease: env?.lease ?? "",
     ttl_minutes: env?.ttl_minutes ?? 0,
   }));

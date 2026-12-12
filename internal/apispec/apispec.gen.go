@@ -7537,7 +7537,7 @@ type ProjectEnvironmentKind string
 
 // ProjectEnvironmentInput defines model for ProjectEnvironmentInput.
 type ProjectEnvironmentInput struct {
-	// Approval Default always
+	// Approval Default first: a person approves the first deploy of each plan to this environment (17/10); a production environment is always human_only
 	Approval *ProjectEnvironmentInputApproval `json:"approval,omitempty"`
 
 	// HostId The machine whose guard deploys
@@ -7562,7 +7562,7 @@ type ProjectEnvironmentInput struct {
 	Url        *string `json:"url,omitempty"`
 }
 
-// ProjectEnvironmentInputApproval Default always
+// ProjectEnvironmentInputApproval Default first: a person approves the first deploy of each plan to this environment (17/10); a production environment is always human_only
 type ProjectEnvironmentInputApproval string
 
 // ProjectEnvironmentInputKind defines model for ProjectEnvironmentInput.Kind.
