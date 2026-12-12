@@ -15,6 +15,7 @@ import (
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/planfile"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/textutil"
 )
 
 func init() {
@@ -118,7 +119,7 @@ func Register(mux *http.ServeMux, svc *plans.Service, auth identity.RequestAuthe
 		if q != "" {
 			cs := make([]apispec.FocusPlanChange, len(changes))
 			for i, c := range changes {
-				cs[i] = apispec.FocusPlanChange{Kind: apispec.FocusPlanChangeKind(c.Kind), Block: toBlock(c.Block), Before: opt(c.Before)}
+				cs[i] = apispec.FocusPlanChange{Kind: apispec.FocusPlanChangeKind(c.Kind), Block: toBlock(c.Block), Before: textutil.EmptyAsNull(c.Before)}
 			}
 			out.Changes = &cs
 		}
@@ -273,13 +274,6 @@ func detail(ctx context.Context, svc *plans.Service, by identity.Actor, id ids.I
 	return out, err
 }
 
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
 func toPlan(p plans.Plan) apispec.FocusPlan {
 	out := apispec.FocusPlan{Id: p.ID, Number: p.Number, Ref: p.Ref(), Title: p.Title, Slug: p.Slug, State: apispec.FocusPlanState(p.State),
 		ProjectId: p.ProjectID, ArchitectId: p.ArchitectID, ChannelId: p.ChannelID, ThreadRootId: p.ThreadRootID, FilePath: p.FilePath,
@@ -305,7 +299,7 @@ func toRevision(r plans.Revision, content bool) apispec.FocusPlanRevision {
 }
 
 func toProblem(p planfile.Problem) apispec.FocusPlanProblem {
-	out := apispec.FocusPlanProblem{Block: opt(p.Block), Code: p.Code, Text: p.Text}
+	out := apispec.FocusPlanProblem{Block: textutil.EmptyAsNull(p.Block), Code: p.Code, Text: p.Text}
 	if p.Line > 0 {
 		out.Line = &p.Line
 	}
@@ -313,8 +307,8 @@ func toProblem(p planfile.Problem) apispec.FocusPlanProblem {
 }
 
 func toBlock(b planfile.Block) apispec.FocusPlanBlock {
-	return apispec.FocusPlanBlock{Id: b.ID, Kind: apispec.FocusPlanBlockKind(b.Kind), Number: b.Number, Chapter: b.Chapter, Ref: opt(b.Ref),
-		SupersededBy: opt(b.SupersededBy), Deleted: opt(b.Deleted), Approval: opt(b.Approval), Text: b.Text}
+	return apispec.FocusPlanBlock{Id: b.ID, Kind: apispec.FocusPlanBlockKind(b.Kind), Number: b.Number, Chapter: b.Chapter, Ref: textutil.EmptyAsNull(b.Ref),
+		SupersededBy: textutil.EmptyAsNull(b.SupersededBy), Deleted: textutil.EmptyAsNull(b.Deleted), Approval: textutil.EmptyAsNull(b.Approval), Text: b.Text}
 }
 
 func toRequest(q plans.DeleteRequest) apispec.FocusPlanDeleteRequest {

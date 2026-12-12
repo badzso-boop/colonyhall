@@ -47,3 +47,17 @@ export function useCreateABBaseline() {
     },
   });
 }
+
+export function useDecideDeployApproval() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ deployId, approve }: { deployId: string; approve: boolean }) =>
+      approve
+        ? unwrap(await api.POST("/deploys/{deployId}/approve", { params: { path: { deployId } }, body: {} }))
+        : unwrap(await api.POST("/deploys/{deployId}/reject", { params: { path: { deployId } }, body: {} })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: focusKeys.attention });
+      void qc.invalidateQueries({ queryKey: ["projects", "deploys"] });
+    },
+  });
+}

@@ -134,7 +134,7 @@ var roleSpecs = []RoleSpec{
 			"antigravity": "gemini-3-flash",
 		},
 		DefaultRule:  "You verify submitted changes and integrated plan branches using web previews, API suites, CLI terminals, and permitted staging deployments (deploy_request). Never deploy to production and never edit code to fix bugs; report exact reproduction steps, logs, and verdict via test_pass or test_fail.",
-		AllowedTools: withCommon("preview_start", "preview_stop", "api_run", "test_pass", "test_fail", "deploy_request"),
+		AllowedTools: withCommon("preview_start", "preview_stop", "api_run", "test_pass", "test_fail", "deploy_request", "deploy_status"),
 	},
 	{
 		ID:       AgentRoleSupervisor,

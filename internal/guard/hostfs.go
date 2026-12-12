@@ -21,6 +21,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/ptr"
 )
 
 // Host-level folder listing (round 33). An admin's folder picker lists the
@@ -235,20 +236,13 @@ func ServeHostFsRequest(ctx context.Context, c *Client, scope HostFsScope, reque
 	var res apispec.HostDirListing
 	switch req.Op {
 	case apispec.HostFsPendingRequestOpListDirs:
-		res = scope.ListDirs(deref(req.Path))
+		res = scope.ListDirs(ptr.Value(req.Path))
 	default:
-		res = listingErr(deref(req.Path), apispec.HostDirListingErrorCodeDenied)
+		res = listingErr(ptr.Value(req.Path), apispec.HostDirListingErrorCodeDenied)
 	}
 	if err := c.PostHostFsResult(ctx, requestID, res); err != nil {
 		log.Warn("guard: post host fs result failed", "req_id", requestID, "err", err)
 	}
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // HostWS holds the guard's host WebSocket (/ws/host): it authenticates with
@@ -265,8 +259,11 @@ type HostWS struct {
 	// OnTestRun is called for a host.testrun.request frame (a person
 	// queued a test run here); nil ignores it.
 	OnTestRun func()
-	Log       *slog.Logger
-	Backoff   func(attempt int) time.Duration // wsBackoff when nil
+	// OnDeploy is called for a host.deploy.request frame (a deploy or teardown
+	// waits on this machine); nil ignores it.
+	OnDeploy func()
+	Log      *slog.Logger
+	Backoff  func(attempt int) time.Duration // wsBackoff when nil
 }
 
 // Run keeps the connection open until ctx ends.
@@ -348,6 +345,10 @@ func (h *HostWS) runConn(ctx context.Context) (bool, error) {
 		case "host.testrun.request":
 			if h.OnTestRun != nil {
 				h.OnTestRun()
+			}
+		case "host.deploy.request":
+			if h.OnDeploy != nil {
+				h.OnDeploy()
 			}
 		case "host.claude_login.request":
 			if frame.RequestID != "" {

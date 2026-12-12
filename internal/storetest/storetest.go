@@ -28,6 +28,7 @@ import (
 	"colonyhall/internal/modules/decision"
 	"colonyhall/internal/modules/delegation"
 	"colonyhall/internal/modules/delivery"
+	"colonyhall/internal/modules/deploy"
 	"colonyhall/internal/modules/draft"
 	"colonyhall/internal/modules/files"
 	"colonyhall/internal/modules/git"
@@ -93,6 +94,7 @@ type Backend struct {
 	Workshop     workshop.Store
 	Projects     projects.Store
 	TestRuns     testruns.Store
+	Deploy       deploy.Store
 	Plans        plans.Store
 	Work         work.Store
 	// System puts a context in system mode (the background loops' scope);
@@ -127,6 +129,7 @@ func Run(t *testing.T, newBackend func(t *testing.T) Backend) {
 	t.Run("planner", func(t *testing.T) { testPlanner(t, newBackend(t)) })
 	t.Run("decisions", func(t *testing.T) { testDecisions(t, newBackend(t)) })
 	t.Run("testruns", func(t *testing.T) { testTestRuns(t, newBackend(t)) })
+	t.Run("deploy", func(t *testing.T) { testDeploy(t, newBackend(t)) })
 	t.Run("leases", func(t *testing.T) { testLeases(t, newBackend(t)) })
 	t.Run("sidebar", func(t *testing.T) { testSidebar(t, newBackend(t)) })
 	t.Run("compaction", func(t *testing.T) { testCompaction(t, newBackend(t)) })
@@ -1859,6 +1862,22 @@ func testQuestion(t *testing.T, b Backend) {
 	must(t, err)
 	if !got.FromPlan || len(got.Refs) != 1 || got.Refs[0] != refs[0] || got.State != question.StateAnswered {
 		t.Fatalf("refs: %+v", got)
+	}
+
+	// The digest read: answered from the plan, unflagged, at or after since.
+	digest, err := st.ListPlanAnswersSince(ctx, f.ws.ID, t0.Add(118*time.Minute))
+	must(t, err)
+	if len(digest) != 1 || digest[0].ID != p2.ID {
+		t.Fatalf("plan answers since: %+v", digest)
+	}
+	if digest, err = st.ListPlanAnswersSince(ctx, f.ws.ID, t0.Add(119*time.Minute)); err != nil || len(digest) != 0 {
+		t.Fatalf("plan answers after the answer: %v %+v", err, digest)
+	}
+	if _, ok, err := st.Flag(ctx, p2.ID, f.human.ID, "wrong", t0.Add(120*time.Minute)); err != nil || !ok {
+		t.Fatalf("flag: ok=%v err=%v", ok, err)
+	}
+	if digest, err = st.ListPlanAnswersSince(ctx, f.ws.ID, t0); err != nil || len(digest) != 0 {
+		t.Fatalf("a flagged answer left the digest: %v %+v", err, digest)
 	}
 }
 

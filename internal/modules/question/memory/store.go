@@ -386,6 +386,20 @@ func (s *Store) ListByPlan(_ context.Context, workspaceID, planID ids.ID) ([]que
 	return out, nil
 }
 
+func (s *Store) ListPlanAnswersSince(_ context.Context, workspaceID ids.ID, since time.Time) ([]question.Question, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []question.Question{}
+	for _, q := range s.questions {
+		if q.WorkspaceID == workspaceID && q.PlanID != nil && q.State == question.StateAnswered &&
+			q.FromPlan && q.FlaggedAt == nil && q.AnsweredAt != nil && !q.AnsweredAt.Before(since) {
+			out = append(out, cloneQuestion(q))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AnsweredAt.After(*out[j].AnsweredAt) })
+	return out, nil
+}
+
 func (s *Store) Flag(_ context.Context, id, by ids.ID, note string, at time.Time) (question.Question, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

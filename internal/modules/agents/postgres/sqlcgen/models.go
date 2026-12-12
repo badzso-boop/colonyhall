@@ -481,6 +481,53 @@ type Delivery struct {
 	ViaGrant    bool
 }
 
+type DeployRequest struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	ProjectID       uuid.UUID
+	EnvironmentID   uuid.UUID
+	EnvironmentName string
+	Kind            string
+	Production      bool
+	HostID          *uuid.UUID
+	CommandPath     string
+	Url             string
+	LeaseName       string
+	TtlMinutes      int32
+	SecretNames     []string
+	PlanID          *uuid.UUID
+	WorkItemID      *uuid.UUID
+	GitRef          string
+	CommitSha       string
+	RequestedBy     uuid.UUID
+	State           string
+	ApprovalMode    string
+	ApprovedBy      *uuid.UUID
+	ApprovedAt      *time.Time
+	DecisionReason  string
+	RunID           string
+	LeaseID         *uuid.UUID
+	ExpiresAt       *time.Time
+	ExitCode        *int32
+	ErrorMessage    string
+	StartedAt       *time.Time
+	FinishedAt      *time.Time
+	StoppedAt       *time.Time
+	TeardownPending bool
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type DeployRunLog struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	DeployID    uuid.UUID
+	Seq         int32
+	Stream      string
+	Line        string
+	CreatedAt   time.Time
+}
+
 type Draft struct {
 	ID           uuid.UUID
 	WorkspaceID  uuid.UUID
@@ -999,6 +1046,9 @@ type Question struct {
 	WithdrawnAt    *time.Time
 	ExpiredAt      *time.Time
 	AllowExpire    bool
+	FlaggedBy      *uuid.UUID
+	FlaggedAt      *time.Time
+	FlagNote       string
 	PlanID         *uuid.UUID
 	WorkItemID     *uuid.UUID
 	Routed         bool
@@ -1007,9 +1057,6 @@ type Question struct {
 	EscalationNote string
 	MergedInto     *uuid.UUID
 	MergedAt       *time.Time
-	FlaggedBy      *uuid.UUID
-	FlaggedAt      *time.Time
-	FlagNote       string
 }
 
 type Reaction struct {
@@ -1398,6 +1445,7 @@ type WorkItem struct {
 	BudgetWaitReason string
 	BudgetWaitUntil  *time.Time
 	FailedRuns       int32
+	Version          int64
 }
 
 type WorkItemEvent struct {
@@ -1438,6 +1486,7 @@ type WorkPlanRun struct {
 	DocumenterID        *uuid.UUID
 	SupervisorID        *uuid.UUID
 	DigestAt            *time.Time
+	Version             int64
 }
 
 type WorkSignal struct {

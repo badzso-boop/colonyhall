@@ -40,4 +40,7 @@ type Store interface {
 	GetDeleteRequest(ctx context.Context, workspaceID, id ids.ID) (DeleteRequest, error)
 	// ListDeleteRequests returns a plan's requests, oldest first.
 	ListDeleteRequests(ctx context.Context, workspaceID, planID ids.ID) ([]DeleteRequest, error)
+	// ListPendingDeleteRequests returns the workspace's undecided requests
+	// (every plan), oldest first.
+	ListPendingDeleteRequests(ctx context.Context, workspaceID ids.ID) ([]DeleteRequest, error)
 }

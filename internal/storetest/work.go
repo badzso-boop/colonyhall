@@ -51,7 +51,7 @@ func testWork(t *testing.T, b Backend) {
 	r.FinalPRNumber, r.FinalPRURL = 9, "https://git.example.com/acme/quiz/pulls/9"
 	r.DigestAt = &at
 	r.Parallelism = 9 // not a changing column
-	must(t, st.UpdateRun(ctx, r))
+	must(t, st.UpdateRun(ctx, &r))
 	got, err := st.GetRun(ctx, f.ws.ID, p.ID)
 	if err != nil || got.BreakdownState != work.BreakdownApproved || got.RunsUsed != 33 || !got.BudgetWarned || got.Parallelism != 1 ||
 		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 ||
@@ -59,6 +59,18 @@ func testWork(t *testing.T, b Backend) {
 		got.DocumenterID == nil || *got.DocumenterID != f.agent.ID || got.SupervisorID == nil || *got.SupervisorID != f.human.ID ||
 		got.DigestAt == nil || !got.DigestAt.Equal(at) {
 		t.Fatalf("run: %+v %v", got, err)
+	}
+	// The run is an optimistic lock too: a stale copy is refused.
+	if got.Version != 1 || r.Version != 1 {
+		t.Fatalf("a run write bumps the version: %d %d", got.Version, r.Version)
+	}
+	stale := r
+	stale.Version, stale.RunsUsed = 0, 1
+	if err := st.UpdateRun(ctx, &stale); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("a run write of a stale version: %v, want ErrConflict", err)
+	}
+	if again, _ := st.GetRun(ctx, f.ws.ID, p.ID); again.RunsUsed != 33 {
+		t.Fatalf("a refused run write changed the run: %d", again.RunsUsed)
 	}
 	if runs, err := st.RunsWithAgent(ctx, f.ws.ID, f.agent.ID); err != nil || len(runs) != 1 {
 		t.Fatalf("RunsWithAgent: %v %v", runs, err)
@@ -102,8 +114,11 @@ func testWork(t *testing.T, b Backend) {
 	a.BudgetWaitReason, a.BudgetWaitUntil = work.WaitDaily, &waitUntil
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
-	must(t, st.UpdateItem(ctx, a))
+	must(t, st.UpdateItem(ctx, &a))
 	ga, err := st.GetItem(ctx, f.ws.ID, a.ID)
+	if err != nil || ga.Version != 1 || a.Version != 1 {
+		t.Fatalf("a write bumps the version, in the store and the caller's copy: %d %d %v", ga.Version, a.Version, err)
+	}
 	if err != nil || ga.State != work.StateReview || ga.AssigneeID == nil || *ga.AssigneeID != f.agent.ID || ga.RulesVersion == nil ||
 		*ga.RulesVersion != 4 || ga.ThreadRootID == nil || *ga.ThreadRootID != itemRoot.ID || ga.CommitSHA != "abc1234" || ga.Rounds != 2 ||
 		!ga.HumanTouch || len(ga.Checklist) != 2 || ga.Checklist[1].Note != "no docs" || len(ga.Findings) != 1 || ga.Findings[0].Line != 3 ||
@@ -150,19 +165,49 @@ func testWork(t *testing.T, b Backend) {
 		t.Fatalf("nothing in integration yet: %v %v", list, err)
 	}
 	a.State, a.UpdatedAt = work.StateIntegration, at.Add(time.Minute)
-	must(t, st.UpdateItem(ctx, a))
+	must(t, st.UpdateItem(ctx, &a))
 	bb.State, bb.UpdatedAt = work.StateIntegration, at
-	must(t, st.UpdateItem(ctx, bb))
+	must(t, st.UpdateItem(ctx, &bb))
 	if list, err := st.InIntegration(sys, 10); err != nil || len(list) != 2 || list[0].ID != bb.ID || list[1].PRNumber != 7 {
 		t.Fatalf("in integration: %v %v", list, err)
 	}
 	if list, _ := st.InIntegration(sys, 1); len(list) != 1 || list[0].ID != bb.ID {
 		t.Fatalf("the limit: %v", list)
 	}
+	// A state change is a compare-and-set on the state its caller read:
+	// a stale one is refused and changes nothing.
+	fixed := a
+	fixed.State = work.StateFix
+	if err := st.MoveItem(ctx, &fixed, work.StateReview); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("move from a stale state: %v, want ErrConflict", err)
+	}
+	if got, err := st.GetItem(ctx, f.ws.ID, a.ID); err != nil || got.State != work.StateIntegration {
+		t.Fatalf("a refused move changed the item: %v %v", got.State, err)
+	}
+	must(t, st.MoveItem(ctx, &fixed, work.StateIntegration))
+	if got, err := st.GetItem(ctx, f.ws.ID, a.ID); err != nil || got.State != work.StateFix || got.Version != fixed.Version {
+		t.Fatalf("move from the read state: %v %v", got.State, err)
+	}
+	// Every write is an optimistic lock on the version its caller read:
+	// the stale copy a is refused, whatever it changes, and so is a write
+	// to an item that is gone.
+	a.Title = "a stale edit"
+	if err := st.UpdateItem(ctx, &a); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("a write of a stale version: %v, want ErrConflict", err)
+	}
+	if got, _ := st.GetItem(ctx, f.ws.ID, a.ID); got.Title == "a stale edit" || got.State != work.StateFix {
+		t.Fatalf("a refused write changed the item: %+v", got)
+	}
+	gone := fixed
+	gone.ID = gen.New()
+	if err := st.UpdateItem(ctx, &gone); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("a write of a missing item: %v, want ErrNotFound", err)
+	}
+	a = fixed
 	bb.State = work.StateNew
-	must(t, st.UpdateItem(ctx, bb))
+	must(t, st.UpdateItem(ctx, &bb))
 	a.State = work.StateIntegrated
-	must(t, st.UpdateItem(ctx, a))
+	must(t, st.UpdateItem(ctx, &a))
 	if act, _ := st.ActiveItems(ctx, f.ws.ID); len(act) != 0 {
 		t.Fatalf("an integrated item is not active: %v", act)
 	}
@@ -219,7 +264,7 @@ func testWork(t *testing.T, b Backend) {
 		t.Fatalf("notice due: %v %v", due, err)
 	}
 	r.DigestAt = &s2.CreatedAt
-	must(t, st.UpdateRun(ctx, r))
+	must(t, st.UpdateRun(ctx, &r))
 	if due, _ := st.DigestDue(sys, at.Add(time.Hour), 10); len(due) != 0 {
 		t.Fatalf("every signal was in a notice: %v", due)
 	}

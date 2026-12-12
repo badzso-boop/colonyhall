@@ -302,6 +302,16 @@ func (s *Service) ListByPlan(ctx context.Context, by identity.Actor, planID ids.
 	return s.Store.ListByPlan(ctx, by.WorkspaceID, planID)
 }
 
+// PlanAnswersSince lists the answers given from a plan at or after since,
+// across the workspace's plans, for the daily digest card (7.4/8). Only a
+// person reads the digest.
+func (s *Service) PlanAnswersSince(ctx context.Context, by identity.Actor, since time.Time) ([]Question, error) {
+	if by.Kind == identity.KindAgent {
+		return nil, nil
+	}
+	return s.Store.ListPlanAnswersSince(ctx, by.WorkspaceID, since)
+}
+
 // Flag marks an orchestrator's answer from the plan wrong (7.4/8): a human
 // does it from the daily digest or the Questions tab. The orchestrator gets
 // it back in the question's thread to rethink the affected task; the mark

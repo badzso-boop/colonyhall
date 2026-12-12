@@ -307,6 +307,14 @@ func (s *Store) ListByPlan(ctx context.Context, workspaceID, planID ids.ID) ([]q
 	return toModels(rows), nil
 }
 
+func (s *Store) ListPlanAnswersSince(ctx context.Context, workspaceID ids.ID, since time.Time) ([]question.Question, error) {
+	rows, err := s.q(ctx).ListPlanAnswersSince(ctx, sqlcgen.ListPlanAnswersSinceParams{WorkspaceID: workspaceID, Since: &since})
+	if err != nil {
+		return nil, err
+	}
+	return toModels(rows), nil
+}
+
 func (s *Store) Flag(ctx context.Context, id, by ids.ID, note string, at time.Time) (question.Question, bool, error) {
 	return one(s.q(ctx).FlagQuestion(ctx, sqlcgen.FlagQuestionParams{ID: id, FlaggedBy: &by, FlaggedAt: &at, FlagNote: note}))
 }

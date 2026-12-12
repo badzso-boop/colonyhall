@@ -857,6 +857,14 @@ A 7b (Kérdések fül, napi összesítő, „rossz” jelölés) eltérései a 7
 - **„Rossz” jelölés:** a kérdés sorában tárolódik (`flagged_by`, `flagged_at`, `flag_note`, `question.flagged` esemény), nem a terv 9. fejezetében. Az „érintett feladat a karmesterhez megy” úgy valósul meg, hogy a karmester a kérdés (a feladat) szálában megemlítést kap; a feladat állapota nem változik.
 - **Napi összesítő:** nem naponta egyszer készül, hanem gördülő 24 órás ablakban: a kártya addig látszik, amíg van az elmúlt 24 órában adott, meg nem jelölt válasz a tervből. Külön „átnéztem” jelzés nincs, a kártya 24 óra után magától eltűnik. A soronkénti „rossz” gomb a Kérdések fülön van; a kártya oda nyit, a napi szűrővel.
 
+### 13.16 A 13. rész megvalósítása: környezetek és telepítés (2026-12-11)
+
+A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Környezetek és telepítés”. (A `13.15`-ös szám a #49 PR-nek fenntartva.) Ahol eltér a 10.3-tól és a 13.6-tól:
+
+- **Adatmodell és `projects` (`00092_deploy.sql`):** a `project_environment` már a 1. részben létrejött; a #55 a `deploy_request` (pillanatkép a környezet beállításairól, hogy környezet-törlés után is megmaradjon a napló) és a csak-hozzáadás `deploy_run_log` táblát adja hozzá, külön `approval_request` sor helyett a `deploy_request.state` (`awaiting_approval` / `rejected` / `queued` / `running` / `succeeded` / `failed` / `error` / `stopped` / `cancelled`) és a `/api/v1/focus/attention` `deploy_approval` kártya kezeli a jóváhagyást.
+- **Végpontok és MCP:** `GET/POST /api/v1/deploys`, `GET /deploys/{id}`, `GET /deploys/{id}/logs`, `POST /deploys/{id}/{approve,reject,stop}`, valamint őr végpontok (`/host/deploys`, `claim`, `logs`, `finish`) `host.deploy.request` WebSocket-ébresztéssel. MCP-n a `deploy_request` mellett a `deploy_status` eszköz is a `tester` (és `general`) szerep rendelkezésére áll; mindkettő és minden új tábla a `COLONY_FEATURE_FOCUS` kapcsoló mögött van.
+- **Őr és titkok:** az őr csak `projects.run_deploys: true` esetén futtat telepítéseket (a repó adott `git_ref` / `commit_sha` munkafájában), a `secret_names`-ben felsorolt kulcsokat a helyi `0600`-as `deploy.env` fájlból (`projects.deploy_env_file`) tölti be, értéküket és a szokásos tokenmintákat kitakarja a naplóból, a `ttl_minutes` lejáratát pedig szerveroldali (`ExpireDue`) és őroldali `compose down` bontja le.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -944,7 +952,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 10 | `feature/fokusz-10-testruns-backend` | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |
 | 11 | `feature/fokusz-11-live-test-view` | F4 | Élő tesztnézet a felületen, asztali és telefonos, újrafuttatás (10.5, 12.3 „Tesztek”) | 10 |
 | 12 | `feature/fokusz-12-tester-acceptance` | F4 | Tesztelő szerep (opcionális), tesztkészletek (web, API: Bruno-panel, CLI-forgatókönyv), `local-preview`, átvételi fül és kártya az `E` mezőiből (10.1, 10.2, 10.4) | 5, 10 |
-| 13 | `feature/fokusz-13-deploy` | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
+| 13 | `feature/fokusz-13-deploy` **Elkészült** (eltérések: 13.16) | F5 | `deploy` modul: környezetek, `deploy_request`, az őr telepít, jóváhagyás, foglalás, audit (10.3, 13.6) | 1 |
 | 14 | `feature/fokusz-14-supervisor` **Elkészült** (eltérések: 13.13) | F5 | Szabályalapú jelzések a szerveren (11, „szerver” sorok) + ellenőr szerep az LLM-részre, megállítás, összevont értesítés (11, 14) | 5 |
 | 15 | `feature/fokusz-15-rules-steward` | F6 | Szabálygazda: javaslat-diff, elfogadás egy kattintással, import a repó fájljaiból (6.2) | 1, 4 |
 | 16 | `feature/fokusz-16-metrics-ab` **Elkészült** (eltérések: 13.14) | F6 | Mérőszámok felülete és A/B, a Fókusz felhasználónkénti kapcsolója (15, 19.13) | 4, 5 |

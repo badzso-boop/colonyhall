@@ -37,6 +37,10 @@
     "budgetUnlimited": "Ma korlát nélkül",
     "budgetTomorrow": "Holnap",
     "budgetUpdatedToast": "Keret frissítve.",
+    "deploy_approval": "Telepítési jóváhagyás: {{env}}",
+    "deployApprove": "Jóváhagyás",
+    "deployReject": "Elutasítás",
+    "deployDecidedToast": "Telepítés elbírálva.",
     "question_digest": "Karmester napi összesítője",
     "questionDigestSummary": "Az elmúlt napban {{count}} kérdést válaszolt meg a tervből: nézd át, és jelöld, ha valamelyik rossz."
   },

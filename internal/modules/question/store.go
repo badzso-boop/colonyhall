@@ -21,6 +21,10 @@ type Store interface {
 	List(ctx context.Context, workspaceID ids.ID, state *string) ([]Question, error)
 	// ListByPlan lists the questions of a Focus plan, newest first.
 	ListByPlan(ctx context.Context, workspaceID, planID ids.ID) ([]Question, error)
+	// ListPlanAnswersSince lists the workspace's questions answered from a
+	// plan (from_plan, not flagged) at or after since, newest answer first:
+	// the daily digest of every plan in one read (docs/27 7.4/8).
+	ListPlanAnswersSince(ctx context.Context, workspaceID ids.ID, since time.Time) ([]Question, error)
 	// Answer moves an open/escalated question to answered. Returns (updated, true, nil) or (Question{}, false, nil) if not in open/escalated.
 	Answer(ctx context.Context, id ids.ID, answer string, answeredBy *ids.ID, answeredAt time.Time) (Question, bool, error)
 	// Withdraw moves an open/escalated question to withdrawn. Returns (updated, true, nil) or (Question{}, false, nil) if not in open/escalated.

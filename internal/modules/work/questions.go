@@ -196,6 +196,6 @@ func (s *Service) onQuestion(ctx context.Context, ev eventlog.Event) error {
 		}
 		it.OpenQuestions = max(0, it.OpenQuestions+delta)
 		it.UpdatedAt = s.Clock.Now()
-		return nil, s.Store.UpdateItem(ctx, it)
+		return nil, s.Store.UpdateItem(ctx, &it)
 	})
 }

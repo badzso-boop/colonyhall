@@ -38,6 +38,12 @@ SELECT * FROM question
 WHERE workspace_id = $1 AND plan_id = $2
 ORDER BY created_at DESC;
 
+-- name: ListPlanAnswersSince :many
+SELECT * FROM question
+WHERE workspace_id = $1 AND plan_id IS NOT NULL AND state = 'answered'
+  AND from_plan AND flagged_at IS NULL AND answered_at >= @since
+ORDER BY answered_at DESC;
+
 -- name: AnswerQuestion :one
 UPDATE question
 SET state = 'answered',

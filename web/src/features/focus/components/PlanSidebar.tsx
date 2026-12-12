@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Ujj Norbert
 
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AlertCircle, BarChart3, PanelLeftClose, Plus } from "lucide-react";
@@ -10,7 +10,7 @@ import { planStateTone, type Plan, type PlanState } from "@/features/plans";
 import { useCreateBudgetOverride } from "@/features/work";
 import { cn } from "@/shared/lib";
 import { Badge, Button, IconButton, Select, toast } from "@/shared/ui";
-import type { AttentionItem } from "../api";
+import { useDecideDeployApproval, type AttentionItem } from "../api";
 
 export interface PlanSidebarProps {
   plans: Plan[];
@@ -44,6 +44,8 @@ function attentionLabel(t: TFunction<"focus">, item: AttentionItem): string {
       return t("attention.plan_paused");
     case "work_budget_exhausted":
       return t("attention.work_budget_exhausted");
+    case "deploy_approval":
+      return t("attention.deploy_approval", { env: item.environment_name ?? "" });
     case "question_digest":
       return t("attention.question_digest");
     case "plan_ready_proposed":
@@ -69,8 +71,21 @@ export function PlanSidebar({
 }: PlanSidebarProps) {
   const { t } = useTranslation("focus");
   const { t: tp } = useTranslation("plans");
+  const navigate = useNavigate();
   const overrideMut = useCreateBudgetOverride();
+  const deployMut = useDecideDeployApproval();
   const [stateFilter, setStateFilter] = useState<"all" | PlanState>("all");
+
+  function decideDeploy(item: AttentionItem, approve: boolean) {
+    if (!item.deploy_id) return;
+    deployMut.mutate(
+      { deployId: item.deploy_id, approve },
+      {
+        onSuccess: () => toast(t("attention.deployDecidedToast")),
+        onError: (err) => toast(err instanceof Error ? err.message : String(err), { tone: "danger" }),
+      },
+    );
+  }
 
   function budgetAction(item: AttentionItem, kind: "today_extra" | "unlimited_today" | "dismiss_today", extraPct?: number) {
     overrideMut.mutate(
@@ -122,7 +137,13 @@ export function PlanSidebar({
                 >
                   <button
                     type="button"
-                    onClick={() => onSelectPlan(item.plan_id, attentionTab(item))}
+                    onClick={() => {
+                      if (item.kind === "deploy_approval" && item.project_id) {
+                        navigate(`/projects/${item.project_id}`);
+                        return;
+                      }
+                      onSelectPlan(item.plan_id, attentionTab(item));
+                    }}
                     className="flex w-full flex-col gap-0.5 text-left"
                   >
                     <div className="flex items-center justify-between gap-1 text-meta font-medium">
@@ -172,6 +193,26 @@ export function PlanSidebar({
                         onClick={() => budgetAction(item, "dismiss_today")}
                       >
                         {t("attention.budgetTomorrow")}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {item.kind === "deploy_approval" && item.deploy_id ? (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={deployMut.isPending}
+                        onClick={() => decideDeploy(item, true)}
+                      >
+                        {t("attention.deployApprove")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={deployMut.isPending}
+                        onClick={() => decideDeploy(item, false)}
+                      >
+                        {t("attention.deployReject")}
                       </Button>
                     </div>
                   ) : null}

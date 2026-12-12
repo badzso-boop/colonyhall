@@ -37,6 +37,10 @@
     "budgetUnlimited": "Unlimited today",
     "budgetTomorrow": "Tomorrow",
     "budgetUpdatedToast": "Budget updated.",
+    "deploy_approval": "Deploy approval: {{env}}",
+    "deployApprove": "Approve",
+    "deployReject": "Reject",
+    "deployDecidedToast": "Deployment decision recorded.",
     "question_digest": "Orchestrator's daily digest",
     "questionDigestSummary": "{{count}} question(s) answered from the plan in the last day: check them and mark any wrong one."
   },

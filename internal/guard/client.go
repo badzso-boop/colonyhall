@@ -931,3 +931,40 @@ func (c *Client) RecordSessionRunFailed(ctx context.Context, sessionID, errorID 
 	}
 	return c.do(ctx, http.MethodPost, "/api/v1/sessions/"+url.PathEscape(sessionID)+"/run-failed", in, nil)
 }
+
+// QueuedDeploys fetches queued and teardown-pending deploys assigned to this host.
+func (c *Client) QueuedDeploys(ctx context.Context) ([]apispec.DeployRequest, error) {
+	var out apispec.DeployList
+	if err := c.do(ctx, http.MethodGet, "/api/v1/host/deploys", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Deploys, nil
+}
+
+// ClaimDeploy claims a queued deploy on this host and marks it running.
+func (c *Client) ClaimDeploy(ctx context.Context, deployID string) (apispec.DeployRequest, error) {
+	var out apispec.DeployRequest
+	if err := c.do(ctx, http.MethodPost, "/api/v1/host/deploys/"+url.PathEscape(deployID)+"/claim", nil, &out); err != nil {
+		return apispec.DeployRequest{}, err
+	}
+	return out, nil
+}
+
+// AppendDeployLogs uploads redacted deploy log lines to the server.
+func (c *Client) AppendDeployLogs(ctx context.Context, deployID string, entries []apispec.HostDeployLogEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	return c.do(ctx, http.MethodPost, "/api/v1/host/deploys/"+url.PathEscape(deployID)+"/logs", apispec.HostDeployLogsRequest{
+		Entries: entries,
+	}, nil)
+}
+
+// FinishDeploy marks a deploy finished or confirms teardown of a stopped deploy.
+func (c *Client) FinishDeploy(ctx context.Context, deployID string, req apispec.HostFinishDeployRequest) (apispec.DeployRequest, error) {
+	var out apispec.DeployRequest
+	if err := c.do(ctx, http.MethodPost, "/api/v1/host/deploys/"+url.PathEscape(deployID)+"/finish", req, &out); err != nil {
+		return apispec.DeployRequest{}, err
+	}
+	return out, nil
+}

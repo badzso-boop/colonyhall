@@ -62,7 +62,7 @@ func round2(v float64) float64 {
 
 // CreateABBaseline records a §15.2 channel-feature benchmark snapshot (admin only).
 func (s *Service) CreateABBaseline(ctx context.Context, by identity.Actor, in CreateABBaselineInput) (ABBaseline, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return ABBaseline{}, err
 	}
 	if !by.IsAdmin() {
@@ -130,7 +130,7 @@ func (s *Service) CreateABBaseline(ctx context.Context, by identity.Actor, in Cr
 
 // MetricsOverview computes §15.1–§15.3, §16.0 and §19.13 telemetry from append-only events/stores.
 func (s *Service) MetricsOverview(ctx context.Context, by identity.Actor, planID *ids.ID) (MetricsOverview, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return MetricsOverview{}, err
 	}
 	now := s.Clock.Now()
