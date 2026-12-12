@@ -187,6 +187,22 @@ func testWork(t *testing.T, b Backend) {
 	if got, _ := st.GetRun(ctx, f.ws.ID, p.ID); got.ClosedAt == nil || !got.ClosedAt.Equal(closedAt) {
 		t.Fatalf("closed_at: %+v", got.ClosedAt)
 	}
+	// The API panel's pull request (12c): watched while open, forgotten after.
+	if open, err := st.APIPullRuns(ctx, 10); err != nil || len(open) != 0 {
+		t.Fatalf("no API pull request yet: %+v %v", open, err)
+	}
+	r, _ = st.GetRun(ctx, f.ws.ID, p.ID)
+	r.APIBranch, r.APIPRNumber, r.APIPRURL, r.APIPRReported = "colony-api/p1-quiz-1", 12, "https://git.example.com/pulls/12", "abc123"
+	must(t, st.UpdateRun(ctx, &r))
+	if open, err := st.APIPullRuns(ctx, 10); err != nil || len(open) != 1 || open[0].APIBranch != r.APIBranch || open[0].APIPRNumber != 12 ||
+		open[0].APIPRURL != r.APIPRURL || open[0].APIPRReported != "abc123" {
+		t.Fatalf("the API pull request: %+v %v", open, err)
+	}
+	r.APIBranch, r.APIPRNumber, r.APIPRURL, r.APIPRReported = "", 0, "", ""
+	must(t, st.UpdateRun(ctx, &r))
+	if open, _ := st.APIPullRuns(ctx, 10); len(open) != 0 {
+		t.Fatalf("a forgotten API pull request: %+v", open)
+	}
 	if gb, _ := st.GetItem(ctx, f.ws.ID, bb.ID); len(gb.DependsOn) != 1 || gb.DependsOn[0] != a.ID || gb.Refs == nil || gb.Checklist == nil ||
 		gb.Kind != work.ItemDocs {
 		t.Fatalf("dependencies and empty lists: %+v", gb)

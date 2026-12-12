@@ -6,6 +6,7 @@ package provider
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -77,7 +78,39 @@ type Writer interface {
 	// PullFiles lists the paths a pull request changes.
 	PullFiles(ctx context.Context, owner, repo string, number int) ([]string, error)
 	Merge(ctx context.Context, owner, repo string, number int, o MergeOptions) error
+	// ListDir lists one directory of a branch (docs/27 10.2, the API panel);
+	// ErrNotFound when it is missing.
+	ListDir(ctx context.Context, owner, repo, ref, dir string) ([]Entry, error)
+	// GetFile reads one file of a branch; ErrNotFound when it is missing.
+	GetFile(ctx context.Context, owner, repo, ref, path string) (File, error)
+	// UpdateFile commits a new content of an existing file. The commit goes
+	// on Branch; with NewBranch, on a new branch made from Branch. SHA is
+	// the file's blob the change was made on: a moved file is refused
+	// (ErrHeadChanged).
+	UpdateFile(ctx context.Context, owner, repo string, u FileUpdate) (string, error)
 }
+
+// Entry is one item of a directory listing.
+type Entry struct {
+	Path string
+	Dir  bool
+	Size int64
+}
+
+// File is a file's content at a ref, and its blob SHA.
+type File struct {
+	Path    string
+	Content []byte
+	SHA     string
+}
+
+// FileUpdate is a commit of one file's new content.
+type FileUpdate struct {
+	Path, Content, SHA, Message, Branch, NewBranch string
+}
+
+// ErrNotFound: the branch, directory or file is not there.
+var ErrNotFound = errors.New("not found on the provider")
 
 var _ Writer = (*GiteaProvider)(nil)
 
@@ -303,4 +336,81 @@ func (g *GiteaProvider) PullFiles(ctx context.Context, owner, repo string, numbe
 		}
 	}
 	return out, nil
+}
+
+// contentsPath escapes each segment of a repository path.
+func contentsPath(path string) string {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	return "/contents/" + strings.Join(parts, "/")
+}
+
+type giteaContent struct {
+	Path     string `json:"path"`
+	Type     string `json:"type"`
+	Size     int64  `json:"size"`
+	SHA      string `json:"sha"`
+	Encoding string `json:"encoding"`
+	Content  string `json:"content"`
+}
+
+// ListDir implements Writer.
+func (g *GiteaProvider) ListDir(ctx context.Context, owner, repo, ref, dir string) ([]Entry, error) {
+	var list []giteaContent
+	code, err := g.call(ctx, http.MethodGet, g.api(owner, repo, contentsPath(dir)+"?ref="+url.QueryEscape(ref)), nil, &list, http.StatusNotFound)
+	if err != nil {
+		return nil, err
+	}
+	if code == http.StatusNotFound {
+		return nil, ErrNotFound
+	}
+	out := make([]Entry, 0, len(list))
+	for _, c := range list {
+		if c.Type != "file" && c.Type != "dir" {
+			continue // symlinks and submodules are not followed
+		}
+		out = append(out, Entry{Path: c.Path, Dir: c.Type == "dir", Size: c.Size})
+	}
+	return out, nil
+}
+
+// GetFile implements Writer.
+func (g *GiteaProvider) GetFile(ctx context.Context, owner, repo, ref, path string) (File, error) {
+	var c giteaContent
+	code, err := g.call(ctx, http.MethodGet, g.api(owner, repo, contentsPath(path)+"?ref="+url.QueryEscape(ref)), nil, &c, http.StatusNotFound)
+	if err != nil {
+		return File{}, err
+	}
+	if code == http.StatusNotFound || c.Type != "file" {
+		return File{}, ErrNotFound
+	}
+	data, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(c.Content, "\n", ""))
+	if err != nil || c.Encoding != "base64" {
+		return File{}, fmt.Errorf("%w: %s is not base64 content", ErrWriteFailed, path)
+	}
+	return File{Path: c.Path, Content: data, SHA: c.SHA}, nil
+}
+
+// UpdateFile implements Writer.
+func (g *GiteaProvider) UpdateFile(ctx context.Context, owner, repo string, u FileUpdate) (string, error) {
+	in := map[string]string{"content": base64.StdEncoding.EncodeToString([]byte(u.Content)), "sha": u.SHA, "message": u.Message,
+		"branch": u.Branch}
+	if u.NewBranch != "" {
+		in["new_branch"] = u.NewBranch
+	}
+	var out struct {
+		Commit struct {
+			SHA string `json:"sha"`
+		} `json:"commit"`
+	}
+	code, err := g.call(ctx, http.MethodPut, g.api(owner, repo, contentsPath(u.Path)), in, &out, http.StatusConflict, http.StatusUnprocessableEntity)
+	if err != nil {
+		return "", err
+	}
+	if code == http.StatusConflict || code == http.StatusUnprocessableEntity {
+		return "", ErrHeadChanged // the file (or the new branch) moved meanwhile
+	}
+	return out.Commit.SHA, nil
 }

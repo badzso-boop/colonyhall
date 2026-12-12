@@ -112,6 +112,7 @@ func (s *Store) UpdateRun(_ context.Context, r *work.Run) error {
 	o.BreakdownProposedAt, o.BreakdownApprovedBy, o.BreakdownApprovedAt, o.UpdatedAt = r.BreakdownProposedAt, r.BreakdownApprovedBy, r.BreakdownApprovedAt, r.UpdatedAt
 	o.FinalPRNumber, o.FinalPRURL, o.DigestAt = r.FinalPRNumber, r.FinalPRURL, r.DigestAt
 	o.AcceptedAt, o.AcceptedBy, o.ClosedAt = r.AcceptedAt, r.AcceptedBy, r.ClosedAt
+	o.APIBranch, o.APIPRNumber, o.APIPRURL, o.APIPRReported = r.APIBranch, r.APIPRNumber, r.APIPRURL, r.APIPRReported
 	o.Version++
 	r.Version = o.Version
 	s.runs[r.PlanID] = o
@@ -814,6 +815,22 @@ func (s *Store) AcceptedRuns(_ context.Context, limit int) ([]work.Run, error) {
 	}
 	slices.SortFunc(out, func(a, b work.Run) int {
 		return cmp.Or(a.AcceptedAt.Compare(*b.AcceptedAt), strings.Compare(a.PlanID.String(), b.PlanID.String()))
+	})
+	return out[:min(len(out), limit)], nil
+}
+
+// APIPullRuns implements work.Store.
+func (s *Store) APIPullRuns(_ context.Context, limit int) ([]work.Run, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []work.Run{}
+	for _, r := range s.runs {
+		if r.APIPRNumber > 0 {
+			out = append(out, cloneRun(r))
+		}
+	}
+	slices.SortFunc(out, func(a, b work.Run) int {
+		return cmp.Or(a.UpdatedAt.Compare(b.UpdatedAt), strings.Compare(a.PlanID.String(), b.PlanID.String()))
 	})
 	return out[:min(len(out), limit)], nil
 }

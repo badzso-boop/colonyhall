@@ -145,5 +145,10 @@
       "save": "Rögzítés",
       "savedToast": "Viszonyítási pont rögzítve."
     }
+  },
+  "testsView": {
+    "runs": "Futások",
+    "api": "API",
+    "cli": "CLI"
   }
 }

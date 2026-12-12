@@ -53,5 +53,7 @@ export {
 export { BreakdownApprovalCard } from "./components/BreakdownApprovalCard";
 export { BudgetPacingPanel } from "./components/BudgetPacingPanel";
 export { AcceptanceTab } from "./components/AcceptanceTab";
+export { ApiPanel } from "./components/ApiPanel";
+export { CliPanel } from "./components/CliPanel";
 export { WorkItemsTab } from "./components/WorkItemsTab";
 export const WorkItemPage = lazy(() => import("./pages/WorkItemPage"));

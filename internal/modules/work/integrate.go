@@ -46,7 +46,32 @@ type GitRepo interface {
 	Merge(ctx context.Context, number int, style, title, message, headSHA string) error
 	// PullFiles lists the paths the pull request changes.
 	PullFiles(ctx context.Context, number int) ([]string, error)
+	// ListDir lists one directory of a ref (the API panel, 10.2);
+	// ErrGitNotFound when it is missing.
+	ListDir(ctx context.Context, ref, dir string) ([]GitEntry, error)
+	// ReadFile reads one file of a ref; ErrGitNotFound when it is missing.
+	ReadFile(ctx context.Context, ref, path string) (GitFile, error)
+	// UpdateFile commits a file's new content on branch, or on newBranch
+	// made from branch; sha is the blob the edit was made on
+	// (ErrHeadChanged when the file moved). It returns the commit.
+	UpdateFile(ctx context.Context, branch, newBranch, path, content, sha, message string) (string, error)
 }
+
+// GitEntry is one item of a directory listing.
+type GitEntry struct {
+	Path string
+	Dir  bool
+	Size int64
+}
+
+// GitFile is a file's content at a ref, with its blob SHA.
+type GitFile struct {
+	Content string
+	SHA     string
+}
+
+// ErrGitNotFound: the provider has no such branch, directory or file.
+var ErrGitNotFound = errors.New("not found in the repository")
 
 // Pull is a pull request with its checks.
 type Pull struct {
@@ -99,6 +124,11 @@ func (s *Service) IntegrationLoop(ctx context.Context, interval time.Duration, l
 			logf("work: items integrated", "count", n)
 		}
 		if s.Git != nil {
+			if n, err := s.MergeAPIPulls(ctx, logf); err != nil && ctx.Err() == nil {
+				logf("work: API-panel pull request round failed", "err", err)
+			} else if n > 0 {
+				logf("work: API-panel pull requests merged", "count", n)
+			}
 			if n, err := s.CloseDue(ctx, logf); err != nil && ctx.Err() == nil {
 				logf("work: closing round failed", "err", err)
 			} else if n > 0 {

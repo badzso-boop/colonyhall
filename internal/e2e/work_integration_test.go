@@ -6,6 +6,7 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"hash/crc32"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,16 +24,18 @@ type fakeWriter struct {
 	mu        sync.Mutex
 	branches  map[string]string // name -> head sha
 	pulls     []*provider.Pull
-	checks    map[string]provider.Checks // sha -> checks; none when missing
-	conflicts map[int]bool               // pull number -> not mergeable
-	merged    map[int]string             // pull number -> the head the merge was bound to
-	created   []string                   // branches the server created
-	files     map[int][]string           // pull number -> changed paths
+	checks    map[string]provider.Checks   // sha -> checks; none when missing
+	conflicts map[int]bool                 // pull number -> not mergeable
+	merged    map[int]string               // pull number -> the head the merge was bound to
+	created   []string                     // branches the server created
+	files     map[int][]string             // pull number -> changed paths
+	tree      map[string]map[string]string // branch -> path -> content (the API panel, part 12c)
+	commits   int
 }
 
 func newFakeWriter() *fakeWriter {
 	return &fakeWriter{branches: map[string]string{"main": "0000000aaa"}, checks: map[string]provider.Checks{},
-		conflicts: map[int]bool{}, merged: map[int]string{}, files: map[int][]string{}}
+		conflicts: map[int]bool{}, merged: map[int]string{}, files: map[int][]string{}, tree: map[string]map[string]string{}}
 }
 
 func (f *fakeWriter) RepoOf(raw string) (string, string, bool) {
@@ -119,6 +122,83 @@ func (f *fakeWriter) PullFiles(_ context.Context, _, _ string, number int) ([]st
 	return slices.Clone(f.files[number]), nil
 }
 
+func blobOf(content string) string {
+	return fmt.Sprintf("blob%08x", crc32.ChecksumIEEE([]byte(content)))
+}
+
+func (f *fakeWriter) ListDir(_ context.Context, _, _, ref, dir string) ([]provider.Entry, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	files, ok := f.tree[ref]
+	if !ok {
+		return nil, provider.ErrNotFound
+	}
+	prefix := strings.Trim(dir, "/") + "/"
+	seen := map[string]bool{}
+	var out []provider.Entry
+	for path, content := range files {
+		rest, ok := strings.CutPrefix(path, prefix)
+		if !ok {
+			continue
+		}
+		name, _, sub := strings.Cut(rest, "/")
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, provider.Entry{Path: prefix + name, Dir: sub, Size: int64(len(content))})
+	}
+	if len(out) == 0 {
+		return nil, provider.ErrNotFound
+	}
+	slices.SortFunc(out, func(a, b provider.Entry) int { return strings.Compare(a.Path, b.Path) })
+	return out, nil
+}
+
+func (f *fakeWriter) GetFile(_ context.Context, _, _, ref, path string) (provider.File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	content, ok := f.tree[ref][path]
+	if !ok {
+		return provider.File{}, provider.ErrNotFound
+	}
+	return provider.File{Path: path, Content: []byte(content), SHA: blobOf(content)}, nil
+}
+
+func (f *fakeWriter) UpdateFile(_ context.Context, _, _ string, u provider.FileUpdate) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	base, ok := f.tree[u.Branch]
+	if !ok {
+		return "", provider.ErrNotFound
+	}
+	target := u.Branch
+	if u.NewBranch != "" {
+		if _, exists := f.tree[u.NewBranch]; exists {
+			return "", provider.ErrHeadChanged
+		}
+		target = u.NewBranch
+		copied := map[string]string{}
+		for k, v := range base {
+			copied[k] = v
+		}
+		f.tree[target] = copied
+	}
+	if old, ok := f.tree[target][u.Path]; !ok || blobOf(old) != u.SHA {
+		return "", provider.ErrHeadChanged
+	}
+	f.tree[target][u.Path] = u.Content
+	f.commits++
+	sha := fmt.Sprintf("c0mm1t%04d", f.commits)
+	f.branches[target] = sha
+	for _, p := range f.pulls {
+		if p.Head == target && p.State == "open" {
+			p.HeadSHA = sha
+		}
+	}
+	return sha, nil
+}
+
 func (f *fakeWriter) Merge(_ context.Context, _, _ string, number int, o provider.MergeOptions) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -131,6 +211,13 @@ func (f *fakeWriter) Merge(_ context.Context, _, _ string, number int, o provide
 	}
 	p.State, p.Merged = "closed", true
 	f.merged[number] = o.HeadSHA
+	if head, ok := f.tree[p.Head]; ok { // the API panel's edit lands on the plan branch
+		merged := map[string]string{}
+		for k, v := range head {
+			merged[k] = v
+		}
+		f.tree[p.Base] = merged
+	}
 	f.branches[p.Base] = "merge-" + o.HeadSHA
 	return nil
 }

@@ -223,6 +223,10 @@ type Run struct {
 	AcceptedAt          *time.Time // the human's acceptance (10.4); the plan closes once the final PR is merged
 	AcceptedBy          *ids.ID
 	ClosedAt            *time.Time // the plan closed; the loop stops watching the run
+	APIBranch           string     // the API panel's open edit branch (10.2); empty: none
+	APIPRNumber         int        // its pull request to the plan branch; 0: none open
+	APIPRURL            string
+	APIPRReported       string // the head whose failed checks were reported
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 

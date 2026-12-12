@@ -372,6 +372,14 @@ Előfeltétel: a 36. pont terve „Átvételre vár” állapotban (vagy egy tes
 - [ ] **K-196** **Visszaküldés:** az „Átvételre vár” kártya az Átvétel fület nyitja; az E pontok mellett a tesztelő eredménye látszik. Egy pontot „Hiba”-ra jelölve, megjegyzéssel a „Visszaküld (1 pont)” után a terv „Folyamatban” lesz, a karmester a terv szálában megkapja a pontot a megjegyzéssel, a Fókusz mérőszámainál az átvételi visszaküldés 1. Telefonon a pontok egyenként lapozhatók („Előző” / „Következő”).
 - [ ] **K-197** **Elfogadás és lezárás:** a javítás után újra „Átvételre vár”; minden pont OK, „Elfogad”. Figyelt záró PR-nél a fül „Elfogadva: a terv lezárul, amint a záró PR merge-elve van” jelzést ad, a „Figyelmed kell” listában a „Záró PR merge-re vár” kártya áll; a PR merge-e után legfeljebb fél percen belül a terv „Lezárva”, a kártya eltűnik, a Szünet és az Elvetés gomb nincs. Git nélkül az „Elfogad” azonnal lezár. A „Mehet” párbeszédben a reviewer, tesztelő, dokumentáló és ellenőr választható; egy tesztelőként kijelölt agent nem jelenik meg az ellenőrök között.
 
+## 38. API- és CLI-panel (Fókusz 12c rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: a szerveren `COLONY_GITEA_WRITE_TOKEN`; egy futó terv, aminek a repójában van `bruno/` gyűjtemény (környezetfájllal, benne egy titkos változóval) és egy `tests/cli/*.yaml` forgatókönyv; a terv csatornájában egy futó előnézet; ember felhasználó.
+
+- [ ] **K-198** **API-panel, küldés:** a Tesztek fül „API” nézete a gyűjteményt mappánként mutatja, a legutóbbi `colony test -format bruno-json` futás után kérésenként zöld/piros jelzéssel. Egy kérést megnyitva, a titkos változót beírva a „Küldés” az előnézetnek megy, a válasz (státusz, idő, formázott JSON) megjelenik; az előnézet sütije nem jelenik meg a válaszfejlécek között. Leállított előnézetnél a küldés hibaüzenetet ad.
+- [ ] **K-199** **API-panel, szerkesztés:** egy kérés URL-jét és egy ellenőrzését átírva a „Mentés” után a fejlécben megjelenik a panel PR-jének linkje (a Gitea-ban egy `colony-api/…` ág, PR a terv ágára, csak a `.bru` fájl változott, a többi blokk érintetlen); egy második szerkesztés ugyanerre a PR-re kerül. A CI zöldje után legfeljebb fél percen belül a PR beolvad, a terv szálában üzenet jön, a link eltűnik, és a panel a terv ágát olvassa. Ha közben más is módosította a fájlt, a mentés „A fájl közben megváltozott” hibát ad.
+- [ ] **K-200** **CLI-panel:** a „CLI” nézet a forgatókönyv lépéseit mutatja a parancsokkal; a felső parancsot a gépen futtatva (`colony test … -- colony scenario run -junit cli.xml …`) a lépések mellett megjelenik az eredmény, egy bukott lépésnél a kimenettel.
+
 ---
 
 ## Futások

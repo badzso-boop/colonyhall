@@ -3817,6 +3817,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/previews/{previewId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus API panel (docs/27 10.2). Whoever may open the preview: the server sends one request to the running preview (under its proxy base path, from the same allowed networks as the proxy) and returns the answer as data, for the panel to show as text. The request is built from these fields only: the person's Colonyhall session never reaches the preview, and the preview's cookies never come back. 502 when the preview is not running or does not answer within 30 s. */
+        post: operations["sendPreviewRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/previews/{previewId}/proxy": {
         parameters: {
             query?: never;
@@ -5282,6 +5301,64 @@ export interface paths {
         };
         /** @description Focus (10.1). The plan's test reports, oldest first: its items' and the plan branch's integration tests. */
         get: operations["listPlanTestReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/api/collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus API panel (docs/27 10.2). The Bruno collection (bruno/, at most 300 requests, 4 levels) and CLI scenarios (tests/cli/*.yaml) of the plan's repository, read with the server's git token from the open API edit's branch, else the plan branch, else the default branch. 409 when the server cannot read the repository. */
+        get: operations["getPlanApiCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/api/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus API panel. One request of the collection: parsed, with its text and blob. */
+        get: operations["getPlanApiRequest"];
+        /** @description Focus API panel (17/8). Humans only, while the plan runs or waits (not draft, closed or cancelled; 409). The edit (method, URL, headers, body, assertions; the other blocks of the file stay) is committed with the server's token on its own branch from the plan branch (colony-api/pNN-<slug>-<n>), with a pull request to the plan branch that the server merges once its checks pass and it changes only bruno/; later edits go on top of the open one. 409 when the file changed since sha. */
+        put: operations["savePlanApiRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}/api/scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus CLI panel (docs/27 10.2). One CLI scenario (tests/cli/*.yaml) with its steps. */
+        get: operations["getPlanCliScenario"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8886,6 +8963,30 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        PreviewSendHeader: {
+            name: string;
+            value: string;
+        };
+        PreviewSendRequest: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "HEAD";
+            /** @description The path and query in the preview, starting with / */
+            path: string;
+            headers?: components["schemas"]["PreviewSendHeader"][];
+            body?: string;
+        };
+        PreviewSendResponse: {
+            status: number;
+            /** Format: int64 */
+            duration_ms: number;
+            /** @description Without Set-Cookie */
+            headers: components["schemas"]["PreviewSendHeader"][];
+            /** @description The body as text (at most 1 MiB); empty when binary */
+            body: string;
+            binary: boolean;
+            truncated: boolean;
+            size: number;
+        };
         PreviewList: {
             previews: components["schemas"]["Preview"][];
         };
@@ -10244,6 +10345,8 @@ export interface components {
              * @description When the accepted plan closed
              */
             closed_at?: string;
+            /** @description The open pull request of the API panel's edits (10.2) */
+            api_pr_url?: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -10472,6 +10575,74 @@ export interface components {
         };
         FocusTestReportList: {
             items: components["schemas"]["FocusTestReport"][];
+        };
+        FocusApiPair: {
+            name: string;
+            value: string;
+            enabled: boolean;
+        };
+        FocusApiEnvironment: {
+            name: string;
+            vars: components["schemas"]["FocusApiPair"][];
+            /** @description The names of the secret variables; their values are never in the repository */
+            secrets: string[];
+        };
+        FocusApiCollection: {
+            /** @description The branch read */
+            ref: string;
+            /** @description Request files (bruno/…/*.bru) */
+            requests: string[];
+            environments: components["schemas"]["FocusApiEnvironment"][];
+            /** @description CLI scenarios (tests/cli/*.yaml) */
+            scenarios: string[];
+            /** @description The open pull request of the panel's edits */
+            pull_url?: string;
+            truncated: boolean;
+        };
+        FocusApiRequest: {
+            path: string;
+            ref: string;
+            /** @description The file's blob: send it back with an edit */
+            sha: string;
+            raw: string;
+            name: string;
+            seq: number;
+            method: string;
+            url: string;
+            body_mode: string;
+            body: string;
+            headers: components["schemas"]["FocusApiPair"][];
+            asserts: components["schemas"]["FocusApiPair"][];
+            docs: string;
+        };
+        FocusApiRequestEdit: {
+            path: string;
+            sha: string;
+            /** @enum {string} */
+            method: "get" | "post" | "put" | "patch" | "delete" | "options" | "head";
+            url: string;
+            /** @enum {string} */
+            body_mode: "none" | "json" | "text" | "xml";
+            body?: string;
+            headers?: components["schemas"]["FocusApiPair"][];
+            asserts?: components["schemas"]["FocusApiPair"][];
+        };
+        FocusApiSaved: {
+            commit: string;
+            branch: string;
+            pull_url: string;
+        };
+        FocusCliStep: {
+            name: string;
+            run: string;
+            expect?: string;
+            exit: number;
+        };
+        FocusCliScenario: {
+            path: string;
+            ref: string;
+            name: string;
+            steps: components["schemas"]["FocusCliStep"][];
         };
         FocusAcceptancePoint: {
             /** @description An E point of the plan (E3) */
@@ -17042,6 +17213,33 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    sendPreviewRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewSendRequest"];
+            };
+        };
+        responses: {
+            /** @description The preview's answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewSendResponse"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     proxyPreviewRoot: {
         parameters: {
             query?: never;
@@ -19712,6 +19910,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusTestReportList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanApiCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusApiCollection"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanApiRequest: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusApiRequest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    savePlanApiRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusApiRequestEdit"];
+            };
+        };
+        responses: {
+            /** @description Committed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusApiSaved"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlanCliScenario: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusCliScenario"];
                 };
             };
             default: components["responses"]["Problem"];
