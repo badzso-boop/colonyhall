@@ -46,7 +46,12 @@
     "removeRepo": "Remove the repository",
     "url": "URL",
     "branch": "Default branch",
-    "provider": "Provider"
+    "provider": "Provider",
+    "mergeStyle": "Merging into the plan branch (Focus)",
+    "mergeStyles": {
+      "merge": "Merge commit",
+      "squash": "Squash (one commit per item)"
+    }
   },
   "overview": {
     "noDescription": "No description.",

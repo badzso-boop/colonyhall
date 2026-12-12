@@ -403,7 +403,7 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 func toFinalPRs(fs []work.FinalPR) []apispec.FocusFinalPR {
 	out := make([]apispec.FocusFinalPR, len(fs))
 	for i, f := range fs {
-		out[i] = apispec.FocusFinalPR{RepoUrl: f.RepoURL, Number: f.Number, Url: f.URL}
+		out[i] = apispec.FocusFinalPR{RepoUrl: f.RepoURL, Number: f.Number, Url: f.URL, Merged: ptr.To(f.Merged)}
 		if f.ProjectID != ids.Nil {
 			out[i].ProjectId = ptr.To(f.ProjectID)
 		}

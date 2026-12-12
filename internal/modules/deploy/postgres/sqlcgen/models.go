@@ -966,6 +966,7 @@ type Project struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	ArchivedAt   *time.Time
+	MergeStyle   string
 }
 
 type ProjectEnvironment struct {

@@ -25,7 +25,7 @@ func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.D
 func toProject(r sqlcgen.Project) (projects.Project, error) {
 	p := projects.Project{ID: r.ID, WorkspaceID: r.WorkspaceID, Name: r.Name, Description: r.Description, Types: r.Types,
 		ChannelID: r.ChannelID, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ArchivedAt: r.ArchivedAt,
-		Repos: []projects.Repo{}}
+		Repos: []projects.Repo{}, MergeStyle: r.MergeStyle}
 	if p.Types == nil {
 		p.Types = []string{}
 	}
@@ -94,7 +94,7 @@ func (s *Store) Insert(ctx context.Context, p projects.Project) error {
 	}
 	if err := s.q(ctx).InsertProject(ctx, sqlcgen.InsertProjectParams{ID: p.ID, WorkspaceID: p.WorkspaceID, Name: p.Name,
 		Description: p.Description, Types: types, Commands: cmds, TestCommands: tcs, ChannelID: p.ChannelID, CreatedBy: p.CreatedBy,
-		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}); err != nil {
+		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, MergeStyle: p.MergeStyle}); err != nil {
 		return db.Conflict(err)
 	}
 	return s.writeRepos(ctx, p)
@@ -114,7 +114,7 @@ func (s *Store) Update(ctx context.Context, p projects.Project) error {
 		types = []string{}
 	}
 	if err := db.Affected(s.q(ctx).UpdateProject(ctx, sqlcgen.UpdateProjectParams{WorkspaceID: p.WorkspaceID, ID: p.ID,
-		Description: p.Description, Types: types, Commands: cmds, TestCommands: tcs, ChannelID: p.ChannelID, UpdatedAt: p.UpdatedAt})); err != nil {
+		Description: p.Description, Types: types, Commands: cmds, TestCommands: tcs, ChannelID: p.ChannelID, UpdatedAt: p.UpdatedAt, MergeStyle: p.MergeStyle})); err != nil {
 		return err
 	}
 	return s.writeRepos(ctx, p)

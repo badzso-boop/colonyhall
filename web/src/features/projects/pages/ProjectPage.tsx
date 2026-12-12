@@ -44,6 +44,7 @@ function updateOf(body: CreateProject): UpdateProject {
     test_commands: body.test_commands,
     channel_id: body.channel_id,
     repos: body.repos,
+    merge_style: body.merge_style,
   };
 }
 

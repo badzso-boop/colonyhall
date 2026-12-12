@@ -25,6 +25,7 @@ var (
 	ErrNameInvalid       = errors.New("project name must be 1-63 lowercase letters, digits or hyphens, starting with a letter or digit")
 	ErrNameTaken         = errors.New("a project with this name already exists")
 	ErrDescriptionLong   = errors.New("project description must be at most 500 characters")
+	ErrMergeStyle        = errors.New("merge style must be merge or squash")
 	ErrTypeInvalid       = errors.New("unknown project type")
 	ErrCommandInvalid    = errors.New("unknown command name, or a command longer than 500 characters")
 	ErrTestCommandBad    = errors.New("a test command needs a known level, a command of at most 500 characters and a known output format")
@@ -82,6 +83,7 @@ var Providers = []string{"github", "gitea", "other"}
 var (
 	EnvironmentKinds = []string{"preview", "compose-remote", "script", "static"}
 	Approvals        = []string{"none", "first", "always", "human_only"}
+	MergeStyles      = []string{"merge", "squash"}
 	TestSuiteKinds   = []string{"unit", "api", "web", "cli", "e2e", "other"}
 )
 
@@ -120,10 +122,13 @@ type Project struct {
 	TestCommands []TestCommand
 	ChannelID    *ids.ID
 	Repos        []Repo
-	CreatedBy    ids.ID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	ArchivedAt   *time.Time
+	// MergeStyle is how the server merges an item's pull request into the
+	// plan branch (docs/27 13.10): merge (a merge commit) or squash.
+	MergeStyle string
+	CreatedBy  ids.ID
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	ArchivedAt *time.Time
 }
 
 // TestCommand runs the tests of one level and names its output format.

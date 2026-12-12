@@ -242,6 +242,19 @@ func (s *Store) APIPullRuns(ctx context.Context, limit int) ([]work.Run, error) 
 	return out, nil
 }
 
+// FinalRetryRuns implements work.Store.
+func (s *Store) FinalRetryRuns(ctx context.Context, limit int) ([]work.Run, error) {
+	rows, err := s.q(ctx).FinalRetryWorkRuns(ctx, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]work.Run, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRun(r))
+	}
+	return out, nil
+}
+
 // AcceptedRuns implements work.Store.
 func (s *Store) AcceptedRuns(ctx context.Context, limit int) ([]work.Run, error) {
 	rows, err := s.q(ctx).AcceptedWorkRuns(ctx, int32(limit))

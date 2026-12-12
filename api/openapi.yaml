@@ -9150,10 +9150,11 @@ components:
         provider: { type: string, enum: [github, gitea, other] }
     Project:
       type: object
-      required: [id, name, description, types, commands, test_commands, repos, created_by, created_at, updated_at]
+      required: [id, name, description, types, commands, test_commands, repos, merge_style, created_by, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        merge_style: { $ref: "#/components/schemas/ProjectMergeStyle" }
         description: { type: string }
         types: { type: array, items: { $ref: "#/components/schemas/ProjectType" } }
         commands: { $ref: "#/components/schemas/ProjectCommands" }
@@ -9164,6 +9165,10 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         archived_at: { type: string, format: date-time, nullable: true }
+    ProjectMergeStyle:
+      type: string
+      enum: [merge, squash]
+      description: "How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash"
     ProjectList:
       type: object
       required: [projects]
@@ -9180,6 +9185,7 @@ components:
         test_commands: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectTestCommand" } }
         channel_id: { type: string, format: uuid, nullable: true }
         repos: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectRepo" } }
+        merge_style: { $ref: "#/components/schemas/ProjectMergeStyle" }
     UpdateProjectRequest:
       type: object
       description: Fields left out stay; channel_id null removes the channel.
@@ -9190,6 +9196,7 @@ components:
         test_commands: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectTestCommand" } }
         channel_id: { type: string, format: uuid, nullable: true }
         repos: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ProjectRepo" } }
+        merge_style: { $ref: "#/components/schemas/ProjectMergeStyle" }
     ProjectRulesSection:
       type: object
       required: [key, title, body]
@@ -9752,8 +9759,9 @@ components:
       properties:
         project_id: { type: string, format: uuid }
         repo_url: { type: string }
-        number: { type: integer }
+        number: { type: integer, description: "0: not open yet (the provider failed); the server tries again" }
         url: { type: string }
+        merged: { type: boolean, description: "Seen merged by the server" }
     FocusApiPair:
       type: object
       required: [name, value, enabled]

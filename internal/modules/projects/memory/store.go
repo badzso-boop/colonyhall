@@ -76,7 +76,7 @@ func (s *Store) Update(_ context.Context, p projects.Project) error {
 		return db.ErrNotFound
 	}
 	o.Description, o.Types, o.Commands, o.TestCommands = p.Description, p.Types, p.Commands, p.TestCommands
-	o.ChannelID, o.Repos, o.UpdatedAt = p.ChannelID, p.Repos, p.UpdatedAt
+	o.ChannelID, o.Repos, o.UpdatedAt, o.MergeStyle = p.ChannelID, p.Repos, p.UpdatedAt, p.MergeStyle
 	s.projects[p.ID] = clone(o)
 	return nil
 }

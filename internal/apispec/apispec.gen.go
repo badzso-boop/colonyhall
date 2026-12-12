@@ -2319,6 +2319,24 @@ func (e ProjectEnvironmentInputKind) Valid() bool {
 	}
 }
 
+// Defines values for ProjectMergeStyle.
+const (
+	Merge  ProjectMergeStyle = "merge"
+	Squash ProjectMergeStyle = "squash"
+)
+
+// Valid indicates whether the value is a known member of the ProjectMergeStyle enum.
+func (e ProjectMergeStyle) Valid() bool {
+	switch e {
+	case Merge:
+		return true
+	case Squash:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectRepoProvider.
 const (
 	ProjectRepoProviderGitea  ProjectRepoProvider = "gitea"
@@ -4643,8 +4661,11 @@ type CreateProjectRequest struct {
 	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
 
 	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
-	Commands     *ProjectCommands      `json:"commands,omitempty"`
-	Description  *string               `json:"description,omitempty"`
+	Commands    *ProjectCommands `json:"commands,omitempty"`
+	Description *string          `json:"description,omitempty"`
+
+	// MergeStyle How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash
+	MergeStyle   *ProjectMergeStyle    `json:"merge_style,omitempty"`
 	Name         string                `json:"name"`
 	Repos        *[]ProjectRepo        `json:"repos,omitempty"`
 	TestCommands *[]ProjectTestCommand `json:"test_commands,omitempty"`
@@ -5722,6 +5743,10 @@ type FocusDecidePlanDeleteRequestDecision string
 
 // FocusFinalPR defines model for FocusFinalPR.
 type FocusFinalPR struct {
+	// Merged Seen merged by the server
+	Merged *bool `json:"merged,omitempty"`
+
+	// Number 0: not open yet (the provider failed); the server tries again
 	Number    int                 `json:"number"`
 	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
 	RepoUrl   string              `json:"repo_url"`
@@ -7508,11 +7533,14 @@ type Project struct {
 	ChannelId  *openapi_types.UUID `json:"channel_id,omitempty"`
 
 	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
-	Commands     ProjectCommands      `json:"commands"`
-	CreatedAt    time.Time            `json:"created_at"`
-	CreatedBy    openapi_types.UUID   `json:"created_by"`
-	Description  string               `json:"description"`
-	Id           openapi_types.UUID   `json:"id"`
+	Commands    ProjectCommands    `json:"commands"`
+	CreatedAt   time.Time          `json:"created_at"`
+	CreatedBy   openapi_types.UUID `json:"created_by"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// MergeStyle How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash
+	MergeStyle   ProjectMergeStyle    `json:"merge_style"`
 	Name         string               `json:"name"`
 	Repos        []ProjectRepo        `json:"repos"`
 	TestCommands []ProjectTestCommand `json:"test_commands"`
@@ -7602,6 +7630,9 @@ type ProjectLocation struct {
 type ProjectLocationList struct {
 	Locations []ProjectLocation `json:"locations"`
 }
+
+// ProjectMergeStyle How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash
+type ProjectMergeStyle string
 
 // ProjectRepo defines model for ProjectRepo.
 type ProjectRepo struct {
@@ -9044,8 +9075,11 @@ type UpdateProjectRequest struct {
 	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
 
 	// Commands The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one.
-	Commands     *ProjectCommands      `json:"commands,omitempty"`
-	Description  *string               `json:"description,omitempty"`
+	Commands    *ProjectCommands `json:"commands,omitempty"`
+	Description *string          `json:"description,omitempty"`
+
+	// MergeStyle How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash
+	MergeStyle   *ProjectMergeStyle    `json:"merge_style,omitempty"`
 	Repos        *[]ProjectRepo        `json:"repos,omitempty"`
 	TestCommands *[]ProjectTestCommand `json:"test_commands,omitempty"`
 	Types        *[]ProjectType        `json:"types,omitempty"`

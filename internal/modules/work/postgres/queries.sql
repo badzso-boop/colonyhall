@@ -103,6 +103,11 @@ ORDER BY accepted_at, plan_id LIMIT @max_rows;
 -- loop, system mode).
 SELECT * FROM work_plan_run WHERE api_pr_number > 0 ORDER BY updated_at, plan_id LIMIT @max_rows;
 
+-- name: FinalRetryWorkRuns :many
+-- Every workspace's runs with a final pull request that could not be opened
+-- yet (number 0 in final_prs, 17/5; the server's loop, system mode).
+SELECT * FROM work_plan_run WHERE final_prs @> '[{"number": 0}]'::jsonb ORDER BY updated_at, plan_id LIMIT @max_rows;
+
 -- name: WatchedWorkItems :many
 -- Every workspace's items the supervisor watches (the server's loop, system mode).
 SELECT * FROM work_item WHERE state IN ('assigned', 'in_progress', 'fix', 'review', 'test')

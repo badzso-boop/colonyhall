@@ -79,6 +79,9 @@ type Store interface {
 	// APIPullRuns lists up to limit runs of every workspace with an open
 	// API-panel pull request (system mode).
 	APIPullRuns(ctx context.Context, limit int) ([]Run, error)
+	// FinalRetryRuns lists up to limit runs of every workspace with a final
+	// pull request that could not be opened yet (17/5), oldest change first.
+	FinalRetryRuns(ctx context.Context, limit int) ([]Run, error)
 
 	// Budget pacing (part 18, 7.7).
 	GetWorkspaceBudget(ctx context.Context, workspaceID ids.ID) (WorkspaceBudget, error)

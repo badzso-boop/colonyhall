@@ -201,7 +201,9 @@
     "history": "Korábbi döntések",
     "decisionAccepted": "Elfogadva",
     "decisionSentBack": "Visszaküldve",
-    "finalPrIn": "Záró PR: {{repo}}"
+    "finalPrIn": "Záró PR: {{repo}}",
+    "finalPrPending": "még nincs megnyitva, a szerver újrapróbálja",
+    "finalPrMerged": "beolvasztva"
   },
   "api": {
     "noRepo": "A szerver nem tudja olvasni a terv repóját a git-tokenjével, ezért az API-panel nem érhető el.",

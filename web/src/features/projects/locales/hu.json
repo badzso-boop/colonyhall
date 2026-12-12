@@ -46,7 +46,12 @@
     "removeRepo": "Repó törlése",
     "url": "Cím",
     "branch": "Alapág",
-    "provider": "Szolgáltató"
+    "provider": "Szolgáltató",
+    "mergeStyle": "Beolvasztás a terv ágába (Fókusz)",
+    "mergeStyles": {
+      "merge": "Merge commit",
+      "squash": "Squash (egy commit feladatonként)"
+    }
   },
   "overview": {
     "noDescription": "Nincs leírás.",

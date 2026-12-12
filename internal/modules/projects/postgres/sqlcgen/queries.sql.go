@@ -163,7 +163,7 @@ func (q *Queries) GetEnvironment(ctx context.Context, arg GetEnvironmentParams) 
 }
 
 const getProject = `-- name: GetProject :one
-SELECT id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, archived_at FROM project WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, archived_at, merge_style FROM project WHERE workspace_id = $1 AND id = $2
 `
 
 type GetProjectParams struct {
@@ -187,12 +187,13 @@ func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (Project
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.MergeStyle,
 	)
 	return i, err
 }
 
 const getProjectByName = `-- name: GetProjectByName :one
-SELECT id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, archived_at FROM project WHERE workspace_id = $1 AND name = $2
+SELECT id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, archived_at, merge_style FROM project WHERE workspace_id = $1 AND name = $2
 `
 
 type GetProjectByNameParams struct {
@@ -216,6 +217,7 @@ func (q *Queries) GetProjectByName(ctx context.Context, arg GetProjectByNamePara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.MergeStyle,
 	)
 	return i, err
 }
@@ -330,8 +332,8 @@ func (q *Queries) InsertEnvironment(ctx context.Context, arg InsertEnvironmentPa
 }
 
 const insertProject = `-- name: InsertProject :exec
-INSERT INTO project (id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO project (id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, merge_style)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertProjectParams struct {
@@ -346,6 +348,7 @@ type InsertProjectParams struct {
 	CreatedBy    uuid.UUID
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	MergeStyle   string
 }
 
 func (q *Queries) InsertProject(ctx context.Context, arg InsertProjectParams) error {
@@ -361,6 +364,7 @@ func (q *Queries) InsertProject(ctx context.Context, arg InsertProjectParams) er
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.MergeStyle,
 	)
 	return err
 }
@@ -682,7 +686,7 @@ func (q *Queries) ListProjectRepos(ctx context.Context, arg ListProjectReposPara
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, archived_at FROM project
+SELECT id, workspace_id, name, description, types, commands, test_commands, channel_id, created_by, created_at, updated_at, archived_at, merge_style FROM project
 WHERE workspace_id = $1 AND ($2::boolean OR archived_at IS NULL)
 ORDER BY name
 `
@@ -714,6 +718,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ArchivedAt,
+			&i.MergeStyle,
 		); err != nil {
 			return nil, err
 		}
@@ -940,7 +945,7 @@ func (q *Queries) UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentPa
 }
 
 const updateProject = `-- name: UpdateProject :execrows
-UPDATE project SET description = $3, types = $4, commands = $5, test_commands = $6, channel_id = $7, updated_at = $8
+UPDATE project SET description = $3, types = $4, commands = $5, test_commands = $6, channel_id = $7, updated_at = $8, merge_style = $9
 WHERE workspace_id = $1 AND id = $2
 `
 
@@ -953,6 +958,7 @@ type UpdateProjectParams struct {
 	TestCommands []byte
 	ChannelID    *uuid.UUID
 	UpdatedAt    time.Time
+	MergeStyle   string
 }
 
 func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (int64, error) {
@@ -965,6 +971,7 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (i
 		arg.TestCommands,
 		arg.ChannelID,
 		arg.UpdatedAt,
+		arg.MergeStyle,
 	)
 	if err != nil {
 		return 0, err

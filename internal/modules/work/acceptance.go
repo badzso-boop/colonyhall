@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -95,7 +96,8 @@ func (s *Service) Accept(ctx context.Context, by identity.Actor, planID ids.ID, 
 	}
 	// Outside the transaction: the provider call. A merged (or unwatched)
 	// final pull request closes the plan with the acceptance.
-	closeNow := in.Accept && s.finalMerged(ctx, by, p, r)
+	merged, _ := s.finalMerged(ctx, by, p, r)
+	closeNow := in.Accept && merged
 	var out Acceptance
 	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		r, err := s.Store.GetRun(ctx, p.WorkspaceID, p.ID)
@@ -190,32 +192,76 @@ func planState(err error) error {
 // finalMerged reports whether every final pull request of the plan is
 // merged (17/5), or there is none the server can watch (no provider, or no
 // final pull request opened by the server): then the human merges by hand,
-// and the acceptance closes the plan.
-func (s *Service) finalMerged(ctx context.Context, by identity.Actor, p plans.Plan, r Run) bool {
+// and the acceptance closes the plan. One not opened yet (number 0) is not
+// merged. It also returns the final pull requests with the merged ones
+// marked, for the cards.
+func (s *Service) finalMerged(ctx context.Context, by identity.Actor, p plans.Plan, r Run) (bool, []FinalPR) {
 	if s.Git == nil {
-		return true
+		return true, r.FinalPRs
 	}
-	finals := r.FinalPRs
-	if len(finals) == 0 && r.FinalPRNumber != 0 {
+	if len(r.FinalPRs) == 0 {
+		if r.FinalPRNumber == 0 {
+			return true, nil
+		}
 		// A run from before 17/5: its one final pull request is in the
 		// plan's project, else the last integrated item's.
 		url, ok := s.legacyFinalRepo(ctx, by, p)
 		if !ok {
-			return true
+			return true, nil
 		}
-		finals = []FinalPR{{RepoURL: url, Number: r.FinalPRNumber}}
+		g, ok := s.Git.Repo(ctx, p.WorkspaceID, url)
+		if !ok {
+			return true, nil
+		}
+		pr, err := g.Pull(ctx, r.FinalPRNumber)
+		return err == nil && pr.Merged, nil
 	}
-	for _, f := range finals {
+	finals := slices.Clone(r.FinalPRs)
+	all := true
+	for i, f := range finals {
+		if f.Merged {
+			continue
+		}
+		if f.Number == 0 {
+			all = false
+			continue
+		}
 		g, ok := s.Git.Repo(ctx, p.WorkspaceID, f.RepoURL)
 		if !ok {
 			continue // no longer reachable with the token: merged by hand
 		}
 		pr, err := g.Pull(ctx, f.Number)
 		if err != nil || !pr.Merged {
-			return false
+			all = false
+			continue
 		}
+		finals[i].Merged = true
 	}
-	return true
+	return all, finals
+}
+
+// markMerged stores the final pull requests the loop saw merged, so their
+// cards go while the others still wait.
+func (s *Service) markMerged(ctx context.Context, p plans.Plan, finals []FinalPR) error {
+	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
+		cur, err := s.Store.GetRun(ctx, p.WorkspaceID, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		changed := false
+		for i, f := range cur.FinalPRs {
+			for _, m := range finals {
+				if m.Merged && !f.Merged && m.RepoURL == f.RepoURL && m.Number == f.Number {
+					cur.FinalPRs[i].Merged, changed = true, true
+				}
+			}
+		}
+		if !changed {
+			return nil, nil
+		}
+		cur.UpdatedAt = s.Clock.Now()
+		return nil, s.Store.UpdateRun(ctx, &cur)
+	})
 }
 
 func (s *Service) legacyFinalRepo(ctx context.Context, by identity.Actor, p plans.Plan) (string, bool) {
@@ -233,14 +279,14 @@ func (s *Service) legacyFinalRepo(ctx context.Context, by identity.Actor, p plan
 	return url, ok
 }
 
-// finalURLs are the plan's final pull requests, for messages.
+// finalURLs are the plan's open final pull requests, for messages.
 func finalURLs(r Run) string {
 	if len(r.FinalPRs) == 0 {
 		return r.FinalPRURL
 	}
-	urls := make([]string, len(r.FinalPRs))
-	for i, f := range r.FinalPRs {
-		urls[i] = f.URL
+	var urls []string
+	for _, f := range openFinals(r.FinalPRs) {
+		urls = append(urls, f.URL)
 	}
 	return strings.Join(urls, ", ")
 }
@@ -295,8 +341,8 @@ func (s *Service) closeOne(ctx context.Context, r Run) (bool, error) {
 	case plans.StatePaused:
 		return false, nil // resumes where it was
 	case plans.StateAcceptance:
-		if !s.finalMerged(ctx, by, p, r) {
-			return false, nil
+		if all, finals := s.finalMerged(ctx, by, p, r); !all {
+			return false, s.markMerged(ctx, p, finals)
 		}
 	default:
 		// The plan left the acceptance another way: no longer watched; a

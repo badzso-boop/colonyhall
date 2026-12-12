@@ -201,7 +201,9 @@
     "history": "Earlier decisions",
     "decisionAccepted": "Accepted",
     "decisionSentBack": "Sent back",
-    "finalPrIn": "Final PR: {{repo}}"
+    "finalPrIn": "Final PR: {{repo}}",
+    "finalPrPending": "not open yet, the server tries again",
+    "finalPrMerged": "merged"
   },
   "api": {
     "noRepo": "The server cannot read the plan's repository with its git token, so the API panel is not available.",

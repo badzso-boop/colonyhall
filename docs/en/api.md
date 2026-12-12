@@ -6674,6 +6674,7 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `channel_id` | string (uuid), nullable |  |  |
 | `commands` | [ProjectCommands](#projectcommands) |  | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
 | `description` | string |  |  |
+| `merge_style` | [ProjectMergeStyle](#projectmergestyle) |  | How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash One of: `merge`, `squash`. |
 | `name` | string | yes |  |
 | `repos` | [ProjectRepo](#projectrepo)[] |  |  |
 | `test_commands` | [ProjectTestCommand](#projecttestcommand)[] |  |  |
@@ -7894,7 +7895,8 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `number` | integer | yes |  |
+| `merged` | boolean |  | Seen merged by the server |
+| `number` | integer | yes | 0: not open yet (the provider failed); the server tries again |
 | `project_id` | string (uuid) |  |  |
 | `repo_url` | string | yes |  |
 | `url` | string | yes |  |
@@ -9426,6 +9428,7 @@ Type: string
 | `created_by` | string (uuid) | yes |  |
 | `description` | string | yes |  |
 | `id` | string (uuid) | yes |  |
+| `merge_style` | [ProjectMergeStyle](#projectmergestyle) | yes | How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash One of: `merge`, `squash`. |
 | `name` | string | yes |  |
 | `repos` | [ProjectRepo](#projectrepo)[] | yes |  |
 | `test_commands` | [ProjectTestCommand](#projecttestcommand)[] | yes |  |
@@ -9496,6 +9499,14 @@ The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `locations` | [ProjectLocation](#projectlocation)[] | yes |  |
+
+### ProjectMergeStyle
+
+How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash
+
+One of: `merge`, `squash`
+
+Type: string
 
 ### ProjectRepo
 
@@ -10778,6 +10789,7 @@ Fields left out stay; channel_id null removes the channel.
 | `channel_id` | string (uuid), nullable |  |  |
 | `commands` | [ProjectCommands](#projectcommands) |  | The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty value removes one. |
 | `description` | string |  |  |
+| `merge_style` | [ProjectMergeStyle](#projectmergestyle) |  | How the server merges an item's pull request into the plan branch (Focus, docs/27 13.10): a merge commit (default) or a squash One of: `merge`, `squash`. |
 | `repos` | [ProjectRepo](#projectrepo)[] |  |  |
 | `test_commands` | [ProjectTestCommand](#projecttestcommand)[] |  |  |
 | `types` | [ProjectType](#projecttype)[] |  |  |

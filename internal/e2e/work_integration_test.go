@@ -27,6 +27,7 @@ type fakeWriter struct {
 	checks    map[string]provider.Checks   // sha -> checks; none when missing
 	conflicts map[int]bool                 // pull number -> not mergeable
 	merged    map[int]string               // pull number -> the head the merge was bound to
+	styles    map[int]string               // pull number -> merge style
 	created   []string                     // branches the server created
 	files     map[int][]string             // pull number -> changed paths
 	tree      map[string]map[string]string // branch -> path -> content (the API panel, part 12c)
@@ -34,11 +35,14 @@ type fakeWriter struct {
 	// beforeOpen runs once, before the next pull request opens (outside the
 	// lock): a concurrent request in between.
 	beforeOpen func()
+	// failOpen counts the provider failures still to come when a pull
+	// request to this base opens in this repository ("repo base").
+	failOpen map[string]int
 }
 
 func newFakeWriter() *fakeWriter {
 	return &fakeWriter{branches: map[string]string{"main": "0000000aaa"}, checks: map[string]provider.Checks{},
-		conflicts: map[int]bool{}, merged: map[int]string{}, files: map[int][]string{}, tree: map[string]map[string]string{}}
+		conflicts: map[int]bool{}, merged: map[int]string{}, styles: map[int]string{}, files: map[int][]string{}, tree: map[string]map[string]string{}}
 }
 
 func (f *fakeWriter) RepoOf(raw string) (string, string, bool) {
@@ -90,6 +94,10 @@ func (f *fakeWriter) OpenPull(_ context.Context, owner, repo, head, base, _, bod
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if k := repo + " " + base; f.failOpen[k] > 0 {
+		f.failOpen[k]--
+		return provider.Pull{}, fmt.Errorf("gitea: 502 bad gateway")
+	}
 	for _, p := range f.pulls {
 		if p.Head == head && p.Base == base && p.State == "open" && strings.HasPrefix(p.URL, "https://git.example.com/"+owner+"/"+repo+"/") {
 			return *p, nil
@@ -218,6 +226,7 @@ func (f *fakeWriter) Merge(_ context.Context, _, _ string, number int, o provide
 	}
 	p.State, p.Merged = "closed", true
 	f.merged[number] = o.HeadSHA
+	f.styles[number] = o.Style
 	if head, ok := f.tree[p.Head]; ok { // the API panel's edit lands on the plan branch
 		merged := map[string]string{}
 		for k, v := range head {
@@ -442,10 +451,13 @@ func TestWorkFinalPRPerProject(t *testing.T) {
 	owner := server.DevAdminToken
 	ctx := context.Background()
 	projects := map[string]string{}
-	for _, name := range []string{"quiz-cli", "quiz-app"} {
+	// quiz-cli squashes its items into the plan branch (13.10); quiz-app keeps merge commits.
+	for _, ps := range [][2]string{{"quiz-cli", "squash"}, {"quiz-app", "merge"}} {
+		name, style := ps[0], ps[1]
 		var pr apispec.Project
-		if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": name,
-			"repos": []map[string]any{{"url": "https://git.example.com/acme/" + name, "provider": "gitea"}}}, &pr); st != http.StatusCreated {
+		if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": name, "merge_style": style,
+			"repos": []map[string]any{{"url": "https://git.example.com/acme/" + name, "provider": "gitea"}}}, &pr); st != http.StatusCreated ||
+			string(pr.MergeStyle) != style {
 			t.Fatalf("project %s: %d", name, st)
 		}
 		projects[name] = pr.Id.String()
@@ -471,7 +483,13 @@ func TestWorkFinalPRPerProject(t *testing.T) {
 	if text, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
 		t.Fatalf("breakdown: %s", text)
 	}
-	for n, sha := range map[int]string{1: "aaa1111aaa", 2: "bbb2222bbb"} {
+	// quiz-cli's final pull request fails to open once (the provider is
+	// down): the run keeps it with number 0 and the loop tries again (17/5).
+	fw.mu.Lock()
+	fw.failOpen = map[string]int{"quiz-cli main": 1}
+	fw.mu.Unlock()
+	for i, sha := range []string{"aaa1111aaa", "bbb2222bbb"} {
+		n := i + 1 // in order: one worker, parallelism 1
 		ref := fmt.Sprintf("P-1/%d", n)
 		if text, isErr := e.mcpCall(w1.token, "work_start", map[string]any{"task": ref}); isErr {
 			t.Fatalf("work_start %s: %s", ref, text)
@@ -500,6 +518,23 @@ func TestWorkFinalPRPerProject(t *testing.T) {
 	}
 	if err := e.app.Drain(ctx); err != nil {
 		t.Fatal(err)
+	}
+	fw.mu.Lock()
+	styles := []string{fw.styles[1], fw.styles[2]}
+	fw.mu.Unlock()
+	if styles[0] != "squash" || styles[1] != "merge" {
+		t.Fatalf("each project's merge style: %v", styles)
+	}
+	var pending apispec.FocusPlanRun
+	if st := e.do("GET", base+"/run", owner, nil, &pending); st != http.StatusOK || len(pending.FinalPrs) != 2 ||
+		pending.FinalPrs[0].Number == 0 || pending.FinalPrs[1].Number != 0 || pending.FinalPrs[1].Url != "" {
+		t.Fatalf("quiz-cli's final pull request waits for a retry: %d %+v", st, pending.FinalPrs)
+	}
+	if n, err := e.app.Work.RetryFinalPRs(ctx, t.Logf); err != nil || n != 1 {
+		t.Fatalf("the retry opens it: %d %v", n, err)
+	}
+	if n, err := e.app.Work.RetryFinalPRs(ctx, t.Logf); err != nil || n != 0 {
+		t.Fatalf("nothing left to retry: %d %v", n, err)
 	}
 	var run apispec.FocusPlanRun
 	if st := e.do("GET", base+"/run", owner, nil, &run); st != http.StatusOK || len(run.FinalPrs) != 2 {
@@ -536,6 +571,14 @@ func TestWorkFinalPRPerProject(t *testing.T) {
 	fw.mu.Unlock()
 	if n := closeDue(); n != 0 {
 		t.Fatal("closed with the other project's final pull request open")
+	}
+	if att := e.attentionItems(t, "work_final_pr"); len(att) != 1 {
+		t.Fatalf("the merged one's card goes, the other's stays: %+v", att)
+	}
+	var marked apispec.FocusPlanRun
+	e.do("GET", base+"/run", owner, nil, &marked)
+	if m := marked.FinalPrs[0].Merged; m == nil || !*m || (marked.FinalPrs[1].Merged != nil && *marked.FinalPrs[1].Merged) {
+		t.Fatalf("quiz-app's is marked merged: %+v", marked.FinalPrs)
 	}
 	fw.mu.Lock()
 	cliPR.State, cliPR.Merged = "closed", true

@@ -842,6 +842,7 @@ type FinalPR struct {
 	ProjectID ids.ID `json:"project_id"`
 	RepoURL   string `json:"repo_url"`
 	Base      string `json:"base"`
-	Number    int    `json:"number"`
+	Number    int    `json:"number"` // 0: not open yet (the provider failed); the loop tries again
 	URL       string `json:"url"`
+	Merged    bool   `json:"merged,omitempty"` // seen merged by the loop (its card goes)
 }
