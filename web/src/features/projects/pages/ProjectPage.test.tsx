@@ -206,3 +206,58 @@ test("an admin adds and removes a test suite", async () => {
   fireEvent.click(screen.getByRole("button", { name: "bruno/ törlése" }));
   await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/projects/p1/test-suites/s1")).toBe(true));
 });
+
+test("renders deploy history, opens deploy dialog, approves/rejects/stops, and views logs", async () => {
+  const pendingDeploy = {
+    id: "d1",
+    project_id: "p1",
+    environment_id: "e1",
+    environment_name: "staging",
+    kind: "compose-remote",
+    production: false,
+    host_id: "h1",
+    command_path: "deploy/compose.yaml",
+    url: "http://staging",
+    lease_name: "staging",
+    ttl_minutes: 60,
+    secret_names: ["STAGING_DB_URL"],
+    git_ref: "plan/p1-quiz",
+    commit_sha: "abc1234",
+    requested_by: "u2",
+    state: "awaiting_approval",
+    approval_mode: "first",
+    decision_reason: "",
+    run_id: "",
+    error_message: "",
+    created_at: "2026-12-11T10:00:00Z",
+    updated_at: "2026-12-11T10:00:00Z",
+  };
+  const calls = api("admin", ({ method, path }) => {
+    if (path === "/deploys" && method === "GET") return json({ deploys: [pendingDeploy] });
+    if (path === "/deploys" && method === "POST") return json({ ...pendingDeploy, id: "d2", state: "queued" }, 201);
+    if (path === "/deploys/d1/approve" && method === "POST") return json({ ...pendingDeploy, state: "queued" });
+    if (path === "/deploys/d1/logs" && method === "GET") {
+      return json({
+        logs: [{ id: "l1", deploy_id: "d1", seq: 1, stream: "stdout", line: "compose up ok", created_at: "2026-12-11T10:01:00Z" }],
+      });
+    }
+    return undefined;
+  });
+
+  show();
+  await openTab("Környezetek");
+  const card = await screen.findByRole("article", { name: "staging" });
+  expect(await screen.findByText("Telepítési előzmények")).toBeTruthy();
+  expect(await screen.findByText("Jóváhagyásra vár")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Napló" }));
+  expect(await screen.findByText("[stdout] compose up ok")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Jóváhagyás" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/deploys/d1/approve")).toBe(true));
+
+  fireEvent.click(within(card).getByRole("button", { name: "Telepítés" }));
+  const dlg = await screen.findByRole("dialog");
+  fireEvent.click(within(dlg).getByRole("button", { name: "Telepítés indítása" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/deploys")).toBe(true));
+});

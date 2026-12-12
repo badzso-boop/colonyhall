@@ -217,6 +217,9 @@ type Run struct {
 	BreakdownApprovedAt *time.Time
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+
+	// Version counts the run's writes (optimistic lock), as Item.Version.
+	Version int64
 }
 
 // HasWorker reports whether id is one of the plan's workers.
@@ -283,6 +286,10 @@ type Item struct {
 	StartedAt        *time.Time
 	BudgetWaitReason string
 	BudgetWaitUntil  *time.Time
+
+	// Version counts the item's writes (optimistic lock): a write applies
+	// only to the version its caller read, and the store bumps it.
+	Version int64
 }
 
 // Ref is the item's display number: P-12/3.

@@ -24,6 +24,7 @@ import (
 	"colonyhall/internal/modules/search"
 	searchhttp "colonyhall/internal/modules/search/httpapi"
 	"colonyhall/internal/platform/clock"
+	"colonyhall/internal/platform/textutil"
 )
 
 // guardOnlineWindow is how long a guard counts as online after it was seen.
@@ -124,7 +125,7 @@ func (d statusDeps) system(ctx context.Context, by identity.Actor) (apispec.Syst
 		return out, err
 	}
 	for _, h := range views {
-		row := apispec.StatusGuard{Id: h.ID, Name: h.Name, LastSeenAt: h.LastSeenAt, GuardVersion: strPtr(h.Report.GuardVersion)}
+		row := apispec.StatusGuard{Id: h.ID, Name: h.Name, LastSeenAt: h.LastSeenAt, GuardVersion: textutil.EmptyAsNull(h.Report.GuardVersion)}
 		row.Online = h.LastSeenAt != nil && now.Sub(*h.LastSeenAt) <= guardOnlineWindow
 		out.Guards = append(out.Guards, row)
 	}

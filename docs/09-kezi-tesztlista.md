@@ -334,6 +334,13 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy lezárt/integ
 - [ ] **K-181** **Mérőszámok és A/B felület (`/app/focus/metrics`):** A Fókusz oldalsáv tetején lévő grafikon ikonra kattintva megnyílik a mérőszámok nézet: látható a §16.0 kapu állapota (`>= 2` lezárt terv, `<= 5` nem-F2 kártya, `<= 2,0×` futás/becslés), az A/B összehasonlító kártya (Fókusz vs. Csatornák és az élő csatornás feature szálak listája), a tervenkénti §15.1 tábla és a §19.13 munkamenet-hatékonyság (`stale_ratio`, munkamenet nélküli/eleji kontextusátlag, blokkolt várakozási idő). Adminként új viszonyítási alap menthető a `POST /api/v1/focus/ab-baselines` űrlapon.
 - [ ] **K-182** **Alapértelmezett nyitónézet (`default_view`):** A Beállításokban bekapcsolt Fókusz mellett átállítható az „Alapértelmezett nézet” `Fókusz`-ra; az `/` megnyitása `/app/focus`-ra irányít, és a Fókusz kapcsoló kikapcsolásakor automatikusan `Csatornák`-ra áll vissza.
 
+## 33. Környezetek és telepítés (Fókusz 13. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, jóváhagyott gép (őr `projects.run_deploys: true` és opcionális `0600` `deploy.env` titokfájllal), egy projekt `staging` (`first` jóváhagyás, foglalás, TTL, titoknév) és `prod` (`éles`) környezettel, valamint egy `tester` szerepű agent.
+
+- [ ] **K-183** **Ügynöki staging telepítés és jóváhagyás:** A `tester` agent `deploy_request` hívása `staging`-re az első alkalommal `Jóváhagyásra vár` állapotba kerül, és megjelenik a Fókusz „Figyelmed kell” listáján (`Telepítési jóváhagyás`); a „Jóváhagyás” gombra sorba áll, az őr lefuttatja a repóban tárolt parancsot, a naplóban a titkok `[REDACTED]`-ként szerepelnek. Második kérés ugyanarra a tervre már jóváhagyás nélkül elindul.
+- [ ] **K-184** **Éles védelem, foglalás és TTL leállítás:** A `tester` agent `prod` környezetre hívott `deploy_request`-je elutasításra kerül (`403`), ember a Projekt → Környezetek „Telepítés” dialógusból azonnal el tudja indítani. Foglalt `lease` esetén `409`-es ütközést ad, TTL lejárat vagy a „Leállítás” gomb után a compose/folyamat leáll.
+
 ---
 
 ## Futások

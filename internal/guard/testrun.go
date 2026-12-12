@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/textutil"
 	"colonyhall/internal/testreport"
 )
 
@@ -148,7 +149,7 @@ func RunTests(ctx context.Context, c *Client, opt TestRunOptions) (TestRunResult
 	rep := &caseReporter{ctx: ctx, c: c, seen: map[string]bool{}, runID: opt.RunID, host: opt.RunID != ""}
 	if !opt.Offline && opt.RunID == "" {
 		in := apispec.TestRunInput{Level: apispec.TestRunInputLevel(opt.Level), Command: &opt.Command,
-			Ref: nonEmpty(opt.Ref), Commit: nonEmpty(opt.Commit)}
+			Ref: textutil.EmptyAsNull(opt.Ref), Commit: textutil.EmptyAsNull(opt.Commit)}
 		f := apispec.TestRunInputFormat(opt.Format)
 		in.Format = &f
 		in.ProjectId = parseUUID(opt.ProjectID)
@@ -387,20 +388,13 @@ func (r *caseReporter) flush(final bool) {
 func caseToAPI(c testreport.Case) apispec.TestCaseInput {
 	d := c.Duration.Milliseconds()
 	out := apispec.TestCaseInput{Name: c.Name, Status: apispec.TestCaseStatus(c.Status), DurationMs: &d,
-		File: nonEmpty(c.File), Message: nonEmpty(c.Message), Location: nonEmpty(c.Location)}
+		File: textutil.EmptyAsNull(c.File), Message: textutil.EmptyAsNull(c.Message), Location: textutil.EmptyAsNull(c.Location)}
 	if c.Flaky {
 		t := true
 		out.Retried = &t
 	}
 	// Attachments need the file upload first; they come with the live view.
 	return out
-}
-
-func nonEmpty(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 func parseUUID(s string) *uuid.UUID {

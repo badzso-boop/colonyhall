@@ -14,6 +14,7 @@ import (
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/tenant"
+	"colonyhall/internal/platform/textutil"
 )
 
 func init() {
@@ -23,13 +24,6 @@ func init() {
 }
 
 var errTooLarge = errors.New("the webhook body is larger than 256 KB")
-
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
 
 func registerRoutines(mux *http.ServeMux, svc *workshop.Service, wrap func(http.HandlerFunc) http.Handler) {
 	mux.Handle("GET /api/v1/workshop/extensions/{extensionId}/routines", wrap(func(w http.ResponseWriter, r *http.Request) {
@@ -44,10 +38,10 @@ func registerRoutines(mux *http.ServeMux, svc *workshop.Service, wrap func(http.
 		}
 		out := apispec.RoutineList{Routines: make([]apispec.RoutineInfo, 0, len(rs)), Runs: make([]apispec.RoutineRunInfo, 0, len(runs))}
 		for _, rv := range rs {
-			ri := apispec.RoutineInfo{Name: rv.Name, Trigger: apispec.RoutineInfoTrigger(rv.Trigger.Kind()), Cron: opt(rv.Trigger.Cron),
-				Timezone: opt(rv.Trigger.Timezone), Action: opt(rv.Trigger.Action), Tool: opt(rv.Tool), Agent: opt(rv.Agent), Output: opt(rv.Output)}
+			ri := apispec.RoutineInfo{Name: rv.Name, Trigger: apispec.RoutineInfoTrigger(rv.Trigger.Kind()), Cron: textutil.EmptyAsNull(rv.Trigger.Cron),
+				Timezone: textutil.EmptyAsNull(rv.Trigger.Timezone), Action: textutil.EmptyAsNull(rv.Trigger.Action), Tool: textutil.EmptyAsNull(rv.Tool), Agent: textutil.EmptyAsNull(rv.Agent), Output: textutil.EmptyAsNull(rv.Output)}
 			if rv.Trigger.Message != nil {
-				ri.Channel = opt(rv.Trigger.Message.Channel)
+				ri.Channel = textutil.EmptyAsNull(rv.Trigger.Message.Channel)
 			}
 			if rv.State != nil {
 				ri.NextRunAt, ri.LastRunAt, ri.HasWebhook = rv.State.NextRunAt, rv.State.LastRunAt, len(rv.State.WebhookTokenHash) > 0
@@ -56,7 +50,7 @@ func registerRoutines(mux *http.ServeMux, svc *workshop.Service, wrap func(http.
 		}
 		for _, run := range runs {
 			out.Runs = append(out.Runs, apispec.RoutineRunInfo{Id: run.ID, Routine: run.Routine, Trigger: apispec.RoutineRunInfoTrigger(run.Trigger),
-				State: apispec.RoutineRunInfoState(run.State), Error: opt(run.Error), CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt})
+				State: apispec.RoutineRunInfoState(run.State), Error: textutil.EmptyAsNull(run.Error), CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt})
 		}
 		httpx.JSON(w, http.StatusOK, out)
 	}))

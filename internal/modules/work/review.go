@@ -125,7 +125,7 @@ func (s *Service) rerouteReviews(ctx context.Context, by identity.Actor, reviewe
 			note = "the reviewer was deleted: @" + next.Handle + " reviews"
 		}
 		it.UpdatedAt = s.Clock.Now()
-		if err := s.Store.UpdateItem(ctx, it); err != nil {
+		if err := s.Store.UpdateItem(ctx, &it); err != nil {
 			return err
 		}
 		if err := s.log(ctx, by, it, KindUpdated, "", "", note, nil); err != nil {
@@ -147,7 +147,7 @@ func (s *Service) rerouteReviews(ctx context.Context, by identity.Actor, reviewe
 // holds no checkout, so the reviewer runs git in the project's checkout on
 // its own machine (the branch is pushed, 9.3). The guard frames it as data.
 func (s *Service) Brief(ctx context.Context, by identity.Actor, ref string) (string, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return "", err
 	}
 	it, p, err := s.FindItem(ctx, by, ref, ids.Nil)

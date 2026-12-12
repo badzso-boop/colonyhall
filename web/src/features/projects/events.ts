@@ -15,6 +15,12 @@ const events = [
   "project.test_suite_saved",
   "project.test_suite_deleted",
   "project.locations_changed",
+  "deploy.requested",
+  "deploy.approved",
+  "deploy.rejected",
+  "deploy.started",
+  "deploy.finished",
+  "deploy.stopped",
 ];
 
 /** A change made elsewhere refreshes the open project pages. */

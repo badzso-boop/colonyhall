@@ -2595,6 +2595,54 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: Finished, content: { application/json: { schema: { $ref: "#/components/schemas/TestRun" } } } }
 
+  /host/deploys:
+    get:
+      operationId: hostQueuedDeploys
+      tags: [deploy]
+      description: Focus. Guard (host token). Queued and stop-due deploy requests assigned to this host, oldest first. 404 when FeatureFocus is off.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DeployList" } } } }
+
+  /host/deploys/{deployId}/claim:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: hostClaimDeploy
+      tags: [deploy]
+      description: Focus. Guard (host token). Claims a queued deploy assigned to this host; 409 if no longer queued.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Running, content: { application/json: { schema: { $ref: "#/components/schemas/DeployRequest" } } } }
+
+  /host/deploys/{deployId}/logs:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: hostAppendDeployLogs
+      tags: [deploy]
+      description: Focus. Guard (host token). Appends redacted deploy log lines for a deploy on this host.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/HostDeployLogsRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Recorded }
+
+  /host/deploys/{deployId}/finish:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: hostFinishDeploy
+      tags: [deploy]
+      description: Focus. Guard (host token). Marks a running/active deploy finished or stopped and releases its lease if held.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/HostFinishDeployRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/DeployRequest" } } } }
+
   /host/agents/{agentId}/token:
     parameters:
       - { name: agentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4743,6 +4791,94 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FocusABBaseline" } } } }
+
+  /deploys:
+    get:
+      operationId: listDeploys
+      tags: [deploy]
+      description: Focus (10.3, 13). List deploy requests for the workspace, optionally filtered by project_id, environment_id, plan_id, or state.
+      parameters:
+        - { name: project_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: environment_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: plan_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: state, in: query, required: false, schema: { $ref: "#/components/schemas/DeployState" } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DeployList" } } } }
+    post:
+      operationId: createDeploy
+      tags: [deploy]
+      description: Focus (10.3, 13). Request a deployment. Production / human_only environments are human-only; lease conflicts return 409.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateDeployRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/DeployRequest" } } } }
+
+  /deploys/{deployId}:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getDeploy
+      tags: [deploy]
+      description: Focus (10.3, 13). Read a deploy request.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DeployRequest" } } } }
+
+  /deploys/{deployId}/logs:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listDeployLogs
+      tags: [deploy]
+      description: Focus (10.3, 13). Append-only log entries of a deploy request.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DeployLogList" } } } }
+
+  /deploys/{deployId}/approve:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: approveDeploy
+      tags: [deploy]
+      description: Focus (10.3, 13). Humans only. Approve an awaiting_approval deploy request and queue it for execution on the host.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/DecideDeployRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Approved, content: { application/json: { schema: { $ref: "#/components/schemas/DeployRequest" } } } }
+
+  /deploys/{deployId}/reject:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rejectDeploy
+      tags: [deploy]
+      description: Focus (10.3, 13). Humans only. Reject an awaiting_approval deploy request.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/DecideDeployRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Rejected, content: { application/json: { schema: { $ref: "#/components/schemas/DeployRequest" } } } }
+
+  /deploys/{deployId}/stop:
+    parameters:
+      - { name: deployId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: stopDeploy
+      tags: [deploy]
+      description: Focus (10.3, 13). Stops or cancels an active deploy request and releases any held lease.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/DecideDeployRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Stopped, content: { application/json: { schema: { $ref: "#/components/schemas/DeployRequest" } } } }
 
 components:
   securitySchemes:
@@ -9295,12 +9431,16 @@ components:
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused, deploy_approval] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }
         plan_title: { type: string }
         delete_request_id: { type: string, format: uuid }
+        deploy_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        environment_name: { type: string }
+        git_ref: { type: string }
         block_ids: { type: array, items: { type: string } }
         reason: { type: string, description: "A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it" }
         work_item_id: { type: string, format: uuid }
@@ -9675,3 +9815,110 @@ components:
       required: [account_key]
       properties:
         account_key: { type: string, maxLength: 120 }
+    DeployState:
+      type: string
+      enum: [awaiting_approval, rejected, queued, running, succeeded, failed, error, stopped, cancelled]
+    DeployKind:
+      type: string
+      enum: [preview, compose-remote, script, static]
+    DeployApprovalMode:
+      type: string
+      enum: [none, first, always, human_only]
+    DeployLogStream:
+      type: string
+      enum: [stdout, stderr, system]
+    DeployRequest:
+      type: object
+      required: [id, project_id, environment_id, environment_name, kind, production, command_path, url, lease_name, ttl_minutes, secret_names, git_ref, commit_sha, requested_by, state, approval_mode, decision_reason, run_id, error_message, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        environment_id: { type: string, format: uuid }
+        environment_name: { type: string }
+        kind: { $ref: "#/components/schemas/DeployKind" }
+        production: { type: boolean }
+        host_id: { type: string, format: uuid, nullable: true }
+        command_path: { type: string }
+        url: { type: string }
+        lease_name: { type: string }
+        ttl_minutes: { type: integer }
+        secret_names: { type: array, items: { type: string } }
+        plan_id: { type: string, format: uuid, nullable: true }
+        work_item_id: { type: string, format: uuid, nullable: true }
+        git_ref: { type: string }
+        commit_sha: { type: string }
+        requested_by: { type: string, format: uuid }
+        state: { $ref: "#/components/schemas/DeployState" }
+        approval_mode: { $ref: "#/components/schemas/DeployApprovalMode" }
+        approved_by: { type: string, format: uuid, nullable: true }
+        approved_at: { type: string, format: date-time, nullable: true }
+        decision_reason: { type: string }
+        run_id: { type: string }
+        lease_id: { type: string, format: uuid, nullable: true }
+        expires_at: { type: string, format: date-time, nullable: true }
+        exit_code: { type: integer, nullable: true }
+        error_message: { type: string }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+        stopped_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DeployList:
+      type: object
+      required: [deploys]
+      properties:
+        deploys: { type: array, items: { $ref: "#/components/schemas/DeployRequest" } }
+    DeployRunLog:
+      type: object
+      required: [id, deploy_id, seq, stream, line, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        deploy_id: { type: string, format: uuid }
+        seq: { type: integer }
+        stream: { $ref: "#/components/schemas/DeployLogStream" }
+        line: { type: string }
+        created_at: { type: string, format: date-time }
+    DeployLogList:
+      type: object
+      required: [logs]
+      properties:
+        logs: { type: array, items: { $ref: "#/components/schemas/DeployRunLog" } }
+    CreateDeployRequest:
+      type: object
+      required: [project_id]
+      properties:
+        project_id: { type: string, format: uuid }
+        environment_id: { type: string, format: uuid }
+        environment_name: { type: string, maxLength: 63 }
+        git_ref: { type: string, maxLength: 255 }
+        commit_sha: { type: string, maxLength: 64 }
+        plan_id: { type: string, format: uuid }
+        work_item_id: { type: string, format: uuid }
+    DecideDeployRequest:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500 }
+    HostDeployLogEntry:
+      type: object
+      required: [line]
+      properties:
+        stream: { $ref: "#/components/schemas/DeployLogStream" }
+        line: { type: string, maxLength: 8000 }
+    HostDeployLogsRequest:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/HostDeployLogEntry" } }
+    HostFinishDeployStatus:
+      type: string
+      enum: [succeeded, failed, error, stopped]
+    HostFinishDeployRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/HostFinishDeployStatus" }
+        exit_code: { type: integer, nullable: true }
+        commit_sha: { type: string, maxLength: 64 }
+        error_message: { type: string, maxLength: 2000 }
+        run_id: { type: string, maxLength: 120 }

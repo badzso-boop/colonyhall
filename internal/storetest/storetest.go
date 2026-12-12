@@ -28,6 +28,7 @@ import (
 	"colonyhall/internal/modules/decision"
 	"colonyhall/internal/modules/delegation"
 	"colonyhall/internal/modules/delivery"
+	"colonyhall/internal/modules/deploy"
 	"colonyhall/internal/modules/draft"
 	"colonyhall/internal/modules/files"
 	"colonyhall/internal/modules/git"
@@ -93,6 +94,7 @@ type Backend struct {
 	Workshop     workshop.Store
 	Projects     projects.Store
 	TestRuns     testruns.Store
+	Deploy       deploy.Store
 	Plans        plans.Store
 	Work         work.Store
 	// System puts a context in system mode (the background loops' scope);
@@ -127,6 +129,7 @@ func Run(t *testing.T, newBackend func(t *testing.T) Backend) {
 	t.Run("planner", func(t *testing.T) { testPlanner(t, newBackend(t)) })
 	t.Run("decisions", func(t *testing.T) { testDecisions(t, newBackend(t)) })
 	t.Run("testruns", func(t *testing.T) { testTestRuns(t, newBackend(t)) })
+	t.Run("deploy", func(t *testing.T) { testDeploy(t, newBackend(t)) })
 	t.Run("leases", func(t *testing.T) { testLeases(t, newBackend(t)) })
 	t.Run("sidebar", func(t *testing.T) { testSidebar(t, newBackend(t)) })
 	t.Run("compaction", func(t *testing.T) { testCompaction(t, newBackend(t)) })

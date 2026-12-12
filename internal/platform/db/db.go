@@ -127,6 +127,15 @@ func IsUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
+// Conflict maps a unique-constraint error to ErrConflict and passes any
+// other error through.
+func Conflict(err error) error {
+	if IsUniqueViolation(err) {
+		return ErrConflict
+	}
+	return err
+}
+
 // Memory is a TxRunner for the in-memory reference stores. It serialises
 // transactions with one lock; it does not roll back partial writes, so
 // in-memory stores must validate before they write.

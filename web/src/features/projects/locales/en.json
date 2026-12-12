@@ -130,7 +130,33 @@
       "always": "Every time",
       "human_only": "A person only"
     },
-    "productionBadge": "production"
+    "productionBadge": "production",
+    "deployAction": "Deploy",
+    "deployTitle": "Deploy: {{name}}",
+    "deployRef": "Git branch or ref",
+    "deployCommit": "Commit SHA (optional)",
+    "deployProdWarning": "Production environment: this deployment queues immediately under your account.",
+    "deployStart": "Start deploy",
+    "historyTitle": "Deploy history",
+    "historyEmpty": "No deployments yet.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "stop": "Stop",
+    "logs": "Logs",
+    "hideLogs": "Hide logs",
+    "logsEmpty": "No log lines recorded yet.",
+    "expiresAt": "Expires",
+    "states": {
+      "awaiting_approval": "Awaiting approval",
+      "rejected": "Rejected",
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "error": "Error",
+      "stopped": "Stopped",
+      "cancelled": "Cancelled"
+    }
   },
   "suites": {
     "empty": "No test suites.",

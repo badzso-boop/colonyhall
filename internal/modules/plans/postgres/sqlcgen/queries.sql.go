@@ -344,6 +344,43 @@ func (q *Queries) LatestValidPlanRevision(ctx context.Context, arg LatestValidPl
 	return i, err
 }
 
+const listPendingPlanDeleteRequests = `-- name: ListPendingPlanDeleteRequests :many
+SELECT id, workspace_id, plan_id, block_ids, reason, request_message_id, requested_by, state, decided_by, decided_at, created_at FROM focus_plan_delete_request WHERE workspace_id = $1 AND state = 'pending'
+ORDER BY created_at, id
+`
+
+func (q *Queries) ListPendingPlanDeleteRequests(ctx context.Context, workspaceID uuid.UUID) ([]FocusPlanDeleteRequest, error) {
+	rows, err := q.db.Query(ctx, listPendingPlanDeleteRequests, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FocusPlanDeleteRequest
+	for rows.Next() {
+		var i FocusPlanDeleteRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.PlanID,
+			&i.BlockIds,
+			&i.Reason,
+			&i.RequestMessageID,
+			&i.RequestedBy,
+			&i.State,
+			&i.DecidedBy,
+			&i.DecidedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlanDeleteRequests = `-- name: ListPlanDeleteRequests :many
 SELECT id, workspace_id, plan_id, block_ids, reason, request_message_id, requested_by, state, decided_by, decided_at, created_at FROM focus_plan_delete_request WHERE workspace_id = $1 AND plan_id = $2
 ORDER BY created_at, id
