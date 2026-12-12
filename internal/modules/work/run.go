@@ -47,7 +47,7 @@ func roleFits(a identity.Actor, role string) bool {
 // Go is "Mehet": the plan becomes Ready (if it was not), its run is
 // recorded, the plan moves to breakdown and the orchestrator is woken.
 func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in GoInput) (Run, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Run{}, err
 	}
 	p, err := s.Plans.Get(ctx, by, planID)

@@ -71,7 +71,7 @@ func (s *Service) Test(ctx context.Context, by identity.Actor, id ids.ID, v Verd
 }
 
 func (s *Service) verdict(ctx context.Context, by identity.Actor, id ids.ID, from string, v Verdict, role string) (Item, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return Item{}, err
 	}
 	findings, ok := cleanFindings(v.Findings)
@@ -198,7 +198,7 @@ func (s *Service) sendBack(ctx context.Context, by identity.Actor, p plans.Plan,
 // the manual step when the server cannot integrate (no write token for the
 // project's provider, no repository; 9.2). Items waiting for it can start.
 func (s *Service) Integrated(ctx context.Context, by identity.Actor, id ids.ID, prURL string) (Item, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Item{}, err
 	}
 	prURL = strings.TrimSpace(prURL)

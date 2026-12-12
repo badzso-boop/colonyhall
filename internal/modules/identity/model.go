@@ -127,6 +127,28 @@ func (a Actor) IsAdmin() bool { return a.Role == RoleOwner || a.Role == RoleAdmi
 // halted: the check in front of every admin-only use case.
 func (a Actor) IsActiveAdmin() bool { return a.Kind == KindHuman && a.IsAdmin() && !a.Halted }
 
+// CanWrite returns ErrHalted unless the actor may change anything. A
+// paused agent is Halted; a stopped or archived actor cannot sign in, but
+// the check also runs on stored actors (event handlers, background loops).
+func (a Actor) CanWrite() error {
+	if a.Halted || a.ArchivedAt != nil || a.State == StatePaused || a.State == StateStopped {
+		return ErrHalted
+	}
+	return nil
+}
+
+// CanWriteAsHuman is CanWrite for the steps only a person takes: an agent
+// gets ErrHumansOnly.
+func (a Actor) CanWriteAsHuman() error {
+	if err := a.CanWrite(); err != nil {
+		return err
+	}
+	if a.Kind != KindHuman {
+		return ErrHumansOnly
+	}
+	return nil
+}
+
 // Rank orders roles: owner > admin > member > observer.
 func (r Role) Rank() int {
 	switch r {
@@ -178,6 +200,7 @@ var (
 	ErrInvalidAgentRole   = errors.New("agent_role must be a known Focus role (general, architect, orchestrator, worker, reviewer, tester, supervisor, documenter, steward)")
 	ErrInvalidState       = errors.New("state must be active, paused or stopped")
 	ErrHalted             = errors.New("writing is paused for this actor (paused or emergency stop)")
+	ErrHumansOnly         = errors.New("only a person may do this")
 	ErrInvalidTimezone    = errors.New("timezone must be a valid IANA timezone name")
 	ErrInvalidDescription = errors.New("description must be at most 300 characters")
 	ErrInvalidOwner       = errors.New("the owner must be a person of the workspace who is not deleted")

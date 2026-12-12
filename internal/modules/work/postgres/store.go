@@ -14,6 +14,7 @@ import (
 	"colonyhall/internal/modules/work/postgres/sqlcgen"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/ptr"
 )
 
 // Store implements work.Store on Postgres.
@@ -22,22 +23,6 @@ type Store struct{ DB *db.Postgres }
 var _ work.Store = (*Store)(nil)
 
 func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.DB.Q(ctx)) }
-
-func i32p(v *int) *int32 {
-	if v == nil {
-		return nil
-	}
-	n := int32(*v)
-	return &n
-}
-
-func intp(v *int32) *int {
-	if v == nil {
-		return nil
-	}
-	n := int(*v)
-	return &n
-}
 
 func orEmpty[T any](l []T) []T {
 	if l == nil {
@@ -48,7 +33,7 @@ func orEmpty[T any](l []T) []T {
 
 func toRun(r sqlcgen.WorkPlanRun) work.Run {
 	return work.Run{PlanID: r.PlanID, WorkspaceID: r.WorkspaceID, OrchestratorID: r.OrchestratorID, WorkerIDs: orEmpty(r.WorkerIds),
-		Parallelism: int(r.Parallelism), BudgetRuns: intp(r.BudgetRuns), RunsUsed: int(r.RunsUsed), BudgetWarned: r.BudgetWarned,
+		Parallelism: int(r.Parallelism), BudgetRuns: ptr.Int(r.BudgetRuns), RunsUsed: int(r.RunsUsed), BudgetWarned: r.BudgetWarned,
 		TargetEnvironment: r.TargetEnvironment, ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState,
 		BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy, BreakdownProposedAt: r.BreakdownProposedAt,
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
@@ -60,7 +45,7 @@ func toItem(r sqlcgen.WorkItem) (work.Item, error) {
 	it := work.Item{ID: r.ID, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID, Number: int(r.Number), Title: r.Title,
 		Description: r.Description, ProjectID: r.ProjectID, AssigneeID: r.AssigneeID, State: r.State, Size: r.Size, Wave: int(r.Wave),
 		SkipTest: r.SkipTest, TestKind: r.TestKind, Environment: r.Environment, Refs: orEmpty(r.Refs), Areas: orEmpty(r.Areas),
-		RuleSections: orEmpty(r.RuleSections), DependsOn: orEmpty(r.DependsOn), RulesVersion: intp(r.RulesVersion), Branch: r.Branch,
+		RuleSections: orEmpty(r.RuleSections), DependsOn: orEmpty(r.DependsOn), RulesVersion: ptr.Int(r.RulesVersion), Branch: r.Branch,
 		PRURL: r.PrUrl, CommitSHA: r.CommitSha, Rounds: int(r.Rounds), OpenQuestions: int(r.OpenQuestions), HumanTouch: r.HumanTouch,
 		BlockedReason: r.BlockedReason, Summary: r.Summary, TestRunID: r.TestRunID, ThreadRootID: r.ThreadRootID, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssignedAt: r.AssignedAt, StartedAt: r.StartedAt,
@@ -109,7 +94,7 @@ func kindOr(k string) string {
 // InsertRun implements work.Store.
 func (s *Store) InsertRun(ctx context.Context, r work.Run) error {
 	return db.Conflict(s.q(ctx).InsertWorkRun(ctx, sqlcgen.InsertWorkRunParams{PlanID: r.PlanID, WorkspaceID: r.WorkspaceID,
-		OrchestratorID: r.OrchestratorID, WorkerIds: r.WorkerIDs, Parallelism: int32(r.Parallelism), BudgetRuns: i32p(r.BudgetRuns),
+		OrchestratorID: r.OrchestratorID, WorkerIds: r.WorkerIDs, Parallelism: int32(r.Parallelism), BudgetRuns: ptr.Int32(r.BudgetRuns),
 		RunsUsed: int32(r.RunsUsed), BudgetWarned: r.BudgetWarned, TargetEnvironment: r.TargetEnvironment,
 		ApproveBreakdown: r.ApproveBreakdown, BreakdownState: r.BreakdownState, BreakdownNote: r.BreakdownNote, ApprovedBy: r.ApprovedBy,
 		BreakdownProposedAt: r.BreakdownProposedAt, BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt,
@@ -165,7 +150,7 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 		Number: int32(it.Number), Title: it.Title, Description: it.Description, ProjectID: it.ProjectID, AssigneeID: it.AssigneeID,
 		State: it.State, Size: it.Size, Wave: int32(it.Wave), SkipTest: it.SkipTest, TestKind: it.TestKind, Environment: it.Environment,
 		Refs: orEmpty(it.Refs), Areas: orEmpty(it.Areas), RuleSections: orEmpty(it.RuleSections), DependsOn: orEmpty(it.DependsOn),
-		RulesVersion: i32p(it.RulesVersion), Branch: it.Branch, PrUrl: it.PRURL, CommitSha: it.CommitSHA, Rounds: int32(it.Rounds),
+		RulesVersion: ptr.Int32(it.RulesVersion), Branch: it.Branch, PrUrl: it.PRURL, CommitSha: it.CommitSHA, Rounds: int32(it.Rounds),
 		OpenQuestions: int32(it.OpenQuestions), HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary,
 		Checklist: cl, Findings: fs, TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, CreatedBy: it.CreatedBy,
 		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
@@ -204,7 +189,7 @@ func (s *Store) updateItem(ctx context.Context, it work.Item, from *string) (int
 	return s.q(ctx).UpdateWorkItem(ctx, sqlcgen.UpdateWorkItemParams{Title: it.Title, Description: it.Description,
 		ProjectID: it.ProjectID, AssigneeID: it.AssigneeID, State: it.State, Size: it.Size, Wave: int32(it.Wave), SkipTest: it.SkipTest,
 		TestKind: it.TestKind, Environment: it.Environment, Refs: orEmpty(it.Refs), Areas: orEmpty(it.Areas),
-		RuleSections: orEmpty(it.RuleSections), DependsOn: orEmpty(it.DependsOn), RulesVersion: i32p(it.RulesVersion), Branch: it.Branch,
+		RuleSections: orEmpty(it.RuleSections), DependsOn: orEmpty(it.DependsOn), RulesVersion: ptr.Int32(it.RulesVersion), Branch: it.Branch,
 		PrUrl: it.PRURL, CommitSha: it.CommitSHA, Rounds: int32(it.Rounds), OpenQuestions: int32(it.OpenQuestions),
 		HumanTouch: it.HumanTouch, BlockedReason: it.BlockedReason, Summary: it.Summary, Checklist: cl, Findings: fs,
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/platform/ptr"
 )
 
 // ClaudeLogin is the guard's Claude Code login token (`claude setup-token`,
@@ -198,7 +199,7 @@ func serveClaudeLogin(ctx context.Context, login *ClaudeLogin, check LoginChecke
 			return fail(apispec.WriteFailed)
 		}
 	case apispec.Set:
-		token := strings.TrimSpace(deref(req.Token))
+		token := strings.TrimSpace(ptr.Value(req.Token))
 		if token == "" || strings.ContainsAny(token, " \t\r\n") {
 			return fail(apispec.CheckFailed)
 		}

@@ -375,7 +375,7 @@ func (s *Service) approve(ctx context.Context, by identity.Actor, p *plans.Plan,
 // DecideBreakdown is the human's answer to the breakdown card: approve
 // starts the assignment; a change request goes back to the orchestrator.
 func (s *Service) DecideBreakdown(ctx context.Context, by identity.Actor, planID ids.ID, approve bool, note string) (Run, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Run{}, err
 	}
 	note = strings.TrimSpace(note)

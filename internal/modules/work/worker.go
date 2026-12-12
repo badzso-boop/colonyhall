@@ -17,7 +17,7 @@ import (
 )
 
 func (s *Service) assigneeItem(ctx context.Context, by identity.Actor, ref string) (Item, plans.Plan, Run, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return Item{}, plans.Plan{}, Run{}, err
 	}
 	it, p, err := s.FindItem(ctx, by, ref, ids.Nil)

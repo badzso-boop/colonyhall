@@ -185,6 +185,16 @@ func (s *Store) GetDeleteRequest(ctx context.Context, ws, id ids.ID) (plans.Dele
 	return notFound(toRequest(r), err)
 }
 
+// ListPendingDeleteRequests implements plans.Store.
+func (s *Store) ListPendingDeleteRequests(ctx context.Context, ws ids.ID) ([]plans.DeleteRequest, error) {
+	rows, err := s.q(ctx).ListPendingPlanDeleteRequests(ctx, ws)
+	out := make([]plans.DeleteRequest, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRequest(r))
+	}
+	return out, err
+}
+
 // ListDeleteRequests implements plans.Store.
 func (s *Store) ListDeleteRequests(ctx context.Context, ws, planID ids.ID) ([]plans.DeleteRequest, error) {
 	rows, err := s.q(ctx).ListPlanDeleteRequests(ctx, sqlcgen.ListPlanDeleteRequestsParams{WorkspaceID: ws, PlanID: planID})

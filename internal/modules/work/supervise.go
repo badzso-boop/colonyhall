@@ -354,7 +354,7 @@ func MissingStep(it Item, evs []Event) string {
 
 // supervisorRun returns the plan and run of a plan the caller supervises.
 func (s *Service) supervisorRun(ctx context.Context, by identity.Actor, planRef string) (plans.Plan, Run, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return plans.Plan{}, Run{}, err
 	}
 	p, err := s.Plans.Find(ctx, by, planRef)

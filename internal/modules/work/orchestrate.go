@@ -85,7 +85,7 @@ type WorkContext struct {
 
 // ContextByThread returns the work item and plan branch context for a thread root.
 func (s *Service) ContextByThread(ctx context.Context, by identity.Actor, threadRootID ids.ID) (WorkContext, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return WorkContext{}, err
 	}
 	it, err := s.Store.GetItemByThread(ctx, by.WorkspaceID, threadRootID)
@@ -132,7 +132,7 @@ type BranchSyncResult struct {
 // conflict it posts to the plan thread and wakes the orchestrator so a conflict
 // resolution item can be scheduled (14).
 func (s *Service) ReportBranchSync(ctx context.Context, by identity.Actor, planID ids.ID, in BranchSyncInput) (BranchSyncResult, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return BranchSyncResult{}, err
 	}
 	in.Status = strings.TrimSpace(in.Status)

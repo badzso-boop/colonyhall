@@ -97,7 +97,7 @@ type CreateBudgetOverrideInput struct {
 
 // CreateBudgetOverride records a human budget override, writes audit + plan thread log, and reschedules.
 func (s *Service) CreateBudgetOverride(ctx context.Context, by identity.Actor, in CreateBudgetOverrideInput) (BudgetOverride, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return BudgetOverride{}, err
 	}
 	switch in.Kind {
@@ -198,7 +198,7 @@ func (s *Service) CreateBudgetOverride(ctx context.Context, by identity.Actor, i
 
 // SetAgentAccount assigns (or clears when empty) an explicit subscription account key for an agent.
 func (s *Service) SetAgentAccount(ctx context.Context, by identity.Actor, agentID ids.ID, accountKey string) error {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return err
 	}
 	a, err := s.Actors.ActorByID(ctx, agentID)

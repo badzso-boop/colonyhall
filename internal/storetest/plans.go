@@ -100,6 +100,12 @@ func testPlans(t *testing.T, b Backend) {
 	q := plans.DeleteRequest{ID: gen.New(), WorkspaceID: f.ws.ID, PlanID: p.ID, BlockIDs: []string{"a", "b"}, Reason: "not needed",
 		RequestMessageID: root.ID, RequestedBy: f.agent.ID, State: plans.RequestPending, CreatedAt: t0}
 	must(t, st.InsertDeleteRequest(ctx, q))
+	if list, err := st.ListPendingDeleteRequests(ctx, f.ws.ID); err != nil || len(list) != 1 || list[0].ID != q.ID {
+		t.Fatalf("pending: %v %v", list, err)
+	}
+	if list, err := st.ListPendingDeleteRequests(ctx, gen.New()); err != nil || len(list) != 0 {
+		t.Fatalf("another workspace's pending requests: %v %v", list, err)
+	}
 	q.State, q.DecidedBy, q.DecidedAt = plans.RequestApproved, &f.human.ID, &at
 	must(t, st.DecideDeleteRequest(ctx, q))
 	q.State = plans.RequestRejected
@@ -112,6 +118,9 @@ func testPlans(t *testing.T, b Backend) {
 	}
 	if list, err := st.ListDeleteRequests(ctx, f.ws.ID, p.ID); err != nil || len(list) != 1 {
 		t.Fatalf("ListDeleteRequests: %v %v", list, err)
+	}
+	if list, err := st.ListPendingDeleteRequests(ctx, f.ws.ID); err != nil || len(list) != 0 {
+		t.Fatalf("a decided request is not pending: %v %v", list, err)
 	}
 	if _, err := st.GetDeleteRequest(ctx, gen.New(), q.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("a request of another workspace: %v", err)

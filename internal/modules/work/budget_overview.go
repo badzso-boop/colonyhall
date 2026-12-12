@@ -18,7 +18,7 @@ import (
 
 // BudgetOverview returns subscription accounts, daily metrics, overrides, waiting tasks and plan cost estimates.
 func (s *Service) BudgetOverview(ctx context.Context, by identity.Actor, planID *ids.ID) (BudgetOverview, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return BudgetOverview{}, err
 	}
 	now := s.Clock.Now()
@@ -168,12 +168,9 @@ type BudgetExhaustedAttention struct {
 	LatestAt     time.Time
 }
 
-// PlanBudgetAttention reports if p has ready items blocked by the daily/weekend cap and not dismissed today.
-func (s *Service) PlanBudgetAttention(ctx context.Context, by identity.Actor, p plans.Plan) (*BudgetExhaustedAttention, error) {
-	items, err := s.Store.ListItems(ctx, by.WorkspaceID, p.ID)
-	if err != nil {
-		return nil, err
-	}
+// planBudgetAttention reports if p has ready items blocked by the daily or
+// weekend cap and not dismissed today; items are the plan's, read by the caller.
+func (s *Service) planBudgetAttention(ctx context.Context, by identity.Actor, p plans.Plan, items []Item) (*BudgetExhaustedAttention, error) {
 	waitCount := 0
 	var latest time.Time
 	for _, it := range items {

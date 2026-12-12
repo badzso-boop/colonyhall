@@ -42,23 +42,6 @@ type Service struct {
 	Clock    clock.Clock
 }
 
-func active(by identity.Actor) error {
-	if by.Halted || by.ArchivedAt != nil || by.State == identity.StatePaused || by.State == identity.StateStopped {
-		return identity.ErrHalted
-	}
-	return nil
-}
-
-func human(by identity.Actor) error {
-	if err := active(by); err != nil {
-		return err
-	}
-	if by.Kind != identity.KindHuman {
-		return ErrForbidden
-	}
-	return nil
-}
-
 func canAgentDeploy(by identity.Actor) bool {
 	if by.Kind != identity.KindAgent {
 		return false
@@ -123,7 +106,7 @@ func (s *Service) deployEvent(wsID, actorID ids.ID, eventType string, r Request,
 
 // Request creates a deployment request from either a human (REST) or a tester/general agent (REST/MCP).
 func (s *Service) Request(ctx context.Context, by identity.Actor, in RequestInput) (Request, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return Request{}, err
 	}
 	if by.Kind == identity.KindAgent && !canAgentDeploy(by) {
@@ -329,7 +312,7 @@ func (s *Service) Logs(ctx context.Context, by identity.Actor, deployID ids.ID) 
 
 // Approve lets a human approve an awaiting_approval deploy request, acquire its lease, and queue it.
 func (s *Service) Approve(ctx context.Context, by identity.Actor, id ids.ID, reason string) (Request, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Request{}, err
 	}
 	var updated Request
@@ -386,7 +369,7 @@ func (s *Service) Approve(ctx context.Context, by identity.Actor, id ids.ID, rea
 
 // Reject lets a human reject an awaiting_approval deploy request.
 func (s *Service) Reject(ctx context.Context, by identity.Actor, id ids.ID, reason string) (Request, error) {
-	if err := human(by); err != nil {
+	if err := by.CanWriteAsHuman(); err != nil {
 		return Request{}, err
 	}
 	var updated Request
@@ -420,7 +403,7 @@ func (s *Service) Reject(ctx context.Context, by identity.Actor, id ids.ID, reas
 
 // Stop cancels a queued/awaiting deploy or stops a running/TTL-active deploy, triggering host teardown if needed.
 func (s *Service) Stop(ctx context.Context, by identity.Actor, id ids.ID, reason string) (Request, error) {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return Request{}, err
 	}
 	if by.Kind == identity.KindAgent && !canAgentDeploy(by) {

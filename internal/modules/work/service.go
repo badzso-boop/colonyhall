@@ -92,26 +92,9 @@ type Service struct {
 	chat chatter // agent messages per item thread (the chatter signal, 11)
 }
 
-func active(by identity.Actor) error {
-	if by.Halted || by.ArchivedAt != nil {
-		return ErrForbidden
-	}
-	return nil
-}
-
-func human(by identity.Actor) error {
-	if err := active(by); err != nil {
-		return err
-	}
-	if by.Kind != identity.KindHuman {
-		return ErrForbidden
-	}
-	return nil
-}
-
 // orchestrates: a human, or the plan's orchestrator.
 func orchestrates(by identity.Actor, r Run) error {
-	if err := active(by); err != nil {
+	if err := by.CanWrite(); err != nil {
 		return err
 	}
 	if by.Kind == identity.KindHuman || by.ID == r.OrchestratorID {
