@@ -15,18 +15,20 @@ import (
 	"colonyhall/internal/httpx"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/projects"
+	"colonyhall/internal/platform/ids"
 )
 
 func init() {
 	httpx.RegisterStatus(http.StatusNotFound, projects.ErrNotFound, projects.ErrVersionNotFound, projects.ErrEnvironmentAbsent,
-		projects.ErrTestSuiteAbsent)
+		projects.ErrTestSuiteAbsent, projects.ErrProposalNotFound)
 	httpx.RegisterForbidden(projects.ErrForbidden)
 	httpx.RegisterStatus(http.StatusConflict, projects.ErrNameTaken, projects.ErrEnvironmentTaken, projects.ErrTestSuiteTaken,
-		projects.ErrStaleVersion, projects.ErrArchived)
+		projects.ErrStaleVersion, projects.ErrArchived, projects.ErrProposalDecided, projects.ErrProposalStale)
 	httpx.RegisterValidation(projects.ErrNameInvalid, projects.ErrDescriptionLong, projects.ErrTypeInvalid, projects.ErrCommandInvalid,
 		projects.ErrTestCommandBad, projects.ErrRepoInvalid, projects.ErrTooMany, projects.ErrRulesEmpty, projects.ErrSectionInvalid,
 		projects.ErrSectionDuplicate, projects.ErrNoteTooLong, projects.ErrEnvironmentBad, projects.ErrTestSuiteBad,
-		projects.ErrHostNotFound, projects.ErrChannelNotFound, projects.ErrLocationBad)
+		projects.ErrHostNotFound, projects.ErrChannelNotFound, projects.ErrLocationBad, projects.ErrProposalBad,
+		projects.ErrProposalNoChange, projects.ErrProposalAbsent, projects.ErrDecisionNoteLong)
 }
 
 // Register mounts the projects endpoints on mux (only with the Focus
@@ -190,6 +192,49 @@ func Register(mux *http.ServeMux, svc *projects.Service, auth identity.RequestAu
 			out.Versions[i] = toVersion(v)
 		}
 		httpx.JSON(w, http.StatusOK, out)
+	}))
+
+	mux.Handle("GET /api/v1/projects/{projectId}/rules/proposals", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "projectId")
+		if !ok {
+			return
+		}
+		list, err := svc.Proposals(r.Context(), httpx.Actor(r), id, r.URL.Query().Get("status"))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		out := apispec.ProjectRulesProposalList{Proposals: make([]apispec.ProjectRulesProposal, len(list))}
+		for i, p := range list {
+			out.Proposals[i] = toProposal(p)
+		}
+		httpx.JSON(w, http.StatusOK, out)
+	}))
+
+	mux.Handle("POST /api/v1/projects/{projectId}/rules/proposals/{proposalId}/accept", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, pid, note, ok := decodeDecision(w, r)
+		if !ok {
+			return
+		}
+		p, v, err := svc.AcceptProposal(r.Context(), httpx.Actor(r), id, pid, note)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, apispec.AcceptProjectRulesProposalResult{Proposal: toProposal(p), Version: toVersion(v)})
+	}))
+
+	mux.Handle("POST /api/v1/projects/{projectId}/rules/proposals/{proposalId}/reject", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, pid, note, ok := decodeDecision(w, r)
+		if !ok {
+			return
+		}
+		p, err := svc.RejectProposal(r.Context(), httpx.Actor(r), id, pid, note)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, toProposal(p))
 	}))
 
 	mux.Handle("GET /api/v1/projects/{projectId}/locations", wrap(func(w http.ResponseWriter, r *http.Request) {
@@ -465,6 +510,35 @@ func toVersion(v projects.RulesVersion) apispec.ProjectRulesVersion {
 		out.Sections[i] = apispec.ProjectRulesSection{Key: s.Key, Title: s.Title, Body: s.Body}
 	}
 	return out
+}
+
+// decodeDecision reads the project and proposal ids and the optional note.
+func decodeDecision(w http.ResponseWriter, r *http.Request) (projectID, proposalID ids.ID, note string, ok bool) {
+	if projectID, ok = httpx.PathID(w, r, "projectId"); !ok {
+		return
+	}
+	if proposalID, ok = httpx.PathID(w, r, "proposalId"); !ok {
+		return
+	}
+	if r.ContentLength != 0 {
+		var in apispec.DecideProjectRulesProposalRequest
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return projectID, proposalID, "", false
+		}
+		if in.Note != nil {
+			note = *in.Note
+		}
+	}
+	return projectID, proposalID, note, true
+}
+
+func toProposal(p projects.Proposal) apispec.ProjectRulesProposal {
+	return apispec.ProjectRulesProposal{Id: p.ID, ProjectId: p.ProjectID, BaseVersion: p.BaseVersion, Key: p.Key, Title: p.Title,
+		Body: p.Body, Remove: p.Remove, BaseTitle: p.BaseTitle, BaseBody: p.BaseBody, Summary: p.Summary, Sources: p.Sources,
+		Kind: apispec.ProjectRulesProposalKind(p.Kind), Status: apispec.ProjectRulesProposalStatus(p.Status), AuthorId: p.AuthorID,
+		CreatedAt: p.CreatedAt, DecidedBy: p.DecidedBy, DecidedAt: p.DecidedAt, DecisionNote: p.DecisionNote,
+		AcceptedVersion: p.AcceptedVersion}
 }
 
 func toEnvironment(e projects.Environment) apispec.ProjectEnvironment {

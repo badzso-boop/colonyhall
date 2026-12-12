@@ -98,6 +98,31 @@
       "review_checklist": "Review-lista",
       "testing_guide": "Tesztelési útmutató",
       "documentation": "Dokumentáció"
+    },
+    "proposals": {
+      "title": "Elfogadásra váró javaslatok",
+      "card": "Javaslat: {{title}}",
+      "change": {
+        "add": "Új fejezet",
+        "change": "Módosítás",
+        "remove": "Törlés"
+      },
+      "import": "Import",
+      "sources": "Forrás",
+      "renamed": "Átnevezés: {{from}} → {{to}}",
+      "diff": "Javasolt változás: {{title}}",
+      "base": "A(z) {{n}}. verzióhoz készült.",
+      "stale": "Ez a fejezet megváltozott a javaslat óta. Kérj új javaslatot a szabálygazdától.",
+      "accept": "Elfogadom",
+      "reject": "Elvetem",
+      "rejectNote": "Miért (a szabálygazda olvassa)"
+    },
+    "steward": {
+      "label": "Szabálygazda",
+      "none": "Még nincs szabálygazda: hozz létre egy Gazda szerepű agentet, és beszélgetve importálhatod, szerkesztheted a szabályokat.",
+      "import": "Importálás a repóból",
+      "talk": "Beszélgetés a szabálygazdával",
+      "importMessage": "Kérlek, importáld a(z) {{name}} projekt szabályait a repó szabályfájljaiból (CLAUDE.md, AGENTS.md, CONTRIBUTING.md és minden */RULES.md): fejezetenként egy javaslatot, az eredeti fájlokra hivatkozva."
     }
   },
   "env": {

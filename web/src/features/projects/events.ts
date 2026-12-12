@@ -10,6 +10,8 @@ const events = [
   "project.updated",
   "project.archived",
   "project.rules_saved",
+  "project.rules_proposed",
+  "project.rules_proposal_decided",
   "project.environment_saved",
   "project.environment_deleted",
   "project.test_suite_saved",

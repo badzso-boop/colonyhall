@@ -35,7 +35,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [planner](#planner) (11)
 - [plans](#plans) (17)
 - [previews](#previews) (11)
-- [projects](#projects) (18)
+- [projects](#projects) (21)
 - [question](#question) (2)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
@@ -3687,6 +3687,55 @@ Request body (`application/json`, required): [SaveProjectRulesRequest](#saveproj
 | --- | --- |
 | 201 | Saved: [ProjectRulesVersion](#projectrulesversion) (`application/json`) |
 
+### `GET /projects/{projectId}/rules/proposals`
+
+`listProjectRulesProposals` · Auth: signed in
+
+Focus (docs/27 6.2, part 15). The rules steward's proposals, newest first (at most 200); only those in status when given. Each changes one section against the version it was written for, with that section as it was (the diff's left side).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `status` | query | [ProjectRulesProposalStatus](#projectrulesproposalstatus) |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ProjectRulesProposalList](#projectrulesproposallist) (`application/json`) |
+
+### `POST /projects/{projectId}/rules/proposals/{proposalId}/accept`
+
+`acceptProjectRulesProposal` · Auth: signed in
+
+Focus. Admins only. Applies an open proposal to the latest rules as a new version (other sections may have changed since). 409 when the proposal is no longer open, or its section changed since it was written (ask for a new proposal).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `proposalId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [DecideProjectRulesProposalRequest](#decideprojectrulesproposalrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Accepted: [AcceptProjectRulesProposalResult](#acceptprojectrulesproposalresult) (`application/json`) |
+
+### `POST /projects/{projectId}/rules/proposals/{proposalId}/reject`
+
+`rejectProjectRulesProposal` · Auth: signed in
+
+Focus. Admins only. Closes an open proposal without changing the rules; the note tells the steward why. 409 when it is no longer open.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `projectId` | path | string (uuid) | yes |  |
+| `proposalId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`): [DecideProjectRulesProposalRequest](#decideprojectrulesproposalrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Rejected: [ProjectRulesProposal](#projectrulesproposal) (`application/json`) |
+
 ### `GET /projects/{projectId}/rules/versions`
 
 `listProjectRulesVersions` · Auth: signed in
@@ -5543,6 +5592,13 @@ Owner and admins. Audited.
 | `password` | string | yes |  |
 | `token` | string | yes |  |
 
+### AcceptProjectRulesProposalResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `proposal` | [ProjectRulesProposal](#projectrulesproposal) | yes |  |
+| `version` | [ProjectRulesVersion](#projectrulesversion) | yes |  |
+
 ### AckRequest
 
 | Field | Type | Required | Description |
@@ -6549,6 +6605,12 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `reason` | string |  |  |
+
+### DecideProjectRulesProposalRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string |  | Accept: the version note (the proposal's summary without it). Reject: why, for the steward. |
 
 ### Decision
 
@@ -9019,6 +9081,42 @@ The project's commands by name (ci_quick, ci, test, lint, build, dev); an empty 
 | `default_branch` | string |  | Default main |
 | `provider` | string | yes | One of: `github`, `gitea`, `other`. |
 | `url` | string | yes |  |
+
+### ProjectRulesProposal
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accepted_version` | integer | yes | The rules version the accepted proposal became (0 otherwise) |
+| `author_id` | string (uuid) | yes |  |
+| `base_body` | string | yes | The section's Markdown in base_version |
+| `base_title` | string | yes | The section's title in base_version (empty: the section is new) |
+| `base_version` | integer | yes | The rules version the proposal was written against (0: none yet) |
+| `body` | string | yes | The section's proposed Markdown (empty when it removes the section) |
+| `created_at` | string (date-time) | yes |  |
+| `decided_at` | string (date-time) |  |  |
+| `decided_by` | string (uuid) |  |  |
+| `decision_note` | string | yes |  |
+| `id` | string (uuid) | yes |  |
+| `key` | string | yes | The section key |
+| `kind` | string | yes | One of: `edit`, `import`. |
+| `project_id` | string (uuid) | yes |  |
+| `remove` | boolean | yes | The proposal deletes the section |
+| `sources` | string[] | yes | Repository files an import summarizes (e.g. CLAUDE.md, migrations/RULES.md) |
+| `status` | [ProjectRulesProposalStatus](#projectrulesproposalstatus) | yes | One of: `open`, `accepted`, `rejected`, `superseded`. |
+| `summary` | string | yes | Why the change |
+| `title` | string | yes | The section's proposed title (empty when it removes the section) |
+
+### ProjectRulesProposalList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `proposals` | [ProjectRulesProposal](#projectrulesproposal)[] | yes |  |
+
+### ProjectRulesProposalStatus
+
+One of: `open`, `accepted`, `rejected`, `superseded`
+
+Type: string
 
 ### ProjectRulesSection
 
