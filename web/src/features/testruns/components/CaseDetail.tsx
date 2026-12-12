@@ -24,8 +24,8 @@ export function CaseDetail({ testCase, diff, canOpenFile, onOpenLocation }: Case
     () =>
       testCase.attachments
         .filter((a) => classifyAttachment(a) === "image")
-        .map((a) => ({ src: attachmentUrl(a.file_id), name: a.name })),
-    [testCase.attachments],
+        .map((a) => ({ src: attachmentUrl(testCase.run_id, a.file_id), name: a.name })),
+    [testCase.attachments, testCase.run_id],
   );
   const nonImages = useMemo(
     () => testCase.attachments.filter((a) => classifyAttachment(a) !== "image"),
@@ -113,7 +113,7 @@ export function CaseDetail({ testCase, diff, canOpenFile, onOpenLocation }: Case
 
           {nonImages.map((att) => {
             const kind = classifyAttachment(att);
-            const url = attachmentUrl(att.file_id);
+            const url = attachmentUrl(testCase.run_id, att.file_id);
             if (kind === "video") {
               return (
                 <div key={att.file_id} className="flex flex-col gap-1 rounded-md border border-border bg-surface-sunken p-2">

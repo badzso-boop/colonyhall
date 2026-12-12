@@ -2861,6 +2861,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/host/test-runs/{testRunId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Guard (host token), for a run this machine claimed. Same as `uploadTestRunAttachment`; the file is recorded as uploaded by the run's requester. */
+        post: operations["hostUploadTestRunAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/host/test-runs/{testRunId}/finish": {
         parameters: {
             query?: never;
@@ -3330,6 +3349,51 @@ export interface paths {
         put?: never;
         /** @description The run's runner or an admin, while the run is running. Appends a batch of finished cases (at most 500); emits `testrun.cases`. */
         post: operations["reportTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The run's runner or an admin, while the run is running. Stores a
+         *     case's screenshot, video or trace (multipart/form-data, field
+         *     `file`) in the file store as an artifact: no channel, deleted after
+         *     14 days, counted in the workspace's storage. A reported case may
+         *     point only at files uploaded to its run (`attachments[].file_id`).
+         */
+        post: operations["uploadTestRunAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/test-runs/{testRunId}/attachments/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Any member. The content of a file uploaded to the run; 404 when it is not the run's, or it expired. Images are served inline, everything else as a download. */
+        get: operations["downloadTestRunAttachment"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4698,6 +4762,65 @@ export interface paths {
         get: operations["listProjectRulesVersions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/rules/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Focus (docs/27 6.2, part 15). The rules steward's proposals, newest first (at most 200); only those in status when given. Each changes one section against the version it was written for, with that section as it was (the diff's left side). */
+        get: operations["listProjectRulesProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/rules/proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Admins only. Applies an open proposal to the latest rules as a new version (other sections may have changed since). 409 when the proposal is no longer open, or its section changed since it was written (ask for a new proposal). */
+        post: operations["acceptProjectRulesProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/rules/proposals/{proposalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Focus. Admins only. Closes an open proposal without changing the rules; the note tells the steward why. 409 when it is no longer open. */
+        post: operations["rejectProjectRulesProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7557,6 +7680,14 @@ export interface components {
             /** Format: uuid */
             file_id: string;
         };
+        TestRunAttachment: {
+            /** Format: uuid */
+            file_id: string;
+            name: string;
+            content_type: string;
+            /** Format: int64 */
+            size: number;
+        };
         TestCaseInput: {
             file?: string;
             name: string;
@@ -9586,6 +9717,57 @@ export interface components {
             note?: string;
             /** @description The version the editor started from (0: none yet); refused with 409 when a newer one exists */
             base_version?: number;
+        };
+        /** @enum {string} */
+        ProjectRulesProposalStatus: "open" | "accepted" | "rejected" | "superseded";
+        ProjectRulesProposal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** @description The rules version the proposal was written against (0: none yet) */
+            base_version: number;
+            /** @description The section key */
+            key: string;
+            /** @description The section's proposed title (empty when it removes the section) */
+            title: string;
+            /** @description The section's proposed Markdown (empty when it removes the section) */
+            body: string;
+            /** @description The proposal deletes the section */
+            remove: boolean;
+            /** @description The section's title in base_version (empty: the section is new) */
+            base_title: string;
+            /** @description The section's Markdown in base_version */
+            base_body: string;
+            /** @description Why the change */
+            summary: string;
+            /** @description Repository files an import summarizes (e.g. CLAUDE.md, migrations/RULES.md) */
+            sources: string[];
+            /** @enum {string} */
+            kind: "edit" | "import";
+            status: components["schemas"]["ProjectRulesProposalStatus"];
+            /** Format: uuid */
+            author_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            decided_by?: string;
+            /** Format: date-time */
+            decided_at?: string;
+            decision_note: string;
+            /** @description The rules version the accepted proposal became (0 otherwise) */
+            accepted_version: number;
+        };
+        ProjectRulesProposalList: {
+            proposals: components["schemas"]["ProjectRulesProposal"][];
+        };
+        DecideProjectRulesProposalRequest: {
+            /** @description Accept: the version note (the proposal's summary without it). Reject: why, for the steward. */
+            note?: string;
+        };
+        AcceptProjectRulesProposalResult: {
+            proposal: components["schemas"]["ProjectRulesProposal"];
+            version: components["schemas"]["ProjectRulesVersion"];
         };
         ProjectLocation: {
             /** Format: uuid */
@@ -15147,6 +15329,40 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    hostUploadTestRunAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The attachment
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunAttachment"];
+                };
+            };
+            507: components["responses"]["StorageFull"];
+            default: components["responses"]["Problem"];
+        };
+    };
     hostFinishTestRun: {
         parameters: {
             query?: never;
@@ -15879,6 +16095,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestCaseList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    uploadTestRunAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The attachment
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRunAttachment"];
+                };
+            };
+            507: components["responses"]["StorageFull"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    downloadTestRunAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
             default: components["responses"]["Problem"];
@@ -18432,6 +18706,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectRulesVersionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectRulesProposals: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ProjectRulesProposalStatus"];
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesProposalList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    acceptProjectRulesProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideProjectRulesProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptProjectRulesProposalResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    rejectProjectRulesProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideProjectRulesProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRulesProposal"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -71,3 +71,12 @@ WHERE r.workspace_id = sqlc.arg(workspace_id)
 GROUP BY c.file, c.name
 HAVING bool_or(c.status = 'failed') AND bool_or(c.status = 'passed')
 ORDER BY c.file, c.name;
+
+-- name: InsertTestRunAttachment :exec
+INSERT INTO test_run_attachment (workspace_id, run_id, file_id, created_at)
+VALUES ($1, $2, $3, $4);
+
+-- name: TestRunAttachmentFileIDs :many
+SELECT file_id FROM test_run_attachment
+WHERE workspace_id = $1 AND run_id = $2
+ORDER BY created_at, file_id;

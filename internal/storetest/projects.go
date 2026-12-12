@@ -129,6 +129,60 @@ func testProjects(t *testing.T, b Backend) {
 		t.Fatalf("ListRulesVersions limit: %+v", versions)
 	}
 
+	// Rules proposals (part 15): newest first, a status filter, the open
+	// ones of a section, and a decision only while open.
+	pr1 := projects.Proposal{ID: gen.New(), WorkspaceID: f.ws.ID, ProjectID: p.ID, BaseVersion: 2, Key: "testing", Title: "Writing tests",
+		Body: "Every fix has a test.", BaseTitle: "Writing tests", BaseBody: "Old.", Summary: "tighter", Sources: []string{"CLAUDE.md"},
+		Kind: projects.ProposalImport, Status: projects.ProposalOpen, AuthorID: f.human.ID, CreatedAt: t0}
+	must(t, st.InsertProposal(ctx, pr1))
+	if err := st.InsertProposal(ctx, pr1); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("the same proposal twice: %v, want ErrConflict", err)
+	}
+	pr2 := projects.Proposal{ID: gen.New(), WorkspaceID: f.ws.ID, ProjectID: p.ID, BaseVersion: 2, Key: "git", Remove: true,
+		BaseTitle: "Git", BaseBody: "x", Kind: projects.ProposalEdit, Status: projects.ProposalOpen, AuthorID: f.human.ID,
+		CreatedAt: t0.Add(time.Minute)}
+	must(t, st.InsertProposal(ctx, pr2))
+	gotPr, err := st.GetProposal(ctx, f.ws.ID, p.ID, pr1.ID)
+	must(t, err)
+	if gotPr.Key != "testing" || gotPr.Body != pr1.Body || gotPr.BaseBody != "Old." || len(gotPr.Sources) != 1 || gotPr.Sources[0] != "CLAUDE.md" ||
+		gotPr.Kind != projects.ProposalImport || gotPr.DecidedBy != nil || !gotPr.CreatedAt.Equal(t0) {
+		t.Fatalf("GetProposal: %+v", gotPr)
+	}
+	if _, err := st.GetProposal(ctx, f.ws.ID, p.ID, gen.New()); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("GetProposal of a missing one: %v", err)
+	}
+	open, err := st.OpenProposalIDs(ctx, f.ws.ID, p.ID, "testing")
+	must(t, err)
+	if len(open) != 1 || open[0] != pr1.ID {
+		t.Fatalf("OpenProposalIDs: %v", open)
+	}
+	must(t, st.DecideProposal(ctx, projects.ProposalDecision{WorkspaceID: f.ws.ID, ProjectID: p.ID, ID: pr1.ID,
+		Status: projects.ProposalAccepted, DecidedBy: f.human.ID, DecidedAt: t0.Add(time.Hour), Note: "ok", AcceptedVersion: 3}))
+	if err := st.DecideProposal(ctx, projects.ProposalDecision{WorkspaceID: f.ws.ID, ProjectID: p.ID, ID: pr1.ID,
+		Status: projects.ProposalRejected, DecidedBy: f.human.ID, DecidedAt: t0}); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("deciding a closed proposal: %v, want ErrConflict", err)
+	}
+	gotPr, err = st.GetProposal(ctx, f.ws.ID, p.ID, pr1.ID)
+	must(t, err)
+	if gotPr.Status != projects.ProposalAccepted || gotPr.DecidedBy == nil || *gotPr.DecidedBy != f.human.ID || gotPr.DecidedAt == nil ||
+		!gotPr.DecidedAt.Equal(t0.Add(time.Hour)) || gotPr.DecisionNote != "ok" || gotPr.AcceptedVersion != 3 {
+		t.Fatalf("decided proposal: %+v", gotPr)
+	}
+	if open, _ = st.OpenProposalIDs(ctx, f.ws.ID, p.ID, "testing"); len(open) != 0 {
+		t.Fatalf("OpenProposalIDs after the decision: %v", open)
+	}
+	all, err := st.ListProposals(ctx, f.ws.ID, p.ID, "", 10)
+	must(t, err)
+	if len(all) != 2 || all[0].ID != pr2.ID || all[1].ID != pr1.ID || !all[0].Remove {
+		t.Fatalf("ListProposals newest first: %+v", all)
+	}
+	if only, _ := st.ListProposals(ctx, f.ws.ID, p.ID, projects.ProposalOpen, 10); len(only) != 1 || only[0].ID != pr2.ID {
+		t.Fatalf("ListProposals open: %+v", only)
+	}
+	if only, _ := st.ListProposals(ctx, f.ws.ID, p.ID, "", 1); len(only) != 1 || only[0].ID != pr2.ID {
+		t.Fatalf("ListProposals limit: %+v", only)
+	}
+
 	// Locations: one per machine and path, the report time refreshed.
 	host := hosts.Host{ID: gen.New(), WorkspaceID: f.ws.ID, Name: "server", Color: "blue", TokenHash: hosts.Hash("colh_projects"),
 		State: hosts.StateApproved, CreatedBy: f.human.ID, CreatedAt: t0}
@@ -222,5 +276,11 @@ func testProjects(t *testing.T, b Backend) {
 	}
 	if v, err := st.ListRulesVersions(ctx2, ws2.ID, p.ID, 10); err != nil || len(v) != 0 {
 		t.Fatalf("another workspace's rules: %+v %v", v, err)
+	}
+	if l, err := st.ListProposals(ctx2, ws2.ID, p.ID, "", 10); err != nil || len(l) != 0 {
+		t.Fatalf("another workspace's proposals: %+v %v", l, err)
+	}
+	if _, err := st.GetProposal(ctx2, ws2.ID, p.ID, pr2.ID); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("another workspace's proposal: %v", err)
 	}
 }

@@ -47,8 +47,28 @@ func NewStore() *Store {
 func (s *Store) Insert(_ context.Context, f files.File) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if f.Kind == "" {
+		f.Kind = files.KindUpload
+	}
 	s.files[f.ID] = f
 	return nil
+}
+
+// ExpiredArtifacts lists live artifacts past their expiry, oldest first.
+func (s *Store) ExpiredArtifacts(_ context.Context, now time.Time, limit int) ([]files.File, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []files.File
+	for _, f := range s.files {
+		if f.Kind == files.KindArtifact && f.DeletedAt == nil && f.ExpiresAt != nil && !f.ExpiresAt.After(now) {
+			out = append(out, f)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ExpiresAt.Before(*out[j].ExpiresAt) })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
 }
 
 // ByID loads a file by ID.
@@ -327,7 +347,7 @@ func (s *Store) ListMine(_ context.Context, q files.MyFilesQuery) ([]files.MyFil
 	}
 	var out []files.MyFile
 	for _, f := range s.files {
-		if f.WorkspaceID != q.WorkspaceID || !uploaders[f.UploadedBy] || f.DeletedAt != nil {
+		if f.WorkspaceID != q.WorkspaceID || !uploaders[f.UploadedBy] || f.DeletedAt != nil || f.Kind == files.KindArtifact {
 			continue
 		}
 		if q.ChannelID != ids.Nil && f.ChannelID != q.ChannelID {

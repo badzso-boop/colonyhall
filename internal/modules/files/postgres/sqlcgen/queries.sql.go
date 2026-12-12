@@ -128,8 +128,56 @@ func (q *Queries) EnsureWorkspaceStorage(ctx context.Context, arg EnsureWorkspac
 	return err
 }
 
+const expiredArtifacts = `-- name: ExpiredArtifacts :many
+SELECT id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, deleted_at, content_removed_at, kind, expires_at FROM file
+WHERE kind = 'artifact' AND deleted_at IS NULL AND expires_at <= $1
+ORDER BY expires_at
+LIMIT $2::int
+`
+
+type ExpiredArtifactsParams struct {
+	Now     *time.Time
+	MaxRows int32
+}
+
+// Test-run attachments past their expiry, in every workspace. System mode.
+func (q *Queries) ExpiredArtifacts(ctx context.Context, arg ExpiredArtifactsParams) ([]File, error) {
+	rows, err := q.db.Query(ctx, expiredArtifacts, arg.Now, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []File
+	for rows.Next() {
+		var i File
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.UploadedBy,
+			&i.ChannelID,
+			&i.Name,
+			&i.Mime,
+			&i.Size,
+			&i.Sha256,
+			&i.CreatedAt,
+			&i.HumanOnly,
+			&i.DeletedAt,
+			&i.ContentRemovedAt,
+			&i.Kind,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fileByID = `-- name: FileByID :one
-SELECT id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, deleted_at, content_removed_at
+SELECT id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, deleted_at, content_removed_at, kind, expires_at
 FROM file
 WHERE id = $1
 `
@@ -150,6 +198,8 @@ func (q *Queries) FileByID(ctx context.Context, id uuid.UUID) (File, error) {
 		&i.HumanOnly,
 		&i.DeletedAt,
 		&i.ContentRemovedAt,
+		&i.Kind,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -260,7 +310,7 @@ func (q *Queries) FileFetchRequestByMessageAndPath(ctx context.Context, arg File
 }
 
 const filesByIDs = `-- name: FilesByIDs :many
-SELECT id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, deleted_at, content_removed_at
+SELECT id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, deleted_at, content_removed_at, kind, expires_at
 FROM file
 WHERE id = ANY($1::uuid[])
 `
@@ -287,6 +337,8 @@ func (q *Queries) FilesByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]File,
 			&i.HumanOnly,
 			&i.DeletedAt,
 			&i.ContentRemovedAt,
+			&i.Kind,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -317,21 +369,23 @@ func (q *Queries) GetFileFetchSettings(ctx context.Context, workspaceID uuid.UUI
 }
 
 const insertFile = `-- name: InsertFile :exec
-INSERT INTO file (id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO file (id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, kind, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertFileParams struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
 	UploadedBy  uuid.UUID
-	ChannelID   uuid.UUID
+	ChannelID   *uuid.UUID
 	Name        string
 	Mime        string
 	Size        int64
 	Sha256      string
 	CreatedAt   time.Time
 	HumanOnly   bool
+	Kind        string
+	ExpiresAt   *time.Time
 }
 
 func (q *Queries) InsertFile(ctx context.Context, arg InsertFileParams) error {
@@ -346,6 +400,8 @@ func (q *Queries) InsertFile(ctx context.Context, arg InsertFileParams) error {
 		arg.Sha256,
 		arg.CreatedAt,
 		arg.HumanOnly,
+		arg.Kind,
+		arg.ExpiresAt,
 	)
 	return err
 }
@@ -438,13 +494,13 @@ func (q *Queries) ListFileFetchRequestsByAgent(ctx context.Context, arg ListFile
 }
 
 const listFilesByChannel = `-- name: ListFilesByChannel :many
-SELECT id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, deleted_at, content_removed_at
+SELECT id, workspace_id, uploaded_by, channel_id, name, mime, size, sha256, created_at, human_only, deleted_at, content_removed_at, kind, expires_at
 FROM file
 WHERE channel_id = $1 AND deleted_at IS NULL
 ORDER BY created_at DESC
 `
 
-func (q *Queries) ListFilesByChannel(ctx context.Context, channelID uuid.UUID) ([]File, error) {
+func (q *Queries) ListFilesByChannel(ctx context.Context, channelID *uuid.UUID) ([]File, error) {
 	rows, err := q.db.Query(ctx, listFilesByChannel, channelID)
 	if err != nil {
 		return nil, err
@@ -466,6 +522,8 @@ func (q *Queries) ListFilesByChannel(ctx context.Context, channelID uuid.UUID) (
 			&i.HumanOnly,
 			&i.DeletedAt,
 			&i.ContentRemovedAt,
+			&i.Kind,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -488,6 +546,7 @@ LEFT JOIN LATERAL (SELECT x.message_id FROM message_file x WHERE x.file_id = f.i
 WHERE f.workspace_id = $2
   AND f.uploaded_by = ANY($1::uuid[])
   AND f.deleted_at IS NULL
+  AND f.kind = 'upload'
   AND ($3::uuid IS NULL OR f.channel_id = $3::uuid)
   AND ($4::text = ''
        OR ($4::text = 'image' AND f.mime LIKE 'image/%')
@@ -512,7 +571,7 @@ type ListMyFilesRow struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
 	UploadedBy  uuid.UUID
-	ChannelID   uuid.UUID
+	ChannelID   *uuid.UUID
 	Name        string
 	Mime        string
 	Size        int64

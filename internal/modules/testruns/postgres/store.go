@@ -200,3 +200,19 @@ func (s *Store) FlakyCases(ctx context.Context, workspaceID, projectID ids.ID, l
 	}
 	return out, nil
 }
+
+// InsertAttachment implements testruns.Store.
+func (s *Store) InsertAttachment(ctx context.Context, a testruns.RunAttachment) error {
+	err := s.q(ctx).InsertTestRunAttachment(ctx, sqlcgen.InsertTestRunAttachmentParams{
+		WorkspaceID: a.WorkspaceID, RunID: a.RunID, FileID: a.FileID, CreatedAt: a.CreatedAt,
+	})
+	if db.IsUniqueViolation(err) {
+		return db.ErrConflict
+	}
+	return err
+}
+
+// AttachmentFileIDs implements testruns.Store.
+func (s *Store) AttachmentFileIDs(ctx context.Context, workspaceID, runID ids.ID) ([]ids.ID, error) {
+	return s.q(ctx).TestRunAttachmentFileIDs(ctx, sqlcgen.TestRunAttachmentFileIDsParams{WorkspaceID: workspaceID, RunID: runID})
+}

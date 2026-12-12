@@ -5,6 +5,7 @@ package httpapi
 
 import (
 	"context"
+	"io"
 	"net/http"
 
 	"colonyhall/internal/apispec"
@@ -12,6 +13,7 @@ import (
 	"colonyhall/internal/modules/hosts"
 	"colonyhall/internal/modules/testruns"
 	"colonyhall/internal/platform/db"
+	"colonyhall/internal/platform/ids"
 )
 
 // HostAuthenticator verifies a guard's bearer token.
@@ -75,6 +77,12 @@ func RegisterHost(mux *http.ServeMux, svc *testruns.Service, hostAuth HostAuthen
 			return
 		}
 		httpx.JSON(w, http.StatusCreated, casesToAPI(out))
+	}))
+
+	mux.HandleFunc("POST /api/v1/host/test-runs/{testRunId}/attachments", host(func(w http.ResponseWriter, r *http.Request, h testruns.HostRef) {
+		uploadAttachment(w, r, svc, func(runID ids.ID, name string, body io.Reader) (testruns.StoredArtifact, error) {
+			return svc.HostAddAttachment(r.Context(), h, runID, name, body)
+		})
 	}))
 
 	mux.HandleFunc("POST /api/v1/host/test-runs/{testRunId}/finish", host(func(w http.ResponseWriter, r *http.Request, h testruns.HostRef) {

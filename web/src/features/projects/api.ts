@@ -10,6 +10,7 @@ export type RulesSection = Schemas["ProjectRulesSection"];
 export type Environment = Schemas["ProjectEnvironment"];
 export type EnvironmentInput = Schemas["ProjectEnvironmentInput"];
 export type TestSuite = Schemas["ProjectTestSuite"];
+export type RulesProposal = Schemas["ProjectRulesProposal"];
 export type CreateProject = Schemas["CreateProjectRequest"];
 export type UpdateProject = Schemas["UpdateProjectRequest"];
 export type DeployRequest = Schemas["DeployRequest"];
@@ -22,6 +23,7 @@ export const projectKeys = {
   one: (id: string) => ["projects", "one", id] as const,
   rules: (id: string) => ["projects", "rules", id] as const,
   versions: (id: string) => ["projects", "versions", id] as const,
+  proposals: (id: string) => ["projects", "proposals", id] as const,
   locations: (id: string) => ["projects", "locations", id] as const,
   environments: (id: string) => ["projects", "environments", id] as const,
   suites: (id: string) => ["projects", "suites", id] as const,
@@ -69,6 +71,79 @@ export function useRulesVersions(id: string, enabled = true) {
     queryFn: async () =>
       unwrap(await api.GET("/projects/{projectId}/rules/versions", path(id)))
         .versions,
+  });
+}
+
+/** The open rules proposals (part 15), newest first. */
+export function useRulesProposals(id: string, enabled = true) {
+  return useQuery({
+    queryKey: projectKeys.proposals(id),
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/projects/{projectId}/rules/proposals", {
+          params: { path: { projectId: id }, query: { status: "open" } },
+        }),
+      ).proposals,
+  });
+}
+
+/** Accepts (a new rules version) or rejects an open proposal; note is optional. */
+export function useDecideProposal(id: string) {
+  const done = useInvalidateAll();
+  return useMutation({
+    mutationFn: async ({
+      proposalId,
+      accept,
+      note,
+    }: {
+      proposalId: string;
+      accept: boolean;
+      note?: string;
+    }) => {
+      const params = { path: { projectId: id, proposalId } };
+      const body = note ? { note } : {};
+      if (accept)
+        unwrap(
+          await api.POST(
+            "/projects/{projectId}/rules/proposals/{proposalId}/accept",
+            { params, body },
+          ),
+        );
+      else
+        unwrap(
+          await api.POST(
+            "/projects/{projectId}/rules/proposals/{proposalId}/reject",
+            { params, body },
+          ),
+        );
+    },
+    onSettled: done,
+  });
+}
+
+/** Opens the DM with the steward and, when text is given, sends it; returns the DM's id. */
+export function useAskSteward() {
+  return useMutation({
+    mutationFn: async ({
+      stewardId,
+      text,
+    }: {
+      stewardId: string;
+      text?: string;
+    }) => {
+      const dm = unwrap(
+        await api.POST("/dms", { body: { actor_ids: [stewardId] } }),
+      );
+      if (text)
+        unwrap(
+          await api.POST("/channels/{channelId}/messages", {
+            params: { path: { channelId: dm.id } },
+            body: { body: text },
+          }),
+        );
+      return dm.id;
+    },
   });
 }
 

@@ -20,14 +20,16 @@ func init() {
 	httpx.RegisterForbidden(testruns.ErrForbidden)
 	httpx.RegisterValidation(testruns.ErrInvalidLevel, testruns.ErrInvalidFormat, testruns.ErrInvalidStatus,
 		testruns.ErrTooManyCases, testruns.ErrInvalidCase, testruns.ErrFieldTooLong, testruns.ErrHostRequired, testruns.ErrUnknownHost,
-		testruns.ErrProjectRequired, testruns.ErrUnknownProject, testruns.ErrCommandFromProject, testruns.ErrNoTestCommand, testruns.ErrProjectNotOnHost)
-	httpx.RegisterStatus(http.StatusNotFound, testruns.ErrNotFound)
-	httpx.RegisterStatus(http.StatusConflict, testruns.ErrFinished, testruns.ErrNotStarted, testruns.ErrDuplicateCase)
+		testruns.ErrProjectRequired, testruns.ErrUnknownProject, testruns.ErrCommandFromProject, testruns.ErrNoTestCommand, testruns.ErrProjectNotOnHost,
+		testruns.ErrUnknownAttachment)
+	httpx.RegisterStatus(http.StatusNotFound, testruns.ErrNotFound, testruns.ErrNoAttachmentStore)
+	httpx.RegisterStatus(http.StatusConflict, testruns.ErrFinished, testruns.ErrNotStarted, testruns.ErrDuplicateCase, testruns.ErrTooManyAttachments)
 }
 
 // Register mounts the test-run routes on mux.
 func Register(mux *http.ServeMux, svc *testruns.Service, auth identity.RequestAuthenticator) {
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(auth, h) }
+	registerAttachments(mux, svc, auth)
 
 	mux.Handle("GET /api/v1/test-runs", wrap(func(w http.ResponseWriter, r *http.Request) {
 		f, err := listFilter(r)

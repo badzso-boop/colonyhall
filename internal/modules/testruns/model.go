@@ -38,6 +38,11 @@ var (
 	ErrCommandFromProject = errors.New("a requested run takes its command from the project; leave command and format empty")
 	ErrNoTestCommand      = errors.New("the project has no test command for this level")
 	ErrProjectNotOnHost   = errors.New("the project has no checkout on this machine")
+	// Attachments (Q-59 option A): a case may only point at files uploaded
+	// for its run.
+	ErrUnknownAttachment  = errors.New("an attachment must be a file uploaded to this run")
+	ErrTooManyAttachments = errors.New("the run has too many attachments")
+	ErrNoAttachmentStore  = errors.New("test-run attachments are not available")
 )
 
 // Source is where a run comes from.
@@ -101,8 +106,10 @@ const (
 	MaxNameRunes     = 500
 	MaxMessageRunes  = 8000
 	MaxAttachments   = 10
-	MaxListLimit     = 100
-	DefaultListLimit = 30
+	// MaxRunAttachments bounds the files one run may upload.
+	MaxRunAttachments = 200
+	MaxListLimit      = 100
+	DefaultListLimit  = 30
 )
 
 // Counts summarises a run's cases.
@@ -148,6 +155,23 @@ type Attachment struct {
 	Name        string `json:"name"`
 	ContentType string `json:"content_type"`
 	FileID      ids.ID `json:"file_id"`
+}
+
+// RunAttachment links a file uploaded for a run to the run.
+type RunAttachment struct {
+	WorkspaceID ids.ID
+	RunID       ids.ID
+	FileID      ids.ID
+	CreatedAt   time.Time
+}
+
+// StoredArtifact is an attachment's file as the file store keeps it.
+type StoredArtifact struct {
+	FileID      ids.ID
+	Name        string
+	ContentType string
+	Size        int64
+	CreatedAt   time.Time
 }
 
 // CaseResult is the result of one test case in a run.
