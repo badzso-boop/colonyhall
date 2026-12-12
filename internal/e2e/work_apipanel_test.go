@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/modules/git/provider"
@@ -187,5 +188,71 @@ func TestWorkAPIPanel(t *testing.T) {
 	}
 	if req = read("bruno/results/save.bru"); req.Ref != pb || req.Url != "{{baseUrl}}/api/results/2" {
 		t.Fatalf("the plan branch after the merge: %+v", req)
+	}
+}
+
+// Two first edits at the same time open two pull requests: the server
+// follows the one it recorded first and says in the plan's thread that the
+// other is merged by hand, so no edit is lost silently.
+func TestWorkAPIPanelConcurrentFirstEdits(t *testing.T) {
+	fw := newFakeWriter()
+	e := newEnvWith(t, func(o *server.Options) { o.FeatureFocus = true; o.GitWriter = fw })
+	owner := server.DevAdminToken
+	if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "quiz-app",
+		"repos": []map[string]any{{"url": "https://git.example.com/acme/quiz-app", "provider": "gitea"}}}, nil); st != http.StatusCreated {
+		t.Fatalf("project: %d", st)
+	}
+	planID, _ := readyPlanIn(t, e, "quiz-app")
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	base := "/api/v1/plans/" + planID
+	if st := e.do("POST", base+"/go", owner, map[string]any{"orchestrator_id": orch.id, "worker_ids": []string{w1.id},
+		"approve_breakdown": false}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	var plan apispec.FocusPlanDetail
+	e.do("GET", base, owner, nil, &plan)
+	pb := plan.Plan.PlanBranch
+	fw.mu.Lock()
+	fw.branches[pb] = "p1an000aaa"
+	fw.tree[pb] = map[string]string{"bruno/save.bru": saveBru}
+	fw.mu.Unlock()
+	var req apispec.FocusApiRequest
+	if st := e.do("GET", base+"/api/request?path=bruno/save.bru", owner, nil, &req); st != http.StatusOK {
+		t.Fatalf("read: %d", st)
+	}
+	edit := func(u string) apispec.FocusApiSaved {
+		t.Helper()
+		var saved apispec.FocusApiSaved
+		if st := e.do("PUT", base+"/api/request", owner, map[string]any{"path": "bruno/save.bru", "sha": req.Sha, "method": "post", "url": u,
+			"body_mode": "none"}, &saved); st != http.StatusOK {
+			t.Fatalf("edit %s: %d", u, st)
+		}
+		return saved
+	}
+	var second apispec.FocusApiSaved
+	fw.beforeOpen = func() {
+		e.clock.Advance(time.Second) // its own branch name
+		second = edit("/second")
+	}
+	first := edit("/first")
+	if first.Branch == second.Branch || first.PullUrl == second.PullUrl {
+		t.Fatalf("two branches and pull requests: %+v %+v", first, second)
+	}
+	var run apispec.FocusPlanRun
+	if e.do("GET", base+"/run", owner, nil, &run); run.ApiPrUrl == nil || *run.ApiPrUrl != second.PullUrl {
+		t.Fatalf("the server follows the one recorded first: %+v", run.ApiPrUrl)
+	}
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, m := range e.threadOf(plan.Plan.ThreadRootId.String()) {
+		if strings.Contains(m.Body, "merge it by hand: "+first.PullUrl) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the other pull request is reported in the plan's thread: %+v", e.threadOf(plan.Plan.ThreadRootId.String()))
 	}
 }

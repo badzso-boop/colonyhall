@@ -8129,7 +8129,7 @@ components:
         method: { type: string, enum: [GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD] }
         path: { type: string, maxLength: 2000, description: "The path and query in the preview, starting with /" }
         headers: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/PreviewSendHeader" } }
-        body: { type: string, maxLength: 1048576 }
+        body: { type: string, maxLength: 524288, description: "At most 512 KiB (the whole request is at most 1 MiB)" }
     PreviewSendResponse:
       type: object
       required: [status, duration_ms, headers, body, binary, truncated, size]

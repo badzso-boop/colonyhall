@@ -9381,7 +9381,7 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `body` | string |  |  |
+| `body` | string |  | At most 512 KiB (the whole request is at most 1 MiB) |
 | `headers` | [PreviewSendHeader](#previewsendheader)[] |  |  |
 | `method` | string | yes | One of: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `HEAD`. |
 | `path` | string | yes | The path and query in the preview, starting with / |

@@ -103,11 +103,12 @@ func TestSendToPreview(t *testing.T) {
 		body  map[string]any
 		want  int
 	}{
-		"an agent":           {"agent", map[string]any{"method": "GET", "path": "/"}, http.StatusForbidden},
-		"another workspace":  {"stranger", map[string]any{"method": "GET", "path": "/"}, http.StatusNotFound},
-		"no leading slash":   {"member", map[string]any{"method": "GET", "path": "http://169.254.169.254/"}, http.StatusBadRequest},
-		"an unknown method":  {"member", map[string]any{"method": "TRACE", "path": "/"}, http.StatusBadRequest},
-		"a header injection": {"member", map[string]any{"method": "GET", "path": "/", "headers": []map[string]string{{"name": "X", "value": "a\r\nB: c"}}}, http.StatusBadRequest},
+		"an agent":            {"agent", map[string]any{"method": "GET", "path": "/"}, http.StatusForbidden},
+		"another workspace":   {"stranger", map[string]any{"method": "GET", "path": "/"}, http.StatusNotFound},
+		"no leading slash":    {"member", map[string]any{"method": "GET", "path": "http://169.254.169.254/"}, http.StatusBadRequest},
+		"an unknown method":   {"member", map[string]any{"method": "TRACE", "path": "/"}, http.StatusBadRequest},
+		"a body over 512 KiB": {"member", map[string]any{"method": "POST", "path": "/", "body": strings.Repeat("x", 600<<10)}, http.StatusBadRequest},
+		"a header injection":  {"member", map[string]any{"method": "GET", "path": "/", "headers": []map[string]string{{"name": "X", "value": "a\r\nB: c"}}}, http.StatusBadRequest},
 	} {
 		if st, _ := send(t, srv, f, c.token, c.body); st != c.want {
 			t.Fatalf("%s: %d, want %d", name, st, c.want)

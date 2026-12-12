@@ -8973,6 +8973,7 @@ export interface components {
             /** @description The path and query in the preview, starting with / */
             path: string;
             headers?: components["schemas"]["PreviewSendHeader"][];
+            /** @description At most 512 KiB (the whole request is at most 1 MiB) */
             body?: string;
         };
         PreviewSendResponse: {
