@@ -7890,6 +7890,15 @@ Type: string
 | --- | --- | --- | --- |
 | `decision` | string | yes | One of: `approve`, `reject`. |
 
+### FocusFinalPR
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | integer | yes |  |
+| `project_id` | string (uuid) |  |  |
+| `repo_url` | string | yes |  |
+| `url` | string | yes |  |
+
 ### FocusGateSummary
 
 | Field | Type | Required | Description |
@@ -8149,7 +8158,8 @@ Type: string
 | `closed_at` | string (date-time) |  | When the accepted plan closed |
 | `created_at` | string (date-time) | yes |  |
 | `documenter_id` | string (uuid) |  | The plan's documenter (9.5); absent: none |
-| `final_pr_url` | string |  | The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it |
+| `final_pr_url` | string |  | The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it. With several repositories, the main project's (the first of final_prs) |
+| `final_prs` | [FocusFinalPR](#focusfinalpr)[] | yes | 17/5: one final pull request per repository the plan changed, the main project's first; the accepted plan closes once all are merged. Empty before the last item is integrated |
 | `orchestrator_id` | string (uuid) | yes |  |
 | `parallelism` | integer | yes |  |
 | `plan_id` | string (uuid) | yes |  |

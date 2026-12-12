@@ -118,7 +118,10 @@ func (s *Service) Accept(ctx context.Context, by identity.Actor, planID ids.ID, 
 			return s.sendBackPlan(ctx, by, p, r, out)
 		}
 		r.AcceptedAt, r.AcceptedBy, r.UpdatedAt = &now, &by.ID, now
-		body := fmt.Sprintf("%s is accepted by @%s; it closes once the final pull request is merged: %s", p.Ref(), by.Handle, r.FinalPRURL)
+		body := fmt.Sprintf("%s is accepted by @%s; it closes once the final pull request is merged: %s", p.Ref(), by.Handle, finalURLs(r))
+		if len(r.FinalPRs) > 1 {
+			body = fmt.Sprintf("%s is accepted by @%s; it closes once every final pull request is merged: %s", p.Ref(), by.Handle, finalURLs(r))
+		}
 		if closeNow {
 			r.ClosedAt = &now
 			body = fmt.Sprintf("%s is accepted by @%s and closed.", p.Ref(), by.Handle)
@@ -184,28 +187,41 @@ func planState(err error) error {
 	return err
 }
 
-// finalMerged reports whether the plan's final pull request is merged, or
-// there is none the server can watch (no provider, or no final pull
-// request opened by the server): then the human merges by hand, and the
-// acceptance closes the plan.
+// finalMerged reports whether every final pull request of the plan is
+// merged (17/5), or there is none the server can watch (no provider, or no
+// final pull request opened by the server): then the human merges by hand,
+// and the acceptance closes the plan.
 func (s *Service) finalMerged(ctx context.Context, by identity.Actor, p plans.Plan, r Run) bool {
-	if s.Git == nil || r.FinalPRNumber == 0 {
+	if s.Git == nil {
 		return true
 	}
-	g, ok := s.finalRepo(ctx, by, p)
-	if !ok {
-		return true
+	finals := r.FinalPRs
+	if len(finals) == 0 && r.FinalPRNumber != 0 {
+		// A run from before 17/5: its one final pull request is in the
+		// plan's project, else the last integrated item's.
+		url, ok := s.legacyFinalRepo(ctx, by, p)
+		if !ok {
+			return true
+		}
+		finals = []FinalPR{{RepoURL: url, Number: r.FinalPRNumber}}
 	}
-	pr, err := g.Pull(ctx, r.FinalPRNumber)
-	return err == nil && pr.Merged
+	for _, f := range finals {
+		g, ok := s.Git.Repo(ctx, p.WorkspaceID, f.RepoURL)
+		if !ok {
+			continue // no longer reachable with the token: merged by hand
+		}
+		pr, err := g.Pull(ctx, f.Number)
+		if err != nil || !pr.Merged {
+			return false
+		}
+	}
+	return true
 }
 
-// finalRepo is the repository of the plan's final pull request: the plan's
-// project, else the last integrated item's (as finalPR).
-func (s *Service) finalRepo(ctx context.Context, by identity.Actor, p plans.Plan) (GitRepo, bool) {
+func (s *Service) legacyFinalRepo(ctx context.Context, by identity.Actor, p plans.Plan) (string, bool) {
 	items, err := s.Store.ListItems(ctx, p.WorkspaceID, p.ID)
 	if err != nil {
-		return nil, false
+		return "", false
 	}
 	var last Item
 	for _, it := range items {
@@ -214,10 +230,19 @@ func (s *Service) finalRepo(ctx context.Context, by identity.Actor, p plans.Plan
 		}
 	}
 	url, _, ok := s.repoFor(ctx, by, p, last)
-	if !ok {
-		return nil, false
+	return url, ok
+}
+
+// finalURLs are the plan's final pull requests, for messages.
+func finalURLs(r Run) string {
+	if len(r.FinalPRs) == 0 {
+		return r.FinalPRURL
 	}
-	return s.Git.Repo(ctx, p.WorkspaceID, url)
+	urls := make([]string, len(r.FinalPRs))
+	for i, f := range r.FinalPRs {
+		urls[i] = f.URL
+	}
+	return strings.Join(urls, ", ")
 }
 
 // Acceptances lists a plan's acceptance decisions, oldest first. Everyone in
@@ -296,6 +321,9 @@ func (s *Service) closeOne(ctx context.Context, r Run) (bool, error) {
 			return nil, err
 		}
 		body := fmt.Sprintf("%s: the final pull request is merged; the plan is closed.", p.Ref())
+		if len(r.FinalPRs) > 1 {
+			body = fmt.Sprintf("%s: every final pull request is merged; the plan is closed.", p.Ref())
+		}
 		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, body); err != nil {
 			return nil, err
 		}

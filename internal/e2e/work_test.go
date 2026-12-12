@@ -57,9 +57,19 @@ func fillPlan(t *testing.T, file string) string {
 // dev agent as its architect, and returns the plan's id and thread.
 func readyPlan(t *testing.T, e *env) (string, string) {
 	t.Helper()
+	return readyPlanIn(t, e, "")
+}
+
+// readyPlanIn is readyPlan with the plan in a project (its name; "": none).
+func readyPlanIn(t *testing.T, e *env, project string) (string, string) {
+	t.Helper()
 	owner, agent := server.DevAdminToken, server.DevAgentToken
 	ask, _ := e.send(owner, e.generalID(), map[string]any{"body": "Let's plan the quiz results."})
-	text, isErr := e.mcpCall(agent, "plan_create", map[string]any{"title": "Quiz results", "message": ask.ID})
+	args := map[string]any{"title": "Quiz results", "message": ask.ID}
+	if project != "" {
+		args["project"] = project
+	}
+	text, isErr := e.mcpCall(agent, "plan_create", args)
 	if isErr {
 		t.Fatalf("plan_create: %s", text)
 	}

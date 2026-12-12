@@ -10331,8 +10331,10 @@ export interface components {
             breakdown_approved_by?: string;
             /** Format: date-time */
             breakdown_approved_at?: string;
-            /** @description The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it */
+            /** @description The plan's final pull request to the default branch (9.2), opened by the server after the last item; only a human merges it. With several repositories, the main project's (the first of final_prs) */
             final_pr_url?: string;
+            /** @description 17/5: one final pull request per repository the plan changed, the main project's first; the accepted plan closes once all are merged. Empty before the last item is integrated */
+            final_prs: components["schemas"]["FocusFinalPR"][];
             /**
              * Format: date-time
              * @description The human's acceptance (10.4); the plan closes once the final pull request is merged
@@ -10575,6 +10577,13 @@ export interface components {
         };
         FocusTestReportList: {
             items: components["schemas"]["FocusTestReport"][];
+        };
+        FocusFinalPR: {
+            /** Format: uuid */
+            project_id?: string;
+            repo_url: string;
+            number: number;
+            url: string;
         };
         FocusApiPair: {
             name: string;

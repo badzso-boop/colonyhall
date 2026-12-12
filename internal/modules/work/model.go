@@ -197,16 +197,20 @@ var (
 
 // Run is a plan's "Mehet" (4.1, 7.3).
 type Run struct {
-	PlanID              ids.ID
-	WorkspaceID         ids.ID
-	OrchestratorID      ids.ID
-	WorkerIDs           []ids.ID
-	ReviewerIDs         []ids.ID // none: a human reviews (9.1)
-	TesterIDs           []ids.ID // none: a human tests (10.1)
-	DocumenterID        *ids.ID  // the plan's documenter (9.5); nil: none
-	SupervisorID        *ids.ID  // the plan's supervisor agent (11); nil: the server's rules only
-	DigestAt            *time.Time
-	FinalPRNumber       int // the plan's final pull request to the default branch (9.2); 0: none yet
+	PlanID         ids.ID
+	WorkspaceID    ids.ID
+	OrchestratorID ids.ID
+	WorkerIDs      []ids.ID
+	ReviewerIDs    []ids.ID // none: a human reviews (9.1)
+	TesterIDs      []ids.ID // none: a human tests (10.1)
+	DocumenterID   *ids.ID  // the plan's documenter (9.5); nil: none
+	SupervisorID   *ids.ID  // the plan's supervisor agent (11); nil: the server's rules only
+	DigestAt       *time.Time
+	FinalPRNumber  int // the plan's final pull request to the default branch (9.2); 0: none yet
+	// FinalPRs are the final pull requests of every project the plan changed
+	// (17/5), the main project's first (FinalPRNumber/URL); empty for a run
+	// from before them, which has FinalPRNumber only.
+	FinalPRs            []FinalPR
 	FinalPRURL          string
 	Parallelism         int
 	BudgetRuns          *int
@@ -830,4 +834,14 @@ type MetricsOverview struct {
 	Sessions    SessionMetrics
 	Gate        GateSummary
 	GeneratedAt time.Time
+}
+
+// FinalPR is one project's final pull request (17/5): from the plan branch
+// to the repository's default branch, merged by a human.
+type FinalPR struct {
+	ProjectID ids.ID `json:"project_id"`
+	RepoURL   string `json:"repo_url"`
+	Base      string `json:"base"`
+	Number    int    `json:"number"`
+	URL       string `json:"url"`
 }

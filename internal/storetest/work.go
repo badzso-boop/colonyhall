@@ -187,6 +187,20 @@ func testWork(t *testing.T, b Backend) {
 	if got, _ := st.GetRun(ctx, f.ws.ID, p.ID); got.ClosedAt == nil || !got.ClosedAt.Equal(closedAt) {
 		t.Fatalf("closed_at: %+v", got.ClosedAt)
 	}
+	// The final pull requests, one per repository (17/5); a new run has none.
+	if got, _ := st.GetRun(ctx, f.ws.ID, p.ID); got.FinalPRs == nil || len(got.FinalPRs) != 0 {
+		t.Fatalf("no final pull requests yet: %+v", got.FinalPRs)
+	}
+	r, _ = st.GetRun(ctx, f.ws.ID, p.ID)
+	finals := []work.FinalPR{{ProjectID: gen.New(), RepoURL: "https://git.example.com/acme/app", Base: "main", Number: 7, URL: "https://git.example.com/acme/app/pulls/7"},
+		{RepoURL: "https://git.example.com/acme/cli", Base: "trunk", Number: 3, URL: "https://git.example.com/acme/cli/pulls/3"}}
+	r.FinalPRs = finals
+	must(t, st.UpdateRun(ctx, &r))
+	finals[0].Number = 99 // the store keeps its own copy
+	if got, _ := st.GetRun(ctx, f.ws.ID, p.ID); len(got.FinalPRs) != 2 || got.FinalPRs[0].Number != 7 || got.FinalPRs[0].ProjectID == ids.Nil ||
+		got.FinalPRs[1] != r.FinalPRs[1] {
+		t.Fatalf("final pull requests: %+v", got.FinalPRs)
+	}
 	// The API panel's pull request (12c): watched while open, forgotten after.
 	if open, err := st.APIPullRuns(ctx, 10); err != nil || len(open) != 0 {
 		t.Fatalf("no API pull request yet: %+v %v", open, err)

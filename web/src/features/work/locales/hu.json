@@ -200,7 +200,8 @@
     "page": "{{n}} / {{total}}",
     "history": "Korábbi döntések",
     "decisionAccepted": "Elfogadva",
-    "decisionSentBack": "Visszaküldve"
+    "decisionSentBack": "Visszaküldve",
+    "finalPrIn": "Záró PR: {{repo}}"
   },
   "api": {
     "noRepo": "A szerver nem tudja olvasni a terv repóját a git-tokenjével, ezért az API-panel nem érhető el.",
