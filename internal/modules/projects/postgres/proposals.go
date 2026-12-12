@@ -28,7 +28,7 @@ func (s *Store) InsertProposal(ctx context.Context, p projects.Proposal) error {
 	if sources == nil {
 		sources = []string{}
 	}
-	return conflict(s.q(ctx).InsertProposal(ctx, sqlcgen.InsertProposalParams{ID: p.ID, WorkspaceID: p.WorkspaceID,
+	return db.Conflict(s.q(ctx).InsertProposal(ctx, sqlcgen.InsertProposalParams{ID: p.ID, WorkspaceID: p.WorkspaceID,
 		ProjectID: p.ProjectID, BaseVersion: int32(p.BaseVersion), SectionKey: p.Key, Title: p.Title, Body: p.Body,
 		Remove: p.Remove, BaseTitle: p.BaseTitle, BaseBody: p.BaseBody, Summary: p.Summary, Sources: sources, Kind: p.Kind,
 		Status: p.Status, AuthorID: p.AuthorID, CreatedAt: p.CreatedAt}))

@@ -1705,7 +1705,7 @@ A Fókusz-terv (`docs/27-fokusz-agent-hierarchia-terv.md`) első része: a proje
 
   Az oldalsáv-bejegyzés a `PageEntry.feature` mezővel csak bekapcsolt `focus` mellett látszik; ugyanígy a Ctrl+K palettán és a Beállítások oldalon.
 
-### Szabálygazda (Fókusz 15. rész, `00094_project_rules_proposal.sql`)
+### Szabálygazda (Fókusz 15. rész, `00097_project_rules_proposal.sql`)
 
 A Fókusz-terv 6.2 fejezete (F6); a tervtől való eltérések: `docs/27` 13.17. Csak `COLONY_FEATURE_FOCUS=1` mellett.
 
