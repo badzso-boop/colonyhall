@@ -5,6 +5,7 @@ package httpapi
 
 import (
 	"net/http"
+	"time"
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/httpx"
@@ -38,11 +39,17 @@ func registerBudgetRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http.
 			httpx.Error(w, r, err)
 			return
 		}
-		s, err := svc.UpdateBudgetSettings(r.Context(), httpx.Actor(r), work.BudgetSettingsUpdate{
+		up := work.BudgetSettingsUpdate{
 			DailyShareCap:      in.DailyShareCap,
 			FiveHourStartLimit: in.FiveHourStartLimit,
 			WeeklyReserve:      in.WeeklyReserve,
-		})
+		}
+		if sv := in.Supervisor; sv != nil {
+			up.Supervisor = &work.SupervisorUpdate{StallAfterS: mins(sv.StallAfterSMin), StallAfterM: mins(sv.StallAfterMMin),
+				FailedRuns: sv.FailedRunsSignal, ChatterLimit: sv.ChatterLimit, ChatterWindow: mins(sv.ChatterWindowMin),
+				QuestionTimeout: mins(sv.QuestionTimeoutMin)}
+		}
+		s, err := svc.UpdateBudgetSettings(r.Context(), httpx.Actor(r), up)
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
@@ -104,8 +111,21 @@ func registerBudgetRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http.
 	}))
 }
 
+// mins turns an optional minute count into a duration.
+func mins(n *int) *time.Duration {
+	if n == nil {
+		return nil
+	}
+	d := time.Duration(*n) * time.Minute
+	return &d
+}
+
 func toBudgetSettings(s work.WorkspaceBudget) apispec.FocusBudgetSettings {
+	sv := s.Supervisor
 	return apispec.FocusBudgetSettings{
+		Supervisor: apispec.FocusSupervisorSettings{StallAfterSMin: int(sv.StallAfterS / time.Minute), StallAfterMMin: int(sv.StallAfterM / time.Minute),
+			FailedRunsSignal: sv.FailedRuns, ChatterLimit: sv.ChatterLimit, ChatterWindowMin: int(sv.ChatterWindow / time.Minute),
+			QuestionTimeoutMin: int(sv.QuestionTimeout / time.Minute)},
 		Timezone:           s.Timezone,
 		DailyShareCap:      s.DailyShareCap,
 		FiveHourStartLimit: s.FiveHourStartLimit,

@@ -4922,7 +4922,7 @@ Request body (`application/json`, required): [FocusCreateBudgetOverride](#focusc
 
 `updateFocusBudgetSettings` · Auth: signed in
 
-Focus (4.3, 7.7). Admin only. Updates workspace budget pacing defaults (daily_share_cap, five_hour_start_limit, weekly_reserve).
+Focus (4.3, 7.7, 13.13). Admin only. Updates workspace budget pacing defaults (daily_share_cap, five_hour_start_limit, weekly_reserve) and the supervisor's thresholds (supervisor).
 
 Request body (`application/json`, required): [FocusBudgetSettingsUpdate](#focusbudgetsettingsupdate)
 
@@ -7746,6 +7746,7 @@ Type: string
 | --- | --- | --- | --- |
 | `daily_share_cap` | number (double) | yes |  |
 | `five_hour_start_limit` | integer | yes |  |
+| `supervisor` | [FocusSupervisorSettings](#focussupervisorsettings) | yes | The supervisor's thresholds (docs/27 4.3, 11, 13.13) and the orchestrator's answer timeout (7.4/6), in minutes |
 | `timezone` | string | yes |  |
 | `updated_at` | string (date-time) | yes |  |
 | `updated_by` | string (uuid) |  |  |
@@ -7757,6 +7758,7 @@ Type: string
 | --- | --- | --- | --- |
 | `daily_share_cap` | number (double) |  |  |
 | `five_hour_start_limit` | integer |  |  |
+| `supervisor` | [FocusSupervisorSettingsUpdate](#focussupervisorsettingsupdate) |  | Fields left out stay. |
 | `weekly_reserve` | integer |  |  |
 
 ### FocusBudgetWaitingItem
@@ -8237,6 +8239,32 @@ Type: string
 | --- | --- | --- | --- |
 | `duplicate` | boolean | yes | The same commit and content as the last revision; nothing new was stored |
 | `revision` | [FocusPlanRevision](#focusplanrevision) | yes |  |
+
+### FocusSupervisorSettings
+
+The supervisor's thresholds (docs/27 4.3, 11, 13.13) and the orchestrator's answer timeout (7.4/6), in minutes
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `chatter_limit` | integer | yes | More agent messages than this in one item's thread ... (default 20) |
+| `chatter_window_min` | integer | yes | ... within this window signal going round in circles (default 10) |
+| `failed_runs_signal` | integer | yes | This many failed runs in a row of an item's assignee signal the orchestrator (default 2) |
+| `question_timeout_min` | integer | yes | A plan question goes to humans when the orchestrator did not answer in this time (default 15) |
+| `stall_after_m_min` | integer | yes | An M item likewise (default 1440) |
+| `stall_after_s_min` | integer | yes | An S item that has not moved for this long is stalled (default 180) |
+
+### FocusSupervisorSettingsUpdate
+
+Fields left out stay.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `chatter_limit` | integer |  |  |
+| `chatter_window_min` | integer |  |  |
+| `failed_runs_signal` | integer |  |  |
+| `question_timeout_min` | integer |  |  |
+| `stall_after_m_min` | integer |  |  |
+| `stall_after_s_min` | integer |  |  |
 
 ### FocusTestReport
 

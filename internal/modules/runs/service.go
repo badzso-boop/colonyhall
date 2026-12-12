@@ -336,6 +336,15 @@ func (s *Service) WorkspaceRuns(ctx context.Context, workspaceID ids.ID, limit i
 }
 
 // ListRuns returns recent runs for humans of the workspace, newest first.
+// AgentRuns lists the latest runs of the given agents, newest first; for a
+// caller that checked the access itself (the Focus supervisor's runs_list).
+func (s *Service) AgentRuns(ctx context.Context, workspaceID ids.ID, agentIDs []ids.ID, limit int) ([]Run, error) {
+	if len(agentIDs) == 0 {
+		return []Run{}, nil
+	}
+	return s.Store.SearchRuns(ctx, workspaceID, RunFilter{AgentIDs: agentIDs, Limit: max(1, min(limit, 200))})
+}
+
 func (s *Service) ListRuns(ctx context.Context, by identity.Actor, agentID ids.ID, limit int) ([]Run, error) {
 	if by.Kind != identity.KindHuman {
 		return nil, ErrForbidden

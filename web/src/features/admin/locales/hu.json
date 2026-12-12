@@ -222,6 +222,25 @@
     "uzemelteto": {
       "title": "Üzemeltetői hozzáférés",
       "body": "Ha a munkaterület egy üzemeltető szerverén fut, az üzemeltető hibakereséshez indoklással, legfeljebb 4 órára, csak olvasva belenézhet. DM-eket, privát csatornákat és keresést nem lát; minden megnyitott oldal az auditnaplóba kerül, és a tulajdonos értesítést kap. A tulajdonos itt azonnal lezárhatja."
+    },
+    "fokusz": {
+      "title": "Fókusz",
+      "body": "A Fókusz-tervek munkaterületi beállításai: a keret ütemezése és az ellenőr küszöbei.",
+      "budget": "Keret",
+      "supervisor": "Ellenőr",
+      "range": "{{min}}–{{max}}",
+      "change": "{{what}}: {{from}} → {{to}}",
+      "fields": {
+        "daily_share_cap": "Napi rész a heti keretből (%)",
+        "five_hour_start_limit": "Új futás csak az 5 órás keret ennyi %-áig",
+        "weekly_reserve": "Heti tartalék határa (%)",
+        "stall_after_s_min": "Elakadt az S feladat ennyi perc mozdulatlanság után",
+        "stall_after_m_min": "Elakadt az M feladat ennyi perc után",
+        "failed_runs_signal": "Jelzés ennyi egymást követő hibás futás után",
+        "chatter_limit": "Körbejárás: ennél több agentüzenet egy feladat szálában…",
+        "chatter_window_min": "…ennyi percen belül",
+        "question_timeout_min": "A karmesternek szóló kérdés ennyi perc után emberhez megy"
+      }
     }
   },
   "users": {

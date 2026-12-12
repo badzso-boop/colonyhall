@@ -21,6 +21,48 @@ type BudgetSettingsUpdate struct {
 	DailyShareCap      *float64
 	FiveHourStartLimit *int
 	WeeklyReserve      *int
+	Supervisor         *SupervisorUpdate
+}
+
+// SupervisorUpdate changes the supervisor's thresholds (13.13); nil fields
+// stay.
+type SupervisorUpdate struct {
+	StallAfterS, StallAfterM *time.Duration
+	FailedRuns, ChatterLimit *int
+	ChatterWindow            *time.Duration
+	QuestionTimeout          *time.Duration
+}
+
+// apply checks and applies the change (the limits are the database's).
+func (u SupervisorUpdate) apply(cur SupervisorSettings) (SupervisorSettings, error) {
+	dur := func(d *time.Duration, lo, hi time.Duration, to *time.Duration) bool {
+		if d == nil {
+			return true
+		}
+		if *d < lo || *d > hi || *d%time.Minute != 0 {
+			return false
+		}
+		*to = *d
+		return true
+	}
+	num := func(n *int, lo, hi int, to *int) bool {
+		if n == nil {
+			return true
+		}
+		if *n < lo || *n > hi {
+			return false
+		}
+		*to = *n
+		return true
+	}
+	week := 7 * 24 * time.Hour
+	if !dur(u.StallAfterS, 10*time.Minute, week, &cur.StallAfterS) || !dur(u.StallAfterM, 10*time.Minute, week, &cur.StallAfterM) ||
+		!num(u.FailedRuns, 1, 20, &cur.FailedRuns) || !num(u.ChatterLimit, 5, 500, &cur.ChatterLimit) ||
+		!dur(u.ChatterWindow, time.Minute, 4*time.Hour, &cur.ChatterWindow) ||
+		!dur(u.QuestionTimeout, 5*time.Minute, 4*time.Hour, &cur.QuestionTimeout) {
+		return cur, ErrInvalid
+	}
+	return cur, nil
 }
 
 // UpdateBudgetSettings updates §4.3 / §7.7 workspace defaults (human admins only).
@@ -50,6 +92,14 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, by identity.Actor, i
 		}
 		cur.WeeklyReserve = *in.WeeklyReserve
 	}
+	cur.Supervisor = cur.Supervisor.orDefault()
+	if in.Supervisor != nil {
+		sv, err := in.Supervisor.apply(cur.Supervisor)
+		if err != nil {
+			return WorkspaceBudget{}, err
+		}
+		cur.Supervisor = sv
+	}
 	now := s.Clock.Now()
 	cur.UpdatedBy = &by.ID
 	cur.UpdatedAt = now
@@ -70,7 +120,9 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, by identity.Actor, i
 			}
 		}
 		ev, err := eventlog.NewEvent(s.IDs.New(), by.WorkspaceID, EventBudgetSettings, by.ID, ids.Nil, "budget", by.WorkspaceID,
-			BudgetEvent{Kind: "settings", Note: fmt.Sprintf("daily=%.0f%%, 5h=%d%%, reserve=%d%%", cur.DailyShareCap, cur.FiveHourStartLimit, cur.WeeklyReserve)}, now)
+			BudgetEvent{Kind: "settings", Note: fmt.Sprintf("daily=%.0f%%, 5h=%d%%, reserve=%d%%; stall S=%s M=%s, failed runs=%d, chatter=%d/%s, question timeout=%s",
+				cur.DailyShareCap, cur.FiveHourStartLimit, cur.WeeklyReserve, cur.Supervisor.StallAfterS, cur.Supervisor.StallAfterM,
+				cur.Supervisor.FailedRuns, cur.Supervisor.ChatterLimit, cur.Supervisor.ChatterWindow, cur.Supervisor.QuestionTimeout)}, now)
 		if err != nil {
 			return nil, err
 		}

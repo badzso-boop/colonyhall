@@ -11,9 +11,19 @@ const actor = (id: string, role: Actor["role"], kind: Actor["kind"] = "human"): 
 
 afterEach(() => vi.unstubAllGlobals());
 
-function fakeApi() {
+function fakeApi(focus = false) {
   const me = actor("norbi", "owner");
   return stubApi(({ method, path }) => {
+    if (path === "/version") return json({ version: "dev", license: "AGPL-3.0-only", source_url: "https://x", features: { focus } });
+    if (method === "GET" && path === "/focus/budget")
+      return json({
+        settings: {
+          timezone: "Europe/Budapest", daily_share_cap: 20, five_hour_start_limit: 80, weekly_reserve: 90, updated_at: "2026-12-10T10:00:00Z",
+          supervisor: { stall_after_s_min: 180, stall_after_m_min: 1440, failed_runs_signal: 2, chatter_limit: 20, chatter_window_min: 10, question_timeout_min: 15 },
+        },
+        accounts: [], overrides: [], waiting: [],
+      });
+    if (method === "PATCH" && path === "/focus/budget/settings") return json({});
     if (path === "/auth/session") return json({ actor: me, csrf_token: "x" });
     if (path === "/actors") return json({ actors: [me, actor("scribe", "member", "agent")] });
     if (path === "/channels") return json({ channels: [{ id: "ch1", name: "general", kind: "public", created_at: "" }, { id: "dm1", name: "dm", kind: "dm", created_at: "" }] });
@@ -139,4 +149,24 @@ test("the section list switches sections: files and operator access", async () =
   fireEvent.click(within(nav).getByRole("button", { name: "Üzemeltetői hozzáférés" }));
   expect(await screen.findByText(/az üzemeltető hibakereséshez indoklással/)).toBeTruthy();
   expect(within(nav).getByRole("button", { name: "Üzemeltetői hozzáférés" }).getAttribute("aria-current")).toBe("page");
+});
+
+test("focus: the section only with Focus on; the supervisor's thresholds save apart from the budget", async () => {
+  const calls = fakeApi(true);
+  renderWithProviders(<SettingsPage />, { path: "/admin/settings?section=fokusz" });
+  const timeout = await screen.findByRole("spinbutton", { name: /^A karmesternek szóló kérdés/ });
+  fireEvent.change(timeout, { target: { value: "2" } });
+  expect((screen.getByRole("button", { name: "Mentés" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(timeout, { target: { value: "40" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: /^Napi rész/ }), { target: { value: "25" } });
+  expect(within(screen.getByRole("status")).getAllByRole("listitem")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
+  await waitFor(() => expect(sent(calls, "PATCH", "/focus/budget/settings")).toEqual({ daily_share_cap: 25, supervisor: { question_timeout_min: 40 } }));
+});
+
+test("focus: no section with Focus off", async () => {
+  fakeApi(false);
+  renderWithProviders(<SettingsPage />, { path: "/admin/settings" });
+  await screen.findByRole("group", { name: "Javasolt küszöbök" });
+  expect(screen.queryAllByRole("button", { name: "Fókusz" })).toHaveLength(0);
 });

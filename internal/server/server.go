@@ -772,6 +772,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	if opt.FeatureFocus {
 		dgSvc.PlanGrants = wkSvc
 		qSvc.Plans = questionPlans{wkSvc}
+		qSvc.PlanTimeout = wkSvc.QuestionTimeout // the workspace's Focus settings (13.15)
 		workhttp.Register(mux, wkSvc, idSvc)
 		consumers = append(consumers, &eventlog.Consumer{Name: work.ConsumerName, Store: events, Tx: tx, Bus: b, Handle: wkSvc.HandleEvent, Logger: opt.Logger})
 	}
@@ -801,6 +802,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	runhttp.Register(mux, ruSvc, idSvc)
 	wkSvc.Hosts = hoSvc
 	wkSvc.Runs = ruSvc
+	wkSvc.RunList = ruSvc
 	wkSvc.PlanMetrics = pnSvc
 	wkSvc.ActorDirectory = idSvc
 	wkSvc.ConvMetrics = cvSvc

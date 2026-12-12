@@ -387,6 +387,8 @@ Előfeltétel: a szerveren `COLONY_GITEA_WRITE_TOKEN`; két projekt két Gitea-r
 - [ ] **K-201** **Záró PR projektenként:** az utolsó feladat integrálása után mindkét repóban nyílik egy záró PR a terv ágáról az alapágra (a terv saját projektjéé az első), a terv szálában egy üzenet mindkét linkkel; a „Figyelmed kell” listában két „Záró PR merge-re vár” kártya áll (elfogadás után), az Átvétel fül mindkét PR-t a repó nevével linkeli. Az egyik PR merge-e után a terv nem zárul le; a második után legfeljebb fél percen belül „Lezárva”.
 - [ ] **K-202** **Merge módja:** az egyik projekt szerkesztőjében „Beolvasztás a terv ágába” = Squash; a projekt feladatának integrálása után a terv ágán a feladat egyetlen commit (`P-N/M · <cím>`), a másik projekté merge commit.
 - [ ] **K-203** **A beolvadt záró PR kártyája eltűnik:** elfogadás után az egyik záró PR merge-e után fél percen belül csak egy „Záró PR merge-re vár” kártya marad, az Átvétel fül az elsőnél „beolvasztva” jelzést mutat.
+- [ ] **K-204** **Az ellenőr küszöbei:** Adminisztráció → Beállítások → Fókusz: „Elakadt az S feladat” = 30, „A karmesternek szóló kérdés” = 40 → Mentés előtt a változáslista két sort mutat. Egy kiosztott S feladat 30 perc mozdulatlanság után jelzést kap a szálában; egy kódoló karmesternek szóló kérdése 30 perc után még nyitott, 40 perc után emberhez kerül („within 40 minutes”).
+- [ ] **K-205** **`runs_list`:** az ellenőr agent a `runs_list` eszközzel (`plan`, `task`) megkapja a kódoló legutóbbi futásait (idő, `@handle`, feladat, állapot); a karmester szerepnek az eszköz nem érhető el.
 
 ---
 

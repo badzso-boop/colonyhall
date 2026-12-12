@@ -44,16 +44,16 @@ func TestChatterWindow(t *testing.T) {
 	var n int
 	var first time.Time
 	for i := range ChatterLimit + 1 {
-		n, first = c.add(thread, t0.Add(time.Duration(i)*time.Second))
+		n, first = c.add(thread, t0.Add(time.Duration(i)*time.Second), ChatterWindow, ChatterLimit)
 	}
 	if n != ChatterLimit+1 || !first.Equal(t0) {
 		t.Fatalf("within the window: %d from %v", n, first)
 	}
-	if n, _ := c.add(other, t0); n != 1 {
+	if n, _ := c.add(other, t0, ChatterWindow, ChatterLimit); n != 1 {
 		t.Fatalf("another thread: %d", n)
 	}
 	// After the window only the recent messages count.
-	if n, first = c.add(thread, t0.Add(ChatterWindow+5*time.Second)); n != ChatterLimit-4 || !first.Equal(t0.Add(6*time.Second)) {
+	if n, first = c.add(thread, t0.Add(ChatterWindow+5*time.Second), ChatterWindow, ChatterLimit); n != ChatterLimit-4 || !first.Equal(t0.Add(6*time.Second)) {
 		t.Fatalf("after the window: %d from %v", n, first)
 	}
 }

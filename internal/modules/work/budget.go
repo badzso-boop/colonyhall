@@ -24,6 +24,7 @@ func (s *Service) getWorkspaceBudget(ctx context.Context, wsID ids.ID) (Workspac
 	if errors.Is(err, db.ErrNotFound) {
 		return DefaultWorkspaceBudget(wsID, s.Clock.Now()), nil
 	}
+	b.Supervisor = b.Supervisor.orDefault()
 	return b, err
 }
 

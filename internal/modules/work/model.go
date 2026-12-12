@@ -9,6 +9,7 @@
 package work
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -102,8 +103,8 @@ const (
 	AlertConsecutiveCap3Days = "consecutive_cap_3_days"
 )
 
-// Supervisor parameters (4.3, 11). Per plan settings come later; these are
-// the defaults.
+// Supervisor parameters (4.3, 11): the defaults; a workspace changes them in
+// its Focus settings (SupervisorSettings).
 const (
 	StallAfterS      = 3 * time.Hour    // an S item that has not moved for this long is stalled
 	StallAfterM      = 24 * time.Hour   // an M item likewise
@@ -111,6 +112,7 @@ const (
 	ChatterLimit     = 20               // this many agent messages in one item's thread ...
 	ChatterWindow    = 10 * time.Minute // ... within this window
 	SupervisorDigest = time.Hour        // at most one combined notice to a human per plan and window
+	QuestionTimeout  = 15 * time.Minute // a plan question goes to humans after this (7.4/6)
 )
 
 // Signal kinds (11).
@@ -543,8 +545,40 @@ type WorkspaceBudget struct {
 	DailyShareCap      float64
 	FiveHourStartLimit int
 	WeeklyReserve      int
-	UpdatedBy          *ids.ID
-	UpdatedAt          time.Time
+	// Supervisor holds the supervisor's thresholds (13.13) and the
+	// orchestrator's answer timeout (13.15).
+	Supervisor SupervisorSettings
+	UpdatedBy  *ids.ID
+	UpdatedAt  time.Time
+}
+
+// SupervisorSettings are a workspace's supervisor thresholds (4.3, 11); the
+// zero value of a field means the default.
+type SupervisorSettings struct {
+	StallAfterS     time.Duration // an S item that has not moved for this long is stalled
+	StallAfterM     time.Duration // an M item likewise
+	FailedRuns      int           // this many failed runs in a row of an item's assignee
+	ChatterLimit    int           // more agent messages than this in one item's thread ...
+	ChatterWindow   time.Duration // ... within this window
+	QuestionTimeout time.Duration // a plan question goes to humans when the orchestrator did not answer
+}
+
+// DefaultSupervisor are the defaults (4.3, 11, 7.4/6).
+func DefaultSupervisor() SupervisorSettings {
+	return SupervisorSettings{StallAfterS: StallAfterS, StallAfterM: StallAfterM, FailedRuns: FailedRunsSignal,
+		ChatterLimit: ChatterLimit, ChatterWindow: ChatterWindow, QuestionTimeout: QuestionTimeout}
+}
+
+// orDefault fills the zero fields with the defaults.
+func (s SupervisorSettings) orDefault() SupervisorSettings {
+	d := DefaultSupervisor()
+	s.StallAfterS = cmp.Or(s.StallAfterS, d.StallAfterS)
+	s.StallAfterM = cmp.Or(s.StallAfterM, d.StallAfterM)
+	s.FailedRuns = cmp.Or(s.FailedRuns, d.FailedRuns)
+	s.ChatterLimit = cmp.Or(s.ChatterLimit, d.ChatterLimit)
+	s.ChatterWindow = cmp.Or(s.ChatterWindow, d.ChatterWindow)
+	s.QuestionTimeout = cmp.Or(s.QuestionTimeout, d.QuestionTimeout)
+	return s
 }
 
 // DefaultWorkspaceBudget returns the §4.3 / §7.7 workspace budget defaults.
@@ -555,6 +589,7 @@ func DefaultWorkspaceBudget(wsID ids.ID, now time.Time) WorkspaceBudget {
 		DailyShareCap:      DefaultDailyShareCap,
 		FiveHourStartLimit: DefaultFiveHourStartLimit,
 		WeeklyReserve:      DefaultWeeklyReserve,
+		Supervisor:         DefaultSupervisor(),
 		UpdatedAt:          now,
 	}
 }

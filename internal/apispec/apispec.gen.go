@@ -5579,19 +5579,25 @@ type FocusBudgetOverview struct {
 
 // FocusBudgetSettings defines model for FocusBudgetSettings.
 type FocusBudgetSettings struct {
-	DailyShareCap      float64             `json:"daily_share_cap"`
-	FiveHourStartLimit int                 `json:"five_hour_start_limit"`
-	Timezone           string              `json:"timezone"`
-	UpdatedAt          time.Time           `json:"updated_at"`
-	UpdatedBy          *openapi_types.UUID `json:"updated_by,omitempty"`
-	WeeklyReserve      int                 `json:"weekly_reserve"`
+	DailyShareCap      float64 `json:"daily_share_cap"`
+	FiveHourStartLimit int     `json:"five_hour_start_limit"`
+
+	// Supervisor The supervisor's thresholds (docs/27 4.3, 11, 13.13) and the orchestrator's answer timeout (7.4/6), in minutes
+	Supervisor    FocusSupervisorSettings `json:"supervisor"`
+	Timezone      string                  `json:"timezone"`
+	UpdatedAt     time.Time               `json:"updated_at"`
+	UpdatedBy     *openapi_types.UUID     `json:"updated_by,omitempty"`
+	WeeklyReserve int                     `json:"weekly_reserve"`
 }
 
 // FocusBudgetSettingsUpdate defines model for FocusBudgetSettingsUpdate.
 type FocusBudgetSettingsUpdate struct {
 	DailyShareCap      *float64 `json:"daily_share_cap,omitempty"`
 	FiveHourStartLimit *int     `json:"five_hour_start_limit,omitempty"`
-	WeeklyReserve      *int     `json:"weekly_reserve,omitempty"`
+
+	// Supervisor Fields left out stay.
+	Supervisor    *FocusSupervisorSettingsUpdate `json:"supervisor,omitempty"`
+	WeeklyReserve *int                           `json:"weekly_reserve,omitempty"`
 }
 
 // FocusBudgetWaitingItem defines model for FocusBudgetWaitingItem.
@@ -6151,6 +6157,37 @@ type FocusSubmitPlanRevisionResult struct {
 	// Duplicate The same commit and content as the last revision; nothing new was stored
 	Duplicate bool              `json:"duplicate"`
 	Revision  FocusPlanRevision `json:"revision"`
+}
+
+// FocusSupervisorSettings The supervisor's thresholds (docs/27 4.3, 11, 13.13) and the orchestrator's answer timeout (7.4/6), in minutes
+type FocusSupervisorSettings struct {
+	// ChatterLimit More agent messages than this in one item's thread ... (default 20)
+	ChatterLimit int `json:"chatter_limit"`
+
+	// ChatterWindowMin ... within this window signal going round in circles (default 10)
+	ChatterWindowMin int `json:"chatter_window_min"`
+
+	// FailedRunsSignal This many failed runs in a row of an item's assignee signal the orchestrator (default 2)
+	FailedRunsSignal int `json:"failed_runs_signal"`
+
+	// QuestionTimeoutMin A plan question goes to humans when the orchestrator did not answer in this time (default 15)
+	QuestionTimeoutMin int `json:"question_timeout_min"`
+
+	// StallAfterMMin An M item likewise (default 1440)
+	StallAfterMMin int `json:"stall_after_m_min"`
+
+	// StallAfterSMin An S item that has not moved for this long is stalled (default 180)
+	StallAfterSMin int `json:"stall_after_s_min"`
+}
+
+// FocusSupervisorSettingsUpdate Fields left out stay.
+type FocusSupervisorSettingsUpdate struct {
+	ChatterLimit       *int `json:"chatter_limit,omitempty"`
+	ChatterWindowMin   *int `json:"chatter_window_min,omitempty"`
+	FailedRunsSignal   *int `json:"failed_runs_signal,omitempty"`
+	QuestionTimeoutMin *int `json:"question_timeout_min,omitempty"`
+	StallAfterMMin     *int `json:"stall_after_m_min,omitempty"`
+	StallAfterSMin     *int `json:"stall_after_s_min,omitempty"`
 }
 
 // FocusTestReport defines model for FocusTestReport.

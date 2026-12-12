@@ -13,6 +13,7 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/projects"
+	"colonyhall/internal/modules/runs"
 	"colonyhall/internal/modules/testruns"
 	"colonyhall/internal/platform/bus"
 	"colonyhall/internal/platform/clock"
@@ -58,6 +59,11 @@ type TestRuns interface {
 	Get(ctx context.Context, by identity.Actor, id ids.ID) (testruns.Run, error)
 }
 
+// RunLister lists the agents' runs (the supervisor's runs_list, 11).
+type RunLister interface {
+	AgentRuns(ctx context.Context, workspaceID ids.ID, agentIDs []ids.ID, limit int) ([]runs.Run, error)
+}
+
 // Deliveries puts the server's messages into an agent's inbox: a system
 // message wakes nobody by itself.
 type Deliveries interface {
@@ -77,6 +83,7 @@ type Service struct {
 	Git             Git
 	Hosts           HostsProvider
 	Runs            MeasuredRunsReader
+	RunList         RunLister
 	PlanMetrics     PlanMetricsReader
 	ActorDirectory  ActorDirectory
 	ConvMetrics     ThreadReader

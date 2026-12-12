@@ -142,10 +142,13 @@ const MaxDeadline = 30 * 24 * time.Hour
 
 // EscalateAfter is how long an agent's question waits before it goes to
 // humans; OrchestratorAnswerTimeout is the same for a question routed to a
-// plan's orchestrator (docs/27 4.3 orchestrator_answer_timeout).
+// plan's orchestrator (docs/27 4.3 orchestrator_answer_timeout), unless the
+// workspace sets its own (Service.PlanTimeout, 13.15), at least
+// MinOrchestratorAnswerTimeout.
 const (
-	EscalateAfter             = 30 * time.Minute
-	OrchestratorAnswerTimeout = 15 * time.Minute
+	EscalateAfter                = 30 * time.Minute
+	OrchestratorAnswerTimeout    = 15 * time.Minute
+	MinOrchestratorAnswerTimeout = 5 * time.Minute
 )
 
 // MaxRefs bounds the refs of one answer; MaxQuote one quote.

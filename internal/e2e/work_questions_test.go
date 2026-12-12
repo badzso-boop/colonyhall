@@ -179,6 +179,35 @@ func TestWorkQuestionRouting(t *testing.T) {
 		!strings.Contains(*got.EscalationNote, "did not answer") {
 		t.Fatalf("timeout escalation: %+v", got)
 	}
+	// The workspace sets its own timeout (13.15): 40 minutes, past the
+	// 30 minutes of an agent's question; not before.
+	var set apispec.FocusBudgetSettings
+	if st := e.do("PATCH", "/api/v1/focus/budget/settings", owner, map[string]any{"supervisor": map[string]any{"question_timeout_min": 40}},
+		&set); st != http.StatusOK || set.Supervisor.QuestionTimeoutMin != 40 || set.Supervisor.StallAfterSMin != 180 {
+		t.Fatalf("the timeout setting: %d %+v", st, set.Supervisor)
+	}
+	if st := e.do("PATCH", "/api/v1/focus/budget/settings", owner, map[string]any{"supervisor": map[string]any{"question_timeout_min": 2}},
+		nil); st != http.StatusBadRequest {
+		t.Fatalf("a timeout under 5 minutes: %d, want 400", st)
+	}
+	q4b := ask(w1.token, thread1, "Sort the list by name?")
+	for _, step := range []time.Duration{16 * time.Minute, 16 * time.Minute} {
+		e.clock.Advance(step)
+		if _, err := e.app.Question.RunDue(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got = get(q4b); got.State != apispec.QuestionStateOpen {
+			t.Fatalf("escalated before the workspace's timeout: %+v", got)
+		}
+	}
+	e.clock.Advance(9 * time.Minute)
+	if _, err := e.app.Question.RunDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got = get(q4b); got.State != apispec.QuestionStateEscalated || got.EscalationNote == nil ||
+		!strings.Contains(*got.EscalationNote, "within 40 minutes") {
+		t.Fatalf("the workspace's timeout: %+v", got)
+	}
 
 	// 5. Outside the plan's threads a worker's question still goes to humans.
 	out, isErr := e.mcpCall(w1.token, "ask", map[string]any{"question": "Lunch?", "channel": "#general"})

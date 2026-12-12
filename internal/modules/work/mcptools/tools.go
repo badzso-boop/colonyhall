@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -116,6 +117,13 @@ type FlagInput struct {
 	Task string `json:"task,omitempty" jsonschema:"the work item it is about: P-12/3 or its number (required for the reviewer)"`
 	To   string `json:"to" jsonschema:"who acts on it: orchestrator, reviewer (the item's) or human (in the hourly combined notice)"`
 	Text string `json:"text" jsonschema:"the finding: what contradicts what (cite the plan block), and what you suggest"`
+}
+
+// RunsListInput is the input of runs_list.
+type RunsListInput struct {
+	Plan  string `json:"plan" jsonschema:"the plan: P-12, 12 or its id"`
+	Task  string `json:"task,omitempty" jsonschema:"only this work item's assignee: P-12/3 or its number; every agent of the plan when empty"`
+	Limit int    `json:"limit,omitempty" jsonschema:"how many runs, newest first (default 20, at most 200)"`
 }
 
 // SubmitInput is the input of work_submit.
@@ -417,6 +425,38 @@ func Register(s *mcp.Server, svc *work.Service, dir Directory, current CurrentAc
 			return nil, nil, err
 		}
 		return mcpx.Text("Flagged."), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "runs_list",
+		Description: "Supervisor: the latest runs of the plan's agents (or of one item's assignee), newest first: when, " +
+			"who, the item whose thread it ran in, status, duration and the error id. To judge a stall or failed runs (11); " +
+			"the error details are for humans only.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in RunsListInput) (*mcp.CallToolResult, any, error) {
+		by, err := current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		list, err := svc.PlanRuns(ctx, by, in.Plan, in.Task, in.Limit)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(list) == 0 {
+			return mcpx.Text("No runs."), nil, nil
+		}
+		var sb strings.Builder
+		for _, r := range list {
+			fmt.Fprintf(&sb, "- %s %s", r.CreatedAt.UTC().Format(time.RFC3339), r.Agent)
+			if r.Item != "" {
+				fmt.Fprintf(&sb, " in %s", r.Item)
+			}
+			fmt.Fprintf(&sb, ": %s, %ds", r.Status, r.DurationMS/1000)
+			if r.ErrorID != ids.Nil {
+				fmt.Fprintf(&sb, " [error:%s]", r.ErrorID)
+			}
+			sb.WriteString("\n")
+		}
+		return mcpx.Text(sb.String()), nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
