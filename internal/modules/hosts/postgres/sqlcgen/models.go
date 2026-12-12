@@ -1079,6 +1079,9 @@ type Question struct {
 	EscalationNote string
 	MergedInto     *uuid.UUID
 	MergedAt       *time.Time
+	FlaggedBy      *uuid.UUID
+	FlaggedAt      *time.Time
+	FlagNote       string
 }
 
 type Reaction struct {

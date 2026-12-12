@@ -1863,6 +1863,22 @@ func testQuestion(t *testing.T, b Backend) {
 	if !got.FromPlan || len(got.Refs) != 1 || got.Refs[0] != refs[0] || got.State != question.StateAnswered {
 		t.Fatalf("refs: %+v", got)
 	}
+
+	// The digest read: answered from the plan, unflagged, at or after since.
+	digest, err := st.ListPlanAnswersSince(ctx, f.ws.ID, t0.Add(118*time.Minute))
+	must(t, err)
+	if len(digest) != 1 || digest[0].ID != p2.ID {
+		t.Fatalf("plan answers since: %+v", digest)
+	}
+	if digest, err = st.ListPlanAnswersSince(ctx, f.ws.ID, t0.Add(119*time.Minute)); err != nil || len(digest) != 0 {
+		t.Fatalf("plan answers after the answer: %v %+v", err, digest)
+	}
+	if _, ok, err := st.Flag(ctx, p2.ID, f.human.ID, "wrong", t0.Add(120*time.Minute)); err != nil || !ok {
+		t.Fatalf("flag: ok=%v err=%v", ok, err)
+	}
+	if digest, err = st.ListPlanAnswersSince(ctx, f.ws.ID, t0); err != nil || len(digest) != 0 {
+		t.Fatalf("a flagged answer left the digest: %v %+v", err, digest)
+	}
 }
 
 func testFiles(t *testing.T, b Backend) {

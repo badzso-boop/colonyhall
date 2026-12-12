@@ -6,6 +6,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -15,14 +16,18 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/question"
 	"colonyhall/internal/platform/db"
+	"colonyhall/internal/platform/ids"
 )
 
 func init() {
 	httpx.RegisterForbidden(question.ErrForbidden)
-	httpx.RegisterValidation(question.ErrEmptyText, question.ErrEmptyAnswer, question.ErrInvalidOption, question.ErrBadDeadline)
-	httpx.RegisterStatus(http.StatusConflict, question.ErrQuestionAlreadyOpen, question.ErrQuestionNotOpen)
+	httpx.RegisterValidation(question.ErrEmptyText, question.ErrEmptyAnswer, question.ErrInvalidOption, question.ErrBadDeadline,
+		question.ErrNoPlanRef, question.ErrBadQuote, question.ErrNotPlanQuestion, errBadPlanID)
+	httpx.RegisterStatus(http.StatusConflict, question.ErrQuestionAlreadyOpen, question.ErrQuestionNotOpen, question.ErrNotFlaggable)
 	httpx.RegisterStatus(http.StatusNotFound, question.ErrNotFound, db.ErrNotFound)
 }
+
+var errBadPlanID = errors.New("plan_id must be a UUID")
 
 // Register mounts the question routes on mux.
 func Register(mux *http.ServeMux, svc *question.Service, dir identity.Directory, conv conversation.Reader, auth identity.RequestAuthenticator) {
@@ -33,7 +38,21 @@ func Register(mux *http.ServeMux, svc *question.Service, dir identity.Directory,
 		if st := strings.TrimSpace(r.URL.Query().Get("state")); st != "" {
 			stateFilter = &st
 		}
-		list, err := svc.List(r.Context(), httpx.Actor(r), stateFilter)
+		var list []question.Question
+		var err error
+		if raw := strings.TrimSpace(r.URL.Query().Get("plan_id")); raw != "" {
+			planID, perr := ids.Parse(raw)
+			if perr != nil {
+				httpx.Error(w, r, errBadPlanID)
+				return
+			}
+			list, err = svc.ListByPlan(r.Context(), httpx.Actor(r), planID)
+			if err == nil && stateFilter != nil {
+				list = filterState(list, *stateFilter)
+			}
+		} else {
+			list, err = svc.List(r.Context(), httpx.Actor(r), stateFilter)
+		}
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
@@ -65,6 +84,37 @@ func Register(mux *http.ServeMux, svc *question.Service, dir identity.Directory,
 		}
 		httpx.JSON(w, http.StatusOK, toSpec(r.Context(), updated, dir, conv))
 	}))
+
+	mux.Handle("POST /api/v1/questions/{questionId}/flag", wrap(func(w http.ResponseWriter, r *http.Request) {
+		var in apispec.FlagQuestionRequest
+		if r.ContentLength != 0 {
+			if err := httpx.Decode(r, &in); err != nil {
+				httpx.Error(w, r, err)
+				return
+			}
+		}
+		note := ""
+		if in.Note != nil {
+			note = *in.Note
+		}
+		updated, err := svc.Flag(r.Context(), httpx.Actor(r), r.PathValue("questionId"), note)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, toSpec(r.Context(), updated, dir, conv))
+	}))
+}
+
+// filterState keeps the questions in state.
+func filterState(list []question.Question, state string) []question.Question {
+	out := list[:0]
+	for _, q := range list {
+		if q.State == state {
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 func toSpec(ctx context.Context, q question.Question, dir identity.Directory, conv conversation.Reader) apispec.Question {
@@ -133,6 +183,16 @@ func toSpec(ctx context.Context, q question.Question, dir identity.Directory, co
 		out.Routed, out.FromPlan, out.Refs = &routed, &fromPlan, &refs
 		if note != "" {
 			out.EscalationNote = &note
+		}
+		if q.FlaggedAt != nil {
+			flagNote := q.FlagNote
+			out.FlaggedBy, out.FlaggedAt, out.FlagNote = q.FlaggedBy, q.FlaggedAt, &flagNote
+			if q.FlaggedBy != nil {
+				if a, err := dir.ActorByID(ctx, *q.FlaggedBy); err == nil {
+					h := a.Handle
+					out.FlaggedByHandle = &h
+				}
+			}
 		}
 	}
 	return out

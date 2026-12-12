@@ -11,6 +11,7 @@ const (
 	EventWithdrawn = "question.withdrawn"
 	EventExpired   = "question.expired"
 	EventMerged    = "question.merged"
+	EventFlagged   = "question.flagged"
 )
 
 // Event is the payload of question events in the audit log.
@@ -40,6 +41,8 @@ type Event struct {
 	FromPlan       bool   `json:"from_plan,omitempty"`
 	EscalationNote string `json:"escalation_note,omitempty"`
 	MergedInto     string `json:"merged_into,omitempty"`
+	FlaggedBy      string `json:"flagged_by,omitempty"`
+	FlagNote       string `json:"flag_note,omitempty"`
 }
 
 // withPlan fills the plan fields of an event from the question.

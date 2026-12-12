@@ -851,6 +851,12 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Kérdések eg
 - **Az idézet:** legalább 10 karakter, a szóközök sorozata egynek számít; felülírt vagy törölt blokkra nem lehet hivatkozni.
 - **Összevonás visszavonása nincs:** ha a cél-kérdést a kérdezője visszavonja, az összevont kérdés `merged` marad; a kérdezője újra kérdez.
 
+A 7b (Kérdések fül, napi összesítő, „rossz” jelölés) eltérései a 7.4/4., 7.4/8. és 12.4/9. ponttól:
+
+- **Nincs automatikus terv-bejegyzés és döntés-felajánlás:** a 9. fejezetet továbbra sem írja a szerver (lásd fent); az ember válasza a Kérdések fülön látszik. Döntést a felület nem tud felvenni, mert a döntésnaplónak nincs írási REST-végpontja (csak az MCP `decision_add`); ez külön lépés.
+- **„Rossz” jelölés:** a kérdés sorában tárolódik (`flagged_by`, `flagged_at`, `flag_note`, `question.flagged` esemény), nem a terv 9. fejezetében. Az „érintett feladat a karmesterhez megy” úgy valósul meg, hogy a karmester a kérdés (a feladat) szálában megemlítést kap; a feladat állapota nem változik.
+- **Napi összesítő:** nem naponta egyszer készül, hanem gördülő 24 órás ablakban: a kártya addig látszik, amíg van az elmúlt 24 órában adott, meg nem jelölt válasz a tervből. Külön „átnéztem” jelzés nincs, a kártya 24 óra után magától eltűnik. A soronkénti „rossz” gomb a Kérdések fülön van; a kártya oda nyit, a napi szűrővel.
+
 ### 13.16 A 13. rész megvalósítása: környezetek és telepítés (2026-12-11)
 
 A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Környezetek és telepítés”. (A `13.15`-ös szám a #49 PR-nek fenntartva.) Ahol eltér a 10.3-tól és a 13.6-tól:
@@ -962,7 +968,7 @@ Ha valamelyik nem teljesül: nem jön új szerep, hanem az F0–F2 javítása (s
 | 4 | `feature/fokusz-04-focus-ui-planner` | F1 | Szerepek alapja (`agents.role`, szerepenkénti eszközkészlet és szabály, 3.1–3.5) + tervező (`architect`) szerep + Fókusz felület (12.1–12.3, 12.5) + „Figyelmed kell” alapja (12.4) | 3 |
 | 5 | `feature/fokusz-05-work-orchestrator` | F2 | `work` modul és állapotgép (4.2), paraméterek (4.3), karmester és kódoló szerep (7.1–7.3, 7.5–7.6, 8), bontás gépi ellenőrzése (7.1), „Mehet” + tervhez kötött engedély, bontás-jóváhagyás, kiosztás, terület-foglalás; a 15.1 mérőszámai lekérdezésként (a kapuhoz). **Elkészült** (eltérések: 13.7) | 1, 3, 4 |
 | 6 | `feature/fokusz-06-tasks-tab-plan-branch` | F2 | Munkák fül és feladatlap (12.3), gyűjtőág kezelése, kódoló-worktree a gyűjtőágról, push a saját munkaágra (8, 9.3). **Elkészült** (eltérések: 13.8) | 5 |
-| 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4). **7a elkészült** (szerveroldal, eltérések: 13.15); a 7b (`feature/fokusz-07b-questions-tab`) a Kérdések fül, a napi összesítő és a terv-bejegyzés | 3, 5 |
+| 7 | `feature/fokusz-07-question-routing` | F2 | Kérdés-útválasztás kódoló → karmester → ember, `refs` idézettel, összevonás, időkorlát, napi összesítő „rossz” gombbal, automatikus terv-bejegyzés, Kérdések fül (7.4). **7a és 7b elkészült** (szerveroldal; Kérdések fül, napi összesítő, „rossz” jelölés; eltérések: 13.15) | 3, 5 |
 | 8 | `feature/fokusz-08-reviewer` | F3 | Kódreviewer szerep: `work_diff`, `review_pass`/`review_fail` commit-azonosítóhoz kötve, kifogások, körkorlát (9.1, 4.2). **Elkészült** (eltérések: 13.9) | 5 |
 | 9 | `feature/fokusz-09-integrator-handover` | F3 | **Integrálás kódként** (a 2. változat integrátor szerepe helyett): PR a gyűjtőágra, CI-re várás, merge, ütközés → „Javítandó”, záró PR, a main beolvasztása a gyűjtőágba, a szerver írási tokenje és az ágvédelem (9.2–9.4, 13.5). **Elkészült** (eltérések: 13.10) | 5, 8 |
 | 10 | `feature/fokusz-10-testruns-backend` | F4 | `testruns` modul, az őr gépi kimenet-feldolgozása (Go, Vitest/Jest, Playwright, Bruno, JUnit), `colony test`, teszt-compose, CI-állapot (10.5) | 1 |

@@ -383,7 +383,7 @@ func (s *Service) buildPlanMetric(
 	}
 	nonF2Cards += humanSignals
 
-	var qTotal, qPlan, qEsc int
+	var qTotal, qPlan, qEsc, qBad int
 	for _, q := range allQuestions {
 		if !threads[q.ThreadRootID] || !q.CreatedAt.After(r.CreatedAt) {
 			continue
@@ -394,6 +394,9 @@ func (s *Service) buildPlanMetric(
 		qTotal++
 		if q.AnsweredBy != nil && *q.AnsweredBy == r.OrchestratorID {
 			qPlan++
+			if q.FlaggedAt != nil {
+				qBad++
+			}
 		}
 		if q.EscalatedAt != nil || q.ToHuman {
 			qEsc++
@@ -483,8 +486,13 @@ func (s *Service) buildPlanMetric(
 		qPlanPct = round2(float64(qPlan) * 100 / float64(qTotal))
 	}
 
-	// TODO(#49): wire daily digest "rossz" accuracy counter when PR #49 merges.
+	// Orchestrator accuracy (16.0 gate): its answers not marked wrong in
+	// the daily digest (7.4/8).
 	var qCorrectPct *float64
+	if qPlan > 0 {
+		v := round2(float64(qPlan-qBad) * 100 / float64(qPlan))
+		qCorrectPct = &v
+	}
 
 	return PlanMetric{
 		PlanID:                    p.ID,
@@ -508,7 +516,7 @@ func (s *Service) buildPlanMetric(
 		QuestionsTotal:            qTotal,
 		QuestionsAnsweredFromPlan: qPlan,
 		QuestionsEscalated:        qEsc,
-		QuestionsBadCount:         0,
+		QuestionsBadCount:         qBad,
 		QuestionsPlanPct:          qPlanPct,
 		QuestionsCorrectPct:       qCorrectPct,
 		ReviewSendbacks:           reviewSendbacks,

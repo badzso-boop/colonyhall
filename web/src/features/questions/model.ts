@@ -59,3 +59,16 @@ export function answerSuggestions(text: string, open: Question[]): Question[] {
   if (!/^\d*$/.test(digits)) return [];
   return open.filter((q) => String(q.number).startsWith(digits)).slice(0, 8);
 }
+
+/** The daily digest's window (docs/27 7.4/8): answers from the plan of the last day. */
+export const DIGEST_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** An orchestrator's answer from the plan a human may still mark wrong. */
+export function flaggable(q: Question): boolean {
+  return q.state === "answered" && !!q.from_plan && !q.flagged_at;
+}
+
+/** True for an answer from the plan in the last day not yet marked wrong (the digest's rows). */
+export function inDigest(q: Question, now: number): boolean {
+  return flaggable(q) && !!q.answered_at && now - Date.parse(q.answered_at) <= DIGEST_WINDOW_MS;
+}

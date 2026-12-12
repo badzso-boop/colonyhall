@@ -36,7 +36,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [plans](#plans) (17)
 - [previews](#previews) (11)
 - [projects](#projects) (21)
-- [question](#question) (2)
+- [question](#question) (3)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
 - [schedule](#schedule) (4)
@@ -3806,6 +3806,7 @@ List questions in the workspace, optionally filtered by state.
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `state` | query | string |  | Filter by state: open, answered, escalated, withdrawn, expired |
+| `plan_id` | query | string (uuid) |  | Focus plans (COLONY_FEATURE_FOCUS): only this plan's questions, newest first (the plan's Questions tab, docs/27 12.3). Combines with state. |
 
 | Response | Body |
 | --- | --- |
@@ -3826,6 +3827,22 @@ Request body (`application/json`, required): [AnswerQuestionRequest](#answerques
 | Response | Body |
 | --- | --- |
 | 200 | Answered question: [Question](#question) (`application/json`) |
+
+### `POST /questions/{questionId}/flag`
+
+`flagQuestion` · Auth: signed in
+
+Humans only (COLONY_FEATURE_FOCUS, docs/27 7.4/8). Mark an orchestrator's answer from the plan wrong, once. The orchestrator gets it back in the question's thread to rethink the task.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `questionId` | path | string | yes | Question ID (UUID) or number (e.g. Q-12) |
+
+Request body (`application/json`): [FlagQuestionRequest](#flagquestionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Flagged question: [Question](#question) (`application/json`) |
 
 ## runs
 
@@ -7317,6 +7334,12 @@ Optional features of this server, switched on by its configuration
 | `exit_code` | integer |  |  |
 | `status` | string |  | The runner's verdict; absent: derived from the exit code and the cases One of: `passed`, `failed`, `error`, `cancelled`. |
 
+### FlagQuestionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string |  | Why the answer is wrong (optional). |
+
 ### FocusABBaseline
 
 | Field | Type | Required | Description |
@@ -7398,14 +7421,15 @@ Type: string
 | `environment_name` | string |  |  |
 | `git_ref` | string |  |  |
 | `id` | string | yes |  |
-| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`, `deploy_approval`. |
+| `kind` | string | yes | One of: `delete_request`, `plan_ready_proposed`, `breakdown_proposed`, `work_review`, `work_test`, `work_integration`, `work_rounds`, `work_blocked`, `work_final_pr`, `work_budget_exhausted`, `plan_paused`, `deploy_approval`, `question_digest`. |
 | `plan_id` | string (uuid) | yes |  |
 | `plan_ref` | string | yes |  |
 | `plan_title` | string | yes |  |
 | `priority` | integer | yes |  |
 | `project_id` | string (uuid) |  |  |
+| `question_ids` | string (uuid)[] |  | question_digest: those answers (newest first); the PWA lists them with a "wrong" button |
 | `reason` | string |  | A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it |
-| `waiting_count` | integer |  |  |
+| `waiting_count` | integer |  | work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong |
 | `work_item_id` | string (uuid) |  |  |
 | `work_item_ref` | string |  | P-12/3 |
 | `work_item_title` | string |  |  |
@@ -9260,6 +9284,10 @@ Type: string
 | `escalated_at` | string (date-time), nullable |  |  |
 | `escalation_note` | string |  | The orchestrator's summary for the human, or why it was escalated. |
 | `expired_at` | string (date-time), nullable |  |  |
+| `flag_note` | string, nullable |  |  |
+| `flagged_at` | string (date-time), nullable |  |  |
+| `flagged_by` | string (uuid), nullable |  | The human who marked the answer from the plan wrong (7.4/8). |
+| `flagged_by_handle` | string, nullable |  |  |
 | `formatted_number` | string | yes |  |
 | `from_plan` | boolean |  | The orchestrator answered from the plan with checked quotes. |
 | `id` | string (uuid) | yes |  |

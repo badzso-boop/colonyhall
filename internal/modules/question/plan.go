@@ -295,3 +295,89 @@ func contains(list []string, v string) bool {
 	}
 	return false
 }
+
+// ListByPlan lists the questions of a Focus plan for its Questions tab
+// (docs/27 12.3). Everyone in the workspace reads the plans.
+func (s *Service) ListByPlan(ctx context.Context, by identity.Actor, planID ids.ID) ([]Question, error) {
+	return s.Store.ListByPlan(ctx, by.WorkspaceID, planID)
+}
+
+// PlanAnswersSince lists the answers given from a plan at or after since,
+// across the workspace's plans, for the daily digest card (7.4/8). Only a
+// person reads the digest.
+func (s *Service) PlanAnswersSince(ctx context.Context, by identity.Actor, since time.Time) ([]Question, error) {
+	if by.Kind == identity.KindAgent {
+		return nil, nil
+	}
+	return s.Store.ListPlanAnswersSince(ctx, by.WorkspaceID, since)
+}
+
+// Flag marks an orchestrator's answer from the plan wrong (7.4/8): a human
+// does it from the daily digest or the Questions tab. The orchestrator gets
+// it back in the question's thread to rethink the affected task; the mark
+// is the "orchestrator accuracy" metric of the 16.0 gate.
+func (s *Service) Flag(ctx context.Context, by identity.Actor, questionRef, note string) (Question, error) {
+	if by.Halted || by.Kind == identity.KindAgent {
+		return Question{}, ErrForbidden
+	}
+	q, err := s.resolve(ctx, by.WorkspaceID, questionRef)
+	if err != nil {
+		return Question{}, err
+	}
+	if q.PlanID == nil {
+		return Question{}, ErrNotPlanQuestion
+	}
+	note = strings.TrimSpace(note)
+	if len(note) > MaxFlagNote {
+		return Question{}, fmt.Errorf("the note is at most %d bytes", MaxFlagNote)
+	}
+	if q.State != StateAnswered || !q.FromPlan || q.FlaggedAt != nil {
+		return Question{}, ErrNotFlaggable
+	}
+	now := s.Clock.Now()
+	var out Question
+	ev := Event{
+		QuestionID: q.ID.String(), Number: q.Number, FormattedNumber: q.FormattedNumber(),
+		AskedBy: q.AskedBy.String(), ChannelID: q.ChannelID.String(), ThreadRootID: q.ThreadRootID.String(),
+		State: q.State, FromPlan: true, FlaggedBy: by.ID.String(), FlagNote: note,
+	}.withPlan(q)
+	err = s.record(ctx, q.WorkspaceID, by.ID, EventFlagged, q.ID, ev, func(ctx context.Context) error {
+		updated, ok, err := s.Store.Flag(ctx, q.ID, by.ID, note, now)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return ErrNotFlaggable
+		}
+		out = updated
+		return nil
+	})
+	if err != nil {
+		return Question{}, err
+	}
+	s.notifyFlag(ctx, by, out)
+	return out, nil
+}
+
+// notifyFlag tells the orchestrator who answered in the question's thread
+// (the task's thread) that the answer was marked wrong.
+func (s *Service) notifyFlag(ctx context.Context, by identity.Actor, q Question) {
+	mention := ""
+	if q.AnsweredBy != nil {
+		if orch, err := s.Directory.ActorByID(ctx, *q.AnsweredBy); err == nil && orch.Handle != "" {
+			mention = "@" + orch.Handle + " "
+		}
+	}
+	body := fmt.Sprintf("%s@%s marked the answer to %s wrong. Please rethink the affected task and answer again or escalate.", mention, by.Handle, q.FormattedNumber())
+	if q.FlagNote != "" {
+		body += "\nNote: " + q.FlagNote
+	}
+	_, _ = s.Conversation.SendMessage(ctx, by, conversation.SendInput{
+		ChannelID:      q.ChannelID,
+		ThreadRootID:   q.ThreadRootID,
+		Body:           body,
+		ClientMsgID:    fmt.Sprintf("q-flag-%s", q.ID),
+		Elaborate:      true,
+		NoThreadFollow: true,
+	})
+}

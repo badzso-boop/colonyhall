@@ -3125,9 +3125,24 @@ paths:
       description: List questions in the workspace, optionally filtered by state.
       parameters:
         - { name: state, in: query, required: false, schema: { type: string }, description: "Filter by state: open, answered, escalated, withdrawn, expired" }
+        - { name: plan_id, in: query, required: false, schema: { type: string, format: uuid }, description: "Focus plans (COLONY_FEATURE_FOCUS): only this plan's questions, newest first (the plan's Questions tab, docs/27 12.3). Combines with state." }
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: Questions, content: { application/json: { schema: { $ref: "#/components/schemas/QuestionList" } } } }
+
+  /questions/{questionId}/flag:
+    parameters:
+      - { name: questionId, in: path, required: true, schema: { type: string }, description: "Question ID (UUID) or number (e.g. Q-12)" }
+    post:
+      operationId: flagQuestion
+      tags: [question]
+      description: "Humans only (COLONY_FEATURE_FOCUS, docs/27 7.4/8). Mark an orchestrator's answer from the plan wrong, once. The orchestrator gets it back in the question's thread to rethink the task."
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: "#/components/schemas/FlagQuestionRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Flagged question, content: { application/json: { schema: { $ref: "#/components/schemas/Question" } } } }
 
   /questions/{questionId}/answer:
     parameters:
@@ -7111,6 +7126,14 @@ components:
         from_plan: { type: boolean, description: "The orchestrator answered from the plan with checked quotes." }
         escalation_note: { type: string, description: "The orchestrator's summary for the human, or why it was escalated." }
         merged_into: { type: string, format: uuid, nullable: true }
+        flagged_by: { type: string, format: uuid, nullable: true, description: "The human who marked the answer from the plan wrong (7.4/8)." }
+        flagged_by_handle: { type: string, nullable: true }
+        flagged_at: { type: string, format: date-time, nullable: true }
+        flag_note: { type: string, nullable: true }
+    FlagQuestionRequest:
+      type: object
+      properties:
+        note: { type: string, maxLength: 2000, description: "Why the answer is wrong (optional)." }
     QuestionList:
       type: object
       required: [questions]
@@ -9586,7 +9609,7 @@ components:
       required: [id, kind, priority, plan_id, plan_ref, plan_title, created_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused, deploy_approval] }
+        kind: { type: string, enum: [delete_request, plan_ready_proposed, breakdown_proposed, work_review, work_test, work_integration, work_rounds, work_blocked, work_final_pr, work_budget_exhausted, plan_paused, deploy_approval, question_digest] }
         priority: { type: integer }
         plan_id: { type: string, format: uuid }
         plan_ref: { type: string }
@@ -9604,7 +9627,8 @@ components:
         account_key: { type: string }
         budget_used_pct: { type: number, format: double }
         budget_allowance_pct: { type: number, format: double }
-        waiting_count: { type: integer }
+        waiting_count: { type: integer, description: "work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong" }
+        question_ids: { type: array, items: { type: string, format: uuid }, description: "question_digest: those answers (newest first); the PWA lists them with a \"wrong\" button" }
         created_at: { type: string, format: date-time }
     FocusAttentionList:
       type: object

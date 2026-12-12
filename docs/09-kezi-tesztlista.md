@@ -341,6 +341,14 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, jóváhagyott gép (őr `pr
 - [ ] **K-183** **Ügynöki staging telepítés és jóváhagyás:** A `tester` agent `deploy_request` hívása `staging`-re az első alkalommal `Jóváhagyásra vár` állapotba kerül, és megjelenik a Fókusz „Figyelmed kell” listáján (`Telepítési jóváhagyás`); a „Jóváhagyás” gombra sorba áll, az őr lefuttatja a repóban tárolt parancsot, a naplóban a titkok `[REDACTED]`-ként szerepelnek. Második kérés ugyanarra a tervre már jóváhagyás nélkül elindul.
 - [ ] **K-184** **Éles védelem, foglalás és TTL leállítás:** A `tester` agent `prod` környezetre hívott `deploy_request`-je elutasításra kerül (`403`), ember a Projekt → Környezetek „Telepítés” dialógusból azonnal el tudja indítani. Foglalt `lease` esetén `409`-es ütközést ad, TTL lejárat vagy a „Leállítás” gomb után a compose/folyamat leáll.
 
+## 34. Kérdések egy terven belül (Fókusz 7. rész, `COLONY_FEATURE_FOCUS=1`)
+
+Előfeltétel: `COLONY_FEATURE_FOCUS=1`, egy „Folyamatban” állapotú terv karmesterrel és legalább egy kódolóval, ember (nem agent) felhasználó.
+
+- [ ] **K-185** **Kérdések fül:** a futó terv jobb oldali paneljén megjelenik a „Kérdések” fül; soronként a kérdés száma, állapota, ki kérdezte, a válasz, „a tervből” vagy „ember” címke, a hivatkozott blokkok idézete (`§4.2: “…”`) és az eszkalált kérdésnél a karmester összefoglalója. Más terv kérdése nem jelenik meg.
+- [ ] **K-186** **Napi összesítő:** ha a karmester az elmúlt napban a tervből válaszolt, a „Figyelmed kell” lista alján megjelenik a „Karmester napi összesítője” kártya a válaszok számával. Rákattintva a Kérdések fül a „Csak a napi összesítő” szűrővel nyílik meg.
+- [ ] **K-187** **„Rossz” jelölés:** egy tervből adott válasznál a „Rossz” gomb, utána egy nem kötelező megjegyzés és a „Megjelölöm rossznak” gomb megnyomása után a sorban megjelenik a „@… rossznak jelölte” felirat. A kérdés szálában a karmester megemlítést kap az újragondoláshoz, a kártya számlálója csökken, és a mérőszámok nézetében a karmester-pontosság csökken. Ugyanazt a választ másodszor nem lehet megjelölni, az ember által adott választ pedig egyáltalán nem.
+
 ## 35. Szabálygazda (Fókusz 15. rész, `COLONY_FEATURE_FOCUS=1`)
 
 Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, egy projekt repóval és egy géppel, amin a repó megvan; egy „Gazda” (`steward`) szerepű agent ugyanazon a gépen; adminisztrátor felhasználó.

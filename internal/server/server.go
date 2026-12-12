@@ -835,7 +835,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	if opt.FeatureFocus {
 		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
 		planshttp.Register(mux, pnSvc, idSvc)
-		registerFocus(mux, idSvc, pnSvc, wkSvc, dpSvc)
+		registerFocus(mux, idSvc, pnSvc, wkSvc, dpSvc, qSvc, opt.Clock)
 	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)
