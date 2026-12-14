@@ -290,3 +290,112 @@ func TestWorkBudgetPacingE2E(t *testing.T) {
 		t.Fatalf("item 3 after 5h reset: %+v", items[3])
 	}
 }
+
+// Part 18 (docs/27 7.7): an account's weekly quota over 60% midweek is a
+// human's signal on each running plan whose agents use the account (in
+// the combined notice) and wakes the plan's supervisor agent, once a day.
+func TestWorkBudgetAlertReachesThePlan(t *testing.T) {
+	e := focusEnv(t)
+	ctx := context.Background()
+	owner := server.DevAdminToken
+	drain := func() {
+		t.Helper()
+		if err := e.app.Drain(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var pc struct{ Code string }
+	if st := e.do("POST", "/api/v1/hosts/pairing-codes", owner, nil, &pc); st != http.StatusCreated {
+		t.Fatalf("pairing code: %d", st)
+	}
+	baseDir := t.TempDir()
+	tokFile := filepath.Join(baseDir, "host.token")
+	if err := guard.Enroll(ctx, e.srv.URL, pc.Code, "budget-host", tokFile); err != nil {
+		t.Fatalf("enroll host: %v", err)
+	}
+	rawTok, err := os.ReadFile(tokFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostClient := &guard.Client{BaseURL: e.srv.URL, Token: strings.TrimSpace(string(rawTok))}
+	var hl struct {
+		Hosts []apispec.Host `json:"hosts"`
+	}
+	e.do("GET", "/api/v1/hosts", owner, nil, &hl)
+	accountKey := "host:" + hl.Hosts[0].Id.String() + ":claude-code"
+
+	orch := e.newRoleAgent(t, "orch-b", "orchestrator")
+	sup := e.newRoleAgent(t, "sup-b", "supervisor")
+	w1 := e.newRoleAgent(t, "worker-b", "worker")
+	if st := e.do("PUT", "/api/v1/focus/budget/agents/"+w1.id, owner, map[string]any{"account_key": accountKey}, nil); st != http.StatusNoContent {
+		t.Fatalf("bind agent account: %d", st)
+	}
+	planID, planThread := readyPlan(t, e)
+	if st := e.do("POST", "/api/v1/plans/"+planID+"/go", owner, map[string]any{"orchestrator_id": orch.id,
+		"worker_ids": []string{w1.id}, "supervisor_id": sup.id, "approve_breakdown": false}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_create", map[string]any{"plan": "P-1", "title": "Save the result", "size": "S",
+		"refs": []string{"K1", "E1", "K2", "E2"}, "areas": []string{"backend/quiz/"}}); isErr {
+		t.Fatalf("work_create: %s", text)
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
+		t.Fatalf("breakdown: %s", text)
+	}
+	drain()
+	inbox := func(tok string) int {
+		t.Helper()
+		var in apispec.Inbox
+		e.do("GET", "/api/v1/agent/inbox", tok, nil, &in)
+		return in.Total
+	}
+	threadHas := func(text string) int {
+		t.Helper()
+		var th apispec.Thread
+		e.do("GET", "/api/v1/messages/"+planThread+"/thread", owner, nil, &th)
+		n := 0
+		for _, m := range th.Replies {
+			if strings.Contains(m.Body, text) {
+				n++
+			}
+		}
+		return n
+	}
+	report := func(weekly float32) {
+		t.Helper()
+		reset := time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
+		if err := hostClient.Report(ctx, guard.HostReport{GuardVersion: "test-guard", Roots: []string{baseDir},
+			ClaudeLimits: &apispec.ClaudeLimits{
+				FiveHour: &apispec.ClaudeRateLimitWindow{Utilization: 0.10, Status: "allowed"},
+				SevenDay: &apispec.ClaudeRateLimitWindow{Utilization: weekly, ResetsAt: &reset, Status: "allowed"},
+			}}); err != nil {
+			t.Fatalf("host report: %v", err)
+		}
+		drain()
+	}
+
+	// Thursday (the test clock's 2026-10-15), 40%: nothing.
+	supBefore := inbox(sup.token)
+	report(0.40)
+	if inbox(sup.token) != supBefore || threadHas("Budget (") != 0 {
+		t.Fatal("a signal under 60%")
+	}
+	// 65%: the supervisor is woken in the plan's thread, once a day.
+	report(0.65)
+	if got := inbox(sup.token); got != supBefore+1 || threadHas("@sup-b Budget (midweek_weekly_over_60) on P-1: Account") != 1 {
+		t.Fatalf("the supervisor's wake: inbox %d, want %d", got, supBefore+1)
+	}
+	report(0.66)
+	if got := inbox(sup.token); got != supBefore+1 {
+		t.Fatalf("the same day again: inbox %d", got)
+	}
+	// The human gets it in the plan's combined notice.
+	e.clock.Advance(time.Hour + time.Minute)
+	if _, err := e.app.Work.SuperviseDue(ctx, t.Logf); err != nil {
+		t.Fatal(err)
+	}
+	drain()
+	if threadHas("- [budget] Account") != 1 {
+		t.Fatal("the budget signal is not in the human's combined notice")
+	}
+}

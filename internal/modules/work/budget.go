@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -261,8 +262,10 @@ func (s *Service) SyncHostQuotas(ctx context.Context, h hosts.Host, r hosts.Repo
 				return nil, err
 			}
 		}
+		if err := s.budgetAlertsToPlans(ctx, h.WorkspaceID, signals); err != nil {
+			return nil, err
+		}
 		for _, sig := range signals {
-			// TODO(#56): deliver structured signal directly to supervisor agent once PR #56 merges.
 			ev, err := eventlog.NewEvent(s.IDs.New(), h.WorkspaceID, EventBudgetSignal, ids.Nil, ids.Nil, "budget", ids.Nil,
 				BudgetEvent{AccountKey: sig.AccountKey, Kind: sig.Kind, Note: sig.Message}, now)
 			if err != nil {
@@ -277,6 +280,72 @@ func (s *Service) SyncHostQuotas(ctx context.Context, h hosts.Host, r hosts.Repo
 	}
 	if shouldSchedule {
 		_, _ = s.rescheduleWorkspace(ctx, h.WorkspaceID)
+	}
+	return nil
+}
+
+// budgetAlertsToPlans hands an account's budget alerts (18, 7.7: the
+// weekly quota over 60% midweek, the daily cap three days in a row) to the
+// running plans whose agents use the account: a human's signal (11) in
+// the plan's combined notice, and the plan's supervisor agent, when it has
+// one, is woken to judge whether the plan's pace is a problem. It must run
+// in inTx.
+func (s *Service) budgetAlertsToPlans(ctx context.Context, ws ids.ID, alerts []BudgetAlert) error {
+	if len(alerts) == 0 {
+		return nil
+	}
+	runsList, err := s.Store.ListActiveRuns(ctx, ws)
+	if err != nil {
+		return err
+	}
+	bound, err := s.Store.ListAgentAccounts(ctx, ws)
+	if err != nil {
+		return err
+	}
+	mapped := map[ids.ID]string{}
+	for _, aa := range bound {
+		mapped[aa.AgentID] = aa.AccountKey
+	}
+	for _, r := range runsList {
+		by := identity.Actor{ID: r.ApprovedBy, WorkspaceID: ws, Kind: identity.KindHuman}
+		p, err := s.Plans.Get(ctx, by, r.PlanID)
+		if errors.Is(err, plans.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !p.Running() {
+			continue
+		}
+		agents := append([]ids.ID{r.OrchestratorID}, r.WorkerIDs...)
+		agents = append(append(agents, r.ReviewerIDs...), r.TesterIDs...)
+		if r.DocumenterID != nil {
+			agents = append(agents, *r.DocumenterID)
+		}
+		uses := map[string]bool{}
+		for _, id := range agents {
+			if key, _, _ := s.resolveAgentAccountKey(ctx, ws, id, mapped); key != "" {
+				uses[key] = true
+			}
+		}
+		for _, a := range alerts {
+			if !uses[a.AccountKey] {
+				continue
+			}
+			key := clip("account:"+a.Kind+":"+a.AccountKey+":"+a.Day, 200)
+			ok, err := s.signal(ctx, by, p, r, nil, SignalBudget, key, TargetHuman, a.Message)
+			if err != nil {
+				return err
+			}
+			if ok {
+				body := fmt.Sprintf("Budget (%s) on %s: %s The human gets it in the combined notice; judge whether the plan's pace is a problem.",
+					a.Kind, p.Ref(), a.Message)
+				if err := s.wakeSupervisor(ctx, r, p, p.ThreadRootID, body); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	return nil
 }
