@@ -1083,6 +1083,7 @@ const (
 	PlanPaused          FocusAttentionItemKind = "plan_paused"
 	PlanReadyProposed   FocusAttentionItemKind = "plan_ready_proposed"
 	QuestionDigest      FocusAttentionItemKind = "question_digest"
+	RulesProposals      FocusAttentionItemKind = "rules_proposals"
 	WorkBlocked         FocusAttentionItemKind = "work_blocked"
 	WorkBudgetExhausted FocusAttentionItemKind = "work_budget_exhausted"
 	WorkFinalPr         FocusAttentionItemKind = "work_final_pr"
@@ -1108,6 +1109,8 @@ func (e FocusAttentionItemKind) Valid() bool {
 	case PlanReadyProposed:
 		return true
 	case QuestionDigest:
+		return true
+	case RulesProposals:
 		return true
 	case WorkBlocked:
 		return true
@@ -5497,7 +5500,7 @@ type FocusAttentionItem struct {
 	// Reason A block reason; for work_final_pr the pull request's link; for plan_paused why the server or the supervisor paused it
 	Reason *string `json:"reason,omitempty"`
 
-	// WaitingCount work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong
+	// WaitingCount work_budget_exhausted: items waiting; question_digest: the orchestrator's answers from the plan in the last 24 hours not yet marked wrong; rules_proposals: the project's open rules proposals (admins only; plan_id is nil, plan_ref the project's name)
 	WaitingCount *int                `json:"waiting_count,omitempty"`
 	WorkItemId   *openapi_types.UUID `json:"work_item_id,omitempty"`
 

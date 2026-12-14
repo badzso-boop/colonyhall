@@ -105,6 +105,18 @@ func TestRulesStewardProposals(t *testing.T) {
 	for _, pr := range list.Proposals {
 		byKey[pr.Key] = pr
 	}
+	// The admins see one "Needs your attention" card for the project (13.17).
+	if cards := e.attentionItems(t, "rules_proposals"); len(cards) != 1 || cards[0].WaitingCount == nil || *cards[0].WaitingCount != 4 ||
+		cards[0].PlanRef != "quiz-app" || cards[0].ProjectId == nil || cards[0].ProjectId.String() != p.Id.String() {
+		t.Fatalf("the rules proposals card: %+v", cards)
+	}
+	var stewardAtt apispec.FocusAttentionList
+	e.do("GET", "/api/v1/focus/attention", steward, nil, &stewardAtt)
+	for _, it := range stewardAtt.Items {
+		if it.Kind == apispec.RulesProposals {
+			t.Fatalf("an agent sees the rules proposals card: %+v", it)
+		}
+	}
 	if m := byKey["migrations"]; m.BaseBody != "goose." || m.Title != "Database migrations" || m.Kind != "import" ||
 		len(m.Sources) != 1 || m.Sources[0] != "migrations/RULES.md" || m.BaseVersion != 1 {
 		t.Fatalf("migrations proposal: %+v", m)
@@ -176,6 +188,24 @@ func TestRulesStewardProposals(t *testing.T) {
 	}
 	if st := e.do("POST", base+"/rules/proposals/"+byKey["testing"].Id.String()+"/reject", owner, nil, nil); st != http.StatusConflict {
 		t.Fatalf("rejecting twice: %d, want 409", st)
+	}
+	// The steward learns of it in its DM with the human, woken (13.17).
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var in apispec.Inbox
+	e.do("GET", "/api/v1/agent/inbox", steward, nil, &in)
+	notified := 0
+	for _, it := range in.Items {
+		if it.Dm && strings.Contains(it.Body, `rejected your rules proposal for quiz-app, section "testing". Note: the hand edit is enough`) {
+			notified++
+		}
+	}
+	if notified != 1 {
+		t.Fatalf("the steward's notice: %+v", in.Items)
+	}
+	if cards := e.attentionItems(t, "rules_proposals"); len(cards) != 0 {
+		t.Fatalf("no open proposal, no card: %+v", cards)
 	}
 	out, isErr := e.mcpCall(steward, "project_rules_proposals", map[string]any{"project": "quiz-app", "status": "rejected"})
 	if isErr || !strings.Contains(out, "section testing") || !strings.Contains(out, "note: the hand edit is enough") {

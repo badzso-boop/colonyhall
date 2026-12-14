@@ -13,6 +13,7 @@ import (
 	"colonyhall/internal/modules/deploy"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
+	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/modules/question"
 	"colonyhall/internal/modules/work"
 	"colonyhall/internal/platform/clock"
@@ -21,7 +22,7 @@ import (
 )
 
 // registerFocus mounts Focus-wide aggregation endpoints when COLONY_FEATURE_FOCUS is on.
-func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Service, wkSvc *work.Service, dpSvc *deploy.Service, qSvc *question.Service, clk clock.Clock) {
+func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Service, pjSvc *projects.Service, wkSvc *work.Service, dpSvc *deploy.Service, qSvc *question.Service, clk clock.Clock) {
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(idSvc, h) }
 
 	// GET /api/v1/focus/attention (docs/27 §12.4): priority-ordered "Needs your attention" items.
@@ -36,6 +37,12 @@ func registerFocus(mux *http.ServeMux, idSvc *identity.Service, pnSvc *plans.Ser
 			httpx.Error(w, r, err)
 			return
 		}
+		rules, err := rulesProposalCards(r, httpx.Actor(r), pjSvc)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		items = append(items, rules...)
 		sort.Slice(items, func(i, j int) bool {
 			if items[i].Priority != items[j].Priority {
 				return items[i].Priority < items[j].Priority
@@ -169,6 +176,41 @@ func questionDigests(r *http.Request, actor identity.Actor, qSvc *question.Servi
 	out := make([]apispec.FocusAttentionItem, 0, len(order))
 	for _, id := range order {
 		out = append(out, *byPlan[id])
+	}
+	return out, nil
+}
+
+// rulesProposalCards are the open rules proposals waiting for a decision
+// (docs/27 6.2, 13.17): one card per project, for the admins who decide.
+// The card has no plan; its plan_ref is the project's name.
+func rulesProposalCards(r *http.Request, actor identity.Actor, pjSvc *projects.Service) ([]apispec.FocusAttentionItem, error) {
+	if pjSvc == nil || actor.Kind != identity.KindHuman || !actor.IsActiveAdmin() {
+		return nil, nil
+	}
+	ctx := r.Context()
+	list, err := pjSvc.List(ctx, actor, false)
+	if err != nil {
+		return nil, err
+	}
+	var out []apispec.FocusAttentionItem
+	for _, p := range list {
+		open, err := pjSvc.Proposals(ctx, actor, p.ID, projects.ProposalOpen)
+		if err != nil {
+			return nil, err
+		}
+		if len(open) == 0 {
+			continue
+		}
+		oldest := open[0].CreatedAt
+		for _, pr := range open {
+			if pr.CreatedAt.Before(oldest) {
+				oldest = pr.CreatedAt
+			}
+		}
+		c := apispec.FocusAttentionItem{Id: "rules:" + p.ID.String(), Kind: apispec.RulesProposals, Priority: 8,
+			PlanId: ids.Nil, PlanRef: p.Name, PlanTitle: p.Description, CreatedAt: oldest}
+		c.ProjectId, c.WaitingCount = ptr.To(p.ID), ptr.To(len(open))
+		out = append(out, c)
 	}
 	return out, nil
 }

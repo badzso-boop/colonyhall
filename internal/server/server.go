@@ -624,6 +624,19 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	dcSvc.Events, dcSvc.Bus = events, b
 	lsSvc := lease.NewService(lsStore, idSvc, events, b, tx, opt.Clock, opt.IDs)
 	pjSvc := &projects.Service{Store: pjStore, Channels: cvSvc, Hosts: hoSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	pjSvc.Notify = func(ctx context.Context, by identity.Actor, to ids.ID, body string) error {
+		// An agent's DM with the human who acted, as a system message: the
+		// DM wakes it (docs/27 13.17). People see the decision on the tab.
+		if a, err := idSvc.ActorByID(ctx, to); err != nil || a.Kind != identity.KindAgent {
+			return err
+		}
+		dm, err := cvSvc.OpenDM(ctx, by, []ids.ID{to})
+		if err != nil {
+			return err
+		}
+		_, err = cvSvc.PostSystemMessage(ctx, by.WorkspaceID, dm.ID, ids.Nil, by.ID, body, nil)
+		return err
+	}
 	pnSvc := &plans.Service{Store: pnStore, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
 	sbSvc := sidebar.NewService(sbStore, cvSvc, opt.Clock, opt.IDs)
 	cmSvc := &compaction.Service{
@@ -845,7 +858,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	if opt.FeatureFocus {
 		projectshttp.Register(mux, pjSvc, idSvc, hoSvc)
 		planshttp.Register(mux, pnSvc, idSvc)
-		registerFocus(mux, idSvc, pnSvc, wkSvc, dpSvc, qSvc, opt.Clock)
+		registerFocus(mux, idSvc, pnSvc, pjSvc, wkSvc, dpSvc, qSvc, opt.Clock)
 	}
 	sidebarhttp.Register(mux, sbSvc, idSvc)
 	compactionhttp.Register(mux, cmSvc, idSvc)

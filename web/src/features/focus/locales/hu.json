@@ -46,7 +46,8 @@
     "deployReject": "Elutasítás",
     "deployDecidedToast": "Telepítés elbírálva.",
     "question_digest": "Karmester napi összesítője",
-    "questionDigestSummary": "Az elmúlt napban {{count}} kérdést válaszolt meg a tervből: nézd át, és jelöld, ha valamelyik rossz."
+    "questionDigestSummary": "Az elmúlt napban {{count}} kérdést válaszolt meg a tervből: nézd át, és jelöld, ha valamelyik rossz.",
+    "rules_proposals": "Szabályjavaslat vár döntésre ({{count}})"
   },
   "tabs": {
     "label": "Fókusz panelek",

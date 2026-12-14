@@ -874,7 +874,7 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Szabálygazda
 - **Futási mód:** a `steward` szerep `docs` futási módja, mint a többi szerepnél, a gép-hozzárendelésen múlik (`write_scope: docs` → `docsOnlyArgs`); a szerver nem kényszeríti. A szabálygazdának fájlt írnia nem kell: a javaslat MCP-n megy, a repót csak olvassa.
 - **Az import a szabálygazda dolga, nem a szerveré:** a szerveren nincs checkout, ezért a repó fájljait az agent olvassa a saját gépén; az import menetét a szerepszabálya írja le (`internal/policy/roles.go`). A felület „Importálás a repóból” gombja a szabálygazda DM-jébe küld egy kérést; a „beszélgetés a szabályszerkesztő mellett” ez a DM (navigáció), nem a fülbe ágyazott csevegőpanel.
 - **Ki javasolhat:** a munkaterület bármely szereplője (az általános szerepű agent is, és REST nélkül: csak MCP-n); elfogadni és elutasítani csak aktív admin. Új eszköz a 13.4-hez képest: `project_rules_proposals` (a saját javaslatok állapota és az emberi megjegyzések).
-- **Nincs még:** „Figyelmed kell” kártya a nyitott javaslatokról (a Szabályok fülön és az eseményfolyamon látszanak), értesítés a szabálygazdának az elutasításról (a `project_rules_proposals`-ból olvassa ki).
+- **Értesítések (2026-12-12):** a nyitott javaslatokról projektenként egy „Figyelmed kell” kártya (adminnak, 8-as prioritás, a projekt Szabályok fülére visz); elutasításkor a szabálygazda a döntő emberrel közös DM-jében kap ébresztő rendszerüzenetet a megjegyzéssel.
 
 ### 13.18 A tesztfutások csatolmányai (10c maradéka, Q-59 „A” változat, 2026-12-12)
 
