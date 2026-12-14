@@ -177,7 +177,7 @@ BEGIN
             n.agent_id,
             CASE
                 WHEN n.rn = 1 THEN 'untitled-' || n.day_str
-                ELSE 'untitled-' || n.day_str || '-' || substr(replace(n.id::text, '-', ''), 1, 6)
+                ELSE 'untitled-' || n.day_str || '-' || n.rn
             END,
             true,
             'active',
