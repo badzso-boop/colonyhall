@@ -383,7 +383,7 @@ func testWork(t *testing.T, b Backend) {
 		FiveHourStartLimit: 75,
 		WeeklyReserve:      88,
 		Supervisor: work.SupervisorSettings{StallAfterS: 30 * time.Minute, StallAfterM: 8 * time.Hour, FailedRuns: 3,
-			ChatterLimit: 40, ChatterWindow: 15 * time.Minute, QuestionTimeout: 45 * time.Minute},
+			ChatterLimit: 40, ChatterWindow: 15 * time.Minute, QuestionTimeout: 45 * time.Minute, OfflineReassign: work.OfflineReassignOff},
 		UpdatedBy: &f.human.ID,
 		UpdatedAt: at,
 	}

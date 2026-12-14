@@ -28,7 +28,8 @@ import (
 // server computes the rule-based signals itself, without an agent: a
 // stalled item, failed runs in a row, rules changed under a running item,
 // a missing review or test step, files outside an item's areas, chatter in
-// an item's thread, the plan's run budget. An optional supervisor agent
+// an item's thread, the plan's run budget, a worker's machine offline
+// (offline.go). An optional supervisor agent
 // (named at "Mehet") is woken for what needs judgement (a submit against
 // the plan's blocks, a breakdown against the non-goals) and acts with
 // supervisor_flag and plan_pause. Each signal is kept once (its dedupe
@@ -143,6 +144,10 @@ func (s *Service) superviseItem(ctx context.Context, it Item) (int, error) {
 	if err != nil || !p.Running() {
 		return 0, err
 	}
+	handed, made, err := s.superviseOffline(ctx, by, p, r, it)
+	if err != nil || handed {
+		return made, err
+	}
 	ref := Ref(p.Number, it.Number)
 	type found struct{ kind, key, note string }
 	var list []found
@@ -169,7 +174,6 @@ func (s *Service) superviseItem(ctx context.Context, it Item) (int, error) {
 					"Decide whether the worker should follow the new rules.", ref, *it.RulesVersion, v.Version)})
 		}
 	}
-	made := 0
 	for _, f := range list {
 		var ok bool
 		err := s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {

@@ -47,7 +47,7 @@ func registerBudgetRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http.
 		if sv := in.Supervisor; sv != nil {
 			up.Supervisor = &work.SupervisorUpdate{StallAfterS: mins(sv.StallAfterSMin), StallAfterM: mins(sv.StallAfterMMin),
 				FailedRuns: sv.FailedRunsSignal, ChatterLimit: sv.ChatterLimit, ChatterWindow: mins(sv.ChatterWindowMin),
-				QuestionTimeout: mins(sv.QuestionTimeoutMin)}
+				QuestionTimeout: mins(sv.QuestionTimeoutMin), OfflineReassign: mins(sv.WorkerOfflineReassignMin)}
 		}
 		s, err := svc.UpdateBudgetSettings(r.Context(), httpx.Actor(r), up)
 		if err != nil {
@@ -125,7 +125,7 @@ func toBudgetSettings(s work.WorkspaceBudget) apispec.FocusBudgetSettings {
 	return apispec.FocusBudgetSettings{
 		Supervisor: apispec.FocusSupervisorSettings{StallAfterSMin: int(sv.StallAfterS / time.Minute), StallAfterMMin: int(sv.StallAfterM / time.Minute),
 			FailedRunsSignal: sv.FailedRuns, ChatterLimit: sv.ChatterLimit, ChatterWindowMin: int(sv.ChatterWindow / time.Minute),
-			QuestionTimeoutMin: int(sv.QuestionTimeout / time.Minute)},
+			QuestionTimeoutMin: int(sv.QuestionTimeout / time.Minute), WorkerOfflineReassignMin: int(max(sv.OfflineReassign, 0) / time.Minute)},
 		Timezone:           s.Timezone,
 		DailyShareCap:      s.DailyShareCap,
 		FiveHourStartLimit: s.FiveHourStartLimit,

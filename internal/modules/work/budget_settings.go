@@ -31,6 +31,7 @@ type SupervisorUpdate struct {
 	FailedRuns, ChatterLimit *int
 	ChatterWindow            *time.Duration
 	QuestionTimeout          *time.Duration
+	OfflineReassign          *time.Duration // 0: never
 }
 
 // apply checks and applies the change (the limits are the database's).
@@ -62,7 +63,20 @@ func (u SupervisorUpdate) apply(cur SupervisorSettings) (SupervisorSettings, err
 		!dur(u.QuestionTimeout, 5*time.Minute, 4*time.Hour, &cur.QuestionTimeout) {
 		return cur, ErrInvalid
 	}
+	if u.OfflineReassign != nil && *u.OfflineReassign == 0 {
+		cur.OfflineReassign = OfflineReassignOff
+	} else if !dur(u.OfflineReassign, 5*time.Minute, 24*time.Hour, &cur.OfflineReassign) {
+		return cur, ErrInvalid
+	}
 	return cur, nil
+}
+
+// offText is the offline reassignment for the log: "off" or the duration.
+func offText(d time.Duration) string {
+	if d < 0 {
+		return "off"
+	}
+	return d.String()
 }
 
 // UpdateBudgetSettings updates §4.3 / §7.7 workspace defaults (human admins only).
@@ -120,9 +134,10 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, by identity.Actor, i
 			}
 		}
 		ev, err := eventlog.NewEvent(s.IDs.New(), by.WorkspaceID, EventBudgetSettings, by.ID, ids.Nil, "budget", by.WorkspaceID,
-			BudgetEvent{Kind: "settings", Note: fmt.Sprintf("daily=%.0f%%, 5h=%d%%, reserve=%d%%; stall S=%s M=%s, failed runs=%d, chatter=%d/%s, question timeout=%s",
+			BudgetEvent{Kind: "settings", Note: fmt.Sprintf("daily=%.0f%%, 5h=%d%%, reserve=%d%%; stall S=%s M=%s, failed runs=%d, chatter=%d/%s, question timeout=%s, offline reassign=%s",
 				cur.DailyShareCap, cur.FiveHourStartLimit, cur.WeeklyReserve, cur.Supervisor.StallAfterS, cur.Supervisor.StallAfterM,
-				cur.Supervisor.FailedRuns, cur.Supervisor.ChatterLimit, cur.Supervisor.ChatterWindow, cur.Supervisor.QuestionTimeout)}, now)
+				cur.Supervisor.FailedRuns, cur.Supervisor.ChatterLimit, cur.Supervisor.ChatterWindow, cur.Supervisor.QuestionTimeout,
+				offText(cur.Supervisor.OfflineReassign))}, now)
 		if err != nil {
 			return nil, err
 		}

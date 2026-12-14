@@ -229,6 +229,7 @@
       "budget": "Keret",
       "supervisor": "Ellenőr",
       "range": "{{min}}–{{max}}",
+      "rangeOff": "{{min}}–{{max}}, 0: soha",
       "change": "{{what}}: {{from}} → {{to}}",
       "fields": {
         "daily_share_cap": "Napi rész a heti keretből (%)",
@@ -239,7 +240,8 @@
         "failed_runs_signal": "Jelzés ennyi egymást követő hibás futás után",
         "chatter_limit": "Körbejárás: ennél több agentüzenet egy feladat szálában…",
         "chatter_window_min": "…ennyi percen belül",
-        "question_timeout_min": "A karmesternek szóló kérdés ennyi perc után emberhez megy"
+        "question_timeout_min": "A karmesternek szóló kérdés ennyi perc után emberhez megy",
+        "worker_offline_reassign_min": "Ha egy kódoló gépe ennyi perce offline, a még el nem kezdett feladata másik kódolóhoz kerül"
       }
     }
   },
