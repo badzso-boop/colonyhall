@@ -3,7 +3,7 @@
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { json, renderWithProviders, stubApi } from "@/shared/testing";
-import { ApiPanel } from "./components/ApiPanel";
+import { ApiPanel, newRequestPath } from "./components/ApiPanel";
 import { CliPanel } from "./components/CliPanel";
 import { caseForFile, previewPath, substituteVars } from "./model";
 
@@ -239,6 +239,111 @@ test("ApiPanel lists the collection with the last bru run, sends a request to th
     headers: saveReq.headers,
     asserts: saveReq.asserts,
   });
+});
+
+test("newRequestPath makes a file under bruno/ from the folder and the name", () => {
+  expect(newRequestPath("results", "Save a Result!")).toBe(
+    "bruno/results/save-a-result.bru",
+  );
+  expect(newRequestPath("/a/ b /", "Árvíztűrő GET")).toBe(
+    "bruno/a/b/arvizturo-get.bru",
+  );
+  expect(newRequestPath("", "ping")).toBe("bruno/ping.bru");
+  expect(newRequestPath("results", "  ")).toBeUndefined();
+  expect(newRequestPath("../x", "ping")).toBeUndefined();
+  expect(newRequestPath("environments", "ping")).toBeUndefined();
+  expect(newRequestPath("a/b/c", "ping")).toBe("bruno/a/b/c/ping.bru");
+  expect(newRequestPath("a/b/c/d", "ping")).toBeUndefined();
+});
+
+test("ApiPanel adds a new request in the selected request's folder", async () => {
+  const calls = stub((c) =>
+    c.method === "POST" && c.path === "/plans/p1/api/request"
+      ? json(
+          {
+            commit: "c2",
+            branch: "colony-api/p12-kviz-1",
+            pull_url: "https://git.example.com/pulls/31",
+          },
+          201,
+        )
+      : undefined,
+  );
+  renderWithProviders(<ApiPanel planId="p1" channelId="c1" />);
+  const nav = await screen.findByRole("navigation", { name: "Kérések" });
+  fireEvent.click(within(nav).getByRole("button", { name: /save/ }));
+  await screen.findByRole("textbox", { name: "URL" });
+  fireEvent.click(within(nav).getByRole("button", { name: "Új kérés" }));
+  const dialog = await screen.findByRole("dialog");
+  const folder = within(dialog).getByLabelText("Mappa a bruno/ alatt");
+  expect((folder as HTMLInputElement).value).toBe("results");
+  const create = within(dialog).getByRole("button", { name: "Létrehozás" });
+  expect((create as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(within(dialog).getByLabelText("Név"), {
+    target: { value: "Remove a result" },
+  });
+  fireEvent.change(within(dialog).getByRole("combobox", { name: "Metódus" }), {
+    target: { value: "delete" },
+  });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "URL" }), {
+    target: { value: "{{baseUrl}}/api/results/1" },
+  });
+  expect(
+    within(dialog).getByText("Fájl: bruno/results/remove-a-result.bru"),
+  ).toBeTruthy();
+  fireEvent.click(create);
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (c) => c.method === "POST" && c.path === "/plans/p1/api/request",
+      ),
+    ).toBe(true),
+  );
+  expect(
+    calls.find(
+      (c) => c.method === "POST" && c.path === "/plans/p1/api/request",
+    )!.body,
+  ).toEqual({
+    path: "bruno/results/remove-a-result.bru",
+    name: "Remove a result",
+    method: "delete",
+    url: "{{baseUrl}}/api/results/1",
+    body_mode: "none",
+  });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("ApiPanel deletes a request after a confirmation", async () => {
+  const calls = stub((c) =>
+    c.method === "DELETE" && c.path === "/plans/p1/api/request"
+      ? json({
+          commit: "c3",
+          branch: "colony-api/p12-kviz-1",
+          pull_url: "https://git.example.com/pulls/31",
+        })
+      : undefined,
+  );
+  renderWithProviders(<ApiPanel planId="p1" channelId="c1" />);
+  const nav = await screen.findByRole("navigation", { name: "Kérések" });
+  fireEvent.click(within(nav).getByRole("button", { name: /save/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Kérés törlése" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByText(/bruno\/results\/save.bru törlése/),
+  ).toBeTruthy();
+  expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Kérés törlése" }),
+  );
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true),
+  );
+  const del = calls.find((c) => c.method === "DELETE")!;
+  expect(Object.fromEntries(del.query)).toEqual({
+    path: "bruno/results/save.bru",
+    sha: "blob1",
+  });
+  expect(await screen.findByText("Válassz egy kérést")).toBeTruthy();
 });
 
 test("ApiPanel says when the server cannot read the repository", async () => {

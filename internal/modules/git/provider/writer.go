@@ -83,10 +83,11 @@ type Writer interface {
 	ListDir(ctx context.Context, owner, repo, ref, dir string) ([]Entry, error)
 	// GetFile reads one file of a branch; ErrNotFound when it is missing.
 	GetFile(ctx context.Context, owner, repo, ref, path string) (File, error)
-	// UpdateFile commits a new content of an existing file. The commit goes
-	// on Branch; with NewBranch, on a new branch made from Branch. SHA is
-	// the file's blob the change was made on: a moved file is refused
-	// (ErrHeadChanged).
+	// UpdateFile commits a new content of an existing file, a new file
+	// (empty SHA) or a file's removal (Delete). The commit goes on Branch;
+	// with NewBranch, on a new branch made from Branch. SHA is the file's
+	// blob the change was made on: a moved file, or a new file that is
+	// already there, is refused (ErrHeadChanged).
 	UpdateFile(ctx context.Context, owner, repo string, u FileUpdate) (string, error)
 }
 
@@ -107,6 +108,8 @@ type File struct {
 // FileUpdate is a commit of one file's new content.
 type FileUpdate struct {
 	Path, Content, SHA, Message, Branch, NewBranch string
+	// Delete removes the file (SHA is its blob; Content is ignored).
+	Delete bool
 }
 
 // ErrNotFound: the branch, directory or file is not there.
@@ -397,6 +400,15 @@ func (g *GiteaProvider) GetFile(ctx context.Context, owner, repo, ref, path stri
 func (g *GiteaProvider) UpdateFile(ctx context.Context, owner, repo string, u FileUpdate) (string, error) {
 	in := map[string]string{"content": base64.StdEncoding.EncodeToString([]byte(u.Content)), "sha": u.SHA, "message": u.Message,
 		"branch": u.Branch}
+	method := http.MethodPut // an existing file
+	switch {
+	case u.Delete:
+		method = http.MethodDelete
+		delete(in, "content")
+	case u.SHA == "":
+		method = http.MethodPost // a new file; Gitea answers 422 when it is there
+		delete(in, "sha")
+	}
 	if u.NewBranch != "" {
 		in["new_branch"] = u.NewBranch
 	}
@@ -405,7 +417,7 @@ func (g *GiteaProvider) UpdateFile(ctx context.Context, owner, repo string, u Fi
 			SHA string `json:"sha"`
 		} `json:"commit"`
 	}
-	code, err := g.call(ctx, http.MethodPut, g.api(owner, repo, contentsPath(u.Path)), in, &out, http.StatusConflict, http.StatusUnprocessableEntity)
+	code, err := g.call(ctx, method, g.api(owner, repo, contentsPath(u.Path)), in, &out, http.StatusConflict, http.StatusUnprocessableEntity)
 	if err != nil {
 		return "", err
 	}

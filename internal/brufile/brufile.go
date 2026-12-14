@@ -294,6 +294,22 @@ func Apply(src string, e Edit) (string, error) {
 	return render(out), nil
 }
 
+// New writes a new request file: its meta block (name, type http, seq) and
+// the edit. The name is one line, as in Bruno's own files.
+func New(name string, seq int, e Edit) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || !oneLine(name, MaxField) || seq < 1 || !e.Valid() {
+		return "", ErrInvalid
+	}
+	meta := dictBlock("meta", []Pair{
+		{Name: "name", Value: name, Enabled: true},
+		{Name: "type", Value: "http", Enabled: true},
+		{Name: "seq", Value: strconv.Itoa(seq), Enabled: true},
+	})
+	method := dictBlock(e.Method, []Pair{{Name: "url", Value: e.URL, Enabled: true}, {Name: "body", Value: e.BodyMode, Enabled: true}, {Name: "auth", Value: "none", Enabled: true}})
+	return Apply(render([]block{meta, method}), e)
+}
+
 // isTextBody: the body blocks the panel edits; a form or multipart body of
 // another mode stays as it is.
 func isTextBody(name string) bool {

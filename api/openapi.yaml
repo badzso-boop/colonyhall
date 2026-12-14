@@ -4774,6 +4774,26 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: Committed, content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiSaved" } } } }
+    post:
+      operationId: createPlanApiRequest
+      tags: [work]
+      description: "Focus API panel. Humans only, under the same rules as an edit (409 outside a running plan). Adds a new request file under bruno/ (name is its Bruno name; it comes last in its folder), committed the same way as an edit. 409 when the file is already there."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiRequestNew" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Committed, content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiSaved" } } } }
+    delete:
+      operationId: deletePlanApiRequest
+      tags: [work]
+      description: "Focus API panel. Humans only, under the same rules as an edit (409 outside a running plan). Removes a request file of the collection, committed the same way as an edit. 409 when the file changed since sha."
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string, maxLength: 300 } }
+        - { name: sha, in: query, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Committed, content: { application/json: { schema: { $ref: "#/components/schemas/FocusApiSaved" } } } }
   /plans/{planId}/api/scenario:
     parameters:
       - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9809,6 +9829,18 @@ components:
       properties:
         path: { type: string, maxLength: 300 }
         sha: { type: string, maxLength: 64 }
+        method: { type: string, enum: [get, post, put, patch, delete, options, head] }
+        url: { type: string, minLength: 1, maxLength: 2000 }
+        body_mode: { type: string, enum: [none, json, text, xml] }
+        body: { type: string, maxLength: 262144 }
+        headers: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/FocusApiPair" } }
+        asserts: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/FocusApiPair" } }
+    FocusApiRequestNew:
+      type: object
+      required: [path, name, method, url, body_mode]
+      properties:
+        path: { type: string, maxLength: 300, description: "The new file, bruno/…/<name>.bru." }
+        name: { type: string, minLength: 1, maxLength: 2000 }
         method: { type: string, enum: [get, post, put, patch, delete, options, head] }
         url: { type: string, minLength: 1, maxLength: 2000 }
         body_mode: { type: string, enum: [none, json, text, xml] }

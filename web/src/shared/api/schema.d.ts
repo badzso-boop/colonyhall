@@ -5341,8 +5341,10 @@ export interface paths {
         get: operations["getPlanApiRequest"];
         /** @description Focus API panel (17/8). Humans only, while the plan runs or waits (not draft, closed or cancelled; 409). The edit (method, URL, headers, body, assertions; the other blocks of the file stay) is committed with the server's token on its own branch from the plan branch (colony-api/pNN-<slug>-<n>), with a pull request to the plan branch that the server merges once its checks pass and it changes only bruno/; later edits go on top of the open one. 409 when the file changed since sha. */
         put: operations["savePlanApiRequest"];
-        post?: never;
-        delete?: never;
+        /** @description Focus API panel. Humans only, under the same rules as an edit (409 outside a running plan). Adds a new request file under bruno/ (name is its Bruno name; it comes last in its folder), committed the same way as an edit. 409 when the file is already there. */
+        post: operations["createPlanApiRequest"];
+        /** @description Focus API panel. Humans only, under the same rules as an edit (409 outside a running plan). Removes a request file of the collection, committed the same way as an edit. 409 when the file changed since sha. */
+        delete: operations["deletePlanApiRequest"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10639,6 +10641,19 @@ export interface components {
         FocusApiRequestEdit: {
             path: string;
             sha: string;
+            /** @enum {string} */
+            method: "get" | "post" | "put" | "patch" | "delete" | "options" | "head";
+            url: string;
+            /** @enum {string} */
+            body_mode: "none" | "json" | "text" | "xml";
+            body?: string;
+            headers?: components["schemas"]["FocusApiPair"][];
+            asserts?: components["schemas"]["FocusApiPair"][];
+        };
+        FocusApiRequestNew: {
+            /** @description The new file, bruno/…/<name>.bru. */
+            path: string;
+            name: string;
             /** @enum {string} */
             method: "get" | "post" | "put" | "patch" | "delete" | "options" | "head";
             url: string;
@@ -20024,6 +20039,59 @@ export interface operations {
                 "application/json": components["schemas"]["FocusApiRequestEdit"];
             };
         };
+        responses: {
+            /** @description Committed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusApiSaved"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPlanApiRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusApiRequestNew"];
+            };
+        };
+        responses: {
+            /** @description Committed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusApiSaved"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePlanApiRequest: {
+        parameters: {
+            query: {
+                path: string;
+                sha: string;
+            };
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Committed */
             200: {

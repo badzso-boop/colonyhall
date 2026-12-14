@@ -54,8 +54,11 @@ type GitRepo interface {
 	ReadFile(ctx context.Context, ref, path string) (GitFile, error)
 	// UpdateFile commits a file's new content on branch, or on newBranch
 	// made from branch; sha is the blob the edit was made on
-	// (ErrHeadChanged when the file moved). It returns the commit.
+	// (ErrHeadChanged when the file moved); an empty sha creates the file
+	// (ErrHeadChanged when it is there). It returns the commit.
 	UpdateFile(ctx context.Context, branch, newBranch, path, content, sha, message string) (string, error)
+	// DeleteFile removes a file the same way; sha is its blob.
+	DeleteFile(ctx context.Context, branch, newBranch, path, sha, message string) (string, error)
 }
 
 // GitEntry is one item of a directory listing.

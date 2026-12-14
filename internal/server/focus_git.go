@@ -111,3 +111,12 @@ func (r focusRepo) UpdateFile(ctx context.Context, branch, newBranch, path, cont
 	}
 	return commit, err
 }
+
+func (r focusRepo) DeleteFile(ctx context.Context, branch, newBranch, path, sha, message string) (string, error) {
+	commit, err := r.w.UpdateFile(ctx, r.owner, r.repo, provider.FileUpdate{Path: path, SHA: sha, Message: message,
+		Branch: branch, NewBranch: newBranch, Delete: true})
+	if errors.Is(err, provider.ErrHeadChanged) {
+		return "", work.ErrHeadChanged
+	}
+	return commit, err
+}

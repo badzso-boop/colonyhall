@@ -45,7 +45,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
-- [work](#work) (28)
+- [work](#work) (30)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -4988,6 +4988,22 @@ Focus API panel (docs/27 10.2). The Bruno collection (bruno/, at most 300 reques
 | --- | --- |
 | 200 | OK: [FocusApiCollection](#focusapicollection) (`application/json`) |
 
+### `DELETE /plans/{planId}/api/request`
+
+`deletePlanApiRequest` · Auth: signed in
+
+Focus API panel. Humans only, under the same rules as an edit (409 outside a running plan). Removes a request file of the collection, committed the same way as an edit. 409 when the file changed since sha.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+| `path` | query | string | yes |  |
+| `sha` | query | string | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Committed: [FocusApiSaved](#focusapisaved) (`application/json`) |
+
 ### `GET /plans/{planId}/api/request`
 
 `getPlanApiRequest` · Auth: signed in
@@ -5002,6 +5018,22 @@ Focus API panel. One request of the collection: parsed, with its text and blob.
 | Response | Body |
 | --- | --- |
 | 200 | OK: [FocusApiRequest](#focusapirequest) (`application/json`) |
+
+### `POST /plans/{planId}/api/request`
+
+`createPlanApiRequest` · Auth: signed in
+
+Focus API panel. Humans only, under the same rules as an edit (409 outside a running plan). Adds a new request file under bruno/ (name is its Bruno name; it comes last in its folder), committed the same way as an edit. 409 when the file is already there.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusApiRequestNew](#focusapirequestnew)
+
+| Response | Body |
+| --- | --- |
+| 201 | Committed: [FocusApiSaved](#focusapisaved) (`application/json`) |
 
 ### `PUT /plans/{planId}/api/request`
 
@@ -7634,6 +7666,19 @@ Type: string
 | `method` | string | yes | One of: `get`, `post`, `put`, `patch`, `delete`, `options`, `head`. |
 | `path` | string | yes |  |
 | `sha` | string | yes |  |
+| `url` | string | yes |  |
+
+### FocusApiRequestNew
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asserts` | [FocusApiPair](#focusapipair)[] |  |  |
+| `body` | string |  |  |
+| `body_mode` | string | yes | One of: `none`, `json`, `text`, `xml`. |
+| `headers` | [FocusApiPair](#focusapipair)[] |  |  |
+| `method` | string | yes | One of: `get`, `post`, `put`, `patch`, `delete`, `options`, `head`. |
+| `name` | string | yes |  |
+| `path` | string | yes | The new file, bruno/…/<name>.bru. |
 | `url` | string | yes |  |
 
 ### FocusApiSaved

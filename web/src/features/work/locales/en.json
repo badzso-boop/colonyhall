@@ -255,7 +255,21 @@
     "size": "{{n}} bytes",
     "truncatedBody": "truncated (1 MiB)",
     "responseHeaders": "Response headers ({{n}})",
-    "binary": "A binary answer, not shown."
+    "binary": "A binary answer, not shown.",
+    "new": "New request",
+    "newTitle": "New request in the collection",
+    "folder": "Folder under bruno/",
+    "requestName": "Name",
+    "create": "Create",
+    "cancel": "Cancel",
+    "newPath": "File: {{path}}",
+    "newPathMissing": "Give a name (the folder cannot be environments or contain ..).",
+    "created": "Created: {{url}}",
+    "exists": "A request with this name is already in this folder.",
+    "delete": "Delete request",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "Deleting {{path}} commits on the server's own branch with a pull request to the plan branch, like an edit.",
+    "deleted": "Deleted: {{url}}"
   },
   "cli": {
     "empty": "No CLI scenario",
