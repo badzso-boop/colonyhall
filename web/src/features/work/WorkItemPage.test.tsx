@@ -47,6 +47,7 @@ const item = {
   depends_on: [],
   rules_version: 2,
   branch: "colony/coder-1/p12-1-api-vegpoint",
+  session_name: "add-quiz-api-endpoint",
   pr_url: "",
   commit_sha: "deadbeef",
   rounds: 1,
@@ -229,6 +230,7 @@ test("WorkItemPage renders block text references, findings, runs, test reports, 
   );
 
   expect(await screen.findByText("P-12/1 · API végpont")).toBeTruthy();
+  expect(screen.getByText("Munkamenet: add-quiz-api-endpoint")).toBeTruthy();
   expect(await screen.findByText("A kvíz eredménye mentődik.")).toBeTruthy();
   expect(await screen.findByText("quiz_result tábla + RLS.")).toBeTruthy();
   expect(await screen.findByText("Hiányzó RLS")).toBeTruthy();

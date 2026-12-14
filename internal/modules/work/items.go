@@ -15,6 +15,7 @@ import (
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
+	"colonyhall/internal/modules/sessions"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 )
@@ -34,6 +35,9 @@ type ItemInput struct {
 	Environment  string
 	// Kind is ItemCode (default) or ItemDocs; it is set on create only.
 	Kind string
+	// SessionName is the coder's session name in the item's thread (19.3);
+	// "" derives one from the title.
+	SessionName string
 }
 
 // Created is a new item with its display reference.
@@ -170,7 +174,11 @@ func (s *Service) apply(ctx context.Context, by identity.Actor, p plans.Plan, it
 		}
 		it.ProjectID = &pr.ID
 	}
-	it.Title, it.Description, it.Size = in.Title, in.Description, in.Size
+	name, err := s.itemSessionName(ctx, by.WorkspaceID, *it, in)
+	if err != nil {
+		return err
+	}
+	it.Title, it.Description, it.Size, it.SessionName = in.Title, in.Description, in.Size, name
 	it.Refs, it.Areas, it.RuleSections, it.DependsOn = refs, areas, rules, deps
 	it.SkipTest, it.TestKind, it.Environment = in.SkipTest, strings.TrimSpace(in.TestKind), strings.TrimSpace(in.Environment)
 	if it.Kind == ItemDocs { // documentation only: no test step (9.5); review is never skipped
@@ -310,4 +318,52 @@ func (s *Service) Update(ctx context.Context, by identity.Actor, itemRef string,
 		return []eventlog.Event{ev}, err
 	})
 	return it, err
+}
+
+// itemSessionName is the item's session name (19.3): the orchestrator's,
+// checked; else the one it has while its title stays; else one made from
+// the title ("" when none can be made).
+func (s *Service) itemSessionName(ctx context.Context, workspaceID ids.ID, it Item, in ItemInput) (string, error) {
+	name := strings.TrimSpace(in.SessionName)
+	if s.SessionNames == nil {
+		return name, nil
+	}
+	if name == "" && it.SessionName != "" && it.Title == in.Title {
+		return it.SessionName, nil
+	}
+	if name == "" {
+		// The title names the work; the verb is the kind of work, "add"
+		// unless the title starts with one (19.3).
+		raw := in.Title
+		if first, _, _ := strings.Cut(strings.ToLower(raw), " "); it.Kind == ItemDocs {
+			raw = "docs " + raw
+		} else if !slices.Contains(sessions.DefaultVerbs, first) {
+			raw = "add " + raw
+		}
+		return s.SessionNames.SuggestName(ctx, workspaceID, raw), nil
+	}
+	if err := s.SessionNames.CheckName(ctx, workspaceID, name); err != nil {
+		return "", fmt.Errorf("%w: session_name: %w", ErrInvalid, err)
+	}
+	return name, nil
+}
+
+// ThreadSessionName is the session name an agent's new session in a thread
+// inherits (19.3): the item's, for its assignee in the item's thread; ref
+// is a context word from the item's reference (p12-task3), to tell two
+// sessions of one name apart.
+func (s *Service) ThreadSessionName(ctx context.Context, workspaceID, threadRootID, agentID ids.ID) (name, ref string) {
+	it, err := s.Store.GetItemByThread(ctx, workspaceID, threadRootID)
+	if err != nil || it.SessionName == "" || it.AssigneeID == nil || *it.AssigneeID != agentID {
+		return "", ""
+	}
+	by, err := s.Actors.ActorByID(ctx, agentID)
+	if err != nil {
+		return it.SessionName, ""
+	}
+	p, err := s.Plans.Get(ctx, by, it.PlanID)
+	if err != nil {
+		return it.SessionName, ""
+	}
+	return it.SessionName, fmt.Sprintf("p%d-task%d", p.Number, it.Number)
 }

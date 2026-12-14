@@ -293,7 +293,8 @@ type Item struct {
 	PRNumber         int     // the pull request to the plan branch (9.2); 0: none yet
 	DocImpact        string  // the worker's documentation impact line (9.5)
 	Rounds           int
-	FailedRuns       int // failed runs in a row of the assignee in the item's thread (11)
+	FailedRuns       int    // failed runs in a row of the assignee in the item's thread (11)
+	SessionName      string // the coder's session name in the item's thread (19.3); "" when none could be made
 	OpenQuestions    int
 	HumanTouch       bool
 	BlockedReason    string

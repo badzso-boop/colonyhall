@@ -832,6 +832,8 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	ssSvc.Decisions = sessionDecisionPromoter{decisions: dcSvc}
 	ssSvc.Links = sessionLinkChecker{conv: cvSvc, questions: qSvc}
 	wkSvc.SessionMetrics = ssSvc
+	wkSvc.SessionNames = ssSvc
+	ssSvc.ThreadName = wkSvc.ThreadSessionName // 19.3: the coder inherits the item's session name
 	sessionshttp.Register(mux, ssSvc, idSvc, opt.FeatureFocus)
 	if opt.FeatureFocus {
 		ntSvc.Sessions = ssSvc

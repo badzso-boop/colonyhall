@@ -9659,6 +9659,7 @@ components:
         pr_number: { type: integer, description: "Its number on the provider; absent: none yet" }
         commit_sha: { type: string, description: "The submitted commit" }
         doc_impact: { type: string, description: "The worker's documentation impact line (9.5)" }
+        session_name: { type: string, description: "The coder's session name in the item's thread (19.3): the coder's session there starts with it; absent when none could be made from the title" }
         reviewer_id: { type: string, format: uuid, description: "The plan's reviewer the item went to (9.1); absent: a human reviews" }
         tester_id: { type: string, format: uuid, description: "The plan's tester the item went to (10.1); absent: a human tests" }
         review_commit: { type: string, description: "The commit of the item's last review; a pass is bound to it" }
@@ -9695,6 +9696,7 @@ components:
         test_kind: { type: string, maxLength: 50 }
         environment: { type: string, maxLength: 100 }
         kind: { type: string, enum: [code, docs], default: code, description: "docs: a documentation item for the plan's documenter (9.5)" }
+        session_name: { type: string, maxLength: 60, description: "The coder's session name in the item's thread (19.3, <verb>-<object>[-<context>]); absent: made from the title. 400 when it breaks the naming rules." }
     FocusWorkItemList:
       type: object
       required: [items]

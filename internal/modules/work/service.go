@@ -59,6 +59,13 @@ type TestRuns interface {
 	Get(ctx context.Context, by identity.Actor, id ids.ID) (testruns.Run, error)
 }
 
+// SessionNamer checks and makes session names (19.3): an item's name is
+// the coder's session name in its thread.
+type SessionNamer interface {
+	CheckName(ctx context.Context, workspaceID ids.ID, name string) error
+	SuggestName(ctx context.Context, workspaceID ids.ID, raw string) string
+}
+
 // RunLister lists the agents' runs (the supervisor's runs_list, 11).
 type RunLister interface {
 	AgentRuns(ctx context.Context, workspaceID ids.ID, agentIDs []ids.ID, limit int) ([]runs.Run, error)
@@ -84,6 +91,7 @@ type Service struct {
 	Hosts           HostsProvider
 	Runs            MeasuredRunsReader
 	RunList         RunLister
+	SessionNames    SessionNamer
 	PlanMetrics     PlanMetricsReader
 	ActorDirectory  ActorDirectory
 	ConvMetrics     ThreadReader

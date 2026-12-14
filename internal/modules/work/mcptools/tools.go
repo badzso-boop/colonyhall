@@ -62,6 +62,7 @@ type ItemFields struct {
 	SkipTest     bool     `json:"skip_test,omitempty" jsonschema:"no test step (documentation only, test refactor); review is never skipped"`
 	TestKind     string   `json:"test_kind,omitempty" jsonschema:"the test step: web, api or cli"`
 	Environment  string   `json:"environment,omitempty" jsonschema:"the environment it is tried in (local-preview, staging)"`
+	SessionName  string   `json:"session_name,omitempty" jsonschema:"the coder's session name in the item's thread: <verb>-<object>[-<context>], e.g. add-quiz-result-api-dto (the session_name rules); made from the title when empty"`
 }
 
 // CreateFields are the fields only work_create takes.
@@ -165,12 +166,15 @@ type ReviewFailInput struct {
 func (f ItemFields) input() work.ItemInput {
 	return work.ItemInput{Title: f.Title, Description: f.Description, Project: f.Project, Size: strings.ToUpper(strings.TrimSpace(f.Size)),
 		Refs: f.Refs, Areas: f.Areas, RuleSections: f.RuleSections, DependsOn: f.DependsOn, SkipTest: f.SkipTest,
-		TestKind: f.TestKind, Environment: f.Environment}
+		TestKind: f.TestKind, Environment: f.Environment, SessionName: f.SessionName}
 }
 
 func describe(p plans.Plan, it work.Item) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s [%s] size %s, wave %d", work.Ref(p.Number, it.Number), it.Title, it.State, it.Size, it.Wave)
+	if it.SessionName != "" {
+		fmt.Fprintf(&b, ", session %s", it.SessionName)
+	}
 	if it.Branch != "" {
 		fmt.Fprintf(&b, ", branch %s", it.Branch)
 	}

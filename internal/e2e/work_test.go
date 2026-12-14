@@ -619,3 +619,76 @@ func TestWorkContextBranchSyncAndThreadRuns(t *testing.T) {
 		t.Fatalf("orchestrator inbox after conflict: %s", inbox)
 	}
 }
+
+// The orchestrator names an item's session at the breakdown (or the server
+// makes one from the title), and the coder's session in the item's thread
+// starts with it (19.3); a name already open gets the item's reference.
+func TestWorkItemSessionName(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	planID, _ := readyPlan(t, e)
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	w2 := e.newRoleAgent(t, "coder-2", "worker")
+	if st := e.do("POST", "/api/v1/plans/"+planID+"/go", owner, map[string]any{"orchestrator_id": orch.id,
+		"worker_ids": []string{w1.id, w2.id}, "approve_breakdown": false}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	create := func(args map[string]any) (string, bool) {
+		t.Helper()
+		args["plan"], args["size"], args["refs"] = "P-1", "S", []string{"K1", "E1", "K2", "E2"}
+		return e.mcpCall(orch.token, "work_create", args)
+	}
+	if text, isErr := create(map[string]any{"title": "Save the result", "session_name": "auth-fix-3",
+		"areas": []string{"backend/a/"}}); !isErr || !strings.Contains(text, "session_name") {
+		t.Fatalf("an invalid session name: %v %s", isErr, text)
+	}
+	if text, isErr := create(map[string]any{"title": "Save the result", "session_name": "add-quiz-result-api-dto",
+		"areas": []string{"backend/a/"}}); isErr {
+		t.Fatalf("a named item: %v %s", isErr, text)
+	}
+	if text, isErr := create(map[string]any{"title": "List the results", "areas": []string{"backend/b/"}}); isErr {
+		t.Fatalf("an item without a name: %s", text)
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
+		t.Fatalf("the breakdown: %s", text)
+	}
+	items := e.items(t, planID)
+	if items[1].SessionName == nil || *items[1].SessionName != "add-quiz-result-api-dto" ||
+		items[2].SessionName == nil || *items[2].SessionName != "add-list-the-results" {
+		t.Fatalf("the session names: %v %v", items[1].SessionName, items[2].SessionName)
+	}
+	if items[1].AssigneeId == nil || items[1].ThreadRootId == nil || items[2].AssigneeId == nil || items[2].ThreadRootId == nil {
+		t.Fatalf("both items are assigned: %+v %+v", items[1], items[2])
+	}
+	tokenOf := map[string]string{w1.id: w1.token, w2.id: w2.token}
+
+	ensure := func(token string, root string) apispec.Session {
+		t.Helper()
+		var out apispec.EnsureSessionResponse
+		if st := e.do("POST", "/api/v1/sessions/ensure", token, map[string]any{"thread_root_id": root}, &out); st != http.StatusOK {
+			t.Fatalf("ensure: %d", st)
+		}
+		return out.Session
+	}
+	coder1 := tokenOf[items[1].AssigneeId.String()]
+	if s := ensure(coder1, items[1].ThreadRootId.String()); s.Name != "add-quiz-result-api-dto" || s.Unnamed {
+		t.Fatalf("the coder's session: %+v", s)
+	}
+	// Another agent in the thread does not take the item's name.
+	if s := ensure(orch.token, items[1].ThreadRootId.String()); !s.Unnamed || !strings.HasPrefix(s.Name, "untitled-") {
+		t.Fatalf("the orchestrator's session: %+v", s)
+	}
+	// The same name open already: the item's reference tells them apart.
+	if text, isErr := e.mcpCall(orch.token, "session_name", map[string]any{"name": "add-list-the-results",
+		"thread": items[1].ThreadRootId.String()}); isErr {
+		t.Fatalf("session_name: %s", text)
+	}
+	coder2 := tokenOf[items[2].AssigneeId.String()]
+	if s := ensure(coder2, items[2].ThreadRootId.String()); s.Name != "add-list-the-results-p1-task2" || s.Unnamed {
+		t.Fatalf("the second coder's session: %+v", s)
+	}
+	if text, _ := e.mcpCall(coder1, "work_get", map[string]any{"task": "P-1/1"}); !strings.Contains(text, "session add-quiz-result-api-dto") {
+		t.Fatalf("work_get: %s", text)
+	}
+}

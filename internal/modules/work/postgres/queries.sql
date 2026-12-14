@@ -32,12 +32,12 @@ INSERT INTO work_item (id, workspace_id, plan_id, number, title, description, pr
     skip_test, test_kind, environment, refs, areas, rule_sections, depends_on, rules_version, branch, pr_url, commit_sha,
     rounds, open_questions, human_touch, blocked_reason, summary, checklist, findings, test_run_id, thread_root_id,
     created_by, created_at, updated_at, assigned_at, started_at, reviewer_id, review_commit, pr_number,
-    kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs, tester_id)
+    kind, doc_impact, budget_wait_reason, budget_wait_until, failed_runs, tester_id, session_name)
 VALUES (@id, @workspace_id, @plan_id, @number, @title, @description, sqlc.narg(project_id), sqlc.narg(assignee_id), @state, @size, @wave,
     @skip_test, @test_kind, @environment, @refs, @areas, @rule_sections, @depends_on, sqlc.narg(rules_version), @branch, @pr_url, @commit_sha,
     @rounds, @open_questions, @human_touch, @blocked_reason, @summary, @checklist, @findings, sqlc.narg(test_run_id), sqlc.narg(thread_root_id),
     @created_by, @created_at, @updated_at, sqlc.narg(assigned_at), sqlc.narg(started_at), sqlc.narg(reviewer_id), @review_commit, @pr_number,
-    @kind, @doc_impact, @budget_wait_reason, sqlc.narg(budget_wait_until), @failed_runs, sqlc.narg(tester_id));
+    @kind, @doc_impact, @budget_wait_reason, sqlc.narg(budget_wait_until), @failed_runs, sqlc.narg(tester_id), @session_name);
 
 -- name: UpdateWorkItem :execrows
 -- An optimistic lock: the update applies only to the version its caller
@@ -52,7 +52,7 @@ UPDATE work_item SET title = @title, description = @description, project_id = sq
     assigned_at = sqlc.narg(assigned_at), started_at = sqlc.narg(started_at), reviewer_id = sqlc.narg(reviewer_id),
     review_commit = @review_commit, pr_number = @pr_number, doc_impact = @doc_impact,
     budget_wait_reason = @budget_wait_reason, budget_wait_until = sqlc.narg(budget_wait_until), failed_runs = @failed_runs,
-    tester_id = sqlc.narg(tester_id), version = version + 1
+    tester_id = sqlc.narg(tester_id), session_name = @session_name, version = version + 1
 WHERE workspace_id = @workspace_id AND id = @id AND version = @version
     AND (sqlc.narg(from_state)::text IS NULL OR state = sqlc.narg(from_state));
 

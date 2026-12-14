@@ -160,7 +160,7 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			return
 		}
 		ii := work.ItemInput{Title: in.Title, Description: ptr.Value(in.Description), Project: ptr.Value(in.Project), Size: string(in.Size),
-			TestKind: ptr.Value(in.TestKind), Environment: ptr.Value(in.Environment)}
+			TestKind: ptr.Value(in.TestKind), Environment: ptr.Value(in.Environment), SessionName: ptr.Value(in.SessionName)}
 		for _, l := range []struct {
 			dst *[]string
 			src *[]string
@@ -374,6 +374,7 @@ func ToItem(p plans.Plan, it work.Item) apispec.FocusWorkItem {
 		out.Kind = &k
 	}
 	out.DocImpact = textutil.EmptyAsNull(it.DocImpact)
+	out.SessionName = textutil.EmptyAsNull(it.SessionName)
 	if it.PRNumber > 0 {
 		n := it.PRNumber
 		out.PrNumber = &n

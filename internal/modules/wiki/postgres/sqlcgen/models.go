@@ -1491,6 +1491,7 @@ type WorkItem struct {
 	FailedRuns       int32
 	Version          int64
 	TesterID         *uuid.UUID
+	SessionName      string
 }
 
 type WorkItemEvent struct {

@@ -7927,6 +7927,7 @@ Type: string
 | `project` | string |  | The project's name or id; the plan's project when absent |
 | `refs` | string[] |  | Plan blocks (4.2 or ids) and K/E ids; at least one E |
 | `rule_sections` | string[] |  |  |
+| `session_name` | string |  | The coder's session name in the item's thread (19.3, <verb>-<object>[-<context>]); absent: made from the title. 400 when it breaks the naming rules. |
 | `size` | string | yes | One of: `S`, `M`. |
 | `skip_test` | boolean |  |  |
 | `test_kind` | string |  |  |
@@ -8429,6 +8430,7 @@ Fields left out stay.
 | `rounds` | integer | yes | How many times it came back to fix |
 | `rule_sections` | string[] | yes |  |
 | `rules_version` | integer |  | The project rules version in force when it was assigned |
+| `session_name` | string |  | The coder's session name in the item's thread (19.3): the coder's session there starts with it; absent when none could be made from the title |
 | `size` | string | yes | One of: `S`, `M`. |
 | `skip_test` | boolean | yes |  |
 | `started_at` | string (date-time) |  |  |

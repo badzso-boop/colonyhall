@@ -179,6 +179,14 @@ export default function WorkItemPage() {
             <span className="text-meta text-fg-muted">
               {actorLabel(actors, item.assignee_id)}
             </span>
+            {item.session_name ? (
+              <span
+                className="font-mono text-meta text-fg-muted"
+                title={t("detail.sessionNameHint")}
+              >
+                {t("detail.sessionName")}: {item.session_name}
+              </span>
+            ) : null}
             {item.branch ? (
               <span className="inline-flex items-center gap-1 font-mono text-meta text-fg-muted">
                 <GitBranch className="size-3.5" aria-hidden />

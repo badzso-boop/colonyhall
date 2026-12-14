@@ -5805,12 +5805,15 @@ type FocusCreateWorkItem struct {
 	Project *string `json:"project,omitempty"`
 
 	// Refs Plan blocks (4.2 or ids) and K/E ids; at least one E
-	Refs         *[]string               `json:"refs,omitempty"`
-	RuleSections *[]string               `json:"rule_sections,omitempty"`
-	Size         FocusCreateWorkItemSize `json:"size"`
-	SkipTest     *bool                   `json:"skip_test,omitempty"`
-	TestKind     *string                 `json:"test_kind,omitempty"`
-	Title        string                  `json:"title"`
+	Refs         *[]string `json:"refs,omitempty"`
+	RuleSections *[]string `json:"rule_sections,omitempty"`
+
+	// SessionName The coder's session name in the item's thread (19.3, <verb>-<object>[-<context>]); absent: made from the title. 400 when it breaks the naming rules.
+	SessionName *string                 `json:"session_name,omitempty"`
+	Size        FocusCreateWorkItemSize `json:"size"`
+	SkipTest    *bool                   `json:"skip_test,omitempty"`
+	TestKind    *string                 `json:"test_kind,omitempty"`
+	Title       string                  `json:"title"`
 }
 
 // FocusCreateWorkItemKind docs: a documentation item for the plan's documenter (9.5)
@@ -6424,14 +6427,17 @@ type FocusWorkItem struct {
 	RuleSections []string `json:"rule_sections"`
 
 	// RulesVersion The project rules version in force when it was assigned
-	RulesVersion *int                `json:"rules_version,omitempty"`
-	Size         FocusWorkItemSize   `json:"size"`
-	SkipTest     bool                `json:"skip_test"`
-	StartedAt    *time.Time          `json:"started_at,omitempty"`
-	State        FocusWorkItemState  `json:"state"`
-	Summary      string              `json:"summary"`
-	TestKind     string              `json:"test_kind"`
-	TestRunId    *openapi_types.UUID `json:"test_run_id,omitempty"`
+	RulesVersion *int `json:"rules_version,omitempty"`
+
+	// SessionName The coder's session name in the item's thread (19.3): the coder's session there starts with it; absent when none could be made from the title
+	SessionName *string             `json:"session_name,omitempty"`
+	Size        FocusWorkItemSize   `json:"size"`
+	SkipTest    bool                `json:"skip_test"`
+	StartedAt   *time.Time          `json:"started_at,omitempty"`
+	State       FocusWorkItemState  `json:"state"`
+	Summary     string              `json:"summary"`
+	TestKind    string              `json:"test_kind"`
+	TestRunId   *openapi_types.UUID `json:"test_run_id,omitempty"`
 
 	// TesterId The plan's tester the item went to (10.1); absent: a human tests
 	TesterId *openapi_types.UUID `json:"tester_id,omitempty"`
