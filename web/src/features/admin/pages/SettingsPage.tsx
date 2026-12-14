@@ -582,8 +582,11 @@ function OperatorAccessSection() {
   );
 }
 
-/** The Focus settings (docs/27 4.3, 7.7, 13.13): budget pacing and the supervisor's thresholds, workspace-wide. */
-const focusFields = [
+/**
+ * The Focus settings (docs/27 4.3, 7.7, 13.13): budget pacing and the supervisor's thresholds, workspace-wide.
+ * `off`: 0 is also valid and turns it off.
+ */
+const focusFields: readonly { key: string; group: "budget" | "supervisor"; min: number; max: number; off?: boolean }[] = [
   { key: "daily_share_cap", group: "budget", min: 1, max: 100 },
   { key: "five_hour_start_limit", group: "budget", min: 1, max: 100 },
   { key: "weekly_reserve", group: "budget", min: 1, max: 100 },
@@ -593,7 +596,8 @@ const focusFields = [
   { key: "chatter_limit", group: "supervisor", min: 5, max: 500 },
   { key: "chatter_window_min", group: "supervisor", min: 1, max: 240 },
   { key: "question_timeout_min", group: "supervisor", min: 5, max: 240 },
-] as const;
+  { key: "worker_offline_reassign_min", group: "supervisor", min: 5, max: 1440, off: true },
+];
 
 function FocusSection() {
   const { t } = useTranslation("admin");
@@ -606,7 +610,7 @@ function FocusSection() {
   const current = (f: (typeof focusFields)[number]): number => (f.group === "budget" ? s[f.key as "daily_share_cap"] : s.supervisor[f.key as "stall_after_s_min"]);
   const value = (f: (typeof focusFields)[number]) => edits[f.key] ?? current(f);
   const changed = focusFields.filter((f) => value(f) !== current(f));
-  const valid = focusFields.every((f) => Number.isInteger(value(f)) && value(f) >= f.min && value(f) <= f.max);
+  const valid = focusFields.every((f) => Number.isInteger(value(f)) && ((f.off && value(f) === 0) || (value(f) >= f.min && value(f) <= f.max)));
   const changes = changed.map((f) => t("settings.fokusz.change", { what: t(`settings.fokusz.fields.${f.key}`), from: current(f), to: value(f) }));
   const body = (): BudgetSettingsUpdateInput => {
     const out: BudgetSettingsUpdateInput = {};
@@ -627,8 +631,8 @@ function FocusSection() {
           {focusFields
             .filter((f) => f.group === g)
             .map((f) => (
-              <Field key={f.key} label={t(`settings.fokusz.fields.${f.key}`)} hint={t("settings.fokusz.range", { min: f.min, max: f.max })}>
-                <Input type="number" min={f.min} max={f.max} value={value(f)} onChange={(e) => setEdits((x) => ({ ...x, [f.key]: Number(e.target.value) }))} className="w-32" />
+              <Field key={f.key} label={t(`settings.fokusz.fields.${f.key}`)} hint={t(f.off ? "settings.fokusz.rangeOff" : "settings.fokusz.range", { min: f.min, max: f.max })}>
+                <Input type="number" min={f.off ? 0 : f.min} max={f.max} value={value(f)} onChange={(e) => setEdits((x) => ({ ...x, [f.key]: Number(e.target.value) }))} className="w-32" />
               </Field>
             ))}
         </fieldset>

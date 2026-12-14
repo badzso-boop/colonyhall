@@ -6261,6 +6261,9 @@ type FocusSupervisorSettings struct {
 
 	// StallAfterSMin An S item that has not moved for this long is stalled (default 180)
 	StallAfterSMin int `json:"stall_after_s_min"`
+
+	// WorkerOfflineReassignMin A worker's guard offline this long hands its unstarted item to another worker and signals the orchestrator about a started one (default 10; 0 = never)
+	WorkerOfflineReassignMin int `json:"worker_offline_reassign_min"`
 }
 
 // FocusSupervisorSettingsUpdate Fields left out stay.
@@ -6271,6 +6274,9 @@ type FocusSupervisorSettingsUpdate struct {
 	QuestionTimeoutMin *int `json:"question_timeout_min,omitempty"`
 	StallAfterMMin     *int `json:"stall_after_m_min,omitempty"`
 	StallAfterSMin     *int `json:"stall_after_s_min,omitempty"`
+
+	// WorkerOfflineReassignMin 0 = never; otherwise at least 5
+	WorkerOfflineReassignMin *int `json:"worker_offline_reassign_min,omitempty"`
 }
 
 // FocusTestReport defines model for FocusTestReport.

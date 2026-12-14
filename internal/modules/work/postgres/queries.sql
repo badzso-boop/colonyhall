@@ -135,9 +135,11 @@ SELECT * FROM work_workspace_budget WHERE workspace_id = @workspace_id;
 
 -- name: UpsertWorkspaceBudget :exec
 INSERT INTO work_workspace_budget (workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at,
-    stall_after_s_min, stall_after_m_min, failed_runs_signal, chatter_limit, chatter_window_min, question_timeout_min)
+    stall_after_s_min, stall_after_m_min, failed_runs_signal, chatter_limit, chatter_window_min, question_timeout_min,
+    worker_offline_reassign_min)
 VALUES (@workspace_id, @timezone, @daily_share_cap, @five_hour_start_limit, @weekly_reserve, sqlc.narg(updated_by), @updated_at,
-    @stall_after_s_min, @stall_after_m_min, @failed_runs_signal, @chatter_limit, @chatter_window_min, @question_timeout_min)
+    @stall_after_s_min, @stall_after_m_min, @failed_runs_signal, @chatter_limit, @chatter_window_min, @question_timeout_min,
+    @worker_offline_reassign_min)
 ON CONFLICT (workspace_id) DO UPDATE SET
     stall_after_s_min = EXCLUDED.stall_after_s_min,
     stall_after_m_min = EXCLUDED.stall_after_m_min,
@@ -145,6 +147,7 @@ ON CONFLICT (workspace_id) DO UPDATE SET
     chatter_limit = EXCLUDED.chatter_limit,
     chatter_window_min = EXCLUDED.chatter_window_min,
     question_timeout_min = EXCLUDED.question_timeout_min,
+    worker_offline_reassign_min = EXCLUDED.worker_offline_reassign_min,
     timezone = EXCLUDED.timezone,
     daily_share_cap = EXCLUDED.daily_share_cap,
     five_hour_start_limit = EXCLUDED.five_hour_start_limit,

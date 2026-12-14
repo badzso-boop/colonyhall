@@ -187,7 +187,7 @@ Minden időkorlát és küszöb egy helyen, néven nevezett, munkaterületenkén
 | Paraméter | Alapérték | Szint | Mit szabályoz |
 | --- | --- | --- | --- |
 | `orchestrator_answer_timeout` | 15 perc | munkaterület | ennyi után a kódoló kérdése a karmester helyett emberhez megy (7.4) |
-| `worker_offline_reassign` | 10 perc | munkaterület | ennyi offline őr után a még el nem kezdett feladat másik kódolóhoz kerül (7.2) |
+| `worker_offline_reassign` | 10 perc | munkaterület | ennyi offline őr után a még el nem kezdett feladat másik kódolóhoz kerül, az elkezdettről a karmester jelzést kap; 0: soha (7.2) |
 | `stall_after_s` / `stall_after_m` | 3 óra / 1 nap | terv | ennyi mozdulatlanság után elakadás-jelzés (11) |
 | `failed_runs_signal` | 2 egymás után | munkaterület | ennyi hibás futás után elakadás-jelzés (11) |
 | `max_fix_rounds` | 3 | terv | ennyi „Javítandó” után a karmester dönt (újrabontás, másik kódoló, kérdés) |
@@ -764,7 +764,8 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Munkák és k
 - **Keret:** csak futásszám (`budget_runs`), a terv szálaiban jelentett futásokból; a becsült költség és a keret emelése későbbi feladat. 100%-nál a terv szünetel; folytatás után a következő futás újra szünetelteti.
 - **„Terv leállítása”:** a meglévő szüneteltetés (új kiosztás nincs, az engedély felfüggesztve) és megszakítás (a nyitott feladatok is megszakadnak). A már futó agentfutásokat nem szakítja meg; az a 14. rész (ellenőr) vagy a vészleállító dolga.
 - **Feladatonkénti munkamenet-név (19.3, 2026-12-14, elhalasztott tétel):** a karmester a `work_create` `session_name`-jével adja; ha nem adja, a szerver a címből képez egyet. A kódoló munkamenete a feladat szálában ezzel a névvel indul, ütközéskor a feladat hivatkozásával (`…-p12-task3`, a 19.3 „feladatszám” javaslata); az őr nem változik (a `sessions/ensure` hívása ugyanaz). A munkaág neve maradt a cím alapú `colony/<agent>/pNN-N-<slug>`.
-- **Későbbre maradt:** offline kódoló újraosztása (most csak archiválásnál), a 15.1 mérőszámai egyelőre SQL-lekérdezésként a `docs/02`-ben, felület nélkül.
+- **Offline kódoló újraosztása (7.2, 2026-12-14, elhalasztott tétel):** a felügyeleti hurok percenként nézi a kódoló gépének utolsó jelentkezését (`host.last_seen_at`). `worker_offline_reassign` (munkaterületi beállítás, alapból 10 perc, 0: soha) után a még el nem kezdett (`assigned`) feladat másik kódolóhoz kerül: új szál és munkaág, a régi szálban üzenet a régi kódolónak, hogy ne dolgozzon rajta. Az elkezdett feladat marad (a munka a kódoló gépén és ágán van); a karmester kiesésenként egyszer `worker_offline` jelzést kap, és ő dönt (vár, vagy `new`-ba teszi). Az ütemező a régóta offline kódolót nem választja. Gép nélküli (API-kulcsos) agent sosem számít offline-nak.
+- **Későbbre maradt:** a 15.1 mérőszámai egyelőre SQL-lekérdezésként a `docs/02`-ben, felület nélkül.
 
 ### 13.8 A 6. rész megvalósítása: gyűjtőág, őr-worktree és Munkák felület (2026-12-11)
 

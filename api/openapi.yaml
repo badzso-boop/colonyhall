@@ -9991,7 +9991,7 @@ components:
     FocusSupervisorSettings:
       type: object
       description: "The supervisor's thresholds (docs/27 4.3, 11, 13.13) and the orchestrator's answer timeout (7.4/6), in minutes"
-      required: [stall_after_s_min, stall_after_m_min, failed_runs_signal, chatter_limit, chatter_window_min, question_timeout_min]
+      required: [stall_after_s_min, stall_after_m_min, failed_runs_signal, chatter_limit, chatter_window_min, question_timeout_min, worker_offline_reassign_min]
       properties:
         stall_after_s_min: { type: integer, description: "An S item that has not moved for this long is stalled (default 180)" }
         stall_after_m_min: { type: integer, description: "An M item likewise (default 1440)" }
@@ -9999,6 +9999,7 @@ components:
         chatter_limit: { type: integer, description: "More agent messages than this in one item's thread ... (default 20)" }
         chatter_window_min: { type: integer, description: "... within this window signal going round in circles (default 10)" }
         question_timeout_min: { type: integer, description: "A plan question goes to humans when the orchestrator did not answer in this time (default 15)" }
+        worker_offline_reassign_min: { type: integer, description: "A worker's guard offline this long hands its unstarted item to another worker and signals the orchestrator about a started one (default 10; 0 = never)" }
     FocusSupervisorSettingsUpdate:
       type: object
       description: Fields left out stay.
@@ -10009,6 +10010,7 @@ components:
         chatter_limit: { type: integer, minimum: 5, maximum: 500 }
         chatter_window_min: { type: integer, minimum: 1, maximum: 240 }
         question_timeout_min: { type: integer, minimum: 5, maximum: 240 }
+        worker_offline_reassign_min: { type: integer, minimum: 0, maximum: 1440, description: "0 = never; otherwise at least 5" }
     FocusAccountBudget:
       type: object
       required: [account_key, client, label, agent_ids, five_hour_pct, seven_day_pct, warn_pct, reserve_pct, paused, snapshot_day, snapshot_seven_day_pct, daily_allowance_pct, daily_used_pct, daily_remaining_pct, daily_overrun_pct, consecutive_cap_days, status, updated_at]

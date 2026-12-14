@@ -393,7 +393,8 @@ func (s *Store) GetWorkspaceBudget(ctx context.Context, ws ids.ID) (work.Workspa
 		WeeklyReserve:      int(r.WeeklyReserve),
 		Supervisor: work.SupervisorSettings{
 			StallAfterS: minutes(r.StallAfterSMin), StallAfterM: minutes(r.StallAfterMMin), FailedRuns: int(r.FailedRunsSignal),
-			ChatterLimit: int(r.ChatterLimit), ChatterWindow: minutes(r.ChatterWindowMin), QuestionTimeout: minutes(r.QuestionTimeoutMin)},
+			ChatterLimit: int(r.ChatterLimit), ChatterWindow: minutes(r.ChatterWindowMin), QuestionTimeout: minutes(r.QuestionTimeoutMin),
+			OfflineReassign: offMinutes(r.WorkerOfflineReassignMin)},
 		UpdatedBy: r.UpdatedBy,
 		UpdatedAt: r.UpdatedAt,
 	}, nil
@@ -402,24 +403,45 @@ func (s *Store) GetWorkspaceBudget(ctx context.Context, ws ids.ID) (work.Workspa
 // UpsertWorkspaceBudget implements work.Store.
 func (s *Store) UpsertWorkspaceBudget(ctx context.Context, b work.WorkspaceBudget) error {
 	return s.q(ctx).UpsertWorkspaceBudget(ctx, sqlcgen.UpsertWorkspaceBudgetParams{
-		WorkspaceID:        b.WorkspaceID,
-		Timezone:           b.Timezone,
-		DailyShareCap:      b.DailyShareCap,
-		FiveHourStartLimit: int32(b.FiveHourStartLimit),
-		WeeklyReserve:      int32(b.WeeklyReserve),
-		UpdatedBy:          b.UpdatedBy,
-		UpdatedAt:          b.UpdatedAt,
-		StallAfterSMin:     inMinutes(b.Supervisor.StallAfterS),
-		StallAfterMMin:     inMinutes(b.Supervisor.StallAfterM),
-		FailedRunsSignal:   int32(b.Supervisor.FailedRuns),
-		ChatterLimit:       int32(b.Supervisor.ChatterLimit),
-		ChatterWindowMin:   inMinutes(b.Supervisor.ChatterWindow),
-		QuestionTimeoutMin: inMinutes(b.Supervisor.QuestionTimeout),
+		WorkspaceID:              b.WorkspaceID,
+		Timezone:                 b.Timezone,
+		DailyShareCap:            b.DailyShareCap,
+		FiveHourStartLimit:       int32(b.FiveHourStartLimit),
+		WeeklyReserve:            int32(b.WeeklyReserve),
+		UpdatedBy:                b.UpdatedBy,
+		UpdatedAt:                b.UpdatedAt,
+		StallAfterSMin:           inMinutes(b.Supervisor.StallAfterS),
+		StallAfterMMin:           inMinutes(b.Supervisor.StallAfterM),
+		FailedRunsSignal:         int32(b.Supervisor.FailedRuns),
+		ChatterLimit:             int32(b.Supervisor.ChatterLimit),
+		ChatterWindowMin:         inMinutes(b.Supervisor.ChatterWindow),
+		QuestionTimeoutMin:       inMinutes(b.Supervisor.QuestionTimeout),
+		WorkerOfflineReassignMin: inOffMinutes(b.Supervisor.OfflineReassign),
 	})
 }
 
 func minutes(n int32) time.Duration   { return time.Duration(n) * time.Minute }
 func inMinutes(d time.Duration) int32 { return int32(d / time.Minute) }
+
+// offMinutes reads a duration whose 0 means off.
+func offMinutes(n int32) time.Duration {
+	if n == 0 {
+		return work.OfflineReassignOff
+	}
+	return minutes(n)
+}
+
+// inOffMinutes writes a duration whose 0 means off; the zero duration is
+// the default.
+func inOffMinutes(d time.Duration) int32 {
+	switch {
+	case d < 0:
+		return 0
+	case d == 0:
+		return inMinutes(work.OfflineReassign)
+	}
+	return inMinutes(d)
+}
 
 func toAccountBudget(r sqlcgen.WorkAccountBudget) work.AccountBudget {
 	return work.AccountBudget{

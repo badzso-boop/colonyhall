@@ -229,6 +229,7 @@
       "budget": "Budget",
       "supervisor": "Supervisor",
       "range": "{{min}}–{{max}}",
+      "rangeOff": "{{min}}–{{max}}, 0: never",
       "change": "{{what}}: {{from}} → {{to}}",
       "fields": {
         "daily_share_cap": "Daily share of the weekly budget (%)",
@@ -239,7 +240,8 @@
         "failed_runs_signal": "Signal after this many failed runs in a row",
         "chatter_limit": "Going in circles: more agent messages than this in an item's thread…",
         "chatter_window_min": "…within this many minutes",
-        "question_timeout_min": "A question to the orchestrator goes to humans after this many minutes"
+        "question_timeout_min": "A question to the orchestrator goes to humans after this many minutes",
+        "worker_offline_reassign_min": "When a worker's machine has been offline this many minutes, its unstarted item goes to another worker"
       }
     }
   },

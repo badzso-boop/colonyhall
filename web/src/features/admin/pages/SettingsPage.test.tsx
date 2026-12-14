@@ -19,7 +19,7 @@ function fakeApi(focus = false) {
       return json({
         settings: {
           timezone: "Europe/Budapest", daily_share_cap: 20, five_hour_start_limit: 80, weekly_reserve: 90, updated_at: "2026-12-10T10:00:00Z",
-          supervisor: { stall_after_s_min: 180, stall_after_m_min: 1440, failed_runs_signal: 2, chatter_limit: 20, chatter_window_min: 10, question_timeout_min: 15 },
+          supervisor: { stall_after_s_min: 180, stall_after_m_min: 1440, failed_runs_signal: 2, chatter_limit: 20, chatter_window_min: 10, question_timeout_min: 15, worker_offline_reassign_min: 10 },
         },
         accounts: [], overrides: [], waiting: [],
       });
@@ -162,6 +162,20 @@ test("focus: the section only with Focus on; the supervisor's thresholds save ap
   expect(within(screen.getByRole("status")).getAllByRole("listitem")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
   await waitFor(() => expect(sent(calls, "PATCH", "/focus/budget/settings")).toEqual({ daily_share_cap: 25, supervisor: { question_timeout_min: 40 } }));
+});
+
+test("focus: the offline reassignment takes 0 (never) or 5 to 1440 minutes", async () => {
+  const calls = fakeApi(true);
+  renderWithProviders(<SettingsPage />, { path: "/admin/settings?section=fokusz" });
+  const offline = await screen.findByRole("spinbutton", { name: /^Ha egy kódoló gépe ennyi perce offline/ });
+  expect(screen.getByText("5–1440, 0: soha")).toBeTruthy();
+  const save = () => screen.getByRole("button", { name: "Mentés" }) as HTMLButtonElement;
+  fireEvent.change(offline, { target: { value: "3" } });
+  expect(save().disabled).toBe(true);
+  fireEvent.change(offline, { target: { value: "0" } });
+  expect(save().disabled).toBe(false);
+  fireEvent.click(save());
+  await waitFor(() => expect(sent(calls, "PATCH", "/focus/budget/settings")).toEqual({ supervisor: { worker_offline_reassign_min: 0 } }));
 });
 
 test("focus: no section with Focus off", async () => {

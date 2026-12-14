@@ -8298,6 +8298,7 @@ The supervisor's thresholds (docs/27 4.3, 11, 13.13) and the orchestrator's answ
 | `question_timeout_min` | integer | yes | A plan question goes to humans when the orchestrator did not answer in this time (default 15) |
 | `stall_after_m_min` | integer | yes | An M item likewise (default 1440) |
 | `stall_after_s_min` | integer | yes | An S item that has not moved for this long is stalled (default 180) |
+| `worker_offline_reassign_min` | integer | yes | A worker's guard offline this long hands its unstarted item to another worker and signals the orchestrator about a started one (default 10; 0 = never) |
 
 ### FocusSupervisorSettingsUpdate
 
@@ -8311,6 +8312,7 @@ Fields left out stay.
 | `question_timeout_min` | integer |  |  |
 | `stall_after_m_min` | integer |  |  |
 | `stall_after_s_min` | integer |  |  |
+| `worker_offline_reassign_min` | integer |  | 0 = never; otherwise at least 5 |
 
 ### FocusTestReport
 

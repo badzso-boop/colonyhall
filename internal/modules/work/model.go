@@ -113,7 +113,11 @@ const (
 	ChatterWindow    = 10 * time.Minute // ... within this window
 	SupervisorDigest = time.Hour        // at most one combined notice to a human per plan and window
 	QuestionTimeout  = 15 * time.Minute // a plan question goes to humans after this (7.4/6)
+	OfflineReassign  = 10 * time.Minute // a worker's guard offline this long: its unstarted item goes to another (4.3, 7.2)
 )
+
+// OfflineReassignOff turns the offline reassignment off (SupervisorSettings).
+const OfflineReassignOff time.Duration = -1
 
 // Signal kinds (11).
 const (
@@ -126,6 +130,7 @@ const (
 	SignalBudget       = "budget"
 	SignalPaused       = "paused"
 	SignalFlag         = "flag"
+	SignalOffline      = "worker_offline"
 )
 
 // Signal targets: who has to act on it.
@@ -562,12 +567,16 @@ type SupervisorSettings struct {
 	ChatterLimit    int           // more agent messages than this in one item's thread ...
 	ChatterWindow   time.Duration // ... within this window
 	QuestionTimeout time.Duration // a plan question goes to humans when the orchestrator did not answer
+	// OfflineReassign: a worker's guard offline this long hands its
+	// unstarted item to another worker (4.3 worker_offline_reassign, 7.2);
+	// OfflineReassignOff: never.
+	OfflineReassign time.Duration
 }
 
 // DefaultSupervisor are the defaults (4.3, 11, 7.4/6).
 func DefaultSupervisor() SupervisorSettings {
 	return SupervisorSettings{StallAfterS: StallAfterS, StallAfterM: StallAfterM, FailedRuns: FailedRunsSignal,
-		ChatterLimit: ChatterLimit, ChatterWindow: ChatterWindow, QuestionTimeout: QuestionTimeout}
+		ChatterLimit: ChatterLimit, ChatterWindow: ChatterWindow, QuestionTimeout: QuestionTimeout, OfflineReassign: OfflineReassign}
 }
 
 // orDefault fills the zero fields with the defaults.
@@ -579,6 +588,7 @@ func (s SupervisorSettings) orDefault() SupervisorSettings {
 	s.ChatterLimit = cmp.Or(s.ChatterLimit, d.ChatterLimit)
 	s.ChatterWindow = cmp.Or(s.ChatterWindow, d.ChatterWindow)
 	s.QuestionTimeout = cmp.Or(s.QuestionTimeout, d.QuestionTimeout)
+	s.OfflineReassign = cmp.Or(s.OfflineReassign, d.OfflineReassign)
 	return s
 }
 

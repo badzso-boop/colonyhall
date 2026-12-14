@@ -10824,6 +10824,8 @@ export interface components {
             chatter_window_min: number;
             /** @description A plan question goes to humans when the orchestrator did not answer in this time (default 15) */
             question_timeout_min: number;
+            /** @description A worker's guard offline this long hands its unstarted item to another worker and signals the orchestrator about a started one (default 10; 0 = never) */
+            worker_offline_reassign_min: number;
         };
         /** @description Fields left out stay. */
         FocusSupervisorSettingsUpdate: {
@@ -10833,6 +10835,8 @@ export interface components {
             chatter_limit?: number;
             chatter_window_min?: number;
             question_timeout_min?: number;
+            /** @description 0 = never; otherwise at least 5 */
+            worker_offline_reassign_min?: number;
         };
         FocusAccountBudget: {
             account_key: string;

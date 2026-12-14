@@ -238,9 +238,15 @@ func (s *Service) pickWorkerWithBudget(ctx context.Context, p plans.Plan, r Run,
 		candidates = r.WorkerIDs
 	}
 
+	cfg := s.supervisor(ctx, r.WorkspaceID)
 	var free []identity.Actor
 	for _, id := range candidates {
 		if busy[id] > 0 {
+			continue
+		}
+		if off, err := s.longOffline(ctx, cfg, id); err != nil {
+			return identity.Actor{}, false, WaitNone, nil, err
+		} else if off {
 			continue
 		}
 		a, err := s.Actors.ActorByID(ctx, id)
