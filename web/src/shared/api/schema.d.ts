@@ -10434,6 +10434,8 @@ export interface components {
             commit_sha: string;
             /** @description The worker's documentation impact line (9.5) */
             doc_impact?: string;
+            /** @description The coder's session name in the item's thread (19.3): the coder's session there starts with it; absent when none could be made from the title */
+            session_name?: string;
             /**
              * Format: uuid
              * @description The plan's reviewer the item went to (9.1); absent: a human reviews
@@ -10504,6 +10506,8 @@ export interface components {
              * @enum {string}
              */
             kind: "code" | "docs";
+            /** @description The coder's session name in the item's thread (19.3, <verb>-<object>[-<context>]); absent: made from the title. 400 when it breaks the naming rules. */
+            session_name?: string;
         };
         FocusWorkItemList: {
             run?: components["schemas"]["FocusPlanRun"];

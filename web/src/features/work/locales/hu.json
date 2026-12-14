@@ -76,6 +76,8 @@
     "wave": "{{wave}}. hullám",
     "branch": "Munkaág",
     "planBranch": "Gyűjtőág",
+    "sessionName": "Munkamenet",
+    "sessionNameHint": "A kódoló munkamenete ebben a szálban ezt a nevet kapja (19.3)",
     "commit": "Commit",
     "pr": "PR",
     "environment": "Környezet",

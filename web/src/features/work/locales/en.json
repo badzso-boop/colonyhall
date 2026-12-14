@@ -76,6 +76,8 @@
     "wave": "Wave {{wave}}",
     "branch": "Task branch",
     "planBranch": "Plan branch",
+    "sessionName": "Session",
+    "sessionNameHint": "The coder's session in this thread starts with this name (19.3)",
     "commit": "Commit",
     "pr": "PR",
     "environment": "Environment",

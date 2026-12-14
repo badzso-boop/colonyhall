@@ -763,7 +763,8 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Munkák és k
 - **Tervhez kötött engedély:** nem új `plan_id` hatókörű grant, hanem a `delegation` modul horga (`PlanGrants`): a terv résztvevő agentjei között, a terv csatornájában, a terv vagy egy feladata szálában, amíg a terv `breakdown` vagy `in_progress`.
 - **Keret:** csak futásszám (`budget_runs`), a terv szálaiban jelentett futásokból; a becsült költség és a keret emelése későbbi feladat. 100%-nál a terv szünetel; folytatás után a következő futás újra szünetelteti.
 - **„Terv leállítása”:** a meglévő szüneteltetés (új kiosztás nincs, az engedély felfüggesztve) és megszakítás (a nyitott feladatok is megszakadnak). A már futó agentfutásokat nem szakítja meg; az a 14. rész (ellenőr) vagy a vészleállító dolga.
-- **Későbbre maradt:** offline kódoló újraosztása (most csak archiválásnál), feladatonkénti munkamenet-név (19.3), a 15.1 mérőszámai egyelőre SQL-lekérdezésként a `docs/02`-ben, felület nélkül.
+- **Feladatonkénti munkamenet-név (19.3, 2026-12-14, elhalasztott tétel):** a karmester a `work_create` `session_name`-jével adja; ha nem adja, a szerver a címből képez egyet. A kódoló munkamenete a feladat szálában ezzel a névvel indul, ütközéskor a feladat hivatkozásával (`…-p12-task3`, a 19.3 „feladatszám” javaslata); az őr nem változik (a `sessions/ensure` hívása ugyanaz). A munkaág neve maradt a cím alapú `colony/<agent>/pNN-N-<slug>`.
+- **Későbbre maradt:** offline kódoló újraosztása (most csak archiválásnál), a 15.1 mérőszámai egyelőre SQL-lekérdezésként a `docs/02`-ben, felület nélkül.
 
 ### 13.8 A 6. rész megvalósítása: gyűjtőág, őr-worktree és Munkák felület (2026-12-11)
 

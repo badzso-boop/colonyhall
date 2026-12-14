@@ -54,7 +54,7 @@ func toItem(r sqlcgen.WorkItem) (work.Item, error) {
 		BlockedReason: r.BlockedReason, Summary: r.Summary, TestRunID: r.TestRunID, ThreadRootID: r.ThreadRootID, CreatedBy: r.CreatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, AssignedAt: r.AssignedAt, StartedAt: r.StartedAt,
 		ReviewerID: r.ReviewerID, ReviewCommit: r.ReviewCommit, PRNumber: int(r.PrNumber), Kind: r.Kind, DocImpact: r.DocImpact, TesterID: r.TesterID,
-		BudgetWaitReason: r.BudgetWaitReason, BudgetWaitUntil: r.BudgetWaitUntil, FailedRuns: int(r.FailedRuns),
+		BudgetWaitReason: r.BudgetWaitReason, BudgetWaitUntil: r.BudgetWaitUntil, FailedRuns: int(r.FailedRuns), SessionName: r.SessionName,
 		Checklist: []work.CheckItem{}, Findings: []work.Finding{}}
 	if err := json.Unmarshal(r.Checklist, &it.Checklist); err != nil {
 		return work.Item{}, err
@@ -178,7 +178,7 @@ func (s *Store) InsertItem(ctx context.Context, it work.Item) error {
 		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt, StartedAt: it.StartedAt,
 		ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
 		Kind: kindOr(it.Kind), DocImpact: it.DocImpact, BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
-		FailedRuns: int32(it.FailedRuns), TesterID: it.TesterID}))
+		FailedRuns: int32(it.FailedRuns), TesterID: it.TesterID, SessionName: it.SessionName}))
 }
 
 // UpdateItem implements work.Store.
@@ -209,7 +209,7 @@ func (s *Store) updateItem(ctx context.Context, it *work.Item, from *string) err
 		TestRunID: it.TestRunID, ThreadRootID: it.ThreadRootID, UpdatedAt: it.UpdatedAt, AssignedAt: it.AssignedAt,
 		StartedAt: it.StartedAt, ReviewerID: it.ReviewerID, ReviewCommit: it.ReviewCommit, PrNumber: int32(it.PRNumber),
 		DocImpact: it.DocImpact, FailedRuns: int32(it.FailedRuns), BudgetWaitReason: it.BudgetWaitReason, BudgetWaitUntil: it.BudgetWaitUntil,
-		TesterID: it.TesterID, WorkspaceID: it.WorkspaceID, ID: it.ID, Version: it.Version, FromState: from})
+		TesterID: it.TesterID, SessionName: it.SessionName, WorkspaceID: it.WorkspaceID, ID: it.ID, Version: it.Version, FromState: from})
 	if err != nil {
 		return err
 	}

@@ -63,11 +63,15 @@ type Service struct {
 	Runs        RunLookup
 	Links       LinkChecker
 	ProjectSlug func(ctx context.Context, workspaceID ids.ID) ([]string, error)
-	Events      eventlog.Store
-	Bus         bus.Bus
-	Tx          db.TxRunner
-	Clock       clock.Clock
-	IDs         ids.Generator
+	// ThreadName is the name an agent's new session in a thread inherits
+	// (19.3: a Focus work item's, for its coder), with a reference that
+	// tells two sessions of one name apart; "" when none.
+	ThreadName func(ctx context.Context, workspaceID, threadRootID, agentID ids.ID) (name, ref string)
+	Events     eventlog.Store
+	Bus        bus.Bus
+	Tx         db.TxRunner
+	Clock      clock.Clock
+	IDs        ids.Generator
 }
 
 // NewService constructs a sessions Service with default Clock and IDs if omitted.
@@ -207,8 +211,51 @@ func (s *Service) uniqueUntitled(ctx context.Context, workspaceID ids.ID, now ti
 	})
 }
 
+// inheritedName is the name a new session in the thread inherits (ThreadName),
+// when it is valid; taken by an open session, a distinguishing one (19.3).
+func (s *Service) inheritedName(ctx context.Context, workspaceID, rootID, agentID ids.ID) string {
+	if s.ThreadName == nil {
+		return ""
+	}
+	name, ref := s.ThreadName(ctx, workspaceID, rootID, agentID)
+	if name == "" || s.CheckName(ctx, workspaceID, name) != nil {
+		return ""
+	}
+	taken := func(cand string) bool {
+		_, err := s.Store.GetOpenByName(ctx, workspaceID, cand)
+		return err == nil
+	}
+	if !taken(name) {
+		return name
+	}
+	for _, cand := range SuggestUniqueNames(name, ref, taken) {
+		if s.CheckName(ctx, workspaceID, cand) == nil {
+			return cand
+		}
+	}
+	return ""
+}
+
+// CheckName validates a session name with the workspace's verbs and project
+// names (19.3).
+func (s *Service) CheckName(ctx context.Context, workspaceID ids.ID, name string) error {
+	return ValidateName(name, s.extraVerbs(ctx, workspaceID), s.projectSlugs(ctx, workspaceID))
+}
+
+// SuggestName makes a valid session name from free text (a work item's
+// title), or "" when none of the suggestions is valid.
+func (s *Service) SuggestName(ctx context.Context, workspaceID ids.ID, raw string) string {
+	for _, cand := range SuggestValidNames(raw, s.extraVerbs(ctx, workspaceID)) {
+		if s.CheckName(ctx, workspaceID, cand) == nil {
+			return cand
+		}
+	}
+	return ""
+}
+
 // EnsureForThread returns the caller's open session for the thread, or creates an
-// unnamed active session (untitled-YYYY-MM-DD) when none exists yet.
+// active session when none exists yet: with the name the thread gives
+// (ThreadName), else unnamed (untitled-YYYY-MM-DD).
 func (s *Service) EnsureForThread(ctx context.Context, actor identity.Actor, threadMsgID ids.ID, goal string) (Session, bool, error) {
 	if actor.Halted {
 		return Session{}, false, identity.ErrHalted
@@ -235,13 +282,17 @@ func (s *Service) EnsureForThread(ctx context.Context, actor identity.Actor, thr
 	if goal == "" {
 		goal = "Thread session"
 	}
+	name, unnamed := s.inheritedName(ctx, actor.WorkspaceID, rootID, actor.ID), false
+	if name == "" {
+		name, unnamed = s.uniqueUntitled(ctx, actor.WorkspaceID, now, sessID), true
+	}
 	sess := Session{
 		ID:             sessID,
 		WorkspaceID:    actor.WorkspaceID,
 		ThreadRootID:   rootID,
 		OwnerAgentID:   actor.ID,
-		Name:           s.uniqueUntitled(ctx, actor.WorkspaceID, now, sessID),
-		Unnamed:        true,
+		Name:           name,
+		Unnamed:        unnamed,
 		Status:         StatusActive,
 		Goal:           goal,
 		CurrentVersion: 1,
@@ -276,7 +327,7 @@ func (s *Service) EnsureForThread(ctx context.Context, actor identity.Actor, thr
 			ThreadRootID: sess.ThreadRootID.String(),
 			OwnerAgentID: sess.OwnerAgentID.String(),
 			NewName:      sess.Name,
-			Unnamed:      true,
+			Unnamed:      sess.Unnamed,
 		}, now)
 		return err
 	})

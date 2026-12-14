@@ -111,7 +111,7 @@ func testWork(t *testing.T, b Backend) {
 	a.ThreadRootID, a.CommitSHA, a.Summary, a.Rounds, a.HumanTouch, a.UpdatedAt = &itemRoot.ID, "abc1234", "done", 2, true, at
 	a.ReviewerID, a.ReviewCommit, a.PRNumber, a.PRURL = &f.human.ID, "0123abc", 7, "https://git.example.com/acme/quiz/pulls/7"
 	a.DocImpact, a.Kind, a.FailedRuns = "users see the results", work.ItemDocs, 2 // the kind never changes
-	a.TesterID = &f.agent.ID
+	a.TesterID, a.SessionName = &f.agent.ID, "add-quiz-results-table"
 	a.BudgetWaitReason, a.BudgetWaitUntil = work.WaitDaily, &waitUntil
 	a.Checklist = []work.CheckItem{{Item: "tests", Status: "ok"}, {Item: "docs", Status: "n.a.", Note: "no docs"}}
 	a.Findings = []work.Finding{{File: "x.go", Line: 3, Severity: "blocking", Reason: "no test", Ref: "§4.2"}}
@@ -127,7 +127,7 @@ func testWork(t *testing.T, b Backend) {
 		ga.ReviewerID == nil || *ga.ReviewerID != f.human.ID || ga.ReviewCommit != "0123abc" || ga.PRNumber != 7 || ga.PRURL != a.PRURL ||
 		ga.DocImpact != "users see the results" || ga.Kind != work.ItemCode || ga.FailedRuns != 2 ||
 		ga.BudgetWaitReason != work.WaitDaily || ga.BudgetWaitUntil == nil || !ga.BudgetWaitUntil.Equal(waitUntil) ||
-		ga.TesterID == nil || *ga.TesterID != f.agent.ID {
+		ga.TesterID == nil || *ga.TesterID != f.agent.ID || ga.SessionName != "add-quiz-results-table" {
 		t.Fatalf("item: %+v %v", ga, err)
 	}
 
