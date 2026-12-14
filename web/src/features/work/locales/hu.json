@@ -255,7 +255,21 @@
     "size": "{{n}} bájt",
     "truncatedBody": "csonkolva (1 MiB)",
     "responseHeaders": "Válaszfejlécek ({{n}})",
-    "binary": "Bináris válasz, nem jeleníthető meg."
+    "binary": "Bináris válasz, nem jeleníthető meg.",
+    "new": "Új kérés",
+    "newTitle": "Új kérés a gyűjteményben",
+    "folder": "Mappa a bruno/ alatt",
+    "requestName": "Név",
+    "create": "Létrehozás",
+    "cancel": "Mégse",
+    "newPath": "Fájl: {{path}}",
+    "newPathMissing": "Adj meg egy nevet (a mappa nem lehet environments, és nem tartalmazhat ..-t).",
+    "created": "Létrehozva: {{url}}",
+    "exists": "Ilyen nevű kérés már van ebben a mappában.",
+    "delete": "Kérés törlése",
+    "deleteTitle": "Törlöd: {{name}}?",
+    "deleteHint": "A {{path}} törlése commit a szerver saját ágán, PR-rel a terv ágára, ugyanúgy, mint egy szerkesztés.",
+    "deleted": "Törölve: {{url}}"
   },
   "cli": {
     "empty": "Nincs CLI-forgatókönyv",

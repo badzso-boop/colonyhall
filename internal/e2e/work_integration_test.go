@@ -187,8 +187,17 @@ func (f *fakeWriter) UpdateFile(_ context.Context, _, _ string, u provider.FileU
 	if !ok {
 		return "", provider.ErrNotFound
 	}
+	old, ok := base[u.Path]
+	switch {
+	case u.SHA == "" && !u.Delete: // a new file
+		if ok {
+			return "", provider.ErrHeadChanged
+		}
+	case !ok || blobOf(old) != u.SHA:
+		return "", provider.ErrHeadChanged
+	}
 	target := u.Branch
-	if u.NewBranch != "" {
+	if u.NewBranch != "" { // created only with the commit, as on the forge
 		if _, exists := f.tree[u.NewBranch]; exists {
 			return "", provider.ErrHeadChanged
 		}
@@ -199,10 +208,11 @@ func (f *fakeWriter) UpdateFile(_ context.Context, _, _ string, u provider.FileU
 		}
 		f.tree[target] = copied
 	}
-	if old, ok := f.tree[target][u.Path]; !ok || blobOf(old) != u.SHA {
-		return "", provider.ErrHeadChanged
+	if u.Delete {
+		delete(f.tree[target], u.Path)
+	} else {
+		f.tree[target][u.Path] = u.Content
 	}
-	f.tree[target][u.Path] = u.Content
 	f.commits++
 	sha := fmt.Sprintf("c0mm1t%04d", f.commits)
 	f.branches[target] = sha

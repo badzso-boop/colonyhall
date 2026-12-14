@@ -361,6 +361,7 @@ export type ApiEnvironment = Schemas["FocusApiEnvironment"];
 export type ApiPair = Schemas["FocusApiPair"];
 export type ApiRequest = Schemas["FocusApiRequest"];
 export type ApiRequestEdit = Schemas["FocusApiRequestEdit"];
+export type ApiRequestNew = Schemas["FocusApiRequestNew"];
 export type CliScenario = Schemas["FocusCliScenario"];
 export type PreviewSendRequest = Schemas["PreviewSendRequest"];
 export type PreviewSendResponse = Schemas["PreviewSendResponse"];
@@ -418,6 +419,37 @@ export function useSaveApiRequest(planId: string) {
         await api.PUT("/plans/{planId}/api/request", {
           params: { path: { planId } },
           body,
+        }),
+      ),
+    onSettled: () =>
+      void qc.invalidateQueries({ queryKey: workKeys.apiCollection(planId) }),
+  });
+}
+
+/** Add a request to the collection: committed the same way as an edit. */
+export function useCreateApiRequest(planId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: ApiRequestNew) =>
+      unwrap(
+        await api.POST("/plans/{planId}/api/request", {
+          params: { path: { planId } },
+          body,
+        }),
+      ),
+    onSettled: () =>
+      void qc.invalidateQueries({ queryKey: workKeys.apiCollection(planId) }),
+  });
+}
+
+/** Remove a request from the collection: committed the same way as an edit. */
+export function useDeleteApiRequest(planId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ path, sha }: { path: string; sha: string }) =>
+      unwrap(
+        await api.DELETE("/plans/{planId}/api/request", {
+          params: { path: { planId }, query: { path, sha } },
         }),
       ),
     onSettled: () =>

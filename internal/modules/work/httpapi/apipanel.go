@@ -20,7 +20,7 @@ func init() {
 
 // registerAPIPanelRoutes mounts the Focus API and CLI panel (docs/27 10.2,
 // part 12c): the plan's Bruno collection and CLI scenarios, and a request's
-// edit.
+// edit, addition and removal.
 func registerAPIPanelRoutes(mux *http.ServeMux, svc *work.Service, wrap func(http.HandlerFunc) http.Handler) {
 	mux.Handle("GET /api/v1/plans/{planId}/api/collection", wrap(func(w http.ResponseWriter, r *http.Request) {
 		id, ok := httpx.PathID(w, r, "planId")
@@ -71,6 +71,40 @@ func registerAPIPanelRoutes(mux *http.ServeMux, svc *work.Service, wrap func(htt
 		e := brufile.Edit{Method: string(in.Method), URL: in.Url, BodyMode: string(in.BodyMode), Body: ptr.Value(in.Body),
 			Headers: fromPairs(ptr.Value(in.Headers)), Asserts: fromPairs(ptr.Value(in.Asserts))}
 		saved, err := svc.SaveAPIRequest(r.Context(), httpx.Actor(r), id, in.Path, in.Sha, e)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, apispec.FocusApiSaved{Commit: saved.Commit, Branch: saved.Branch, PullUrl: saved.PullURL})
+	}))
+
+	mux.Handle("POST /api/v1/plans/{planId}/api/request", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "planId")
+		if !ok {
+			return
+		}
+		var in apispec.FocusApiRequestNew
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		e := brufile.Edit{Method: string(in.Method), URL: in.Url, BodyMode: string(in.BodyMode), Body: ptr.Value(in.Body),
+			Headers: fromPairs(ptr.Value(in.Headers)), Asserts: fromPairs(ptr.Value(in.Asserts))}
+		saved, err := svc.CreateAPIRequest(r.Context(), httpx.Actor(r), id, in.Path, in.Name, e)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusCreated, apispec.FocusApiSaved{Commit: saved.Commit, Branch: saved.Branch, PullUrl: saved.PullURL})
+	}))
+
+	mux.Handle("DELETE /api/v1/plans/{planId}/api/request", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "planId")
+		if !ok {
+			return
+		}
+		q := r.URL.Query()
+		saved, err := svc.DeleteAPIRequest(r.Context(), httpx.Actor(r), id, q.Get("path"), q.Get("sha"))
 		if err != nil {
 			httpx.Error(w, r, err)
 			return

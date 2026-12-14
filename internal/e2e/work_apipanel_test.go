@@ -256,3 +256,125 @@ func TestWorkAPIPanelConcurrentFirstEdits(t *testing.T) {
 		t.Fatalf("the other pull request is reported in the plan's thread: %+v", e.threadOf(plan.Plan.ThreadRootId.String()))
 	}
 }
+
+// A human adds a request to the collection and removes another from the
+// panel: both go on the panel's own branch with one pull request, and land
+// on the plan branch with its merge.
+func TestWorkAPIPanelCreateDelete(t *testing.T) {
+	fw := newFakeWriter()
+	e := newEnvWith(t, func(o *server.Options) { o.FeatureFocus = true; o.GitWriter = fw })
+	owner := server.DevAdminToken
+	if st := e.do("POST", "/api/v1/projects", owner, map[string]any{"name": "quiz-app",
+		"repos": []map[string]any{{"url": "https://git.example.com/acme/quiz-app", "provider": "gitea"}}}, nil); st != http.StatusCreated {
+		t.Fatalf("project: %d", st)
+	}
+	planID, _ := readyPlanIn(t, e, "quiz-app")
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	base := "/api/v1/plans/" + planID
+	if st := e.do("POST", base+"/go", owner, map[string]any{"orchestrator_id": orch.id, "worker_ids": []string{w1.id},
+		"approve_breakdown": false}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	var plan apispec.FocusPlanDetail
+	e.do("GET", base, owner, nil, &plan)
+	pb := plan.Plan.PlanBranch
+	const list = "meta {\n  name: List\n  seq: 2\n}\n\nget {\n  url: {{baseUrl}}/api/results\n  body: none\n}\n"
+	fw.mu.Lock()
+	fw.branches[pb] = "p1an000aaa"
+	fw.tree[pb] = map[string]string{"bruno/results/save.bru": saveBru, "bruno/results/list.bru": list}
+	fw.mu.Unlock()
+
+	create := func(token, p, name string) (int, apispec.FocusApiSaved) {
+		var saved apispec.FocusApiSaved
+		st := e.do("POST", base+"/api/request", token, map[string]any{"path": p, "name": name, "method": "delete",
+			"url": "{{baseUrl}}/api/results/1", "body_mode": "none",
+			"asserts": []map[string]any{{"name": "res.status", "value": "eq 204", "enabled": true}}}, &saved)
+		return st, saved
+	}
+	for _, c := range []struct {
+		token, path, name string
+		want              int
+	}{
+		{orch.token, "bruno/results/remove.bru", "Remove", http.StatusForbidden},
+		{owner, "main.go", "Remove", http.StatusBadRequest},
+		{owner, "bruno/environments/x.bru", "Remove", http.StatusBadRequest},
+		{owner, "bruno/a/b/c/d/remove.bru", "Remove", http.StatusBadRequest},
+		{owner, "bruno/results/remove.bru", "two\nlines", http.StatusBadRequest},
+		{owner, "bruno/results/save.bru", "Save again", http.StatusConflict},
+	} {
+		if st, _ := create(c.token, c.path, c.name); st != c.want {
+			t.Fatalf("create %s %q: %d, want %d", c.path, c.name, st, c.want)
+		}
+	}
+	fw.mu.Lock()
+	if len(fw.pulls) != 0 || len(fw.tree) != 1 {
+		t.Fatalf("a refused create left a branch or a pull request: %d %v", len(fw.pulls), len(fw.tree))
+	}
+	fw.mu.Unlock()
+	st, added := create(owner, "bruno/results/remove.bru", "Remove a result")
+	if st != http.StatusCreated || !strings.HasPrefix(added.Branch, "colony-api/p1-") || added.PullUrl == "" {
+		t.Fatalf("the create: %d %+v", st, added)
+	}
+	var req apispec.FocusApiRequest
+	if st := e.do("GET", base+"/api/request?path=bruno/results/remove.bru", owner, nil, &req); st != http.StatusOK ||
+		req.Ref != added.Branch || req.Name != "Remove a result" || req.Seq != 3 || req.Method != "delete" || len(req.Asserts) != 1 {
+		t.Fatalf("the new request: %d %+v", st, req)
+	}
+
+	del := func(token, p, sha string) (int, apispec.FocusApiSaved) {
+		var saved apispec.FocusApiSaved
+		st := e.do("DELETE", base+"/api/request?path="+url.QueryEscape(p)+"&sha="+url.QueryEscape(sha), token, nil, &saved)
+		return st, saved
+	}
+	blob := blobOf(list)
+	for _, c := range []struct {
+		token, path, sha string
+		want             int
+	}{
+		{orch.token, "bruno/results/list.bru", blob, http.StatusForbidden},
+		{owner, "bruno/results/list.bru", "blob00000000", http.StatusConflict},
+		{owner, "bruno/results/nope.bru", blob, http.StatusNotFound},
+		{owner, "bruno/collection.bru", blob, http.StatusBadRequest},
+		{owner, "bruno/results/list.bru", "", http.StatusBadRequest},
+	} {
+		if st, _ := del(c.token, c.path, c.sha); st != c.want {
+			t.Fatalf("delete %s: %d, want %d", c.path, st, c.want)
+		}
+	}
+	st, removed := del(owner, "bruno/results/list.bru", blob)
+	if st != http.StatusOK || removed.Branch != added.Branch || removed.PullUrl != added.PullUrl || len(fw.pulls) != 1 {
+		t.Fatalf("the delete goes on the open pull request: %d %+v", st, removed)
+	}
+	var col apispec.FocusApiCollection
+	if st := e.do("GET", base+"/api/collection", owner, nil, &col); st != http.StatusOK ||
+		strings.Join(col.Requests, ",") != "bruno/results/remove.bru,bruno/results/save.bru" {
+		t.Fatalf("the collection on the panel's branch: %d %+v", st, col)
+	}
+
+	fw.mu.Lock()
+	pr := fw.pulls[0]
+	fw.files[pr.Number] = []string{"bruno/results/list.bru", "bruno/results/remove.bru"}
+	head := pr.HeadSHA
+	fw.mu.Unlock()
+	fw.setChecks(head, provider.ChecksSuccess)
+	if n, err := e.app.Work.MergeAPIPulls(context.Background(), t.Logf); err != nil || n != 1 {
+		t.Fatalf("merge: %d %v", n, err)
+	}
+	if st := e.do("GET", base+"/api/collection", owner, nil, &col); st != http.StatusOK || col.Ref != pb ||
+		strings.Join(col.Requests, ",") != "bruno/results/remove.bru,bruno/results/save.bru" {
+		t.Fatalf("the plan branch after the merge: %d %+v", st, col)
+	}
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, m := range e.threadOf(plan.Plan.ThreadRootId.String()) {
+		if strings.Contains(m.Body, "added `bruno/results/remove.bru` in the API panel") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the plan's thread tells about the new request: %+v", e.threadOf(plan.Plan.ThreadRootId.String()))
+	}
+}

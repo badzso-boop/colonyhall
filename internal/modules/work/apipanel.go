@@ -308,11 +308,94 @@ func (s *Service) APIScenario(ctx context.Context, by identity.Actor, planID ids
 // branch, or on a new one from the plan branch with a pull request to it.
 // sha is the blob the edit was made on (ErrHeadChanged when it moved).
 func (s *Service) SaveAPIRequest(ctx context.Context, by identity.Actor, planID ids.ID, file, sha string, e brufile.Edit) (APISaved, error) {
-	if err := by.CanWriteAsHuman(); err != nil {
-		return APISaved{}, err
-	}
 	if !isRequestFile(file) || !e.Valid() {
 		return APISaved{}, ErrInvalid
+	}
+	return s.commitAPIChange(ctx, by, planID, file, "edited", func(g GitRepo, branch, newBranch, msg string) (string, error) {
+		f, err := g.ReadFile(ctx, branch, file)
+		if errors.Is(err, ErrGitNotFound) {
+			return "", db.ErrNotFound
+		}
+		if err != nil {
+			return "", err
+		}
+		if f.SHA != sha {
+			return "", ErrHeadChanged
+		}
+		content, err := brufile.Apply(f.Content, e)
+		if err != nil {
+			return "", ErrInvalid
+		}
+		return g.UpdateFile(ctx, branch, newBranch, file, content, sha, msg)
+	})
+}
+
+// CreateAPIRequest adds a new request to the collection, the same way as
+// an edit: name is its Bruno name, and it comes last in its folder.
+// ErrHeadChanged when the file is already there.
+func (s *Service) CreateAPIRequest(ctx context.Context, by identity.Actor, planID ids.ID, file, name string, e brufile.Edit) (APISaved, error) {
+	// Deeper than the panel lists, the new request would not show.
+	if !isRequestFile(file) || strings.Count(file, "/") > MaxAPIDepth || !e.Valid() {
+		return APISaved{}, ErrInvalid
+	}
+	if _, err := brufile.New(name, 1, e); err != nil {
+		return APISaved{}, ErrInvalid
+	}
+	return s.commitAPIChange(ctx, by, planID, file, "added", func(g GitRepo, branch, newBranch, msg string) (string, error) {
+		_, err := g.ReadFile(ctx, branch, file)
+		if err == nil {
+			return "", ErrHeadChanged
+		}
+		if !errors.Is(err, ErrGitNotFound) {
+			return "", err
+		}
+		seq := 1
+		entries, err := g.ListDir(ctx, branch, path.Dir(file))
+		if err != nil && !errors.Is(err, ErrGitNotFound) {
+			return "", err
+		}
+		for _, en := range entries {
+			if !en.Dir && isRequestFile(en.Path) {
+				seq++
+			}
+		}
+		content, err := brufile.New(name, seq, e)
+		if err != nil {
+			return "", ErrInvalid
+		}
+		return g.UpdateFile(ctx, branch, newBranch, file, content, "", msg)
+	})
+}
+
+// DeleteAPIRequest removes a request from the collection, the same way as
+// an edit; sha is the blob the human saw (ErrHeadChanged when it moved).
+func (s *Service) DeleteAPIRequest(ctx context.Context, by identity.Actor, planID ids.ID, file, sha string) (APISaved, error) {
+	if !isRequestFile(file) || sha == "" {
+		return APISaved{}, ErrInvalid
+	}
+	return s.commitAPIChange(ctx, by, planID, file, "removed", func(g GitRepo, branch, newBranch, msg string) (string, error) {
+		f, err := g.ReadFile(ctx, branch, file)
+		if errors.Is(err, ErrGitNotFound) {
+			return "", db.ErrNotFound
+		}
+		if err != nil {
+			return "", err
+		}
+		if f.SHA != sha {
+			return "", ErrHeadChanged
+		}
+		return g.DeleteFile(ctx, branch, newBranch, file, sha, msg)
+	})
+}
+
+// commitAPIChange is the common path of a human's change of the
+// collection (verb: edited, added, removed): write commits it on the open
+// edit's branch, or on newBranch from the plan branch, and the first change
+// opens the pull request to the plan branch.
+func (s *Service) commitAPIChange(ctx context.Context, by identity.Actor, planID ids.ID, file, verb string,
+	write func(g GitRepo, branch, newBranch, msg string) (string, error)) (APISaved, error) {
+	if err := by.CanWriteAsHuman(); err != nil {
+		return APISaved{}, err
 	}
 	p, run, g, _, err := s.apiTarget(ctx, by, planID)
 	if err != nil {
@@ -327,29 +410,17 @@ func (s *Service) SaveAPIRequest(ctx context.Context, by identity.Actor, planID 
 	} else {
 		newBranch = fmt.Sprintf("%sp%d-%s-%d", APIBranchPrefix, p.Number, p.Slug, s.Clock.Now().Unix())
 	}
-	f, err := g.ReadFile(ctx, branch, file)
-	if errors.Is(err, ErrGitNotFound) {
-		return APISaved{}, db.ErrNotFound
-	}
+	action := map[string]string{"edited": "edit", "added": "add", "removed": "remove"}[verb]
+	msg := fmt.Sprintf("%s: %s %s in the API panel\n\nBy @%s in the Colonyhall Focus API panel.", p.Ref(), action, file, by.Handle)
+	commit, err := write(g, branch, newBranch, msg)
 	if err != nil {
 		return APISaved{}, err
 	}
-	if f.SHA != sha {
-		return APISaved{}, ErrHeadChanged
-	}
-	content, err := brufile.Apply(f.Content, e)
-	if err != nil {
-		return APISaved{}, ErrInvalid
-	}
-	msg := fmt.Sprintf("%s: edit %s in the API panel\n\nBy @%s in the Colonyhall Focus API panel.", p.Ref(), file, by.Handle)
-	commit, err := g.UpdateFile(ctx, branch, newBranch, file, content, sha, msg)
-	if err != nil {
-		return APISaved{}, err
-	}
+	note := verb + " " + file
 	out := APISaved{Commit: commit, Branch: branch, PullURL: run.APIPRURL}
 	if newBranch == "" {
 		return out, s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
-			ev, err := s.runEvent(by, EventAPIEdited, p, *run, file)
+			ev, err := s.runEvent(by, EventAPIEdited, p, *run, note)
 			return []eventlog.Event{ev}, err
 		})
 	}
@@ -366,22 +437,22 @@ func (s *Service) SaveAPIRequest(ctx context.Context, by identity.Actor, planID 
 			return nil, err
 		}
 		if r.APIPRNumber > 0 && r.APIPRNumber != pr.Number {
-			// Another first edit opened its pull request meanwhile: the
+			// Another first change opened its pull request meanwhile: the
 			// server follows that one; this one is merged by hand.
-			note := fmt.Sprintf("@%s edited `%s` in the API panel at the same time as another edit; its pull request is not merged by the server, merge it by hand: %s",
-				by.Handle, file, pr.URL)
+			note := fmt.Sprintf("@%s %s `%s` in the API panel at the same time as another change; its pull request is not merged by the server, merge it by hand: %s",
+				by.Handle, verb, file, pr.URL)
 			return nil, s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, note)
 		}
 		r.APIBranch, r.APIPRNumber, r.APIPRURL, r.APIPRReported, r.UpdatedAt = newBranch, pr.Number, pr.URL, "", s.Clock.Now()
 		if err := s.Store.UpdateRun(ctx, &r); err != nil {
 			return nil, err
 		}
-		note := fmt.Sprintf("@%s edited `%s` in the API panel; the pull request is merged into `%s` once its checks pass: %s",
-			by.Handle, file, p.PlanBranch, pr.URL)
-		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, note); err != nil {
+		msg := fmt.Sprintf("@%s %s `%s` in the API panel; the pull request is merged into `%s` once its checks pass: %s",
+			by.Handle, verb, file, p.PlanBranch, pr.URL)
+		if err := s.post(ctx, r, p, p.ThreadRootID, by.ID, ids.Nil, msg); err != nil {
 			return nil, err
 		}
-		ev, err := s.runEvent(by, EventAPIEdited, p, r, file)
+		ev, err := s.runEvent(by, EventAPIEdited, p, r, note)
 		return []eventlog.Event{ev}, err
 	})
 	return out, err

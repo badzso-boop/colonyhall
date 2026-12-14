@@ -129,3 +129,39 @@ func TestParseEnv(t *testing.T) {
 		t.Fatalf("env: %+v %v", env, err)
 	}
 }
+
+func TestNew(t *testing.T) {
+	e := Edit{Method: "put", URL: "{{baseUrl}}/api/items/1", BodyMode: "json", Body: "{\n  \"a\": 1\n}",
+		Headers: []Pair{{Name: "Accept", Value: "application/json", Enabled: true}},
+		Asserts: []Pair{{Name: "res.status", Value: "eq 200", Enabled: true}}}
+	src, err := New("Update an item", 4, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Parse(src)
+	if err != nil {
+		t.Fatalf("parse %q: %v", src, err)
+	}
+	if r.Name != "Update an item" || r.Seq != 4 || r.Method != "put" || r.URL != e.URL || r.BodyMode != "json" || r.Body != e.Body ||
+		len(r.Headers) != 1 || r.Headers[0] != e.Headers[0] || len(r.Asserts) != 1 || r.Asserts[0] != e.Asserts[0] {
+		t.Fatalf("round trip: %+v from %q", r, src)
+	}
+	if !strings.Contains(src, "type: http") || !strings.Contains(src, "auth: none") {
+		t.Fatalf("meta or auth missing: %q", src)
+	}
+	plain, err := New("Ping", 1, Edit{Method: "get", URL: "{{baseUrl}}/ping", BodyMode: "none"})
+	if err != nil || strings.Contains(plain, "\nbody:") || strings.Contains(plain, "headers") {
+		t.Fatalf("a plain GET: %q, %v", plain, err)
+	}
+	for _, bad := range []struct {
+		name string
+		seq  int
+		e    Edit
+	}{
+		{"", 1, e}, {"two\nlines", 1, e}, {"x", 0, e}, {"x", 1, Edit{Method: "fetch", URL: "u", BodyMode: "none"}}, {"x", 1, Edit{Method: "get", BodyMode: "none"}},
+	} {
+		if _, err := New(bad.name, bad.seq, bad.e); !errors.Is(err, ErrInvalid) {
+			t.Errorf("New(%q, %d, %+v) = %v, want ErrInvalid", bad.name, bad.seq, bad.e, err)
+		}
+	}
+}

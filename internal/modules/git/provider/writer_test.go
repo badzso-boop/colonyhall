@@ -140,6 +140,20 @@ func TestGiteaFiles(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte(`{"commit":{"sha":"c0ffee"}}`))
+		case r.Method == "POST" && p == "/contents/bruno/new.bru":
+			updates = append(updates, in)
+			if len(updates) > 2 && updates[len(updates)-2]["message"] == "Create" {
+				w.WriteHeader(http.StatusUnprocessableEntity) // already there
+				return
+			}
+			_, _ = w.Write([]byte(`{"commit":{"sha":"c1"}}`))
+		case r.Method == "DELETE" && p == "/contents/bruno/new.bru":
+			updates = append(updates, in)
+			if in["sha"] != "blob2" {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			_, _ = w.Write([]byte(`{"commit":{"sha":"c2"}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -174,5 +188,28 @@ func TestGiteaFiles(t *testing.T) {
 	u.SHA = "old"
 	if _, err := g.UpdateFile(ctx, "acme", "quiz", u); !errors.Is(err, ErrHeadChanged) {
 		t.Fatalf("a moved file: %v", err)
+	}
+	// A new file (no SHA) is a POST; a second one is refused.
+	c := FileUpdate{Path: "bruno/new.bru", Content: "meta {}\n", Message: "Create", Branch: "plan/p1-quiz"}
+	if sha, err := g.UpdateFile(ctx, "acme", "quiz", c); err != nil || sha != "c1" {
+		t.Fatalf("create: %s %v", sha, err)
+	}
+	if _, has := updates[2]["sha"]; has || updates[2]["content"] != "bWV0YSB7fQo=" {
+		t.Fatalf("the create: %+v", updates[2])
+	}
+	if _, err := g.UpdateFile(ctx, "acme", "quiz", c); !errors.Is(err, ErrHeadChanged) {
+		t.Fatalf("a file already there: %v", err)
+	}
+	// A removal is a DELETE with the blob.
+	d := FileUpdate{Path: "bruno/new.bru", SHA: "blob2", Message: "Remove", Branch: "plan/p1-quiz", Delete: true}
+	if sha, err := g.UpdateFile(ctx, "acme", "quiz", d); err != nil || sha != "c2" {
+		t.Fatalf("delete: %s %v", sha, err)
+	}
+	if _, has := updates[4]["content"]; has || updates[4]["sha"] != "blob2" {
+		t.Fatalf("the delete: %+v", updates[4])
+	}
+	d.SHA = "old"
+	if _, err := g.UpdateFile(ctx, "acme", "quiz", d); !errors.Is(err, ErrHeadChanged) {
+		t.Fatalf("deleting a moved file: %v", err)
 	}
 }

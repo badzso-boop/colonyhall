@@ -1074,6 +1074,63 @@ func (e FocusApiRequestEditMethod) Valid() bool {
 	}
 }
 
+// Defines values for FocusApiRequestNewBodyMode.
+const (
+	FocusApiRequestNewBodyModeJson FocusApiRequestNewBodyMode = "json"
+	FocusApiRequestNewBodyModeNone FocusApiRequestNewBodyMode = "none"
+	FocusApiRequestNewBodyModeText FocusApiRequestNewBodyMode = "text"
+	FocusApiRequestNewBodyModeXml  FocusApiRequestNewBodyMode = "xml"
+)
+
+// Valid indicates whether the value is a known member of the FocusApiRequestNewBodyMode enum.
+func (e FocusApiRequestNewBodyMode) Valid() bool {
+	switch e {
+	case FocusApiRequestNewBodyModeJson:
+		return true
+	case FocusApiRequestNewBodyModeNone:
+		return true
+	case FocusApiRequestNewBodyModeText:
+		return true
+	case FocusApiRequestNewBodyModeXml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FocusApiRequestNewMethod.
+const (
+	FocusApiRequestNewMethodDelete  FocusApiRequestNewMethod = "delete"
+	FocusApiRequestNewMethodGet     FocusApiRequestNewMethod = "get"
+	FocusApiRequestNewMethodHead    FocusApiRequestNewMethod = "head"
+	FocusApiRequestNewMethodOptions FocusApiRequestNewMethod = "options"
+	FocusApiRequestNewMethodPatch   FocusApiRequestNewMethod = "patch"
+	FocusApiRequestNewMethodPost    FocusApiRequestNewMethod = "post"
+	FocusApiRequestNewMethodPut     FocusApiRequestNewMethod = "put"
+)
+
+// Valid indicates whether the value is a known member of the FocusApiRequestNewMethod enum.
+func (e FocusApiRequestNewMethod) Valid() bool {
+	switch e {
+	case FocusApiRequestNewMethodDelete:
+		return true
+	case FocusApiRequestNewMethodGet:
+		return true
+	case FocusApiRequestNewMethodHead:
+		return true
+	case FocusApiRequestNewMethodOptions:
+		return true
+	case FocusApiRequestNewMethodPatch:
+		return true
+	case FocusApiRequestNewMethodPost:
+		return true
+	case FocusApiRequestNewMethodPut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FocusAttentionItemKind.
 const (
 	BreakdownProposed   FocusAttentionItemKind = "breakdown_proposed"
@@ -5468,6 +5525,26 @@ type FocusApiRequestEditBodyMode string
 // FocusApiRequestEditMethod defines model for FocusApiRequestEdit.Method.
 type FocusApiRequestEditMethod string
 
+// FocusApiRequestNew defines model for FocusApiRequestNew.
+type FocusApiRequestNew struct {
+	Asserts  *[]FocusApiPair            `json:"asserts,omitempty"`
+	Body     *string                    `json:"body,omitempty"`
+	BodyMode FocusApiRequestNewBodyMode `json:"body_mode"`
+	Headers  *[]FocusApiPair            `json:"headers,omitempty"`
+	Method   FocusApiRequestNewMethod   `json:"method"`
+	Name     string                     `json:"name"`
+
+	// Path The new file, bruno/…/<name>.bru.
+	Path string `json:"path"`
+	Url  string `json:"url"`
+}
+
+// FocusApiRequestNewBodyMode defines model for FocusApiRequestNew.BodyMode.
+type FocusApiRequestNewBodyMode string
+
+// FocusApiRequestNewMethod defines model for FocusApiRequestNew.Method.
+type FocusApiRequestNewMethod string
+
 // FocusApiSaved defines model for FocusApiSaved.
 type FocusApiSaved struct {
 	Branch  string `json:"branch"`
@@ -9537,6 +9614,12 @@ type ListFocusPlansParams struct {
 // ListFocusPlansParamsState defines parameters for ListFocusPlans.
 type ListFocusPlansParamsState string
 
+// DeletePlanApiRequestParams defines parameters for DeletePlanApiRequest.
+type DeletePlanApiRequestParams struct {
+	Path string `form:"path" json:"path"`
+	Sha  string `form:"sha" json:"sha"`
+}
+
 // GetPlanApiRequestParams defines parameters for GetPlanApiRequest.
 type GetPlanApiRequestParams struct {
 	Path string `form:"path" json:"path"`
@@ -10003,6 +10086,9 @@ type CreateFocusPlanJSONRequestBody = FocusCreatePlanRequest
 
 // DecidePlanAcceptanceJSONRequestBody defines body for DecidePlanAcceptance for application/json ContentType.
 type DecidePlanAcceptanceJSONRequestBody = FocusAcceptanceInput
+
+// CreatePlanApiRequestJSONRequestBody defines body for CreatePlanApiRequest for application/json ContentType.
+type CreatePlanApiRequestJSONRequestBody = FocusApiRequestNew
 
 // SavePlanApiRequestJSONRequestBody defines body for SavePlanApiRequest for application/json ContentType.
 type SavePlanApiRequestJSONRequestBody = FocusApiRequestEdit

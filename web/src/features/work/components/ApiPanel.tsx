@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink, Plus, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { usePreviews } from "@/features/previews";
@@ -12,6 +12,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  Dialog,
   EmptyState,
   IconButton,
   Input,
@@ -22,6 +23,8 @@ import {
   toast,
 } from "@/shared/ui";
 import {
+  useCreateApiRequest,
+  useDeleteApiRequest,
   usePlanApiCollection,
   usePlanApiRequest,
   useSaveApiRequest,
@@ -118,6 +121,7 @@ export function ApiPanel({
   const [envName, setEnvName] = useState<string>("");
   const [previewId, setPreviewId] = useState<string>("");
   const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [creating, setCreating] = useState(false);
 
   const live = useMemo(() => {
     const all = (previews.data ?? []).filter((p) => p.state === "running");
@@ -141,8 +145,39 @@ export function ApiPanel({
       </Notice>
     );
   }
+  const newDialog = (
+    <NewRequestDialog
+      planId={planId}
+      open={creating}
+      onOpenChange={setCreating}
+      folder={
+        selected?.includes("/", "bruno/".length)
+          ? selected.slice("bruno/".length, selected.lastIndexOf("/"))
+          : ""
+      }
+      onCreated={setSelected}
+    />
+  );
+  const newButton = (
+    <Button
+      size="sm"
+      icon={<Plus className="size-4" />}
+      onClick={() => setCreating(true)}
+    >
+      {t("api.new")}
+    </Button>
+  );
   if (!col || col.requests.length === 0)
-    return <EmptyState title={t("api.empty")} body={t("api.emptyBody")} />;
+    return (
+      <>
+        <EmptyState
+          title={t("api.empty")}
+          body={t("api.emptyBody")}
+          action={col ? newButton : undefined}
+        />
+        {newDialog}
+      </>
+    );
 
   const vars: Record<string, string> = {};
   for (const v of env?.vars ?? []) if (v.enabled) vars[v.name] = v.value;
@@ -227,6 +262,7 @@ export function ApiPanel({
       {col.truncated ? <Notice tone="info">{t("api.truncated")}</Notice> : null}
       <div className="grid gap-3 md:grid-cols-[minmax(10rem,16rem)_1fr]">
         <nav aria-label={t("api.requests")} className="flex flex-col gap-2">
+          <div>{newButton}</div>
           {[...groups.entries()].map(([folder, paths]) => (
             <div key={folder}>
               {folder ? (
@@ -278,12 +314,170 @@ export function ApiPanel({
             vars={vars}
             previewId={target?.id}
             lastCase={caseForFile(cases, selected)}
+            onDeleted={() => setSelected(undefined)}
           />
         ) : (
           <EmptyState title={t("api.pick")} />
         )}
       </div>
+      {newDialog}
     </div>
+  );
+}
+
+/** The file name of a new request: its name in lower case, words joined by dashes. */
+export function requestFileName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** The path of a new request under bruno/, or undefined when the folder or the name cannot make one. */
+export function newRequestPath(
+  folder: string,
+  name: string,
+): string | undefined {
+  const parts = folder
+    .split("/")
+    .map((p) => p.trim())
+    .filter((p) => p !== "");
+  const file = requestFileName(name);
+  if (
+    file === "" ||
+    parts.length > 3 || // the panel lists four levels under bruno/
+    parts.some((p) => p === "." || p === ".." || p === "environments")
+  )
+    return undefined;
+  return ["bruno", ...parts, file + ".bru"].join("/");
+}
+
+function NewRequestDialog({
+  planId,
+  open,
+  onOpenChange,
+  folder: initialFolder,
+  onCreated,
+}: {
+  planId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  folder: string;
+  onCreated: (path: string) => void;
+}) {
+  const { t } = useTranslation("work");
+  const create = useCreateApiRequest(planId);
+  const [folder, setFolder] = useState<string>();
+  const [name, setName] = useState("");
+  const [method, setMethod] = useState<Method>("get");
+  const [url, setUrl] = useState("{{baseUrl}}/");
+  const dir = folder ?? initialFolder;
+  const path = newRequestPath(dir, name);
+
+  const close = (o: boolean) => {
+    onOpenChange(o);
+    if (!o) {
+      setFolder(undefined);
+      setName("");
+      setMethod("get");
+      setUrl("{{baseUrl}}/");
+    }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!path || url.trim() === "") return;
+    create.mutate(
+      {
+        path,
+        name: name.trim(),
+        method,
+        url: url.trim(),
+        body_mode: "none",
+      },
+      {
+        onSuccess: (saved) => {
+          toast(t("api.created", { url: saved.pull_url }));
+          onCreated(path);
+          close(false);
+        },
+        onError: (err) =>
+          toast(
+            err instanceof ApiError && err.status === 409
+              ? t("api.exists")
+              : err.message,
+            { tone: "danger" },
+          ),
+      },
+    );
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={close}
+      title={t("api.newTitle")}
+      description={t("api.saveHint")}
+      closeLabel={t("api.cancel")}
+      footer={
+        <>
+          <Button onClick={() => close(false)}>{t("api.cancel")}</Button>
+          <Button
+            type="submit"
+            form="api-new-request"
+            variant="primary"
+            disabled={!path || url.trim() === ""}
+            loading={create.isPending}
+          >
+            {t("api.create")}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="api-new-request"
+        onSubmit={submit}
+        className="flex flex-col gap-3"
+      >
+        <label className="flex flex-col gap-1 text-ui">
+          {t("api.folder")}
+          <Input
+            className="font-mono"
+            placeholder="results"
+            value={dir}
+            onChange={(e) => setFolder(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-ui">
+          {t("api.requestName")}
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="flex gap-2">
+          <Select
+            aria-label={t("api.method")}
+            value={method}
+            onChange={(e) => setMethod(e.target.value as Method)}
+          >
+            {methods.map((m) => (
+              <option key={m} value={m}>
+                {m.toUpperCase()}
+              </option>
+            ))}
+          </Select>
+          <Input
+            aria-label={t("api.url")}
+            className="min-w-0 flex-1 font-mono"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+        </div>
+        <p className="text-caption text-fg-subtle">
+          {path ? t("api.newPath", { path }) : t("api.newPathMissing")}
+        </p>
+      </form>
+    </Dialog>
   );
 }
 
@@ -304,6 +498,7 @@ interface EditorProps {
   vars: Record<string, string>;
   previewId?: string;
   lastCase?: TestCase;
+  onDeleted: () => void;
 }
 
 function RequestEditor(props: EditorProps) {
@@ -327,11 +522,14 @@ function RequestForm({
   vars,
   previewId,
   lastCase,
+  onDeleted,
   r,
   reload,
 }: EditorProps & { r: ApiRequest; reload: () => void }) {
   const { t } = useTranslation("work");
   const save = useSaveApiRequest(planId);
+  const remove = useDeleteApiRequest(planId);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const sendReq = useSendToPreview();
   const [draft, setDraft] = useState<Draft>(() => draftOf(r));
   const [answer, setAnswer] = useState<PreviewSendResponse>();
@@ -364,6 +562,25 @@ function RequestForm({
         ),
     });
   };
+
+  const onDelete = () =>
+    remove.mutate(
+      { path, sha: r.sha },
+      {
+        onSuccess: (saved) => {
+          toast(t("api.deleted", { url: saved.pull_url }));
+          setConfirmDelete(false);
+          onDeleted();
+        },
+        onError: (err) =>
+          toast(
+            err instanceof ApiError && err.status === 409
+              ? t("api.stale")
+              : err.message,
+            { tone: "danger" },
+          ),
+      },
+    );
 
   const onSend = () => {
     if (!previewId) return;
@@ -509,9 +726,39 @@ function RequestForm({
         >
           {t("api.reset")}
         </Button>
+        <Button
+          variant="ghost"
+          className="ml-auto"
+          icon={<Trash2 className="size-4" />}
+          onClick={() => setConfirmDelete(true)}
+        >
+          {t("api.delete")}
+        </Button>
       </div>
       <p className="text-caption text-fg-subtle">{t("api.saveHint")}</p>
       {answer ? <AnswerView answer={answer} /> : null}
+      <Dialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t("api.deleteTitle", { name: r.name || path })}
+        closeLabel={t("api.cancel")}
+        footer={
+          <>
+            <Button onClick={() => setConfirmDelete(false)}>
+              {t("api.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              loading={remove.isPending}
+              onClick={onDelete}
+            >
+              {t("api.delete")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-ui">{t("api.deleteHint", { path })}</p>
+      </Dialog>
     </section>
   );
 }
