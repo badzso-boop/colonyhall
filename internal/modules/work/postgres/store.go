@@ -391,8 +391,11 @@ func (s *Store) GetWorkspaceBudget(ctx context.Context, ws ids.ID) (work.Workspa
 		DailyShareCap:      r.DailyShareCap,
 		FiveHourStartLimit: int(r.FiveHourStartLimit),
 		WeeklyReserve:      int(r.WeeklyReserve),
-		UpdatedBy:          r.UpdatedBy,
-		UpdatedAt:          r.UpdatedAt,
+		Supervisor: work.SupervisorSettings{
+			StallAfterS: minutes(r.StallAfterSMin), StallAfterM: minutes(r.StallAfterMMin), FailedRuns: int(r.FailedRunsSignal),
+			ChatterLimit: int(r.ChatterLimit), ChatterWindow: minutes(r.ChatterWindowMin), QuestionTimeout: minutes(r.QuestionTimeoutMin)},
+		UpdatedBy: r.UpdatedBy,
+		UpdatedAt: r.UpdatedAt,
 	}, nil
 }
 
@@ -406,8 +409,17 @@ func (s *Store) UpsertWorkspaceBudget(ctx context.Context, b work.WorkspaceBudge
 		WeeklyReserve:      int32(b.WeeklyReserve),
 		UpdatedBy:          b.UpdatedBy,
 		UpdatedAt:          b.UpdatedAt,
+		StallAfterSMin:     inMinutes(b.Supervisor.StallAfterS),
+		StallAfterMMin:     inMinutes(b.Supervisor.StallAfterM),
+		FailedRunsSignal:   int32(b.Supervisor.FailedRuns),
+		ChatterLimit:       int32(b.Supervisor.ChatterLimit),
+		ChatterWindowMin:   inMinutes(b.Supervisor.ChatterWindow),
+		QuestionTimeoutMin: inMinutes(b.Supervisor.QuestionTimeout),
 	})
 }
+
+func minutes(n int32) time.Duration   { return time.Duration(n) * time.Minute }
+func inMinutes(d time.Duration) int32 { return int32(d / time.Minute) }
 
 func toAccountBudget(r sqlcgen.WorkAccountBudget) work.AccountBudget {
 	return work.AccountBudget{

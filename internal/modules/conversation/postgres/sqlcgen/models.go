@@ -1579,6 +1579,12 @@ type WorkWorkspaceBudget struct {
 	WeeklyReserve      int32
 	UpdatedBy          *uuid.UUID
 	UpdatedAt          time.Time
+	StallAfterSMin     int32
+	StallAfterMMin     int32
+	FailedRunsSignal   int32
+	ChatterLimit       int32
+	ChatterWindowMin   int32
+	QuestionTimeoutMin int32
 }
 
 type Workspace struct {

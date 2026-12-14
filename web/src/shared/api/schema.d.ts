@@ -5623,7 +5623,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Focus (4.3, 7.7). Admin only. Updates workspace budget pacing defaults (daily_share_cap, five_hour_start_limit, weekly_reserve). */
+        /** @description Focus (4.3, 7.7, 13.13). Admin only. Updates workspace budget pacing defaults (daily_share_cap, five_hour_start_limit, weekly_reserve) and the supervisor's thresholds (supervisor). */
         patch: operations["updateFocusBudgetSettings"];
         trace?: never;
     };
@@ -10773,6 +10773,7 @@ export interface components {
             items: components["schemas"]["FocusAttentionItem"][];
         };
         FocusBudgetSettings: {
+            supervisor: components["schemas"]["FocusSupervisorSettings"];
             timezone: string;
             /** Format: double */
             daily_share_cap: number;
@@ -10788,6 +10789,31 @@ export interface components {
             daily_share_cap?: number;
             five_hour_start_limit?: number;
             weekly_reserve?: number;
+            supervisor?: components["schemas"]["FocusSupervisorSettingsUpdate"];
+        };
+        /** @description The supervisor's thresholds (docs/27 4.3, 11, 13.13) and the orchestrator's answer timeout (7.4/6), in minutes */
+        FocusSupervisorSettings: {
+            /** @description An S item that has not moved for this long is stalled (default 180) */
+            stall_after_s_min: number;
+            /** @description An M item likewise (default 1440) */
+            stall_after_m_min: number;
+            /** @description This many failed runs in a row of an item's assignee signal the orchestrator (default 2) */
+            failed_runs_signal: number;
+            /** @description More agent messages than this in one item's thread ... (default 20) */
+            chatter_limit: number;
+            /** @description ... within this window signal going round in circles (default 10) */
+            chatter_window_min: number;
+            /** @description A plan question goes to humans when the orchestrator did not answer in this time (default 15) */
+            question_timeout_min: number;
+        };
+        /** @description Fields left out stay. */
+        FocusSupervisorSettingsUpdate: {
+            stall_after_s_min?: number;
+            stall_after_m_min?: number;
+            failed_runs_signal?: number;
+            chatter_limit?: number;
+            chatter_window_min?: number;
+            question_timeout_min?: number;
         };
         FocusAccountBudget: {
             account_key: string;

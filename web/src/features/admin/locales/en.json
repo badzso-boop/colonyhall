@@ -222,6 +222,25 @@
     "uzemelteto": {
       "title": "Operator access",
       "body": "When the workspace runs on a hosting operator's server, the operator may look in to debug something: with a reason, for at most 4 hours, read-only. It never sees DMs, private channels or search; every page it opens is in the audit log, and the owner is notified. The owner can close it here at once."
+    },
+    "fokusz": {
+      "title": "Focus",
+      "body": "Workspace settings of Focus plans: budget pacing and the supervisor's thresholds.",
+      "budget": "Budget",
+      "supervisor": "Supervisor",
+      "range": "{{min}}–{{max}}",
+      "change": "{{what}}: {{from}} → {{to}}",
+      "fields": {
+        "daily_share_cap": "Daily share of the weekly budget (%)",
+        "five_hour_start_limit": "New runs only up to this % of the 5-hour budget",
+        "weekly_reserve": "Weekly reserve limit (%)",
+        "stall_after_s_min": "An S item is stalled after this many minutes unmoved",
+        "stall_after_m_min": "An M item is stalled after this many minutes",
+        "failed_runs_signal": "Signal after this many failed runs in a row",
+        "chatter_limit": "Going in circles: more agent messages than this in an item's thread…",
+        "chatter_window_min": "…within this many minutes",
+        "question_timeout_min": "A question to the orchestrator goes to humans after this many minutes"
+      }
     }
   },
   "users": {

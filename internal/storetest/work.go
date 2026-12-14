@@ -382,13 +382,15 @@ func testWork(t *testing.T, b Backend) {
 		DailyShareCap:      22.5,
 		FiveHourStartLimit: 75,
 		WeeklyReserve:      88,
-		UpdatedBy:          &f.human.ID,
-		UpdatedAt:          at,
+		Supervisor: work.SupervisorSettings{StallAfterS: 30 * time.Minute, StallAfterM: 8 * time.Hour, FailedRuns: 3,
+			ChatterLimit: 40, ChatterWindow: 15 * time.Minute, QuestionTimeout: 45 * time.Minute},
+		UpdatedBy: &f.human.ID,
+		UpdatedAt: at,
 	}
 	must(t, st.UpsertWorkspaceBudget(ctx, wb))
 	gotWB, err := st.GetWorkspaceBudget(ctx, f.ws.ID)
 	if err != nil || gotWB.DailyShareCap != 22.5 || gotWB.FiveHourStartLimit != 75 || gotWB.WeeklyReserve != 88 ||
-		gotWB.UpdatedBy == nil || *gotWB.UpdatedBy != f.human.ID {
+		gotWB.UpdatedBy == nil || *gotWB.UpdatedBy != f.human.ID || gotWB.Supervisor != wb.Supervisor {
 		t.Fatalf("workspace budget: %+v %v", gotWB, err)
 	}
 

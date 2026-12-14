@@ -4,6 +4,7 @@
 package work
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/modules/projects"
+	"colonyhall/internal/modules/runs"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 )
@@ -106,11 +108,28 @@ func (s *Service) SuperviseDue(ctx context.Context, logf func(msg string, args .
 }
 
 // stallAfter is how long an item may stay unmoved (4.3).
-func stallAfter(size string) time.Duration {
+func (c SupervisorSettings) stallAfter(size string) time.Duration {
 	if size == SizeS {
-		return StallAfterS
+		return c.StallAfterS
 	}
-	return StallAfterM
+	return c.StallAfterM
+}
+
+// supervisor is the workspace's supervisor settings, the defaults when it
+// has none (or they cannot be read).
+func (s *Service) supervisor(ctx context.Context, ws ids.ID) SupervisorSettings {
+	b, err := s.getWorkspaceBudget(ctx, ws)
+	if err != nil {
+		return DefaultSupervisor()
+	}
+	return b.Supervisor.orDefault()
+}
+
+// QuestionTimeout is how long a plan question waits for the orchestrator's
+// answer in the workspace before it goes to humans (7.4/6, 13.15); the
+// question module asks it.
+func (s *Service) QuestionTimeout(ctx context.Context, ws ids.ID) time.Duration {
+	return s.supervisor(ctx, ws).QuestionTimeout
 }
 
 // superviseItem checks one watched item of a running plan.
@@ -128,7 +147,7 @@ func (s *Service) superviseItem(ctx context.Context, it Item) (int, error) {
 	type found struct{ kind, key, note string }
 	var list []found
 	now := s.Clock.Now()
-	if idle := now.Sub(it.UpdatedAt); idle >= stallAfter(it.Size) {
+	if idle := now.Sub(it.UpdatedAt); idle >= s.supervisor(ctx, it.WorkspaceID).stallAfter(it.Size) {
 		who := ""
 		if it.AssigneeID != nil {
 			if a, err := s.Actors.ActorByID(ctx, *it.AssigneeID); err == nil {
@@ -479,7 +498,8 @@ func (s *Service) wakeSupervisor(ctx context.Context, r Run, p plans.Plan, threa
 }
 
 // chatter counts the agents' messages in each item's thread over the last
-// ChatterWindow. It is kept in memory: a restart only delays the signal.
+// workspace's chatter window. It is kept in memory: a restart only delays
+// the signal.
 type chatter struct {
 	mu   sync.Mutex
 	seen map[ids.ID][]time.Time
@@ -487,21 +507,21 @@ type chatter struct {
 
 // add records a message at now and returns how many the thread had in the
 // window, and when the window's first one was.
-func (c *chatter) add(thread ids.ID, now time.Time) (int, time.Time) {
+func (c *chatter) add(thread ids.ID, now time.Time, window time.Duration, limit int) (int, time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.seen == nil {
 		c.seen = map[ids.ID][]time.Time{}
 	}
-	from := now.Add(-ChatterWindow)
+	from := now.Add(-window)
 	list := c.seen[thread]
 	i := 0
 	for i < len(list) && !list[i].After(from) {
 		i++
 	}
 	list = append(list[i:], now)
-	if len(list) > ChatterLimit+1 {
-		list = list[len(list)-ChatterLimit-1:]
+	if len(list) > limit+1 {
+		list = list[len(list)-limit-1:]
 	}
 	c.seen[thread] = list
 	// Forget the quiet threads now and then.
@@ -516,14 +536,16 @@ func (c *chatter) add(thread ids.ID, now time.Time) (int, time.Time) {
 }
 
 // onChatter signals the orchestrator (or, when the orchestrator is one of
-// the talkers, a human) when the agents exchange more than ChatterLimit
-// messages in an item's thread within ChatterWindow (11, "Körbejárás").
+// the talkers, a human) when the agents exchange more than the workspace's
+// chatter limit of messages in an item's thread within its window (11,
+// "Körbejárás"; ChatterLimit in ChatterWindow by default).
 func (s *Service) onChatter(ctx context.Context, it Item, author identity.Actor) error {
 	if !WatchedState(it.State) && it.State != StateBlocked {
 		return nil
 	}
-	n, first := s.chat.add(it.ID, s.Clock.Now())
-	if n <= ChatterLimit {
+	cfg := s.supervisor(ctx, it.WorkspaceID)
+	n, first := s.chat.add(it.ID, s.Clock.Now(), cfg.ChatterWindow, cfg.ChatterLimit)
+	if n <= cfg.ChatterLimit {
 		return nil
 	}
 	r, err := s.Store.GetRun(ctx, it.WorkspaceID, it.PlanID)
@@ -540,8 +562,8 @@ func (s *Service) onChatter(ctx context.Context, it Item, author identity.Actor)
 		target = TargetHuman
 	}
 	note := fmt.Sprintf("More than %d agent messages in %s's thread within %s: the agents may be going round in circles.",
-		ChatterLimit, Ref(p.Number, it.Number), ChatterWindow)
-	key := fmt.Sprintf("chatter:%s:%d", it.ID, first.Unix()/int64(ChatterWindow/time.Second))
+		cfg.ChatterLimit, Ref(p.Number, it.Number), cfg.ChatterWindow)
+	key := fmt.Sprintf("chatter:%s:%d", it.ID, first.Unix()/int64(cfg.ChatterWindow/time.Second))
 	return s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
 		_, err := s.signal(ctx, by, p, r, &it, SignalChatter, key, target, note)
 		return nil, err
@@ -554,4 +576,72 @@ func limitList(l []string, n int) []string {
 		return l
 	}
 	return append(slices.Clone(l[:n]), fmt.Sprintf("… %d more", len(l)-n))
+}
+
+// PlanRun is one agent run of a plan's participant, for runs_list.
+type PlanRun struct {
+	runs.Run
+	Agent string // the agent's handle
+	Item  string // the item's reference when the run was in its thread
+}
+
+// PlanRuns is runs_list: the supervisor reads the latest runs of the plan's
+// agents (11), or of one item's assignee, to judge a stall or failures.
+func (s *Service) PlanRuns(ctx context.Context, by identity.Actor, planRef, itemRef string, limit int) ([]PlanRun, error) {
+	p, r, err := s.supervisorRun(ctx, by, planRef)
+	if err != nil {
+		return nil, err
+	}
+	if s.RunList == nil {
+		return []PlanRun{}, nil
+	}
+	items, err := s.Store.ListItems(ctx, p.WorkspaceID, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	var agents []ids.ID
+	if strings.TrimSpace(itemRef) != "" {
+		it, _, err := s.FindItem(ctx, by, itemRef, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		if it.AssigneeID != nil {
+			agents = []ids.ID{*it.AssigneeID}
+		}
+	} else {
+		agents = append(agents, r.OrchestratorID)
+		agents = append(agents, r.WorkerIDs...)
+		agents = append(agents, r.ReviewerIDs...)
+		agents = append(agents, r.TesterIDs...)
+		if r.DocumenterID != nil {
+			agents = append(agents, *r.DocumenterID)
+		}
+		slices.SortFunc(agents, func(a, b ids.ID) int { return strings.Compare(a.String(), b.String()) })
+		agents = slices.Compact(agents)
+	}
+	list, err := s.RunList.AgentRuns(ctx, p.WorkspaceID, agents, cmp.Or(limit, 20))
+	if err != nil {
+		return nil, err
+	}
+	threads := map[ids.ID]string{}
+	for _, it := range items {
+		if it.ThreadRootID != nil {
+			threads[*it.ThreadRootID] = Ref(p.Number, it.Number)
+		}
+	}
+	handles := map[ids.ID]string{}
+	out := make([]PlanRun, 0, len(list))
+	for _, run := range list {
+		h, ok := handles[run.AgentID]
+		if !ok {
+			if a, err := s.Actors.ActorByID(ctx, run.AgentID); err == nil {
+				h = "@" + a.Handle
+			} else {
+				h = run.AgentID.String()
+			}
+			handles[run.AgentID] = h
+		}
+		out = append(out, PlanRun{Run: run, Agent: h, Item: threads[run.ThreadRootID]})
+	}
+	return out, nil
 }

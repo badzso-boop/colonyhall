@@ -19,7 +19,8 @@ import (
 )
 
 // countFailed counts the assignee's failed runs in a row in the item's
-// thread; at FailedRunsSignal the orchestrator gets a stall signal (11).
+// thread; at the workspace's failed-runs threshold (FailedRunsSignal by
+// default) the orchestrator gets a stall signal (11).
 // It does not move the item: a run is no progress.
 func (s *Service) countFailed(ctx context.Context, by identity.Actor, p plans.Plan, r Run, it Item, run runs.RunReported) error {
 	it, err := s.Store.GetItem(ctx, it.WorkspaceID, it.ID) // fresh, in the transaction
@@ -38,7 +39,7 @@ func (s *Service) countFailed(ctx context.Context, by identity.Actor, p plans.Pl
 	if err := s.Store.UpdateItem(ctx, &it); err != nil {
 		return err
 	}
-	if !failed || it.FailedRuns != FailedRunsSignal {
+	if !failed || it.FailedRuns != s.supervisor(ctx, it.WorkspaceID).FailedRuns {
 		return nil
 	}
 	note := fmt.Sprintf("%s: the worker's last %d runs failed in a row. Restart or reassign it.", Ref(p.Number, it.Number), it.FailedRuns)

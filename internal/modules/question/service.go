@@ -68,6 +68,17 @@ type Service struct {
 	Tx           db.TxRunner
 	IDs          ids.Generator
 	Clock        clock.Clock
+	// PlanTimeout is a workspace's orchestrator answer timeout (the work
+	// module's Focus settings); nil: OrchestratorAnswerTimeout.
+	PlanTimeout func(ctx context.Context, workspaceID ids.ID) time.Duration
+}
+
+// planTimeout is how long a plan question waits for the orchestrator.
+func (s *Service) planTimeout(ctx context.Context, ws ids.ID) time.Duration {
+	if s.PlanTimeout == nil {
+		return OrchestratorAnswerTimeout
+	}
+	return max(s.PlanTimeout(ctx, ws), MinOrchestratorAnswerTimeout)
 }
 
 // AskInput contains parameters for asking a question.
@@ -632,7 +643,9 @@ func (s *Service) List(ctx context.Context, by identity.Actor, state *string) ([
 func (s *Service) RunDue(ctx context.Context) (int, error) {
 	now := s.Clock.Now()
 	escalateBefore := now.Add(-EscalateAfter)
-	due, err := s.Store.Due(ctx, escalateBefore, now.Add(-OrchestratorAnswerTimeout), now, 50)
+	// Plan questions come from the shortest timeout on; each waits for its
+	// workspace's own below.
+	due, err := s.Store.Due(ctx, escalateBefore, now.Add(-MinOrchestratorAnswerTimeout), now, 50)
 	if err != nil {
 		return 0, err
 	}
@@ -734,9 +747,9 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 		}
 
 		// A question routed to a plan's orchestrator goes to humans after
-		// OrchestratorAnswerTimeout (docs/27 7.4/6).
-		if q.PlanID != nil && !now.Before(q.CreatedAt.Add(OrchestratorAnswerTimeout)) {
-			if s.escalateTimedOut(ctx, q, now) {
+		// the workspace's timeout (docs/27 7.4/6, 13.15); not before.
+		if q.PlanID != nil {
+			if timeout := s.planTimeout(ctx, q.WorkspaceID); !now.Before(q.CreatedAt.Add(timeout)) && s.escalateTimedOut(ctx, q, timeout) {
 				processed++
 			}
 			continue

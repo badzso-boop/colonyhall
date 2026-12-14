@@ -565,7 +565,7 @@ func (q *Queries) GetWorkRun(ctx context.Context, arg GetWorkRunParams) (WorkPla
 }
 
 const getWorkspaceBudget = `-- name: GetWorkspaceBudget :one
-SELECT workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at FROM work_workspace_budget WHERE workspace_id = $1
+SELECT workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at, stall_after_s_min, stall_after_m_min, failed_runs_signal, chatter_limit, chatter_window_min, question_timeout_min FROM work_workspace_budget WHERE workspace_id = $1
 `
 
 func (q *Queries) GetWorkspaceBudget(ctx context.Context, workspaceID uuid.UUID) (WorkWorkspaceBudget, error) {
@@ -579,6 +579,12 @@ func (q *Queries) GetWorkspaceBudget(ctx context.Context, workspaceID uuid.UUID)
 		&i.WeeklyReserve,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.StallAfterSMin,
+		&i.StallAfterMMin,
+		&i.FailedRunsSignal,
+		&i.ChatterLimit,
+		&i.ChatterWindowMin,
+		&i.QuestionTimeoutMin,
 	)
 	return i, err
 }
@@ -2145,9 +2151,17 @@ func (q *Queries) UpsertBudgetDaily(ctx context.Context, arg UpsertBudgetDailyPa
 }
 
 const upsertWorkspaceBudget = `-- name: UpsertWorkspaceBudget :exec
-INSERT INTO work_workspace_budget (workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO work_workspace_budget (workspace_id, timezone, daily_share_cap, five_hour_start_limit, weekly_reserve, updated_by, updated_at,
+    stall_after_s_min, stall_after_m_min, failed_runs_signal, chatter_limit, chatter_window_min, question_timeout_min)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12, $13)
 ON CONFLICT (workspace_id) DO UPDATE SET
+    stall_after_s_min = EXCLUDED.stall_after_s_min,
+    stall_after_m_min = EXCLUDED.stall_after_m_min,
+    failed_runs_signal = EXCLUDED.failed_runs_signal,
+    chatter_limit = EXCLUDED.chatter_limit,
+    chatter_window_min = EXCLUDED.chatter_window_min,
+    question_timeout_min = EXCLUDED.question_timeout_min,
     timezone = EXCLUDED.timezone,
     daily_share_cap = EXCLUDED.daily_share_cap,
     five_hour_start_limit = EXCLUDED.five_hour_start_limit,
@@ -2164,6 +2178,12 @@ type UpsertWorkspaceBudgetParams struct {
 	WeeklyReserve      int32
 	UpdatedBy          *uuid.UUID
 	UpdatedAt          time.Time
+	StallAfterSMin     int32
+	StallAfterMMin     int32
+	FailedRunsSignal   int32
+	ChatterLimit       int32
+	ChatterWindowMin   int32
+	QuestionTimeoutMin int32
 }
 
 func (q *Queries) UpsertWorkspaceBudget(ctx context.Context, arg UpsertWorkspaceBudgetParams) error {
@@ -2175,6 +2195,12 @@ func (q *Queries) UpsertWorkspaceBudget(ctx context.Context, arg UpsertWorkspace
 		arg.WeeklyReserve,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+		arg.StallAfterSMin,
+		arg.StallAfterMMin,
+		arg.FailedRunsSignal,
+		arg.ChatterLimit,
+		arg.ChatterWindowMin,
+		arg.QuestionTimeoutMin,
 	)
 	return err
 }

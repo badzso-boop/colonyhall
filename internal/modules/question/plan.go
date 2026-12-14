@@ -159,13 +159,13 @@ func (s *Service) Escalate(ctx context.Context, by identity.Actor, questionRef s
 }
 
 // escalateTimedOut sends a plan question to humans when the orchestrator
-// did not answer within OrchestratorAnswerTimeout (7.4/6).
-func (s *Service) escalateTimedOut(ctx context.Context, q Question, now time.Time) bool {
+// did not answer within the timeout (7.4/6).
+func (s *Service) escalateTimedOut(ctx context.Context, q Question, timeout time.Duration) bool {
 	asker, err := s.Directory.ActorByID(ctx, q.AskedBy)
 	if err != nil {
 		return false
 	}
-	note := fmt.Sprintf("the orchestrator did not answer within %d minutes", int(OrchestratorAnswerTimeout/time.Minute))
+	note := fmt.Sprintf("the orchestrator did not answer within %d minutes", int(timeout/time.Minute))
 	body := fmt.Sprintf("%s%s: %s; escalated to humans.", s.adminMentions(ctx, q.WorkspaceID), q.FormattedNumber(), note)
 	_, err = s.escalate(ctx, asker, q, note, q.Options, q.DefaultOption, body)
 	return err == nil

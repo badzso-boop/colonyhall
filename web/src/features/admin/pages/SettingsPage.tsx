@@ -7,6 +7,8 @@ import { useSearchParams } from "react-router";
 import { CircleCheck, CircleMinus, Settings, Trash2 } from "lucide-react";
 import { useChannels } from "@/features/conversation";
 import { BreakGlassCard, useActors } from "@/features/identity";
+import { useFocusEnabled } from "@/features/sessions";
+import { useFocusBudget, useUpdateBudgetSettings, type BudgetSettingsUpdateInput } from "@/features/work";
 import { localeOf } from "@/shared/i18n";
 import { cn, fullTime } from "@/shared/lib";
 import { Button, Dialog, EmptyState, Input, Notice, Select, Skeleton, Tab, TabList, Tabs, toast } from "@/shared/ui";
@@ -32,12 +34,14 @@ import { AdminPage } from "../components/AdminPage";
 import { priceFields, priceHistory, validRepo, type PriceField } from "../model";
 import { StorageCard } from "../components/StorageCard";
 
-const sections = ["tomorites", "fajllekeres", "feladatatadas", "gitea", "arak", "fajlok", "uzemelteto"] as const;
-type Section = (typeof sections)[number];
+const allSections = ["tomorites", "fajllekeres", "feladatatadas", "gitea", "arak", "fajlok", "uzemelteto", "fokusz"] as const;
+type Section = (typeof allSections)[number];
 
 /** Beállítások (/admin/settings): a left section list, tabs on a phone; each section saves on its own. */
 export default function SettingsPage() {
   const { t } = useTranslation("admin");
+  const focus = useFocusEnabled();
+  const sections = allSections.filter((s) => s !== "fokusz" || focus);
   const [params, setParams] = useSearchParams();
   const raw = params.get("section");
   const active: Section = sections.includes(raw as Section) ? (raw as Section) : "tomorites";
@@ -78,6 +82,7 @@ export default function SettingsPage() {
             {active === "arak" ? <PricesSection /> : null}
             {active === "fajlok" ? <FilesSection /> : null}
             {active === "uzemelteto" ? <OperatorAccessSection /> : null}
+            {active === "fokusz" ? <FocusSection /> : null}
           </div>
         </div>
       </div>
@@ -573,6 +578,77 @@ function OperatorAccessSection() {
     <section className="flex flex-col gap-3 text-ui">
       <p className="text-fg-muted">{t("settings.uzemelteto.body")}</p>
       <BreakGlassCard />
+    </section>
+  );
+}
+
+/** The Focus settings (docs/27 4.3, 7.7, 13.13): budget pacing and the supervisor's thresholds, workspace-wide. */
+const focusFields = [
+  { key: "daily_share_cap", group: "budget", min: 1, max: 100 },
+  { key: "five_hour_start_limit", group: "budget", min: 1, max: 100 },
+  { key: "weekly_reserve", group: "budget", min: 1, max: 100 },
+  { key: "stall_after_s_min", group: "supervisor", min: 10, max: 10080 },
+  { key: "stall_after_m_min", group: "supervisor", min: 10, max: 10080 },
+  { key: "failed_runs_signal", group: "supervisor", min: 1, max: 20 },
+  { key: "chatter_limit", group: "supervisor", min: 5, max: 500 },
+  { key: "chatter_window_min", group: "supervisor", min: 1, max: 240 },
+  { key: "question_timeout_min", group: "supervisor", min: 5, max: 240 },
+] as const;
+
+function FocusSection() {
+  const { t } = useTranslation("admin");
+  const budget = useFocusBudget();
+  const save = useUpdateBudgetSettings();
+  const [edits, setEdits] = useState<Record<string, number>>({});
+  if (budget.isPending) return <Skeleton className="h-32 w-full" />;
+  if (budget.isError) return <p className="text-danger">{budget.error.message}</p>;
+  const s = budget.data.settings;
+  const current = (f: (typeof focusFields)[number]): number => (f.group === "budget" ? s[f.key as "daily_share_cap"] : s.supervisor[f.key as "stall_after_s_min"]);
+  const value = (f: (typeof focusFields)[number]) => edits[f.key] ?? current(f);
+  const changed = focusFields.filter((f) => value(f) !== current(f));
+  const valid = focusFields.every((f) => Number.isInteger(value(f)) && value(f) >= f.min && value(f) <= f.max);
+  const changes = changed.map((f) => t("settings.fokusz.change", { what: t(`settings.fokusz.fields.${f.key}`), from: current(f), to: value(f) }));
+  const body = (): BudgetSettingsUpdateInput => {
+    const out: BudgetSettingsUpdateInput = {};
+    const sup: Record<string, number> = {};
+    for (const f of changed) {
+      if (f.group === "budget") (out as Record<string, number>)[f.key] = value(f);
+      else sup[f.key] = value(f);
+    }
+    if (Object.keys(sup).length) out.supervisor = sup;
+    return out;
+  };
+  return (
+    <section className="flex flex-col gap-3">
+      <p className="text-ui text-fg-muted">{t("settings.fokusz.body")}</p>
+      {(["budget", "supervisor"] as const).map((g) => (
+        <fieldset key={g} className="flex flex-col gap-3">
+          <legend className="mb-1 text-ui font-semibold">{t(`settings.fokusz.${g}`)}</legend>
+          {focusFields
+            .filter((f) => f.group === g)
+            .map((f) => (
+              <Field key={f.key} label={t(`settings.fokusz.fields.${f.key}`)} hint={t("settings.fokusz.range", { min: f.min, max: f.max })}>
+                <Input type="number" min={f.min} max={f.max} value={value(f)} onChange={(e) => setEdits((x) => ({ ...x, [f.key]: Number(e.target.value) }))} className="w-32" />
+              </Field>
+            ))}
+        </fieldset>
+      ))}
+      <Save
+        changes={changes}
+        disabled={!valid}
+        loading={save.isPending}
+        onSave={() =>
+          save.mutate(body(), {
+            onSuccess: () => {
+              setEdits({});
+              toast(t("settings.saved"));
+            },
+            onError: (e) => toast(e.message, { tone: "danger" }),
+          })
+        }
+      >
+        {t("settings.save")}
+      </Save>
     </section>
   );
 }

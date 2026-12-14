@@ -128,6 +128,15 @@ func TestWorkSupervisor(t *testing.T) {
 	if threadHas(itemThread, "the worker's last 2 runs failed in a row") != 1 {
 		t.Fatal("no failed-runs signal")
 	}
+	// runs_list (13.13): the supervisor reads the runs (the role allows it
+	// only to the supervisor; the service checks the plan's supervisor).
+	if text, isErr := e.mcpCall(sup.token, "runs_list", map[string]any{"plan": "P-1", "task": "P-1/1", "limit": 3}); isErr ||
+		strings.Count(text, "@coder-1 in P-1/1: ") != 3 || strings.Count(text, ": error,") != 2 || !strings.HasPrefix(text, "- ") {
+		t.Fatalf("runs_list: %s", text)
+	}
+	if text, isErr := e.mcpCall(sup.token, "runs_list", map[string]any{"plan": "P-1"}); isErr || strings.Count(text, "@coder-1") != 4 {
+		t.Fatalf("runs_list of the plan: %s", text)
+	}
 
 	// A submit with files outside the item's areas: the reviewer (here the
 	// orchestrator) is told; the supervisor is woken to check the plan.
@@ -218,5 +227,62 @@ func TestWorkSupervisor(t *testing.T) {
 		if it.Kind == apispec.PlanPaused {
 			t.Fatal("the paused card stays after resume")
 		}
+	}
+}
+
+// TestWorkSupervisorSettings: the workspace's supervisor thresholds (13.13)
+// replace the defaults: a stalled S item after 30 minutes, not 3 hours.
+func TestWorkSupervisorSettings(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	ctx := context.Background()
+	planID, _ := readyPlan(t, e)
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	var set apispec.FocusBudgetSettings
+	if st := e.do("PATCH", "/api/v1/focus/budget/settings", owner, map[string]any{"supervisor": map[string]any{
+		"stall_after_s_min": 30, "failed_runs_signal": 3}}, &set); st != http.StatusOK ||
+		set.Supervisor.StallAfterSMin != 30 || set.Supervisor.FailedRunsSignal != 3 || set.Supervisor.StallAfterMMin != 1440 ||
+		set.Supervisor.ChatterLimit != 20 || set.Supervisor.ChatterWindowMin != 10 || set.Supervisor.QuestionTimeoutMin != 15 {
+		t.Fatalf("settings: %d %+v", st, set.Supervisor)
+	}
+	for _, bad := range []map[string]any{{"stall_after_s_min": 5}, {"chatter_limit": 1}, {"failed_runs_signal": 21}} {
+		if st := e.do("PATCH", "/api/v1/focus/budget/settings", owner, map[string]any{"supervisor": bad}, nil); st != http.StatusBadRequest {
+			t.Fatalf("%v: %d, want 400", bad, st)
+		}
+	}
+	if st := e.do("PATCH", "/api/v1/focus/budget/settings", w1.token, map[string]any{"supervisor": map[string]any{"stall_after_s_min": 600}},
+		nil); st != http.StatusForbidden {
+		t.Fatalf("an agent changes the settings: %d, want 403", st)
+	}
+	if st := e.do("POST", "/api/v1/plans/"+planID+"/go", owner, map[string]any{"orchestrator_id": orch.id, "worker_ids": []string{w1.id},
+		"approve_breakdown": false}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_create", map[string]any{"plan": "P-1", "title": "Save the result", "size": "S",
+		"refs": []string{"K1", "E1", "K2", "E2"}, "areas": []string{"backend/quiz/"}}); isErr {
+		t.Fatalf("work_create: %s", text)
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
+		t.Fatalf("breakdown: %s", text)
+	}
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	supervise := func() int {
+		t.Helper()
+		n, err := e.app.Work.SuperviseDue(ctx, t.Logf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	e.clock.Advance(29 * time.Minute)
+	if n := supervise(); n != 0 {
+		t.Fatalf("a stall before 30 minutes: %d", n)
+	}
+	e.clock.Advance(2 * time.Minute)
+	if n := supervise(); n != 1 {
+		t.Fatalf("the stall after 30 minutes: %d", n)
 	}
 }
