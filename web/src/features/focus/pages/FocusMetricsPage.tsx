@@ -170,8 +170,9 @@ export default function FocusMetricsPage() {
                     {t("metrics.gate.humanCards")}
                   </div>
                   <div className="mt-0.5 text-ui font-semibold tabular">
-                    {data.gate.max_non_f2_cards_per_plan} / ≤
-                    {data.gate.max_cards_allowed}
+                    {data.gate.completed_plans > 0
+                      ? `${data.gate.max_non_f2_cards_per_plan} / ≤${data.gate.max_cards_allowed}`
+                      : t("metrics.gate.noData")}
                   </div>
                 </div>
                 <div className="rounded-md bg-surface-sunken p-2.5">
@@ -181,7 +182,7 @@ export default function FocusMetricsPage() {
                   <div className="mt-0.5 text-ui font-semibold tabular">
                     {data.gate.questions_correct_pct != null
                       ? `${data.gate.questions_correct_pct.toFixed(0)}%`
-                      : t("metrics.gate.awaitingPart7")}
+                      : t("metrics.gate.noData")}
                   </div>
                 </div>
                 <div className="rounded-md bg-surface-sunken p-2.5">
@@ -189,8 +190,9 @@ export default function FocusMetricsPage() {
                     {t("metrics.gate.runsRatio")}
                   </div>
                   <div className="mt-0.5 text-ui font-semibold tabular">
-                    {data.gate.max_runs_to_estimate_ratio.toFixed(2)}× / ≤
-                    {data.gate.max_ratio_allowed.toFixed(1)}×
+                    {data.gate.completed_plans > 0
+                      ? `${data.gate.max_runs_to_estimate_ratio.toFixed(2)}× / ≤${data.gate.max_ratio_allowed.toFixed(1)}×`
+                      : t("metrics.gate.noData")}
                   </div>
                 </div>
               </div>
@@ -415,7 +417,9 @@ export default function FocusMetricsPage() {
                     {t("metrics.sessions.startContext")}
                   </div>
                   <div className="mt-1 text-title font-semibold tabular">
-                    {data.sessions.avg_start_context_with_session} tok
+                    {data.sessions.samples_with_session > 0
+                      ? `${data.sessions.avg_start_context_with_session} token`
+                      : t("metrics.gate.noData")}
                   </div>
                   <div className="text-fg-subtle">
                     {t("metrics.sessions.startContextDetail", {
@@ -426,6 +430,9 @@ export default function FocusMetricsPage() {
                       withoutN: data.sessions.samples_without_session,
                     })}
                   </div>
+                  <p className="mt-1 text-fg-subtle">
+                    {t("metrics.sessions.startContextHint")}
+                  </p>
                 </div>
                 <div className="rounded-md bg-surface-sunken p-3">
                   <div className="text-fg-muted">

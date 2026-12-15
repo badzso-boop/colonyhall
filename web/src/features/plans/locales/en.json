@@ -65,7 +65,7 @@
     "confirm": "Go (Ready)",
     "confirmGo": "Start (Go ▶)",
     "started": "Plan started: {{ref}} (Breakdown)",
-    "f2CostEstimate": "Estimated plan cost (§7.8): ~{{min}}–{{max}} runs (S ~3–6, M ~6–10 + ~4–8 plan runs).",
+    "f2CostEstimate": "Estimated plan cost: ~{{min}}–{{max}} runs (S ~3–6, M ~6–10 + ~4–8 plan runs).",
     "f2CostMeasured": "Measured weekly cost estimate: ~{{pct}}% ({{s}}S + {{m}}M items).",
     "f2AccountBudget": "{{label}}: today {{used}}/{{allow}}% ({{rem}}% left)",
     "cancel": "Cancel",

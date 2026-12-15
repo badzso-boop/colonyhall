@@ -406,7 +406,7 @@ test("PlanReadyDialog shows budget estimate and PlanLogView renders budget overr
     <PlanReadyDialog open onOpenChange={() => {}} detail={ready} />,
   );
   expect(
-    await screen.findByText(/Becsült tervköltség \(§7\.8\): ~16–30 futás/),
+    await screen.findByText(/Becsült tervköltség: ~16–30 futás/),
   ).toBeTruthy();
   expect(screen.getByText(/Mért heti fogyásbecslés: ~12\.5%/)).toBeTruthy();
 
