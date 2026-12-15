@@ -81,17 +81,17 @@
     "backToFocus": "Vissza a Fókuszhoz",
     "addBaseline": "Új csatornás mérőpont",
     "gate": {
-      "title": "16.0 Döntési kapu (F2 → F3)",
+      "title": "Döntési kapu",
       "ready": "Feltételek teljesültek",
       "pending": "Még mérés alatt",
       "completedPlans": "Befejezett tervek",
-      "humanCards": "Max. emberi kártya (nem-F2)",
+      "humanCards": "Max. emberi kártya tervenként",
       "questionAccuracy": "Karmester válaszpontosság",
-      "runsRatio": "Max. futás / §7.8 becslés arány",
-      "awaitingPart7": "49-es PR után"
+      "runsRatio": "Max. futás a becsléshez képest",
+      "noData": "Még nincs adat"
     },
     "ab": {
-      "title": "A/B összehasonlítás: Csatornák vs. Fókusz (§15.2–15.3)",
+      "title": "A/B összehasonlítás: Csatornák vs. Fókusz",
       "focusCohort": "Fókusz tervek",
       "channelsCohort": "Csatornás munkák (alap + élő)",
       "samples": "{{count}} minta ({{completed}} kész)",
@@ -102,17 +102,17 @@
       "costUsd": "Költség (becsült API)",
       "firstTry": "Elsőre elfogadva",
       "repairs14d": "14 napos javító PR",
-      "baselinesTitle": "Rögzített csatornás viszonyítási pontok (§15.2)",
+      "baselinesTitle": "Rögzített csatornás viszonyítási pontok",
       "baselinesEmpty": "Még nincs rögzített csatornás viszonyítási pont.",
       "channelThreadsTitle": "Élő nem-terves csatornaszálak agent-futásokkal"
     },
     "plans": {
-      "title": "Mérőszámok tervenként (§15.1)",
+      "title": "Mérőszámok tervenként",
       "empty": "Még nincs futtatott Fókusz-terv.",
       "plan": "Terv",
       "tasks": "Feladatok",
       "humanMsgs": "Emberi üzenet",
-      "cards": "Kártyák (nem-F2 / össz)",
+      "cards": "Kártyák (döntés / össz.)",
       "questions": "Kérdés tervből",
       "sendbacks": "Vissza (review / teszt)",
       "runs": "Futások / becslés",
@@ -121,18 +121,19 @@
       "lead": "Átfutás"
     },
     "sessions": {
-      "title": "Munkamenet-mérőszámok (§19.13)",
-      "staleRatio": "Elavult (stale) arány",
+      "title": "Munkamenet-mérőszámok",
+      "staleRatio": "Elavult munkamenetek aránya",
       "staleTarget": "Cél: 5% alatt ({{stale}}/{{total}} munkamenet)",
-      "startContext": "Futás eleji kontextus (<colonyhall_session> vs. nélküle)",
-      "startContextDetail": "Blokkal: {{withTok}} tok ({{withN}}) · Nélküle: {{withoutTok}} tok ({{withoutN}})",
-      "blockedWait": "Blocked → emberi válaszidő",
+      "startContext": "Futás eleji kontextus munkamenet-összefoglalóval",
+      "startContextDetail": "Összefoglalóval: {{withTok}} token ({{withN}} futás) · Nélküle: {{withoutTok}} token ({{withoutN}} futás)",
+      "blockedWait": "Elakadástól az emberi válaszig",
       "blockedDetail": "Medián: {{median}} · Átlag: {{avg}} ({{samples}} mérés)",
-      "untitled": "Névtelen munkamenetek (untitled-…)",
-      "untitledDetail": "{{untitled}} / {{total}} ({{pct}}%)"
+      "untitled": "Névtelen munkamenetek",
+      "untitledDetail": "{{untitled}} / {{total}} ({{pct}}%)",
+      "startContextHint": "A munkamenet-összefoglaló (cél, haladás, következő lépés) a futás elején megy az agentnek, hogy ne kelljen az egész szálat újraolvasnia. A nagy szám az összefoglalóval induló futások átlaga."
     },
     "dialog": {
-      "title": "Csatornás viszonyítási pont rögzítése (§15.2)",
+      "title": "Csatornás viszonyítási pont rögzítése",
       "nameLabel": "Funkció / szál címe",
       "sizeLabel": "Méret",
       "humanMessages": "Emberi üzenetek száma",

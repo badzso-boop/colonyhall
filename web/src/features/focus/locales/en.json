@@ -81,17 +81,17 @@
     "backToFocus": "Back to Focus",
     "addBaseline": "Record channel baseline",
     "gate": {
-      "title": "16.0 Decision Gate (F2 → F3)",
+      "title": "Decision gate",
       "ready": "Criteria met",
       "pending": "Measuring",
       "completedPlans": "Completed plans",
-      "humanCards": "Max human cards (non-F2)",
+      "humanCards": "Max human cards per plan",
       "questionAccuracy": "Orchestrator answer accuracy",
-      "runsRatio": "Max runs / §7.8 estimate ratio",
-      "awaitingPart7": "After PR #49"
+      "runsRatio": "Max runs against the estimate",
+      "noData": "No data yet"
     },
     "ab": {
-      "title": "A/B comparison: Channels vs. Focus (§15.2–15.3)",
+      "title": "A/B comparison: Channels vs. Focus",
       "focusCohort": "Focus plans",
       "channelsCohort": "Channel work (baseline + live)",
       "samples": "{{count}} sample(s) ({{completed}} done)",
@@ -102,17 +102,17 @@
       "costUsd": "Cost (est. API)",
       "firstTry": "First-try accept",
       "repairs14d": "14d repair PRs",
-      "baselinesTitle": "Recorded channel baselines (§15.2)",
+      "baselinesTitle": "Recorded channel baselines",
       "baselinesEmpty": "No channel baselines recorded yet.",
       "channelThreadsTitle": "Live non-Focus channel threads with agent runs"
     },
     "plans": {
-      "title": "Per-plan metrics (§15.1)",
+      "title": "Per-plan metrics",
       "empty": "No Focus plans run yet.",
       "plan": "Plan",
       "tasks": "Tasks",
       "humanMsgs": "Human msgs",
-      "cards": "Cards (non-F2 / total)",
+      "cards": "Cards (decisions / all)",
       "questions": "Plan-answered Qs",
       "sendbacks": "Send-backs (rev / test)",
       "runs": "Runs / est.",
@@ -121,18 +121,19 @@
       "lead": "Lead time"
     },
     "sessions": {
-      "title": "Session metrics (§19.13)",
-      "staleRatio": "Stale ratio",
+      "title": "Session metrics",
+      "staleRatio": "Stale sessions",
       "staleTarget": "Target: <5% ({{stale}}/{{total}} sessions)",
-      "startContext": "Start context (<colonyhall_session> vs. without)",
-      "startContextDetail": "With: {{withTok}} tok ({{withN}}) · Without: {{withoutTok}} tok ({{withoutN}})",
-      "blockedWait": "Blocked → human answer",
+      "startContext": "Start context with a session summary",
+      "startContextDetail": "With it: {{withTok}} tokens ({{withN}} runs) · Without: {{withoutTok}} tokens ({{withoutN}} runs)",
+      "blockedWait": "Blocked until a human answers",
       "blockedDetail": "Median: {{median}} · Avg: {{avg}} ({{samples}} samples)",
-      "untitled": "Untitled sessions (untitled-…)",
-      "untitledDetail": "{{untitled}} / {{total}} ({{pct}}%)"
+      "untitled": "Untitled sessions",
+      "untitledDetail": "{{untitled}} / {{total}} ({{pct}}%)",
+      "startContextHint": "The session summary (goal, progress, next step) goes to the agent at the start of a run, so it does not reread the whole thread. The big number is the average of the runs that started with it."
     },
     "dialog": {
-      "title": "Record channel baseline (§15.2)",
+      "title": "Record channel baseline",
       "nameLabel": "Feature / thread title",
       "sizeLabel": "Size",
       "humanMessages": "Human messages",

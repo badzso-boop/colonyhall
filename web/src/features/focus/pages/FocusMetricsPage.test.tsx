@@ -173,11 +173,13 @@ test("FocusMetricsPage renders §16.0 gate, §15 A/B comparison, per-plan row, �
   );
 
   expect(await screen.findByText("Fókusz mérőszámok és A/B")).toBeTruthy();
-  expect(await screen.findByText("16.0 Döntési kapu (F2 → F3)")).toBeTruthy();
+  expect(await screen.findByText("Döntési kapu")).toBeTruthy();
+  // No question answered from a plan yet: the accuracy has no value.
+  expect(screen.getByText("Még nincs adat")).toBeTruthy();
   expect(screen.getByText("H5P kvíz export (csatorna)")).toBeTruthy();
   expect(screen.getByText(/#fejlesztes · Bejelentkezés javítás/)).toBeTruthy();
   expect(screen.getByText("Kvíz eredmények")).toBeTruthy();
-  expect(screen.getByText("4200 tok")).toBeTruthy();
+  expect(screen.getByText("4200 token")).toBeTruthy();
 
   fireEvent.click(
     screen.getByRole("button", { name: "Új csatornás mérőpont" }),
