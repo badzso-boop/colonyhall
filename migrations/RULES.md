@@ -6,7 +6,7 @@ Az adatbázisra vonatkozó, ellenőrizhető szabályok. Mindegyik szabálynál s
 
 | # | Szabály | Ellenőrzés |
 |---|---|---|
-| DB-01 | **Már lefutott migrációt nem módosítunk, nem nevezünk át és nem törlünk.** Sémaváltozás = új migráció. Az új migráció száma nagyobb, mint az alapág utolsóé, és minden szám egyszer szerepel. | gép: `scripts/check-migrations.sh` (`make lint`, `make check-migrations`, CI `go-lint`); az alapág a PR bázisa, push után az előző commit |
+| DB-01 | **Már lefutott migrációt nem módosítunk, nem nevezünk át és nem törlünk.** Sémaváltozás = új migráció. Kivétel csak a valódi adaton le sem futni tudó migráció javítása, ahol az már lefutott, ott nem változtat semmit; a `scripts/check-migrations.sh` `fixed` listája okkal sorolja fel (eddig: `00078`, az `untitled-…` nevek ütközése). Az új migráció száma nagyobb, mint az alapág utolsóé, és minden szám egyszer szerepel. | gép: `scripts/check-migrations.sh` (`make lint`, `make check-migrations`, CI `go-lint`); az alapág a PR bázisa, push után az előző commit |
 | DB-02 | `goose`, sorszámozott SQL (`NNNNN_leiras.sql`), `-- +goose Up` és `-- +goose Down` résszel. | gép: a migrációk minden Postgres-teszt elején lefutnak |
 | DB-03 | Kiterjeszt-majd-szűkít minta: új oszlop először nullable vagy alapértékes, a régi kód mellett is működik; a régi oszlop csak egy későbbi kiadásban szűnik meg. | review |
 
