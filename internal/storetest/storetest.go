@@ -319,6 +319,14 @@ func testIdentity(t *testing.T, b Backend) {
 		t.Fatalf("taken slug: %v", err)
 	}
 	must(t, b.Identity.SetWorkspaceSlug(ctx, f.ws.ID, "beta"))
+
+	// Focus start (00109): set once, kept on the next start.
+	focusAt := time.Date(2026, 12, 14, 20, 45, 0, 0, time.UTC)
+	must(t, b.Identity.MarkFocusStarted(b.System(ctx), focusAt))
+	must(t, b.Identity.MarkFocusStarted(b.System(ctx), focusAt.Add(time.Hour)))
+	if w, err := b.Identity.WorkspaceByID(ctx, f.ws.ID); err != nil || w.FocusStartedAt == nil || !w.FocusStartedAt.Equal(focusAt) {
+		t.Fatalf("focus start: %+v %v", w.FocusStartedAt, err)
+	}
 	if w, err := b.Identity.WorkspaceBySlug(ctx, "beta"); err != nil || w.ID != f.ws.ID {
 		t.Fatalf("by slug: %+v %v", w, err)
 	}

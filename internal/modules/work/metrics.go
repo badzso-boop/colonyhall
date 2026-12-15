@@ -46,6 +46,12 @@ type QuestionMetricsReader interface {
 	List(ctx context.Context, by identity.Actor, state *string) ([]question.Question, error)
 }
 
+// FocusSinceReader says when the workspace started with Focus on; the
+// session metrics leave out what came before (identity.Service).
+type FocusSinceReader interface {
+	FocusSince(ctx context.Context, ws ids.ID) (time.Time, error)
+}
+
 // SessionMetricsReader lists workspace sessions for §19.13 quality telemetry.
 type SessionMetricsReader interface {
 	ListSessions(ctx context.Context, actor identity.Actor, filter sessions.ListFilter) ([]sessions.Session, error)
@@ -245,7 +251,13 @@ func (s *Service) MetricsOverview(ctx context.Context, by identity.Actor, planID
 	}
 
 	ab := s.buildABComparison(ctx, by, allPlanMetrics, baselines, wsRuns, allQuestions, actorsByID, planThreads, itemThreads)
-	sessMetrics := buildSessionMetrics(allSessions, wsRuns, allQuestions)
+	var since time.Time
+	if s.FocusSince != nil {
+		if t, err := s.FocusSince.FocusSince(ctx, by.WorkspaceID); err == nil {
+			since = t
+		}
+	}
+	sessMetrics := buildSessionMetrics(sinceFocus(allSessions, since), wsRuns, allQuestions, since)
 	gate := buildGateSummary(allPlanMetrics)
 
 	return MetricsOverview{
@@ -729,7 +741,22 @@ func (s *Service) buildABComparison(
 	}
 }
 
-func buildSessionMetrics(sessList []sessions.Session, wsRuns []runs.Run, allQuestions []question.Question) SessionMetrics {
+// sinceFocus keeps the sessions made since the workspace started with
+// Focus on (the ones made earlier, e.g. from old agent notes, say nothing
+// about Focus).
+func sinceFocus(list []sessions.Session, since time.Time) []sessions.Session {
+	out := make([]sessions.Session, 0, len(list))
+	for _, sess := range list {
+		if !sess.CreatedAt.Before(since) {
+			out = append(out, sess)
+		}
+	}
+	return out
+}
+
+// buildSessionMetrics computes the session telemetry (19.13) from the
+// sessions, runs and questions since the workspace started with Focus on.
+func buildSessionMetrics(sessList []sessions.Session, wsRuns []runs.Run, allQuestions []question.Question, since time.Time) SessionMetrics {
 	m := SessionMetrics{}
 	m.TotalSessions = len(sessList)
 	sessThreads := map[ids.ID]bool{}
@@ -755,6 +782,9 @@ func buildSessionMetrics(sessList []sessions.Session, wsRuns []runs.Run, allQues
 	var withSum, withoutSum int64
 	var withCnt, withoutCnt, sessRunCnt int
 	for _, r := range wsRuns {
+		if r.CreatedAt.Before(since) {
+			continue
+		}
 		if sessThreads[r.ThreadRootID] || r.HasSessionBlock {
 			sessRunCnt++
 		}
@@ -790,7 +820,7 @@ func buildSessionMetrics(sessList []sessions.Session, wsRuns []runs.Run, allQues
 	var answerWaits []int64
 	var waitSum int64
 	for _, q := range allQuestions {
-		if q.AnsweredAt == nil || (!q.ToHuman && q.EscalatedAt == nil) {
+		if q.AnsweredAt == nil || (!q.ToHuman && q.EscalatedAt == nil) || q.CreatedAt.Before(since) {
 			continue
 		}
 		if !sessThreads[q.ThreadRootID] && q.EscalatedAt == nil {
