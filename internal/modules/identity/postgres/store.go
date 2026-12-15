@@ -262,9 +262,14 @@ func (s *Store) RevokeSessionsForActor(ctx context.Context, actorID, keep ids.ID
 	return s.q(ctx).RevokeSessionsForActor(ctx, sqlcgen.RevokeSessionsForActorParams{At: at, ActorID: actorID, Keep: keep})
 }
 
+// MarkFocusStarted implements identity.Store.
+func (s *Store) MarkFocusStarted(ctx context.Context, at time.Time) error {
+	return s.q(ctx).MarkFocusStarted(ctx, &at)
+}
+
 func toWorkspace(w sqlcgen.Workspace) identity.Workspace {
 	out := identity.Workspace{ID: w.ID, Name: w.Name, CreatedAt: w.CreatedAt, Slug: w.Slug, State: w.State, EmergencyStopAt: w.EmergencyStopAt,
-		SuspendedAt: w.SuspendedAt, SuspendedReason: w.SuspendedReason}
+		SuspendedAt: w.SuspendedAt, SuspendedReason: w.SuspendedReason, FocusStartedAt: w.FocusStartedAt}
 	if w.EmergencyStopBy != nil {
 		out.EmergencyStopBy = *w.EmergencyStopBy
 	}

@@ -107,6 +107,10 @@ UPDATE actor SET state = $2 WHERE id = $1;
 -- name: SetWorkspaceSlug :execrows
 UPDATE workspace SET slug = sqlc.arg(slug) WHERE id = sqlc.arg(id);
 
+-- name: MarkFocusStarted :exec
+-- System mode: every workspace that has not yet run with Focus on.
+UPDATE workspace SET focus_started_at = sqlc.arg(at) WHERE focus_started_at IS NULL;
+
 -- name: WorkspaceByID :one
 SELECT * FROM workspace WHERE id = $1;
 

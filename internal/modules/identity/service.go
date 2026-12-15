@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"time"
 
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/platform/bus"
@@ -343,6 +344,26 @@ func (s *Service) Admins(ctx context.Context, workspaceID ids.ID) ([]Actor, erro
 		}
 	}
 	return admins, nil
+}
+
+// MarkFocusStarted records that every workspace without a Focus start
+// runs with Focus on from now (the server calls it at start-up with
+// COLONY_FEATURE_FOCUS=1, in system mode).
+func (s *Service) MarkFocusStarted(ctx context.Context) error {
+	return s.Store.MarkFocusStarted(ctx, s.Clock.Now())
+}
+
+// FocusSince is when the workspace started with Focus on, its creation
+// when that is not recorded yet; the Focus metrics count from then.
+func (s *Service) FocusSince(ctx context.Context, ws ids.ID) (time.Time, error) {
+	w, err := s.Store.WorkspaceByID(ctx, ws)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if w.FocusStartedAt != nil {
+		return *w.FocusStartedAt, nil
+	}
+	return w.CreatedAt, nil
 }
 
 // WorkspaceByID implements Directory.

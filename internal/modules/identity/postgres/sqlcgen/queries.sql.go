@@ -907,7 +907,7 @@ func (q *Queries) ListTokens(ctx context.Context, actorID uuid.UUID) ([]ApiToken
 }
 
 const listWorkspaces = `-- name: ListWorkspaces :many
-SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason FROM workspace ORDER BY created_at, id
+SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason, focus_started_at FROM workspace ORDER BY created_at, id
 `
 
 func (q *Queries) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
@@ -929,6 +929,7 @@ func (q *Queries) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 			&i.State,
 			&i.SuspendedAt,
 			&i.SuspendedReason,
+			&i.FocusStartedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -938,6 +939,16 @@ func (q *Queries) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const markFocusStarted = `-- name: MarkFocusStarted :exec
+UPDATE workspace SET focus_started_at = $1 WHERE focus_started_at IS NULL
+`
+
+// System mode: every workspace that has not yet run with Focus on.
+func (q *Queries) MarkFocusStarted(ctx context.Context, at *time.Time) error {
+	_, err := q.db.Exec(ctx, markFocusStarted, at)
+	return err
 }
 
 const overdueBreakGlass = `-- name: OverdueBreakGlass :many
@@ -1596,7 +1607,7 @@ func (q *Queries) UseInvite(ctx context.Context, arg UseInviteParams) (int64, er
 }
 
 const workspaceByID = `-- name: WorkspaceByID :one
-SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason FROM workspace WHERE id = $1
+SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason, focus_started_at FROM workspace WHERE id = $1
 `
 
 func (q *Queries) WorkspaceByID(ctx context.Context, id uuid.UUID) (Workspace, error) {
@@ -1612,12 +1623,13 @@ func (q *Queries) WorkspaceByID(ctx context.Context, id uuid.UUID) (Workspace, e
 		&i.State,
 		&i.SuspendedAt,
 		&i.SuspendedReason,
+		&i.FocusStartedAt,
 	)
 	return i, err
 }
 
 const workspaceByName = `-- name: WorkspaceByName :one
-SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason FROM workspace WHERE name = $1
+SELECT id, name, created_at, emergency_stop_at, emergency_stop_by, slug, state, suspended_at, suspended_reason, focus_started_at FROM workspace WHERE name = $1
 `
 
 func (q *Queries) WorkspaceByName(ctx context.Context, name string) (Workspace, error) {
@@ -1633,6 +1645,7 @@ func (q *Queries) WorkspaceByName(ctx context.Context, name string) (Workspace, 
 		&i.State,
 		&i.SuspendedAt,
 		&i.SuspendedReason,
+		&i.FocusStartedAt,
 	)
 	return i, err
 }

@@ -832,6 +832,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	ssSvc.Decisions = sessionDecisionPromoter{decisions: dcSvc}
 	ssSvc.Links = sessionLinkChecker{conv: cvSvc, questions: qSvc}
 	wkSvc.SessionMetrics = ssSvc
+	wkSvc.FocusSince = idSvc
 	wkSvc.SessionNames = ssSvc
 	ssSvc.ThreadName = wkSvc.ThreadSessionName // 19.3: the coder inherits the item's session name
 	sessionshttp.Register(mux, ssSvc, idSvc, opt.FeatureFocus)
@@ -1150,11 +1151,23 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	}, nil
 }
 
+// MarkFocusStarted records, for every workspace that has not run with
+// Focus on yet, that it does from now: the Focus session metrics count
+// from then. Run calls it with Focus on.
+func (a *App) MarkFocusStarted(ctx context.Context) {
+	if err := a.Identity.MarkFocusStarted(system.Context(ctx)); err != nil && ctx.Err() == nil {
+		a.logger.Warn("focus: start not recorded", "err", err)
+	}
+}
+
 // Run starts the background consumers and blocks until ctx is cancelled.
 func (a *App) Run(ctx context.Context) error {
 	// The background work is for every workspace; each loop and consumer
 	// narrows to one workspace per item it handles (round 45).
 	ctx = system.Context(ctx)
+	if a.featureFocus {
+		a.MarkFocusStarted(ctx)
+	}
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {

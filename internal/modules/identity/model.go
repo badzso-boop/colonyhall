@@ -42,6 +42,9 @@ type Workspace struct {
 	ID        ids.ID
 	Name      string
 	CreatedAt time.Time
+	// FocusStartedAt is when the server first ran with Focus on for this
+	// workspace (the Focus metrics count from then); nil: not yet.
+	FocusStartedAt *time.Time
 	// Slug names the workspace's subdomain in multi-tenant mode; empty on
 	// create means IDSlug(ID).
 	Slug string

@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/server"
@@ -193,5 +194,41 @@ func TestWorkMetricsAndABE2E(t *testing.T) {
 		"default_view":  "focus",
 	}, &prefs); st != http.StatusOK || (prefs.FocusEnabled != nil && *prefs.FocusEnabled) || prefs.DefaultView == nil || *prefs.DefaultView != apispec.Channels {
 		t.Fatalf("focus_enabled=false must force default_view=channels: st=%d %+v", st, prefs)
+	}
+}
+
+// The session metrics count from when the workspace started with Focus on
+// (00109): a session from before (e.g. one 00078 made from an old agent
+// note) is left out.
+func TestWorkMetricsSinceFocusStart(t *testing.T) {
+	e := focusEnv(t)
+	ctx := context.Background()
+	owner, agent := server.DevAdminToken, server.DevAgentToken
+	ensure := func() {
+		t.Helper()
+		root, _ := e.send(owner, e.generalID(), map[string]any{"body": "A thread for a session."})
+		var out apispec.EnsureSessionResponse
+		if st := e.do("POST", "/api/v1/sessions/ensure", agent, map[string]any{"thread_root_id": root.ID}, &out); st != http.StatusOK {
+			t.Fatalf("ensure: %d", st)
+		}
+	}
+	total := func() int {
+		t.Helper()
+		var ov apispec.FocusMetricsOverview
+		if st := e.do("GET", "/api/v1/focus/metrics", owner, nil, &ov); st != http.StatusOK {
+			t.Fatalf("metrics: %d", st)
+		}
+		return ov.Sessions.TotalSessions
+	}
+	ensure()
+	if got := total(); got != 1 {
+		t.Fatalf("before the Focus start is recorded (counted from the workspace's creation): %d, want 1", got)
+	}
+	e.clock.Advance(time.Hour)
+	e.app.MarkFocusStarted(ctx)
+	e.clock.Advance(time.Minute)
+	ensure()
+	if got := total(); got != 1 {
+		t.Fatalf("after the Focus start: %d sessions, want only the new one", got)
 	}
 }

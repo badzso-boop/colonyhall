@@ -75,6 +75,9 @@ type Store interface {
 	// ListWorkspaces lists every workspace, oldest first (system mode: the
 	// operator's overview, round 51).
 	ListWorkspaces(ctx context.Context) ([]Workspace, error)
+	// MarkFocusStarted sets FocusStartedAt to at on every workspace that
+	// has none (system mode).
+	MarkFocusStarted(ctx context.Context, at time.Time) error
 
 	// Round 51: the owner's one-time invites.
 	CreateInvite(ctx context.Context, i Invite) error

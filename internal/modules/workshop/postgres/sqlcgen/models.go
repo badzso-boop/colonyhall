@@ -1599,6 +1599,7 @@ type Workspace struct {
 	State           string
 	SuspendedAt     *time.Time
 	SuspendedReason string
+	FocusStartedAt  *time.Time
 }
 
 type WorkspaceCompactionSetting struct {

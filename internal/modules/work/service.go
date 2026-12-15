@@ -97,6 +97,7 @@ type Service struct {
 	ConvMetrics     ThreadReader
 	QuestionMetrics QuestionMetricsReader
 	SessionMetrics  SessionMetricsReader
+	FocusSince      FocusSinceReader
 	WorkspaceRuns   WorkspaceRunMetricsReader
 	Events          eventlog.Store
 	Bus             bus.Bus

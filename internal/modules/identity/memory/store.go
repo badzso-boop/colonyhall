@@ -74,6 +74,20 @@ func (s *Store) WorkspaceBySlug(_ context.Context, slug string) (identity.Worksp
 }
 
 // SetWorkspaceSlug renames a workspace's subdomain.
+// MarkFocusStarted implements identity.Store.
+func (s *Store) MarkFocusStarted(_ context.Context, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, w := range s.workspaces {
+		if w.FocusStartedAt == nil {
+			t := at
+			w.FocusStartedAt = &t
+			s.workspaces[id] = w
+		}
+	}
+	return nil
+}
+
 func (s *Store) SetWorkspaceSlug(_ context.Context, id ids.ID, slug string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

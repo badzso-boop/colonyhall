@@ -69,7 +69,7 @@ func TestBuildSessionMetrics(t *testing.T) {
 		{ID: gen.New(), ThreadRootID: gen.New(), ToHuman: false, CreatedAt: t0, AnsweredAt: &ans1}, // ignored: non-human non-session
 	}
 
-	m := buildSessionMetrics(sessList, wsRuns, allQ)
+	m := buildSessionMetrics(sessList, wsRuns, allQ, time.Time{})
 	if m.TotalSessions != 2 || m.ActiveSessions != 1 || m.StaleSessions != 1 || m.UntitledSessions != 1 || m.UntitledPct != 50 {
 		t.Fatalf("session counts unexpected: %+v", m)
 	}
@@ -81,6 +81,38 @@ func TestBuildSessionMetrics(t *testing.T) {
 	}
 	if m.BlockedAnswerSamples != 3 || m.BlockedToAnswerAvgSeconds != 90 || m.BlockedToAnswerMedianSeconds != 90 {
 		t.Fatalf("blocked->answer waits unexpected: %+v", m)
+	}
+}
+
+// The session metrics count from when the workspace started with Focus
+// on: the sessions, runs and questions from before are left out.
+func TestBuildSessionMetricsSinceFocus(t *testing.T) {
+	var gen ids.Sequential
+	since := time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
+	before, after := since.Add(-time.Hour), since.Add(time.Hour)
+	th := gen.New()
+	all := []sessions.Session{
+		{ID: gen.New(), ThreadRootID: gen.New(), Status: sessions.StatusActive, Unnamed: true, CreatedAt: before},
+		{ID: gen.New(), ThreadRootID: th, Status: sessions.StatusActive, CreatedAt: since},
+	}
+	wsRuns := []runs.Run{
+		{ID: gen.New(), ThreadRootID: gen.New(), StartContextTokens: 9000, CreatedAt: before},
+		{ID: gen.New(), ThreadRootID: th, HasSessionBlock: true, StartContextTokens: 3000, CreatedAt: after},
+	}
+	ans := after.Add(time.Minute)
+	allQ := []question.Question{
+		{ID: gen.New(), ThreadRootID: th, ToHuman: true, CreatedAt: before, AnsweredAt: &ans},
+		{ID: gen.New(), ThreadRootID: th, ToHuman: true, CreatedAt: after, AnsweredAt: &ans},
+	}
+	m := buildSessionMetrics(sinceFocus(all, since), wsRuns, allQ, since)
+	if m.TotalSessions != 1 || m.UntitledSessions != 0 {
+		t.Fatalf("sessions: %+v", m)
+	}
+	if m.SamplesWithSession != 1 || m.SamplesWithoutSession != 0 || m.AvgStartContextWithSession != 3000 {
+		t.Fatalf("runs: %+v", m)
+	}
+	if m.BlockedAnswerSamples != 1 || m.BlockedToAnswerAvgSeconds != 60 {
+		t.Fatalf("questions: %+v", m)
 	}
 }
 
