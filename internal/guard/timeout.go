@@ -6,9 +6,10 @@ package guard
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
+
+	"colonyhall/internal/platform/systext"
 )
 
 type runTimeoutType int
@@ -33,20 +34,20 @@ func (t runTimeoutType) String() string {
 // timeoutMessage is the chat reply of a run the guard killed: how long the
 // client was silent (idle) or which run limit it reached (max_run), in the
 // largest whole unit.
-func timeoutMessage(t runTimeoutType, idle, maxRun time.Duration) string {
+func timeoutMessage(lang string, t runTimeoutType, idle, maxRun time.Duration) string {
 	if t == timeoutIdle {
 		if idle >= time.Minute {
-			return fmt.Sprintf("⏱ Leállítottam: %d perce nem jött semmi a klienstől.", int(idle.Minutes()))
+			return systext.T(lang, systext.TimeoutIdleMin, int(idle.Minutes()))
 		}
-		return fmt.Sprintf("⏱ Leállítottam: %d másodperce nem jött semmi a klienstől.", int(idle.Seconds()))
+		return systext.T(lang, systext.TimeoutIdleSec, int(idle.Seconds()))
 	}
 	switch {
 	case maxRun >= time.Hour:
-		return fmt.Sprintf("⏱ Leállítottam: elérte a(z) %d órás korlátot.", int(maxRun.Hours()))
+		return systext.T(lang, systext.TimeoutMaxHour, int(maxRun.Hours()))
 	case maxRun >= time.Minute:
-		return fmt.Sprintf("⏱ Leállítottam: elérte a(z) %d perces korlátot.", int(maxRun.Minutes()))
+		return systext.T(lang, systext.TimeoutMaxMin, int(maxRun.Minutes()))
 	default:
-		return fmt.Sprintf("⏱ Leállítottam: elérte a(z) %d másodperces korlátot.", int(maxRun.Seconds()))
+		return systext.T(lang, systext.TimeoutMaxSec, int(maxRun.Seconds()))
 	}
 }
 

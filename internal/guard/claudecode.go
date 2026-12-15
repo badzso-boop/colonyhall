@@ -371,11 +371,11 @@ func (c *ClaudeCode) execStream(ctx context.Context, dir string, wrap Wrapper, a
 				switch b.Type {
 				case "thinking":
 					if onStep != nil {
-						onStep(Step{Kind: StepKindThink, Label: "Gondolkodik…", State: StepStateActive, StartedAt: time.Now()})
+						onStep(Step{Kind: StepKindThink, Label: labelThinking, State: StepStateActive, StartedAt: time.Now()})
 					}
 				case "text":
 					if strings.TrimSpace(b.Text) != "" && onStep != nil {
-						onStep(Step{Kind: StepKindAnswer, Label: "Válaszol…", State: StepStateActive, StartedAt: time.Now()})
+						onStep(Step{Kind: StepKindAnswer, Label: labelAnswering, State: StepStateActive, StartedAt: time.Now()})
 					}
 				case "tool_use":
 					st := mapClaudeTool(b, baseDirs)

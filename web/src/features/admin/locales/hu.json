@@ -158,6 +158,15 @@
       "changeThreshold": "Küszöb: {{from}} → {{to}} token",
       "changeScribe": "Írnok: {{from}} → {{to}}"
     },
+    "nyelv": {
+      "title": "Nyelv",
+      "body": "Milyen nyelven írja a szerver és az őrök a saját üzeneteiket a chatbe (rendszerüzenetek, jóváhagyási kérdések, állapotüzenetek). A felület nyelvét mindenki a saját böngészőjében választja.",
+      "label": "A rendszerüzenetek nyelve",
+      "hint": "Az új üzenetekre vonatkozik; a már elküldöttek nem változnak.",
+      "hu": "Magyar",
+      "en": "Angol",
+      "change": "Nyelv: {{from}} → {{to}}"
+    },
     "fajllekeres": {
       "title": "Fájllekérés",
       "body": "Mekkora fájlt kérhetnek le az agentek a gépekről.",

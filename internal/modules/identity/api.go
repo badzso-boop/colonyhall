@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 // Directory is the read-only view other modules may use to resolve actors.
@@ -46,3 +47,17 @@ var (
 	_ Directory            = (*Service)(nil)
 	_ RequestAuthenticator = (*Service)(nil)
 )
+
+// WorkspaceLanguage returns the language of the texts the server writes into
+// the workspace's chat (systext.HU or systext.EN). A lookup error gives the
+// default: a system note is never worth failing the change it describes.
+func WorkspaceLanguage(ctx context.Context, d Directory, workspaceID ids.ID) string {
+	if d == nil {
+		return systext.Default
+	}
+	ws, err := d.WorkspaceByID(ctx, workspaceID)
+	if err != nil {
+		return systext.Default
+	}
+	return systext.Normalize(ws.Language)
+}

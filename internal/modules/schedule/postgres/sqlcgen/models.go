@@ -1600,6 +1600,7 @@ type Workspace struct {
 	SuspendedAt     *time.Time
 	SuspendedReason string
 	FocusStartedAt  *time.Time
+	Language        string
 }
 
 type WorkspaceCompactionSetting struct {

@@ -16,6 +16,7 @@ import (
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/db/system"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 // storageBotHandle is the system actor that writes the storage warnings to
@@ -65,26 +66,21 @@ func (n *storageNotifier) send(ctx context.Context, workspaceID ids.ID, u files.
 	if err != nil {
 		return err
 	}
-	_, err = n.conversation.SendMessage(ctx, bot, conversation.SendInput{ChannelID: dm.ID, Body: storageWarningText(u)})
+	_, err = n.conversation.SendMessage(ctx, bot, conversation.SendInput{ChannelID: dm.ID, Body: storageWarningText(identity.WorkspaceLanguage(ctx, n.identity, workspaceID), u)})
 	return err
 }
 
-// storageWarningText is the warning in the owner's language (Hungarian, like
-// the other server-written notes).
-func storageWarningText(u files.Usage) string {
+// storageWarningText is the warning in the workspace's language (systext).
+func storageWarningText(lang string, u files.Usage) string {
 	used, quota := humanBytes(u.Used()), humanBytes(u.Limit())
 	if u.State() == files.StorageFull {
-		return fmt.Sprintf("⛔ A munkaterület tárhelye megtelt: %s / %s foglalt. Új fájlt nem lehet feltölteni, "+
-			"és az őrök nem ébresztik az agenteket, amíg nincs hely. Üzenetet továbbra is lehet írni. "+
-			"Mindenki a saját fájljait törölheti a „Fájljaim” oldalon; a keretet a Rendszerállapot oldalon emelheted.", used, quota)
+		return systext.T(lang, systext.StorageFull, used, quota)
 	}
 	pct := 80
 	if u.State() == files.StorageWarning95 {
 		pct = 95
 	}
-	return fmt.Sprintf("⚠️ A munkaterület tárhelye elérte a %d%%-ot: %s / %s foglalt. "+
-		"Ha megtelik, a feltöltés hibát ad, és az agentek szünetelnek. "+
-		"Mindenki a saját fájljait törölheti a „Fájljaim” oldalon; a keretet a Rendszerállapot oldalon emelheted.", pct, used, quota)
+	return systext.T(lang, systext.StorageWarn, pct, used, quota)
 }
 
 // humanBytes formats a size with a decimal comma: "1,5 GB".
