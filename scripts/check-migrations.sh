@@ -43,6 +43,12 @@ for f in $(git ls-tree --name-only "$base" migrations/ | grep '\.sql$' || true);
   [ "$n" -gt "$top" ] && top=$n
 done
 
+# Fixed in place (DB-01 exception): a migration that could not run on real
+# data, fixed so that it does; a database where it ran is unaffected. Each
+# one is named here with its reason, and in migrations/RULES.md.
+#   00078: the backfill's untitled session names collided (UUIDv7 prefix).
+fixed=" migrations/00078_sessions.sql "
+
 # Changed or removed migrations of BASE (renames count as both).
 git diff --no-renames --name-status "$base" -- 'migrations/*.sql' >"${TMPDIR:-/tmp}/check-migrations.$$" || true
 while IFS="$(printf '\t')" read -r status file; do
@@ -50,6 +56,10 @@ while IFS="$(printf '\t')" read -r status file; do
   case "$status" in
     A) ;;
     D) fail "$file ran already and was deleted; never remove a migration" ;;
+    M) case "$fixed" in
+         *" $file "*) ;;
+         *) fail "$file ran already and was changed ($status); write a new migration instead" ;;
+       esac ;;
     *) fail "$file ran already and was changed ($status); write a new migration instead" ;;
   esac
 done <"${TMPDIR:-/tmp}/check-migrations.$$"
