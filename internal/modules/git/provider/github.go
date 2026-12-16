@@ -82,7 +82,10 @@ func (g *GitHubWriter) RepoOf(rawURL string) (owner, repo string, ok bool) {
 		host, path = u.Hostname(), u.Path
 	}
 	host = strings.ToLower(host)
-	if host != g.webHost && !(g.webHost == "github.com" && host == "www.github.com") {
+	if g.webHost == "github.com" && host == "www.github.com" {
+		host = "github.com"
+	}
+	if host != g.webHost {
 		return "", "", false
 	}
 	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
