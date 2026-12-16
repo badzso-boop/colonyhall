@@ -8414,7 +8414,9 @@ Fields left out stay.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `assigned_to_caller` | boolean |  | The caller is the item's assignee: only it works on the task branch; another agent (reviewer, tester) reads the item's commit |
 | `branch` | string | yes |  |
+| `commit_sha` | string |  | The item's submitted commit, when there is one |
 | `default_branch` | string |  |  |
 | `plan_branch` | string | yes | plan/p12-<slug> |
 | `plan_id` | string (uuid) | yes |  |

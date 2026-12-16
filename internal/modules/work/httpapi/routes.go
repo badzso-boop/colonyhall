@@ -159,6 +159,14 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 			db := ctxOut.DefaultBranch
 			res.DefaultBranch = &db
 		}
+		// Only the assignee works on the task branch; the guard of another
+		// agent of the item (reviewer, tester) checks out its commit.
+		mine := ctxOut.Item.AssigneeID != nil && *ctxOut.Item.AssigneeID == httpx.Actor(r).ID
+		res.AssignedToCaller = &mine
+		if ctxOut.Item.CommitSHA != "" {
+			sha := ctxOut.Item.CommitSHA
+			res.CommitSha = &sha
+		}
 		httpx.JSON(w, http.StatusOK, res)
 	}))
 

@@ -72,6 +72,12 @@ func TestWorkHumanNoteWakesOnlyItsTarget(t *testing.T) {
 	if inbox, _ := e.mcpCall(tester.token, "inbox", map[string]any{}); !strings.Contains(inbox, "P-1/1 is waiting for your test") {
 		t.Fatalf("the tester's inbox: %s", inbox)
 	}
+	// The tester's guard reads the submitted commit, not the task branch.
+	var wctx apispec.FocusWorkContext
+	if st := e.do("GET", "/api/v1/work/context?thread_root_id="+thread, tester.token, nil, &wctx); st != http.StatusOK ||
+		wctx.AssignedToCaller == nil || *wctx.AssignedToCaller || wctx.CommitSha == nil || *wctx.CommitSha != "abc1234def" {
+		t.Fatalf("the tester's work context: %d %+v", st, wctx)
+	}
 	for _, a := range []roleAgent{orch, w1, rev} {
 		for _, in := range e.inbox(a.token)[before[a.handle]:] {
 			t.Errorf("@%s was woken by the testers note: %s %q", a.handle, in.Kind, in.Body)

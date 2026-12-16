@@ -10788,6 +10788,10 @@ export interface components {
             /** Format: uuid */
             project_id?: string;
             default_branch?: string;
+            /** @description The caller is the item's assignee: only it works on the task branch; another agent (reviewer, tester) reads the item's commit */
+            assigned_to_caller?: boolean;
+            /** @description The item's submitted commit, when there is one */
+            commit_sha?: string;
         };
         FocusPlanBranchSyncRequest: {
             /** @enum {string} */
