@@ -1939,8 +1939,8 @@ UPDATE work_plan_run SET runs_used = $1, budget_warned = $2, breakdown_state = $
     final_pr_number = $8, final_pr_url = $9, digest_at = $10, updated_at = $11,
     accepted_at = $12, accepted_by = $13, closed_at = $14,
     api_branch = $15, api_pr_number = $16, api_pr_url = $17, api_pr_reported = $18,
-    final_prs = $19, version = version + 1
-WHERE workspace_id = $20 AND plan_id = $21 AND version = $22
+    final_prs = $19, tester_ids = $20::uuid[], version = version + 1
+WHERE workspace_id = $21 AND plan_id = $22 AND version = $23
 `
 
 type UpdateWorkRunParams struct {
@@ -1963,6 +1963,7 @@ type UpdateWorkRunParams struct {
 	ApiPrUrl            string
 	ApiPrReported       string
 	FinalPrs            []byte
+	TesterIds           []uuid.UUID
 	WorkspaceID         uuid.UUID
 	PlanID              uuid.UUID
 	Version             int64
@@ -1990,6 +1991,7 @@ func (q *Queries) UpdateWorkRun(ctx context.Context, arg UpdateWorkRunParams) (i
 		arg.ApiPrUrl,
 		arg.ApiPrReported,
 		arg.FinalPrs,
+		arg.TesterIds,
 		arg.WorkspaceID,
 		arg.PlanID,
 		arg.Version,

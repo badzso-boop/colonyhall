@@ -121,6 +121,10 @@ func (s *Store) UpdateRun(_ context.Context, r *work.Run) error {
 	if o.FinalPRs == nil {
 		o.FinalPRs = []work.FinalPR{}
 	}
+	o.TesterIDs = slices.Clone(r.TesterIDs) // a human may replace the testers (SetTesters)
+	if o.TesterIDs == nil {
+		o.TesterIDs = []ids.ID{}
+	}
 	o.Version++
 	r.Version = o.Version
 	s.runs[r.PlanID] = o
