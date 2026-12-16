@@ -213,6 +213,9 @@ func (s *Service) signal(ctx context.Context, by identity.Actor, p plans.Plan, r
 	if target == TargetReviewer && it != nil && it.ReviewerID != nil && *it.ReviewerID != r.OrchestratorID {
 		to = append([]ids.ID{*it.ReviewerID}, to...)
 	}
+	if target == TargetWorker && it != nil && it.AssigneeID != nil {
+		to = []ids.ID{*it.AssigneeID}
+	}
 	names, err := s.handles(ctx, to)
 	if err != nil {
 		return false, err

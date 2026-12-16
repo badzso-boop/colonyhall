@@ -149,3 +149,38 @@ func TestBackgroundWorkHint_ResentToOlderAgyConversation(t *testing.T) {
 		t.Fatalf("unchanged rules: want none sent, got:\n%s", p)
 	}
 }
+
+// The run report says whether a colony-terminal terminal of the agent still
+// runs in the run's conversation: the server does not nudge it then.
+func TestTerminalRunningIn(t *testing.T) {
+	tm := NewTerminalManager(t.TempDir(), nil, t.TempDir())
+	put := func(name, channel, thread string, finished bool) {
+		t.Helper()
+		m := &TerminalMeta{Handle: "coder", Name: name, ChannelID: channel, ThreadRootID: thread, StartedAt: time.Now()}
+		if finished {
+			at := time.Now()
+			m.FinishedAt = &at
+		}
+		if err := os.MkdirAll(tm.terminalDir("coder", name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := tm.saveMetaLocked(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("tests", "c1", "t1", false)
+	put("old", "c1", "t2", true)
+	put("chan", "c2", "", false)
+	a := &Agent{Cfg: AgentConfig{Name: "coder"}, Terminals: tm}
+	for _, c := range []struct {
+		channel, thread string
+		want            bool
+	}{{"c1", "t1", true}, {"c1", "t2", false}, {"c1", "t3", false}, {"c2", "", true}, {"c1", "", false}} {
+		if got := a.terminalRunningIn(c.channel, c.thread); got != c.want {
+			t.Errorf("%s/%s: %v, want %v", c.channel, c.thread, got, c.want)
+		}
+	}
+	if (&Agent{Cfg: AgentConfig{Name: "coder"}}).terminalRunningIn("c1", "t1") {
+		t.Error("no terminal manager: want false")
+	}
+}
