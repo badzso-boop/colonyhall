@@ -6359,7 +6359,12 @@ type FocusWorkCheckItemStatus string
 
 // FocusWorkContext defines model for FocusWorkContext.
 type FocusWorkContext struct {
-	Branch        string  `json:"branch"`
+	// AssignedToCaller The caller is the item's assignee: only it works on the task branch; another agent (reviewer, tester) reads the item's commit
+	AssignedToCaller *bool  `json:"assigned_to_caller,omitempty"`
+	Branch           string `json:"branch"`
+
+	// CommitSha The item's submitted commit, when there is one
+	CommitSha     *string `json:"commit_sha,omitempty"`
 	DefaultBranch *string `json:"default_branch,omitempty"`
 
 	// PlanBranch plan/p12-<slug>

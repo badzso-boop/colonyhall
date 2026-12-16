@@ -588,6 +588,16 @@ func TestWorkContextBranchSyncAndThreadRuns(t *testing.T) {
 	if wctx.Branch != item1.Branch || wctx.PlanBranch != "plan/p1-quiz-results" || wctx.Ref != "P-1/1" {
 		t.Fatalf("unexpected work context: %+v", wctx)
 	}
+	// Only the assignee works on the task branch: another agent's guard
+	// learns it is not (live test, 2026-12-16), and has no commit yet.
+	if wctx.AssignedToCaller == nil || !*wctx.AssignedToCaller || wctx.CommitSha != nil {
+		t.Fatalf("the assignee's work context: %+v", wctx)
+	}
+	var other apispec.FocusWorkContext
+	if st := e.do("GET", "/api/v1/work/context?thread_root_id="+item1.ThreadRootId.String(), orch.token, nil, &other); st != http.StatusOK ||
+		other.AssignedToCaller == nil || *other.AssignedToCaller {
+		t.Fatalf("the orchestrator's work context: %d %+v", st, other)
+	}
 	if st := e.do("GET", "/api/v1/work/context?thread_root_id="+thread, w1.token, nil, nil); st != http.StatusNotFound {
 		t.Fatalf("non-work thread context: %d, want 404", st)
 	}

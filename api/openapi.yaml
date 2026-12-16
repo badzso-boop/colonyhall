@@ -9977,6 +9977,8 @@ components:
         plan_branch: { type: string, description: "plan/p12-<slug>" }
         project_id: { type: string, format: uuid }
         default_branch: { type: string }
+        assigned_to_caller: { type: boolean, description: "The caller is the item's assignee: only it works on the task branch; another agent (reviewer, tester) reads the item's commit" }
+        commit_sha: { type: string, description: "The item's submitted commit, when there is one" }
     FocusPlanBranchSyncRequest:
       type: object
       required: [status]

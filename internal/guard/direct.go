@@ -590,11 +590,8 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 					if handle == "" {
 						handle = a.getMe().Handle
 					}
-					if wtDir, wtErr := EnsurePlanWorktree(ctx, repoPath, handle, wctx.PlanBranch, wctx.Branch, wctx.DefaultBranch); wtErr != nil {
-						a.Log.Warn("guard: plan worktree setup failed", "agent", a.logName(), "repo", repoPath, "branch", wctx.Branch, "err", wtErr)
-					} else {
-						rootDir = wtDir
-						worktreeBranch = wctx.Branch
+					if dir, branch, ok := a.itemWorktree(ctx, repoPath, handle, wctx); ok {
+						rootDir, worktreeBranch = dir, branch
 					}
 				}
 			}
@@ -1257,4 +1254,33 @@ func (a *Agent) terminalMCPArgs(stateDir, channelID, threadID string) []string {
 		args = append(args, "-tmux-socket", a.Terminals.SocketName())
 	}
 	return args
+}
+
+// itemWorktree prepares the agent's worktree for a run in a work item's
+// thread. The assignee works on the item's task branch (EnsurePlanWorktree).
+// Another agent of the item (the reviewer, the tester, the orchestrator)
+// gets its own worktree detached at the item's commit when it is clean, or
+// keeps its root: the task branch is the assignee's, and git refuses a
+// branch checked out in two worktrees (live test, 2026-12-16, logged as a
+// failed setup for every other agent of the item). ok reports a new root.
+func (a *Agent) itemWorktree(ctx context.Context, repoPath, handle string, wctx GuardWorkContext) (dir, branch string, ok bool) {
+	if wctx.AssignedToCaller == nil || *wctx.AssignedToCaller {
+		wtDir, err := EnsurePlanWorktree(ctx, repoPath, handle, wctx.PlanBranch, wctx.Branch, wctx.DefaultBranch)
+		if err != nil {
+			a.Log.Warn("guard: plan worktree setup failed", "agent", a.logName(), "repo", repoPath, "branch", wctx.Branch, "err", err)
+			return "", "", false
+		}
+		return wtDir, wctx.Branch, true
+	}
+	if wctx.CommitSHA == "" {
+		a.Log.Debug("guard: not the item's assignee and no commit yet; running from the root", "agent", a.logName(), "item", wctx.Ref)
+		return "", "", false
+	}
+	wtDir, err := CheckoutItemCommit(ctx, repoPath, handle, wctx.CommitSHA)
+	if err != nil {
+		a.Log.Debug("guard: item commit not checked out; running from the root", "agent", a.logName(), "item", wctx.Ref,
+			"commit", wctx.CommitSHA, "err", err)
+		return "", "", false
+	}
+	return wtDir, "", true
 }

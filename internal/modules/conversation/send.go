@@ -383,6 +383,11 @@ func MessageCreatedPayload(m Message) MessageCreated {
 }
 
 // PostSystemMessage posts a system message to a unit with optional file attachments.
+// A system message never reaches a thread's agents as a plain reply
+// (NoThreadFollow): its poster wakes whom it means with its own inbox item
+// (live test, 2026-12-16: a Focus note a human's action posted in an item's
+// thread woke the orchestrator, the reviewer and the worker, who had all
+// written there, and each ran only to say the note was not for it).
 func (s *Service) PostSystemMessage(ctx context.Context, workspaceID, channelID, threadRootID, authorID ids.ID, body string, fileIDs []ids.ID) (Message, error) {
 	now := s.Clock.Now()
 	sysMsg := Message{
@@ -417,7 +422,9 @@ func (s *Service) PostSystemMessage(ctx context.Context, workspaceID, channelID,
 		if err != nil {
 			by = identity.Actor{ID: authorID, WorkspaceID: workspaceID}
 		}
-		_, err = s.appendEvent(txCtx, by, channelID, EventMessageCreated, "message", sysMsg.ID, MessageCreatedPayload(sysMsg))
+		payload := MessageCreatedPayload(sysMsg)
+		payload.NoThreadFollow = true
+		_, err = s.appendEvent(txCtx, by, channelID, EventMessageCreated, "message", sysMsg.ID, payload)
 		return err
 	})
 	if err != nil {
