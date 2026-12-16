@@ -41,7 +41,7 @@ func add(d Doc, n int, b Block) Doc {
 }
 
 func TestTemplateRoundTrip(t *testing.T) {
-	d := New("P-3", "Quiz results", seqIDs())
+	d := New("P-3", "Quiz results", seqIDs(), nil)
 	text := Render(d)
 	if !strings.HasPrefix(text, "# P-3: Quiz results\n\n<!-- §id=00000000-0000-7000-8000-000000000001 kind=chapter n=1 -->\n## 1. Cél és háttér\n") {
 		t.Fatalf("template:\n%s", text)
@@ -62,7 +62,7 @@ func TestTemplateRoundTrip(t *testing.T) {
 
 func TestParseNumbersAndFind(t *testing.T) {
 	ids := seqIDs()
-	d := New("P-1", "x", ids)
+	d := New("P-1", "x", ids, nil)
 	d = add(d, 3, Block{ID: ids(), Kind: KindRequirement, Ref: "K1", Text: "**K1.** The system saves the result."})
 	d = add(d, 3, Block{ID: ids(), Kind: KindRequirement, Ref: "K2", Text: "**K2.** The system lists results."})
 	d = add(d, 6, Block{ID: ids(), Kind: KindAcceptance, Ref: "E1", Text: "- requirement: K1"})
@@ -80,7 +80,7 @@ func TestParseNumbersAndFind(t *testing.T) {
 
 func TestParseFindsStructuralProblems(t *testing.T) {
 	ids := seqIDs()
-	good := Render(New("P-1", "x", ids))
+	good := Render(New("P-1", "x", ids, nil))
 	for name, tc := range map[string]struct {
 		text string
 		want string
@@ -114,7 +114,7 @@ func TestParseFindsStructuralProblems(t *testing.T) {
 
 func TestCheckAppendOnly(t *testing.T) {
 	ids := seqIDs()
-	base := New("P-1", "x", ids)
+	base := New("P-1", "x", ids, nil)
 	k1 := ids()
 	base = add(base, 3, Block{ID: k1, Kind: KindRequirement, Ref: "K1", Text: "**K1.** The system saves the result."})
 	p1 := ids()
@@ -186,7 +186,7 @@ func TestCheckAppendOnly(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	f.Add(Render(New("P-1", "x", seqIDs())))
+	f.Add(Render(New("P-1", "x", seqIDs(), nil)))
 	f.Add("<!-- §id=1 kind=chapter n=1 -->\n```\n<!-- §\n")
 	f.Fuzz(func(t *testing.T, s string) {
 		d, _ := Parse(s)
@@ -196,4 +196,20 @@ func FuzzParse(f *testing.F) {
 		}
 		_ = Check(d, again, Rules{})
 	})
+}
+
+// A template's chapter titles come from chapterTitle (the workspace's
+// language); the chapters themselves stay the same.
+func TestNewWithChapterTitles(t *testing.T) {
+	en := map[int]string{1: "Goal and background", 11: "Acceptance record"}
+	d := New("P-1", "x", seqIDs(), func(n int) string { return en[n] })
+	text := Render(d)
+	for _, want := range []string{"## 1. Goal and background", "## 2. " + Template[1].Title, "## 11. Acceptance record"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q:\n%s", want, text)
+		}
+	}
+	if _, probs := Parse(text); len(probs) > 0 {
+		t.Fatalf("problems: %+v", probs)
+	}
 }

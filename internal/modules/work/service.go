@@ -19,6 +19,7 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 // ConsumerName is the work module's event consumer.
@@ -245,4 +246,15 @@ func (s *Service) inTx(ctx context.Context, write func(ctx context.Context) ([]e
 		s.Bus.Notify(seq)
 	}
 	return err
+}
+
+// language is the workspace's language for the texts the server writes
+// (systext); the default when the conversation service does not tell.
+func (s *Service) language(ctx context.Context, workspaceID ids.ID) string {
+	if l, ok := s.Conversation.(interface {
+		Language(ctx context.Context, workspaceID ids.ID) string
+	}); ok {
+		return l.Language(ctx, workspaceID)
+	}
+	return systext.Default
 }

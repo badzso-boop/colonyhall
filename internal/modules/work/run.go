@@ -15,6 +15,7 @@ import (
 	"colonyhall/internal/modules/plans"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 // GoInput is the human's "Mehet" dialog (4.1, 7.3).
@@ -174,12 +175,12 @@ func (s *Service) Go(ctx context.Context, by identity.Actor, planID ids.ID, in G
 		if r.BudgetRuns != nil {
 			budget = fmt.Sprintf("a budget of %d runs", *r.BudgetRuns)
 		}
-		body := fmt.Sprintf("@%s %s is ready (\"Mehet\" by @%s): please break it down into work items.\n"+
+		body := fmt.Sprintf("@%s %s is ready (%q by @%s): please break it down into work items.\n"+
 			"Workers: %s (at most %d at once), %s.\n"+
 			"Read the plan with plan_read, create each item with work_create (cite its § blocks and at least one E, its areas and dependencies, "+
 			"and a session_name for the coder's session, such as add-quiz-result-api-dto), "+
 			"then call work_breakdown_submit. Section 8 of the plan is the breakdown hint.",
-			orch.Handle, p.Ref(), by.Handle, strings.Join(names, ", "), r.Parallelism, budget)
+			orch.Handle, p.Ref(), systext.T(s.language(ctx, p.WorkspaceID), systext.PlanGo), by.Handle, strings.Join(names, ", "), r.Parallelism, budget)
 		if r.DocumenterID != nil {
 			doc, err := s.Actors.ActorByID(ctx, *r.DocumenterID)
 			if err != nil {
