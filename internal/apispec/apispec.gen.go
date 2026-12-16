@@ -6228,6 +6228,12 @@ type FocusRoleRuleList struct {
 	Roles []FocusRoleRule `json:"roles"`
 }
 
+// FocusRunTesters defines model for FocusRunTesters.
+type FocusRunTesters struct {
+	// TesterIds Agents with the tester (or general) role (10.1), with no other role in the plan; empty: a human tests
+	TesterIds []openapi_types.UUID `json:"tester_ids"`
+}
+
 // FocusSessionMetrics defines model for FocusSessionMetrics.
 type FocusSessionMetrics struct {
 	ActiveSessions                int     `json:"active_sessions"`
@@ -10160,6 +10166,9 @@ type ReportPlanIntegrationTestJSONRequestBody = FocusPlanTest
 
 // SubmitPlanRevisionJSONRequestBody defines body for SubmitPlanRevision for application/json ContentType.
 type SubmitPlanRevisionJSONRequestBody = FocusSubmitPlanRevisionRequest
+
+// SetPlanRunTestersJSONRequestBody defines body for SetPlanRunTesters for application/json ContentType.
+type SetPlanRunTestersJSONRequestBody = FocusRunTesters
 
 // SendPreviewRequestJSONRequestBody defines body for SendPreviewRequest for application/json ContentType.
 type SendPreviewRequestJSONRequestBody = PreviewSendRequest

@@ -50,14 +50,15 @@ func testWork(t *testing.T, b Backend) {
 		work.BreakdownApproved, &f.human.ID, &at, 33, true, at
 	r.FinalPRNumber, r.FinalPRURL = 9, "https://git.example.com/acme/quiz/pulls/9"
 	r.DigestAt = &at
-	r.Parallelism = 9 // not a changing column
+	r.TesterIDs = []ids.ID{f.human.ID} // a human may replace the testers of a running plan
+	r.Parallelism = 9                  // not a changing column
 	must(t, st.UpdateRun(ctx, &r))
 	got, err := st.GetRun(ctx, f.ws.ID, p.ID)
 	if err != nil || got.BreakdownState != work.BreakdownApproved || got.RunsUsed != 33 || !got.BudgetWarned || got.Parallelism != 1 ||
 		got.BudgetRuns == nil || *got.BudgetRuns != 40 || got.BreakdownApprovedBy == nil || len(got.WorkerIDs) != 1 ||
 		len(got.ReviewerIDs) != 1 || got.ReviewerIDs[0] != f.human.ID || got.FinalPRNumber != 9 || got.FinalPRURL != r.FinalPRURL ||
 		got.DocumenterID == nil || *got.DocumenterID != f.agent.ID || got.SupervisorID == nil || *got.SupervisorID != f.human.ID ||
-		got.DigestAt == nil || !got.DigestAt.Equal(at) || len(got.TesterIDs) != 1 || got.TesterIDs[0] != f.agent.ID {
+		got.DigestAt == nil || !got.DigestAt.Equal(at) || len(got.TesterIDs) != 1 || got.TesterIDs[0] != f.human.ID {
 		t.Fatalf("run: %+v %v", got, err)
 	}
 	// The run is an optimistic lock too: a stale copy is refused.

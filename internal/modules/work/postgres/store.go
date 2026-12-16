@@ -121,7 +121,8 @@ func (s *Store) UpdateRun(ctx context.Context, r *work.Run) error {
 		BreakdownApprovedBy: r.BreakdownApprovedBy, BreakdownApprovedAt: r.BreakdownApprovedAt, UpdatedAt: r.UpdatedAt,
 		FinalPrNumber: int32(r.FinalPRNumber), FinalPrUrl: r.FinalPRURL, DigestAt: r.DigestAt, WorkspaceID: r.WorkspaceID, PlanID: r.PlanID,
 		AcceptedAt: r.AcceptedAt, AcceptedBy: r.AcceptedBy, ClosedAt: r.ClosedAt,
-		ApiBranch: r.APIBranch, ApiPrNumber: int32(r.APIPRNumber), ApiPrUrl: r.APIPRURL, ApiPrReported: r.APIPRReported, Version: r.Version})
+		ApiBranch: r.APIBranch, ApiPrNumber: int32(r.APIPRNumber), ApiPrUrl: r.APIPRURL, ApiPrReported: r.APIPRReported, Version: r.Version,
+		TesterIds: orEmpty(r.TesterIDs)})
 	if err != nil {
 		return err
 	}

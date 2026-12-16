@@ -25,7 +25,7 @@ func init() {
 	httpx.RegisterStatus(http.StatusConflict, work.ErrState, work.ErrPlanState, work.ErrRunExists, work.ErrBreakdownState,
 		work.ErrStaleCommit)
 	httpx.RegisterValidation(work.ErrInvalid, work.ErrRunInvalid, work.ErrNotInChannel, work.ErrWorkerInvalid, work.ErrTestRun, work.ErrChecklist,
-		work.ErrBreakdownProblems, work.ErrNoDocumenter, work.ErrDocImpact, work.ErrDocsPaths, work.ErrInvalidBaseline)
+		work.ErrBreakdownProblems, work.ErrNoDocumenter, work.ErrDocImpact, work.ErrDocsPaths, work.ErrInvalidBaseline, work.ErrTestersInvalid)
 }
 
 // Register mounts the work endpoints on mux (only with the Focus switch on).
@@ -68,6 +68,20 @@ func Register(mux *http.ServeMux, svc *work.Service, auth identity.RequestAuthen
 
 	mux.Handle("GET /api/v1/plans/{planId}/run", withID("planId", func(w http.ResponseWriter, r *http.Request, id ids.ID) {
 		run, err := svc.GetRun(r.Context(), httpx.Actor(r), id)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, ToRun(run))
+	}))
+
+	mux.Handle("PUT /api/v1/plans/{planId}/run/testers", withID("planId", func(w http.ResponseWriter, r *http.Request, id ids.ID) {
+		var in apispec.FocusRunTesters
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		run, err := svc.SetTesters(r.Context(), httpx.Actor(r), id, in.TesterIds)
 		if err != nil {
 			httpx.Error(w, r, err)
 			return

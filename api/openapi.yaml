@@ -4738,6 +4738,19 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
+  /plans/{planId}/run/testers:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setPlanRunTesters
+      tags: [work]
+      description: "Focus (docs/27 10.1). Humans only. Replaces the testers of a plan that has its \"Mehet\" and is not closed or cancelled (else 409; 404 before \"Mehet\"). The checks are those of \"Mehet\" (422 otherwise). The plan's items waiting for their test without a tester, or with one no longer listed, go to one of the new testers at once; with no tester left they wait for a human."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusRunTesters" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanRun" } } } }
   /plans/{planId}/integration-test:
     parameters:
       - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9592,6 +9605,11 @@ components:
       required: [roles]
       properties:
         roles: { type: array, items: { $ref: "#/components/schemas/FocusRoleRule" } }
+    FocusRunTesters:
+      type: object
+      required: [tester_ids]
+      properties:
+        tester_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: "Agents with the tester (or general) role (10.1), with no other role in the plan; empty: a human tests" }
     FocusGoRequest:
       type: object
       required: [orchestrator_id, worker_ids]

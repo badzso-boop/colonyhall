@@ -45,7 +45,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
-- [work](#work) (30)
+- [work](#work) (31)
 - [workshop](#workshop) (29)
 - [Schemas](#schemas)
 
@@ -5166,6 +5166,22 @@ Focus. The plan's "Mehet": orchestrator, workers, parallelism, budget and the br
 | --- | --- |
 | 200 | OK: [FocusPlanRun](#focusplanrun) (`application/json`) |
 
+### `PUT /plans/{planId}/run/testers`
+
+`setPlanRunTesters` · Auth: signed in
+
+Focus (docs/27 10.1). Humans only. Replaces the testers of a plan that has its "Mehet" and is not closed or cancelled (else 409; 404 before "Mehet"). The checks are those of "Mehet" (422 otherwise). The plan's items waiting for their test without a tester, or with one no longer listed, go to one of the new testers at once; with no tester left they wait for a human.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusRunTesters](#focusruntesters)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlanRun](#focusplanrun) (`application/json`) |
+
 ### `GET /plans/{planId}/test-reports`
 
 `listPlanTestReports` · Auth: signed in
@@ -8274,6 +8290,12 @@ Type: string
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `roles` | [FocusRoleRule](#focusrolerule)[] | yes |  |
+
+### FocusRunTesters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `tester_ids` | string (uuid)[] | yes | Agents with the tester (or general) role (10.1), with no other role in the plan; empty: a human tests |
 
 ### FocusSessionMetrics
 

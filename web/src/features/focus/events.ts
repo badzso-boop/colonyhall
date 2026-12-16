@@ -14,6 +14,7 @@ const focusInvalidatingEvents = [
   "plan.delete_requested",
   "plan.delete_decided",
   "work.go",
+  "work.testers_set",
   "work.breakdown_proposed",
   "work.breakdown_decided",
   "work.created",
