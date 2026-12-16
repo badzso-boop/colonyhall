@@ -525,7 +525,7 @@ func (s *Service) CloseByGrant(ctx context.Context, questionID ids.ID, closedBy 
 		State:           StateAnswered,
 		Answer:          ans,
 		AnsweredBy:      closedBy.String(),
-	}
+	}.withPlan(q)
 
 	return s.record(ctx, q.WorkspaceID, closedBy, EventAnswered, q.ID, evPayload, func(ctx context.Context) error {
 		_, ok, err := s.Store.Answer(ctx, q.ID, ans, &closedBy, now)
@@ -578,7 +578,7 @@ func (s *Service) Withdraw(ctx context.Context, by identity.Actor, questionRef s
 		ChannelID:       q.ChannelID.String(),
 		ThreadRootID:    q.ThreadRootID.String(),
 		State:           StateWithdrawn,
-	}
+	}.withPlan(q)
 
 	err = s.record(ctx, by.WorkspaceID, by.ID, EventWithdrawn, q.ID, evPayload, func(ctx context.Context) error {
 		u, ok, err := s.Store.Withdraw(ctx, q.ID, now)
@@ -615,7 +615,7 @@ func (s *Service) WithdrawSilently(ctx context.Context, questionID ids.ID) error
 		ChannelID:       q.ChannelID.String(),
 		ThreadRootID:    q.ThreadRootID.String(),
 		State:           StateWithdrawn,
-	}
+	}.withPlan(q)
 	return s.record(ctx, q.WorkspaceID, q.AskedBy, EventWithdrawn, q.ID, evPayload, func(ctx context.Context) error {
 		_, _, err := s.Store.Withdraw(ctx, q.ID, now)
 		return err
@@ -699,7 +699,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 					State:           StateAnswered,
 					Answer:          answer,
 					AnswerMessageID: msgID,
-				}
+				}.withPlan(q)
 				_ = s.recordEvent(ctx, q.WorkspaceID, q.AskedBy, EventAnswered, q.ID, evPayload)
 				processed++
 				_ = updated
@@ -740,7 +740,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 				ChannelID:       q.ChannelID.String(),
 				ThreadRootID:    q.ThreadRootID.String(),
 				State:           StateExpired,
-			}
+			}.withPlan(q)
 			_ = s.recordEvent(ctx, q.WorkspaceID, q.AskedBy, EventExpired, q.ID, evPayload)
 			processed++
 			continue
@@ -799,7 +799,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 				ChannelID:       q.ChannelID.String(),
 				ThreadRootID:    q.ThreadRootID.String(),
 				State:           StateEscalated,
-			}
+			}.withPlan(q)
 			_ = s.recordEvent(ctx, q.WorkspaceID, q.AskedBy, EventEscalated, q.ID, evPayload)
 			processed++
 			continue
