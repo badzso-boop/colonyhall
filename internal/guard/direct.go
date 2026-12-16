@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -695,6 +696,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 				Command: colonyBin,
 				Args:    a.terminalMCPArgs(stateDir, targetChannelID, targetThreadID),
 			}
+			req.Env = append(req.Env, colonyTestEnv(a.Client.BaseURL, token, colonyBin, os.Getenv("PATH"))...)
 		}
 		if codeGraph { // read-only tools: the docs-only planner gets them too
 			extraServers["codegraph"] = a.CodeGraph.ClaudeServer()
@@ -738,6 +740,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 				"command": colonyBin,
 				"args":    a.terminalMCPArgs(stateDir, targetChannelID, targetThreadID),
 			}
+			req.Env = append(req.Env, colonyTestEnv(a.Client.BaseURL, token, colonyBin, os.Getenv("PATH"))...)
 		}
 		cl, err := writeAgyMCPConfig(ws, a.Client.BaseURL, token, agyExtraServers, extraHeaders)
 		if err != nil {
@@ -1213,6 +1216,31 @@ func inGroup(id string, group []Item) bool {
 		}
 	}
 	return false
+}
+
+// colonyTestEnv is what a run needs to call `colony test` itself: a Focus
+// worker finishes with work_submit and a passed local test run (docs/27
+// §10.5), and `colony test` uploads it with COLONY_SERVER and COLONY_TOKEN.
+// The token is the agent's own, so the test run is recorded as the agent.
+// Like the MCP config's copy it is the short-lived agent token
+// (AgentTokenTTL, 1h): a `colony test` started more than an hour into one
+// run is refused and the agent has to submit from its next run. The guard's
+// own folder goes first on PATH when it is not there yet, so `colony` is the
+// guard's binary even when the agent's PATH lacks ~/.local/bin; a duplicate
+// PATH entry is fine, os/exec keeps the last one.
+func colonyTestEnv(baseURL, token, colonyBin, path string) []string {
+	env := []string{"COLONY_SERVER=" + baseURL, "COLONY_TOKEN=" + token}
+	if !filepath.IsAbs(colonyBin) {
+		return env
+	}
+	dir := filepath.Dir(colonyBin)
+	if slices.Contains(filepath.SplitList(path), dir) {
+		return env
+	}
+	if path == "" {
+		return append(env, "PATH="+dir)
+	}
+	return append(env, "PATH="+dir+string(filepath.ListSeparator)+path)
 }
 
 // terminalMCPArgs are the arguments of the colony-terminal MCP server; it

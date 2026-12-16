@@ -15,6 +15,7 @@ import (
 
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/conversation"
+	"colonyhall/internal/modules/delivery"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/modules/wiki"
@@ -30,6 +31,7 @@ import (
 type Conversation interface {
 	ChannelByID(ctx context.Context, id ids.ID) (conversation.Channel, error)
 	CanWrite(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
+	CanRead(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
 	MessageByID(ctx context.Context, id ids.ID) (conversation.Message, error)
 	PostSystemMessage(ctx context.Context, workspaceID, channelID, threadRootID, authorID ids.ID, body string, fileIDs []ids.ID) (conversation.Message, error)
 }
@@ -44,6 +46,12 @@ type Projects interface {
 	Resolve(ctx context.Context, by identity.Actor, nameOrID string) (projects.Project, error)
 }
 
+// Deliveries puts the note that wakes a plan's architect into its inbox: a
+// system message wakes nobody by itself.
+type Deliveries interface {
+	Insert(ctx context.Context, d delivery.Delivery) (bool, error)
+}
+
 // Service is the plans use cases. Every actor of the workspace reads
 // plans; humans and agents create them; the plan's architect (or a human)
 // submits the file's versions and asks for deletes; only a human decides
@@ -53,6 +61,7 @@ type Service struct {
 	Conversation Conversation
 	Actors       Actors
 	Projects     Projects
+	Deliveries   Deliveries
 	Events       eventlog.Store
 	Bus          bus.Bus
 	Tx           db.TxRunner
@@ -120,11 +129,13 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 		}
 		projectID = &pr.ID
 	}
+	var architect identity.Actor
 	if in.ArchitectID != nil {
 		a, err := s.Actors.ActorByID(ctx, *in.ArchitectID)
 		if err != nil || a.WorkspaceID != by.WorkspaceID || a.Kind != identity.KindAgent || a.ArchivedAt != nil {
 			return Created{}, ErrArchitectInvalid
 		}
+		architect = a
 	}
 	slug := wiki.Slugify(title)
 	if len(slug) > MaxSlug {
@@ -151,11 +162,64 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 		if err := s.Store.Insert(ctx, p); err != nil {
 			return nil, err
 		}
-		out = Created{Plan: p, File: planfile.Render(planfile.New(p.Ref(), title, func() string { return s.IDs.New().String() }))}
+		out = Created{Plan: p, File: s.Template(p)}
 		ev, err := s.event(by, EventCreated, p, Changed{})
-		return []eventlog.Event{ev}, err
+		if err != nil {
+			return nil, err
+		}
+		woken, err := s.wakeArchitect(ctx, by, p, architect)
+		return append([]eventlog.Event{ev}, woken...), err
 	})
 	return out, err
+}
+
+// Template is a fresh template of the plan's file: chapters 1-11 with new
+// block ids, which the architect commits to the plan branch.
+func (s *Service) Template(p Plan) string {
+	return planfile.Render(planfile.New(p.Ref(), p.Title, func() string { return s.IDs.New().String() }))
+}
+
+// wakeArchitect tells the architect about a plan a human started for it
+// (live test, 2026-12-16: a human started P-1 with an architect and wrote
+// in its thread; a human's reply without a mention reaches only the agents
+// that wrote in the thread, so the architect never heard of it). A note in
+// the plan's thread mentions and wakes it; once it answers there, the
+// human's later replies reach it as for any thread. Not for a plan the
+// architect started itself, and not when an agent names another agent:
+// that would be an agent giving a full-access agent a task, which needs a
+// human's approval. Nor when the architect cannot read the channel.
+func (s *Service) wakeArchitect(ctx context.Context, by identity.Actor, p Plan, architect identity.Actor) ([]eventlog.Event, error) {
+	if s.Deliveries == nil || p.ArchitectID == nil || architect.ID == by.ID || by.Kind != identity.KindHuman {
+		return nil, nil
+	}
+	if ok, err := s.Conversation.CanRead(ctx, architect, p.ChannelID); err != nil || !ok {
+		return nil, err
+	}
+	body := fmt.Sprintf("@%s you are the architect of %s %s, started by @%s. It has no version yet: plan_read(plan=%q) "+
+		"gives you the template; commit it as %s on %s, push, then plan_submit. Talk with @%s here, in this thread.",
+		architect.Handle, p.Ref(), p.Title, by.Handle, p.Ref(), p.FilePath, p.PlanBranch, by.Handle)
+	m, err := s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	now := s.Clock.Now()
+	d := delivery.Delivery{
+		ID: s.IDs.New(), WorkspaceID: p.WorkspaceID, RecipientID: architect.ID, ItemKind: delivery.ItemMessage, ItemID: m.ID,
+		ChannelID: p.ChannelID, FromActorID: by.ID, Flags: delivery.FlagUnread | delivery.FlagMentioned | delivery.FlagWake,
+		CreatedAt: now,
+	}
+	inserted, err := s.Deliveries.Insert(ctx, d)
+	if err != nil || !inserted {
+		return nil, err
+	}
+	// The item is written after the note's own event: its event wakes the
+	// architect's guard at once (as the work module's notes do).
+	ev, err := eventlog.NewEvent(s.IDs.New(), p.WorkspaceID, delivery.EventItemCreated, by.ID, ids.Nil, "delivery", d.ID,
+		delivery.ItemCreated{RecipientID: architect.ID.String(), ItemKind: d.ItemKind}, now)
+	if err != nil {
+		return nil, err
+	}
+	return []eventlog.Event{ev}, nil
 }
 
 // Get returns a plan of the caller's workspace.
