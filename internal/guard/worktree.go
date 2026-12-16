@@ -5,6 +5,7 @@ package guard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -191,6 +192,48 @@ func EnsurePlanWorktree(ctx context.Context, repoPath, handle, planBranch, taskB
 	}
 	if _, err := gitExec(ctx, cleanRepo, "worktree", "add", worktreeDir, taskBranch); err != nil {
 		return "", fmt.Errorf("git worktree add %s: %w", taskBranch, err)
+	}
+	return worktreeDir, nil
+}
+
+// ErrWorktreeDirty is returned when the agent's worktree has uncommitted
+// changes: the guard never moves it then.
+var ErrWorktreeDirty = errors.New("worktree has uncommitted changes")
+
+// CheckoutItemCommit puts the agent's own worktree at <repo>-worktrees/<handle>
+// on the item's commit, detached: for an agent of a work item that is not
+// its assignee (reviewer, tester). The task branch itself stays the
+// assignee's: git refuses a branch checked out in two worktrees (live
+// test, 2026-12-16). A dirty worktree is left alone (ErrWorktreeDirty), and
+// a missing worktree is not created: the agent then runs from its root.
+func CheckoutItemCommit(ctx context.Context, repoPath, handle, commit string) (string, error) {
+	cleanRepo := filepath.Clean(repoPath)
+	commit = strings.TrimSpace(commit)
+	if commit == "" || strings.TrimSpace(handle) == "" || strings.HasPrefix(commit, "-") {
+		return "", fmt.Errorf("commit and handle are required")
+	}
+	worktreeDir := filepath.Join(cleanRepo+"-worktrees", handle)
+	if fi, err := os.Stat(worktreeDir); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("no worktree at %s", worktreeDir)
+	}
+	if _, err := gitExec(ctx, worktreeDir, "rev-parse", "--is-inside-work-tree"); err != nil {
+		return "", fmt.Errorf("not a worktree: %s", worktreeDir)
+	}
+	if head, err := gitExec(ctx, worktreeDir, "rev-parse", "HEAD"); err == nil && strings.HasPrefix(head, commit) {
+		return worktreeDir, nil
+	}
+	status, err := gitExec(ctx, worktreeDir, "status", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(status) != "" {
+		return "", ErrWorktreeDirty
+	}
+	if _, err := gitExec(ctx, worktreeDir, "cat-file", "-e", commit+"^{commit}"); err != nil && hasRemote(ctx, cleanRepo, "origin") {
+		_, _ = gitExec(ctx, cleanRepo, "fetch", "origin", "--prune")
+	}
+	if _, err := gitExec(ctx, worktreeDir, "checkout", "--detach", commit); err != nil {
+		return "", fmt.Errorf("checkout %s: %w", commit, err)
 	}
 	return worktreeDir, nil
 }

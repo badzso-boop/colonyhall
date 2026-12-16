@@ -872,6 +872,12 @@ type GuardWorkContext struct {
 	PlanBranch    string `json:"plan_branch"`
 	ProjectID     string `json:"project_id,omitempty"`
 	DefaultBranch string `json:"default_branch,omitempty"`
+	// AssignedToCaller is whether the calling agent is the item's assignee;
+	// nil from a server that does not tell (then the guard treats the
+	// caller as the assignee, as before).
+	AssignedToCaller *bool `json:"assigned_to_caller,omitempty"`
+	// CommitSHA is the item's submitted commit, when there is one.
+	CommitSHA string `json:"commit_sha,omitempty"`
 }
 
 // WorkContext fetches the Focus work item and plan branch context for threadRootID.
