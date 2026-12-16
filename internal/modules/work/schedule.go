@@ -288,8 +288,14 @@ func (s *Service) frame(ctx context.Context, by identity.Actor, p plans.Plan, r 
 			return "", nil, err
 		}
 	}
+	var project *projects.Project
+	if it.ProjectID != nil && it.Kind != ItemDocs {
+		if pr, err := s.Projects.Get(ctx, by, *it.ProjectID); err == nil {
+			project = &pr
+		}
+	}
 	finish := "Finish with work_submit: a summary, the Definition of Done checklist, " +
-		"the pushed commit and a passed local test run (`colony test` with the project's ci_quick)"
+		"the pushed commit and a passed local test run (test_run): " + testRunHint(project)
 	switch {
 	case it.Kind == ItemDocs:
 		finish = "Finish with work_submit: a summary, the Definition of Done checklist, the pushed commit, " +
@@ -304,4 +310,33 @@ func (s *Service) frame(ctx context.Context, by identity.Actor, p plans.Plan, r 
 		out = out[:maxFrame-60] + "\n…(cut; read the rest with plan_read and project_rules)"
 	}
 	return out, version, nil
+}
+
+// testRunHint tells the worker how to make the local test run work_submit
+// wants (docs/27 §10.5): the exact `colony test` line for its project, run
+// in its worktree. The guard gives the run COLONY_SERVER and COLONY_TOKEN,
+// so the run is uploaded as the agent; colony test ends with "run <id>".
+// The project's unit test command is preferred, since its format gives
+// per-test results; otherwise ci_quick with raw output.
+func testRunHint(pr *projects.Project) string {
+	const tail = " in your worktree; its last line ends with \"run <id>\": pass that id as test_run " +
+		"(the guard sets COLONY_SERVER and COLONY_TOKEN, so the run is recorded as you)"
+	if pr == nil {
+		return "`colony test -level unit -- <the project's ci_quick>`" + tail
+	}
+	args := "colony test -level unit -project " + pr.ID.String()
+	cmd := strings.TrimSpace(pr.Commands["ci_quick"])
+	for _, tc := range pr.TestCommands {
+		if tc.Level == "unit" && strings.TrimSpace(tc.Command) != "" {
+			cmd = strings.TrimSpace(tc.Command)
+			if tc.Format != "" && tc.Format != "raw" {
+				args += " -format " + tc.Format
+			}
+			break
+		}
+	}
+	if cmd == "" {
+		cmd = "<the project's ci_quick>"
+	}
+	return "`" + args + " -- " + cmd + "`" + tail
 }
