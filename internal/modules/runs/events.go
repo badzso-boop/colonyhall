@@ -32,4 +32,7 @@ type RunReported struct {
 	ThreadRootID   string   `json:"thread_root_id,omitempty"`
 	AccountKey     string   `json:"account_key,omitempty"`
 	WeeklyDeltaPct *float64 `json:"weekly_delta_pct,omitempty"`
+	// TerminalsRunning: the agent still has a running colony-terminal
+	// terminal in this thread, which wakes it when it finishes (docs/27 11).
+	TerminalsRunning bool `json:"terminals_running,omitempty"`
 }

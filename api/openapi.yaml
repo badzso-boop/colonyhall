@@ -6808,6 +6808,9 @@ components:
           minimum: 0
           maximum: 1000000000
           description: "Focus (§19.13): estimated prompt token count at the start of the run."
+        terminals_running:
+          type: boolean
+          description: "Focus (11): true when the agent still has a running colony-terminal terminal in this run's thread when the run ends; it will be woken when the terminal finishes."
     RunRef:
       type: object
       required: [id]

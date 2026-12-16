@@ -118,6 +118,7 @@ func Register(mux *http.ServeMux, svc *runs.Service, auth identity.RequestAuthen
 			WeeklyDeltaPct:      in.WeeklyDeltaPct,
 			HasSessionBlock:     httpx.Deref(in.HasSessionBlock, false),
 			StartContextTokens:  httpx.Deref(in.StartContextTokens, 0),
+			TerminalsRunning:    httpx.Deref(in.TerminalsRunning, false),
 		})
 		if err != nil {
 			httpx.Error(w, r, err)

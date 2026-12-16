@@ -367,6 +367,9 @@ func (s *Service) onRunForPlan(ctx context.Context, ev eventlog.Event, agentID, 
 			if err := s.countFailed(ctx, sys, p, r, *item, run); err != nil {
 				return nil, err
 			}
+			if err := s.nudgeUnfinished(ctx, sys, p, r, *item, run); err != nil {
+				return nil, err
+			}
 		}
 		if note == "" {
 			return nil, nil

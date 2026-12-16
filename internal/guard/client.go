@@ -592,6 +592,10 @@ type ReportRunInput struct {
 	WeeklyDeltaPct      *float64 `json:"weekly_delta_pct,omitempty"`
 	HasSessionBlock     bool     `json:"has_session_block,omitempty"`
 	StartContextTokens  int64    `json:"start_context_tokens,omitempty"`
+	// TerminalsRunning: a colony-terminal terminal of the agent is still
+	// running in the run's thread; it wakes the agent when it finishes, so
+	// the server does not nudge it for an unfinished work item (docs/27 11).
+	TerminalsRunning bool `json:"terminals_running,omitempty"`
 }
 
 // ReportRun reports a finished run with token counts and duration to the server.

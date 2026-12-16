@@ -156,6 +156,9 @@ type ReportRunInput struct {
 	WeeklyDeltaPct      *float64
 	HasSessionBlock     bool
 	StartContextTokens  int64
+	// TerminalsRunning: the agent still has a running colony-terminal
+	// terminal in the run's thread; it is woken when that finishes (11).
+	TerminalsRunning bool
 }
 
 // ReportRun records a finished run for the calling agent.
@@ -288,8 +291,9 @@ func (s *Service) ReportRun(ctx context.Context, by identity.Actor, in ReportRun
 					}
 					return r.ThreadRootID.String()
 				}(),
-				AccountKey:     r.AccountKey,
-				WeeklyDeltaPct: r.WeeklyDeltaPct,
+				AccountKey:       r.AccountKey,
+				WeeklyDeltaPct:   r.WeeklyDeltaPct,
+				TerminalsRunning: in.TerminalsRunning,
 			},
 			r.CreatedAt,
 		)

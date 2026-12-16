@@ -114,6 +114,7 @@ const (
 	SupervisorDigest = time.Hour        // at most one combined notice to a human per plan and window
 	QuestionTimeout  = 15 * time.Minute // a plan question goes to humans after this (7.4/6)
 	OfflineReassign  = 10 * time.Minute // a worker's guard offline this long: its unstarted item goes to another (4.3, 7.2)
+	UnfinishedNudges = 2                // at most this many unfinished_run wake-ups per item; then the stall signal
 )
 
 // OfflineReassignOff turns the offline reassignment off (SupervisorSettings).
@@ -131,6 +132,7 @@ const (
 	SignalPaused       = "paused"
 	SignalFlag         = "flag"
 	SignalOffline      = "worker_offline"
+	SignalUnfinished   = "unfinished_run"
 )
 
 // Signal targets: who has to act on it.
@@ -138,6 +140,7 @@ const (
 	TargetOrchestrator = "orchestrator"
 	TargetHuman        = "human"
 	TargetReviewer     = "reviewer"
+	TargetWorker       = "worker" // the item's assignee itself (unfinished_run)
 )
 
 // Signal is one finding of the supervisor (11): the server's rule-based

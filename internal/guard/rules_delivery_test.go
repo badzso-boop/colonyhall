@@ -166,6 +166,10 @@ func TestAntigravity_RulesPrepending(t *testing.T) {
 	}
 }
 
+// withHint is the rules text a non-sandboxed run gets: the server's rules
+// and the built-in background work hint.
+func withHint(rules string) string { return WithBackgroundWorkHint(rules, true) }
+
 func TestRulesDelivery_ClaudeAndAntigravityLifecycle(t *testing.T) {
 	var rulesVer atomic.Int32
 	rulesVer.Store(1)
@@ -218,7 +222,7 @@ func TestRulesDelivery_ClaudeAndAntigravityLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		val, ok := flagValue(f.args, "--append-system-prompt")
-		if !ok || val != "Shared Rules v1" {
+		if !ok || val != withHint("Shared Rules v1") {
 			t.Fatalf("run 1: expected --append-system-prompt 'Shared Rules v1', got val=%q ok=%v in args: %v", val, ok, f.args)
 		}
 
@@ -228,7 +232,7 @@ func TestRulesDelivery_ClaudeAndAntigravityLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		val, ok = flagValue(f.args, "--append-system-prompt")
-		if !ok || val != "Shared Rules v1" {
+		if !ok || val != withHint("Shared Rules v1") {
 			t.Fatalf("run 2: expected --append-system-prompt 'Shared Rules v1' on resumed run, got val=%q ok=%v in args: %v", val, ok, f.args)
 		}
 	})
@@ -273,7 +277,7 @@ func TestRulesDelivery_ClaudeAndAntigravityLifecycle(t *testing.T) {
 		if !ok {
 			t.Fatal("missing -p")
 		}
-		if !strings.HasPrefix(p, "<colonyhall_rules version=\"1\">\nShared Rules v1\n</colonyhall_rules>") {
+		if !strings.HasPrefix(p, "<colonyhall_rules version=\"1\">\n"+withHint("Shared Rules v1")+"\n</colonyhall_rules>") {
 			t.Fatalf("run 1 (first run): expected rules in prompt, got:\n%s", p)
 		}
 
@@ -305,7 +309,7 @@ func TestRulesDelivery_ClaudeAndAntigravityLifecycle(t *testing.T) {
 		if !ok {
 			t.Fatal("missing -p")
 		}
-		if !strings.HasPrefix(p, "<colonyhall_rules version=\"2\">\nShared Rules v2\n</colonyhall_rules>") {
+		if !strings.HasPrefix(p, "<colonyhall_rules version=\"2\">\n"+withHint("Shared Rules v2")+"\n</colonyhall_rules>") {
 			t.Fatalf("run 3 (version changed): expected rules v2 in prompt, got:\n%s", p)
 		}
 
