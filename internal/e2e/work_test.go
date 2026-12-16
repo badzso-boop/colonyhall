@@ -261,7 +261,8 @@ func TestWorkBreakdownToIntegration(t *testing.T) {
 	}
 	inbox, _ := e.mcpCall(w1.token, "inbox", map[string]any{})
 	if !strings.Contains(inbox, "P-1/1 is yours") || !strings.Contains(inbox, "colony/coder-1/p1-1-results-table-migration") ||
-		!strings.Contains(inbox, "The result is saved.") {
+		!strings.Contains(inbox, "The result is saved.") || !strings.Contains(inbox, "colony test -level unit") ||
+		!strings.Contains(inbox, "pass that id as test_run") {
 		t.Fatalf("the worker's task frame: %s", inbox)
 	}
 
