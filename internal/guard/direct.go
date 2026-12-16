@@ -80,6 +80,10 @@ type DirectState struct {
 	RulesVersions  map[string]int    `json:"rules_versions"`
 	Compactions    map[string]string `json:"compactions"`
 	LastRunIDs     map[string]string `json:"last_run_ids,omitempty"`
+	// RulesHashes is the hash of the rules text last sent to an agy
+	// conversation: a changed built-in hint is sent again even when the
+	// server's rules version did not change.
+	RulesHashes map[string]string `json:"rules_hashes,omitempty"`
 }
 
 // LoadDirectState loads the state file, returning an empty state if not found.
@@ -90,6 +94,7 @@ func LoadDirectState(path string) (*DirectState, error) {
 		LastRunTokens:  make(map[string]int),
 		Generations:    make(map[string]int),
 		RulesVersions:  make(map[string]int),
+		RulesHashes:    make(map[string]string),
 		Compactions:    make(map[string]string),
 		LastRunIDs:     make(map[string]string),
 	}
@@ -117,6 +122,9 @@ func LoadDirectState(path string) (*DirectState, error) {
 	}
 	if st.RulesVersions == nil {
 		st.RulesVersions = make(map[string]int)
+	}
+	if st.RulesHashes == nil {
+		st.RulesHashes = make(map[string]string)
 	}
 	if st.Compactions == nil {
 		st.Compactions = make(map[string]string)
@@ -477,6 +485,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 			state.LastRunTokens[threadRoot] = 0
 			delete(state.Conversations, threadRoot)
 			delete(state.RulesVersions, threadRoot)
+			delete(state.RulesHashes, threadRoot)
 			_ = state.Save(stateFile)
 		}
 	}
@@ -498,6 +507,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 					state.LastRunTokens[threadRoot] = 0
 					delete(state.Conversations, threadRoot)
 					delete(state.RulesVersions, threadRoot)
+					delete(state.RulesHashes, threadRoot)
 				}
 				state.Compactions[threadRoot] = agCtx.CompactionID
 				_ = state.Save(stateFile)
@@ -640,6 +650,8 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 		a.CodeGraph.Ensure(rootDir, wrap)
 	}
 	rulesText = WithCodeGraphHint(rulesText, codeGraph)
+	// The colony-terminal server (below) goes to the same runs.
+	rulesText = WithBackgroundWorkHint(rulesText, !a.Sandbox && !docsOnly)
 
 	req := DirectRequest{
 		Prompt:         prompt,
@@ -697,7 +709,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 	case "antigravity":
 		firstRun := !isAgyResume
 		lastVer, hasVer := state.RulesVersions[threadRoot]
-		verChanged := !hasVer || rulesVer != lastVer
+		verChanged := !hasVer || rulesVer != lastVer || state.RulesHashes[threadRoot] != rulesHash(rulesText)
 		if firstRun || rotated || verChanged {
 			req.Rules = rulesText
 			req.RulesVersion = rulesVer
@@ -876,6 +888,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 		}
 		if req.Rules != "" {
 			state.RulesVersions[threadRoot] = rulesVer
+			state.RulesHashes[threadRoot] = rulesHash(req.Rules)
 		}
 	}
 	// The rotation compares the context size, not the run's summed usage:
