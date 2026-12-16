@@ -11,6 +11,7 @@ import (
 
 	"colonyhall/internal/modules/conversation"
 	"colonyhall/internal/modules/plans"
+	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/planfile"
 	"colonyhall/internal/platform/db"
 )
@@ -60,6 +61,21 @@ func testPlans(t *testing.T, b Backend) {
 	if again.State != plans.StatePaused || again.PausedFrom != plans.StateReady || again.ReadyAt == nil || !again.ReadyAt.Equal(at) ||
 		again.ReadyBy == nil || *again.ReadyBy != f.human.ID {
 		t.Fatalf("UpdateState: %+v", again)
+	}
+	proj := projects.Project{ID: gen.New(), WorkspaceID: f.ws.ID, Name: "planned-app", CreatedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0}
+	must(t, b.Projects.Insert(ctx, proj))
+	later := at.Add(time.Minute)
+	set := again
+	set.ProjectID, set.UpdatedAt, set.State = &proj.ID, later, plans.StateDraft // State: SetProject writes only the project
+	must(t, st.SetProject(ctx, set))
+	if again, _ = st.Get(ctx, f.ws.ID, p.ID); again.ProjectID == nil || *again.ProjectID != proj.ID || !again.UpdatedAt.Equal(later) ||
+		again.State != plans.StatePaused {
+		t.Fatalf("SetProject: %+v", again)
+	}
+	missing := set
+	missing.WorkspaceID = gen.New()
+	if err := st.SetProject(ctx, missing); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("SetProject in another workspace: %v", err)
 	}
 	if list, err := st.List(ctx, f.ws.ID, plans.StatePaused, 10); err != nil || len(list) != 1 {
 		t.Fatalf("List paused: %v %v", list, err)

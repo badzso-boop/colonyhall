@@ -44,6 +44,8 @@ type Actors interface {
 // Projects finds the plan's project by id or name.
 type Projects interface {
 	Resolve(ctx context.Context, by identity.Actor, nameOrID string) (projects.Project, error)
+	// List is the workspace's projects (a new plan's default, Create).
+	List(ctx context.Context, by identity.Actor, withArchived bool) ([]projects.Project, error)
 }
 
 // Deliveries puts the note that wakes a plan's architect into its inbox: a
@@ -121,13 +123,9 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 			return Created{}, ErrThreadInvalid
 		}
 	}
-	var projectID *ids.ID
-	if strings.TrimSpace(in.Project) != "" {
-		pr, err := s.Projects.Resolve(ctx, by, in.Project)
-		if err != nil {
-			return Created{}, ErrProjectNotFound
-		}
-		projectID = &pr.ID
+	projectID, err := s.createProject(ctx, by, in.Project, ch.ID)
+	if err != nil {
+		return Created{}, err
 	}
 	var architect identity.Actor
 	if in.ArchitectID != nil {
@@ -171,6 +169,80 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 		return append([]eventlog.Event{ev}, woken...), err
 	})
 	return out, err
+}
+
+// createProject is the new plan's project: the one named, else the
+// channel's project when the channel has exactly one (live test,
+// 2026-12-16: an architect started P-2 without a project, and the server
+// had no repository to integrate its items into). Nil when it is not clear.
+func (s *Service) createProject(ctx context.Context, by identity.Actor, nameOrID string, channelID ids.ID) (*ids.ID, error) {
+	if strings.TrimSpace(nameOrID) != "" {
+		pr, err := s.Projects.Resolve(ctx, by, nameOrID)
+		if err != nil || pr.ArchivedAt != nil {
+			return nil, ErrProjectNotFound
+		}
+		return &pr.ID, nil
+	}
+	list, err := s.Projects.List(ctx, by, false)
+	if err != nil {
+		return nil, err
+	}
+	var found *ids.ID
+	for _, pr := range list {
+		if pr.ChannelID == nil || *pr.ChannelID != channelID || pr.ArchivedAt != nil {
+			continue
+		}
+		if found != nil {
+			return nil, nil // more than one: the human picks it later
+		}
+		found = &pr.ID
+	}
+	return found, nil
+}
+
+// SetProject sets the plan's project, whose first repository the server
+// integrates the items into (9.2). Humans only. A plan without a project
+// gets one in any state but closed and cancelled; a project already set
+// changes only before the breakdown, when no item can have reached its
+// repository. The same project again changes nothing.
+func (s *Service) SetProject(ctx context.Context, by identity.Actor, planID ids.ID, project string) (Plan, error) {
+	if err := by.CanWriteAsHuman(); err != nil {
+		return Plan{}, err
+	}
+	p, err := s.Get(ctx, by, planID)
+	if err != nil {
+		return Plan{}, err
+	}
+	pr, err := s.Projects.Resolve(ctx, by, project)
+	if err != nil || pr.ArchivedAt != nil {
+		return Plan{}, ErrProjectNotFound
+	}
+	if p.ProjectID != nil && *p.ProjectID == pr.ID {
+		return p, nil
+	}
+	state := p.State
+	if state == StatePaused {
+		state = p.PausedFrom
+	}
+	switch {
+	case p.State == StateClosed || p.State == StateCancelled:
+		return Plan{}, ErrState
+	case p.ProjectID != nil && state != StateDraft && state != StateReady:
+		return Plan{}, ErrState
+	}
+	p.ProjectID, p.UpdatedAt = &pr.ID, s.Clock.Now()
+	err = s.inTx(ctx, func(ctx context.Context) ([]eventlog.Event, error) {
+		if err := s.Store.SetProject(ctx, p); err != nil {
+			return nil, err
+		}
+		body := fmt.Sprintf("@%s set the project of %s to **%s**.", by.Handle, p.Ref(), pr.Name)
+		if _, err := s.Conversation.PostSystemMessage(ctx, p.WorkspaceID, p.ChannelID, p.ThreadRootID, by.ID, body, nil); err != nil {
+			return nil, err
+		}
+		ev, err := s.event(by, EventProjectSet, p, Changed{ProjectID: pr.ID.String()})
+		return []eventlog.Event{ev}, err
+	})
+	return p, err
 }
 
 // Template is a fresh template of the plan's file: chapters 1-11 with new

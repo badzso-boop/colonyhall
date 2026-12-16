@@ -33,7 +33,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [notes](#notes) (1)
 - [operator](#operator) (20)
 - [planner](#planner) (11)
-- [plans](#plans) (17)
+- [plans](#plans) (18)
 - [previews](#previews) (12)
 - [projects](#projects) (21)
 - [question](#question) (3)
@@ -3234,6 +3234,22 @@ Focus. Humans only. Pauses a Draft or Ready plan.
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `planId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [FocusPlan](#focusplan) (`application/json`) |
+
+### `PUT /plans/{planId}/project`
+
+`setFocusPlanProject` · Auth: signed in
+
+Focus (docs/27 5.1, 9.2). Humans only. Sets the plan's project: its first repository is where the server integrates the items (an item's own project wins). A plan without a project is set in any state but closed and cancelled; a project already set changes only in Draft or Ready (else 409). The same project again changes nothing. 400 for a project not in the workspace or archived.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `planId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [FocusSetPlanProject](#focussetplanproject)
 
 | Response | Body |
 | --- | --- |
@@ -7948,7 +7964,7 @@ Type: string
 | --- | --- | --- | --- |
 | `architect_id` | string (uuid) |  | The agent that writes the plan |
 | `channel_id` | string (uuid) | yes |  |
-| `project_id` | string (uuid) |  |  |
+| `project_id` | string (uuid) |  | Omitted: the channel's project when the channel has exactly one (not archived); else none, set later with PUT /plans/{planId}/project |
 | `thread_root_id` | string (uuid) |  | The thread the plan grew out of; omitted, the server starts one |
 | `title` | string | yes |  |
 
@@ -8315,6 +8331,12 @@ Type: string
 | `total_sessions` | integer | yes |  |
 | `untitled_pct` | number (double) | yes |  |
 | `untitled_sessions` | integer | yes |  |
+
+### FocusSetPlanProject
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project_id` | string (uuid) | yes | A project of the workspace, not archived |
 
 ### FocusSubmitPlanRevisionRequest
 

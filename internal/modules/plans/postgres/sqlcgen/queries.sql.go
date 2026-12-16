@@ -541,6 +541,31 @@ func (q *Queries) NextPlanNumber(ctx context.Context, workspaceID uuid.UUID) (in
 	return next_number, err
 }
 
+const updatePlanProject = `-- name: UpdatePlanProject :execrows
+UPDATE focus_plan SET project_id = $1, updated_at = $2
+WHERE workspace_id = $3 AND id = $4
+`
+
+type UpdatePlanProjectParams struct {
+	ProjectID   *uuid.UUID
+	UpdatedAt   time.Time
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) UpdatePlanProject(ctx context.Context, arg UpdatePlanProjectParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updatePlanProject,
+		arg.ProjectID,
+		arg.UpdatedAt,
+		arg.WorkspaceID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updatePlanState = `-- name: UpdatePlanState :execrows
 UPDATE focus_plan SET state = $1, paused_from = $2, plan_branch = $3,
     ready_proposed_at = $4, ready_at = $5, ready_by = $6, updated_at = $7

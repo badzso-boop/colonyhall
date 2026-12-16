@@ -13,6 +13,7 @@ const planEvents = [
   "plan.state_changed",
   "plan.delete_requested",
   "plan.delete_decided",
+  "plan.project_set",
 ] as const;
 
 export function registerPlanEvents(qc: QueryClient): () => void {

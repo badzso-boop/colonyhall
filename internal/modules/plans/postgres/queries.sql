@@ -13,6 +13,10 @@ UPDATE focus_plan SET state = @state, paused_from = sqlc.narg(paused_from), plan
     ready_proposed_at = sqlc.narg(ready_proposed_at), ready_at = sqlc.narg(ready_at), ready_by = sqlc.narg(ready_by), updated_at = @updated_at
 WHERE workspace_id = @workspace_id AND id = @id;
 
+-- name: UpdatePlanProject :execrows
+UPDATE focus_plan SET project_id = sqlc.narg(project_id), updated_at = @updated_at
+WHERE workspace_id = @workspace_id AND id = @id;
+
 -- name: GetPlan :one
 SELECT * FROM focus_plan WHERE workspace_id = @workspace_id AND id = @id;
 

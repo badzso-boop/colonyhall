@@ -5799,7 +5799,9 @@ type FocusCreatePlanRequest struct {
 	// ArchitectId The agent that writes the plan
 	ArchitectId *openapi_types.UUID `json:"architect_id,omitempty"`
 	ChannelId   openapi_types.UUID  `json:"channel_id"`
-	ProjectId   *openapi_types.UUID `json:"project_id,omitempty"`
+
+	// ProjectId Omitted: the channel's project when the channel has exactly one (not archived); else none, set later with PUT /plans/{planId}/project
+	ProjectId *openapi_types.UUID `json:"project_id,omitempty"`
 
 	// ThreadRootId The thread the plan grew out of; omitted, the server starts one
 	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
@@ -6250,6 +6252,12 @@ type FocusSessionMetrics struct {
 	TotalSessions                 int     `json:"total_sessions"`
 	UntitledPct                   float64 `json:"untitled_pct"`
 	UntitledSessions              int     `json:"untitled_sessions"`
+}
+
+// FocusSetPlanProject defines model for FocusSetPlanProject.
+type FocusSetPlanProject struct {
+	// ProjectId A project of the workspace, not archived
+	ProjectId openapi_types.UUID `json:"project_id"`
 }
 
 // FocusSubmitPlanRevisionRequest defines model for FocusSubmitPlanRevisionRequest.
@@ -10168,6 +10176,9 @@ type GoPlanJSONRequestBody = FocusGoRequest
 
 // ReportPlanIntegrationTestJSONRequestBody defines body for ReportPlanIntegrationTest for application/json ContentType.
 type ReportPlanIntegrationTestJSONRequestBody = FocusPlanTest
+
+// SetFocusPlanProjectJSONRequestBody defines body for SetFocusPlanProject for application/json ContentType.
+type SetFocusPlanProjectJSONRequestBody = FocusSetPlanProject
 
 // SubmitPlanRevisionJSONRequestBody defines body for SubmitPlanRevision for application/json ContentType.
 type SubmitPlanRevisionJSONRequestBody = FocusSubmitPlanRevisionRequest

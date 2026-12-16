@@ -4567,6 +4567,20 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlanDetail" } } } }
 
+  /plans/{planId}/project:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setFocusPlanProject
+      tags: [plans]
+      description: "Focus (docs/27 5.1, 9.2). Humans only. Sets the plan's project: its first repository is where the server integrates the items (an item's own project wins). A plan without a project is set in any state but closed and cancelled; a project already set changes only in Draft or Ready (else 409). The same project again changes nothing. 400 for a project not in the workspace or archived."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/FocusSetPlanProject" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FocusPlan" } } } }
+
   /plans/{planId}/document:
     parameters:
       - { name: planId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9466,7 +9480,7 @@ components:
         title: { type: string, maxLength: 200 }
         channel_id: { type: string, format: uuid }
         thread_root_id: { type: string, format: uuid, description: "The thread the plan grew out of; omitted, the server starts one" }
-        project_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid, description: "Omitted: the channel's project when the channel has exactly one (not archived); else none, set later with PUT /plans/{planId}/project" }
         architect_id: { type: string, format: uuid, description: "The agent that writes the plan" }
     FocusPlanCreated:
       type: object
@@ -9605,6 +9619,11 @@ components:
       required: [roles]
       properties:
         roles: { type: array, items: { $ref: "#/components/schemas/FocusRoleRule" } }
+    FocusSetPlanProject:
+      type: object
+      required: [project_id]
+      properties:
+        project_id: { type: string, format: uuid, description: "A project of the workspace, not archived" }
     FocusRunTesters:
       type: object
       required: [tester_ids]

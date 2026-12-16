@@ -15,6 +15,8 @@ const (
 	EventStateChanged    = "plan.state_changed"
 	EventDeleteRequested = "plan.delete_requested"
 	EventDeleteDecided   = "plan.delete_decided"
+	// EventProjectSet: a human set the plan's project (SetProject).
+	EventProjectSet = "plan.project_set"
 )
 
 // Changed is the payload of the plan.* events.
@@ -30,4 +32,6 @@ type Changed struct {
 	// RequestID and Decision: the delete request (plan.delete_*).
 	RequestID string `json:"request_id,omitempty"`
 	Decision  string `json:"decision,omitempty"`
+	// ProjectID: the plan's new project (plan.project_set).
+	ProjectID string `json:"project_id,omitempty"`
 }
