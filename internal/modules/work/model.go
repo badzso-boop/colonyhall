@@ -133,6 +133,7 @@ const (
 	SignalFlag         = "flag"
 	SignalOffline      = "worker_offline"
 	SignalUnfinished   = "unfinished_run"
+	SignalIntegration  = "integration_blocked"
 )
 
 // Signal targets: who has to act on it.

@@ -114,8 +114,8 @@ func (s *Service) planRepo(ctx context.Context, by identity.Actor, p plans.Plan)
 			}
 		}
 	}
-	url, base, ok := s.repoFor(ctx, by, p, first)
-	if !ok {
+	url, base, blocked := s.repoFor(ctx, by, p, first)
+	if blocked != "" {
 		return nil, "", false
 	}
 	g, ok := s.Git.Repo(ctx, p.WorkspaceID, url)

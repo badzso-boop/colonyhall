@@ -275,8 +275,8 @@ func (s *Service) legacyFinalRepo(ctx context.Context, by identity.Actor, p plan
 			last = it
 		}
 	}
-	url, _, ok := s.repoFor(ctx, by, p, last)
-	return url, ok
+	url, _, blocked := s.repoFor(ctx, by, p, last)
+	return url, blocked == ""
 }
 
 // finalURLs are the plan's open final pull requests, for messages.
