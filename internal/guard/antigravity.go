@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 )
@@ -125,7 +126,7 @@ func (a *Antigravity) Work(ctx context.Context, req WorkRequest) (RunResult, err
 	}
 	args = withModel(args, req.Model)
 	baseDirs := append([]string{req.Dir}, req.AddDirs...)
-	res, out, err := a.execStream(ctx, req.Dir, req.Wrap, args, baseDirs, req.OnStep, req.OnActivity)
+	res, out, err := a.execStream(ctx, req.Dir, req.Wrap, args, nil, baseDirs, req.OnStep, req.OnActivity)
 	res.Text = out.Response
 	return res, err
 }
@@ -149,13 +150,15 @@ func (a *Antigravity) Direct(ctx context.Context, req DirectRequest) (RunResult,
 		args = withModel(args, req.Model)
 	}
 	baseDirs := append([]string{req.Dir}, req.AddDirs...)
-	res, out, err := a.execStream(ctx, req.Dir, nil, args, baseDirs, req.OnStep, req.OnActivity)
+	res, out, err := a.execStream(ctx, req.Dir, nil, args, req.Env, baseDirs, req.OnStep, req.OnActivity)
 	res.Text = out.Response
 	res.ConversationID = out.ConversationID
 	return res, err
 }
 
-func (a *Antigravity) execStream(ctx context.Context, dir string, wrap Wrapper, args []string, baseDirs []string, onStep func(Step), onActivity func()) (RunResult, agyOutput, error) {
+// execStream runs agy; extraEnv is added to the guard's environment (direct
+// runs: COLONY_SERVER and COLONY_TOKEN for `colony test`), as in ClaudeCode.
+func (a *Antigravity) execStream(ctx context.Context, dir string, wrap Wrapper, args []string, extraEnv []string, baseDirs []string, onStep func(Step), onActivity func()) (RunResult, agyOutput, error) {
 	start := time.Now()
 	var (
 		name string
@@ -169,6 +172,12 @@ func (a *Antigravity) execStream(ctx context.Context, dir string, wrap Wrapper, 
 		}
 	} else {
 		name = a.bin()
+		if len(extraEnv) > 0 {
+			env = os.Environ()
+		}
+	}
+	if len(extraEnv) > 0 {
+		env = append(env, extraEnv...)
 	}
 
 	var (
