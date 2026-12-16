@@ -246,7 +246,12 @@ type Options struct {
 	// GiteaWriteToken: the Focus integration's write token (docs/27 9.2).
 	GiteaWriteToken string
 	// GitWriter replaces the Gitea writer built from GiteaWriteToken (tests).
-	GitWriter          git.RepoWriter
+	GitWriter git.RepoWriter
+	// GitHubWriteToken and GitHubAPIURL: the Focus integration on GitHub
+	// (docs/27 9.2); GitHubWriter replaces the writer built from them (tests).
+	GitHubWriteToken   string
+	GitHubAPIURL       string
+	GitHubWriter       git.RepoWriter
 	GiteaPublicURL     string
 	GiteaWebhookSecret string
 	GitProvider        provider.GitProvider
@@ -592,6 +597,15 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		}
 		gitSvc.Writer = w
 	}
+	if opt.GitHubWriter != nil {
+		gitSvc.Writers = append(gitSvc.Writers, opt.GitHubWriter)
+	} else if opt.GitHubWriteToken != "" {
+		w, err := provider.NewGitHubWriter(opt.GitHubWriteToken, opt.GitHubAPIURL)
+		if err != nil {
+			return nil, fmt.Errorf("server: github write config: %w", err)
+		}
+		gitSvc.Writers = append(gitSvc.Writers, w)
+	}
 	cvSvc.LinkCards = gitSvc
 
 	prSvc := &preview.Service{
@@ -779,7 +793,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	trSvc.MaxUploadBytes = fiSvc.MaxUploadBytes()
 	wkSvc := &work.Service{Store: wkStore, Plans: pnSvc, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, TestRuns: trSvc,
 		Deliveries: dlStore, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
-	if opt.FeatureFocus && gitSvc.Writer != nil {
+	if opt.FeatureFocus && (gitSvc.Writer != nil || len(gitSvc.Writers) > 0) {
 		wkSvc.Git = focusGit{git: gitSvc}
 	}
 	if opt.FeatureFocus {
