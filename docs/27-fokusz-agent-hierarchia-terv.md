@@ -509,6 +509,7 @@ Ez a 2. változat új része. Cél: amit az agentek csináltak, azt (1) egy agen
 - Lépések: (1) elindítja a változást a célkörnyezetben (alapból `local-preview`), (2) végigmegy a hivatkozott `E` pontokon a projekt típusának megfelelő eszközzel (10.2), (3) a lépéseket és az eredményt jegyzőkönyvbe írja (`test_report`), képernyőképpel / kérés-válasszal / terminálkimenettel, (4) ha szükséges, új tesztlépést vesz fel a projekt tesztkészletébe (pl. egy Bruno-kérést), hogy az átvételnél és később regressziós tesztként is meglegyen.
 - Eredmény: `test_pass(task, report)` vagy `test_fail(task, report)`; a hiba a kódolóhoz megy, a jegyzőkönyvvel.
 - A tesztelő **nem javít** kódot, és nem telepít éles környezetbe.
+- **Tesztelő a futó tervhez (élő teszt, 2026-12-16):** ember a „Mehet” után is lecserélheti a terv tesztelőit (`PUT /api/v1/plans/{planId}/run/testers`, csak ember; lezárt vagy törölt tervnél 409). Az ellenőrzés ugyanaz, mint a „Mehetnél”: tesztelő (vagy általános) szerepű agent, olvassa a terv csatornáját, és nincs más szerepe a tervben. A már „Tesztelésre vár” állapotú, tesztelő nélküli tételek (vagy amelyek tesztelője kikerült a listából) azonnal egy új tesztelőhöz kerülnek, ugyanazzal a kéréssel, mint a review után; ha a lista üres, a tétel embert vár. A terv szálába rövid rendszerüzenet kerül, az esemény `work.testers_set`.
 
 ### 10.2 Tesztkészletek projekttípusonként
 
