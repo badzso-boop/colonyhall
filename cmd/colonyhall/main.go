@@ -253,6 +253,8 @@ func run(logger *slog.Logger) error {
 		GiteaURL:           cfg.GiteaURL,
 		GiteaToken:         cfg.GiteaToken,
 		GiteaWriteToken:    cfg.GiteaWriteToken,
+		GitHubWriteToken:   cfg.GitHubWriteToken,
+		GitHubAPIURL:       cfg.GitHubAPIURL,
 		GiteaPublicURL:     cfg.GiteaPublicURL,
 		SourceURL:          cfg.SourceURL,
 		FeatureFocus:       cfg.FeatureFocus,

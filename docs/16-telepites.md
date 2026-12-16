@@ -71,6 +71,13 @@ Az agent webalkalmazása a beszélgetés mellett, beágyazva fut; a szerver ford
 - HTTPS mögött az előnézeti portnak is HTTPS-en kell lennie (különben a böngésző vegyes tartalomként tiltja): a Caddy-példában egy második blokk (`preview.pelda.hu { reverse_proxy 127.0.0.1:8081 }`) és `COLONY_PREVIEW_ORIGIN=https://preview.pelda.hu`.
 - Sablonok az agentnek: a `preview_start` leírásában (Vite/React, statikus); WSL `/mnt/*` mappában pollinggal figyelik a fájlokat.
 
+### Fókusz: integrálás Gitea-n és GitHubon
+
+A Fókusz (`COLONY_FEATURE_FOCUS=1`) a feladatokat a szerverről integrálja: PR a gyűjtőágra, CI-re várás, merge (`docs/27` 9.2). Ehhez a repó szolgáltatójának írási tokenje kell a `.env`-ben; nélküle a feladat a kézi „Integrálva” lépésre vár.
+
+- **Közös Gitea:** `COLONY_GITEA_WRITE_TOKEN` (`write:repository`; recept: `docs/04-gitea-agent-hozzaferes.md`).
+- **GitHub:** `COLONY_GITHUB_WRITE_TOKEN`, egy finomhangolt (fine-grained) personal access token a projektek repóira szűkítve: *Contents: Read and write*, *Pull requests: Read and write*, *Commit statuses: Read-only*, *Actions: Read-only* (és a kötelező *Metadata: Read-only*; a *Checks* jogot finomhangolt token nem kaphatja meg, ezért a szerver a check runok helyett a GitHub Actions futásait olvassa). GitHub Enterprise Serverhez `COLONY_GITHUB_API_URL=https://ghe.example.com/api/v3`. A gyűjtőágakra (`plan/*`) ne legyen kötelező jóváhagyás, különben a merge ütközésnek látszik (`docs/27` 13.22).
+
 ### Több ügyfél egy szerveren (többbérlős mód)
 
 Alapból kikapcsolva. Bekapcsolva minden munkaterület a saját aldomainjén érhető el (`<slug>.<alapdomain>`); részletek: `docs/02-muszaki-specifikacio.md`, „Többbérlős működés”, és `docs/23-elkulonites.md`.

@@ -304,7 +304,7 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy `orchestrator
 
 ## 29. Integrálás kódként (Fókusz 9. rész, `COLONY_FEATURE_FOCUS=1`, `COLONY_GITEA_WRITE_TOKEN`)
 
-Előfeltétel: a szerveren a közös Gitea írási tokenje (`COLONY_GITEA_WRITE_TOKEN`), egy projekt a Gitea-repó címével, és egy futó terv, amelynek feladatai ehhez a projekthez tartoznak.
+Előfeltétel: a szerveren a közös Gitea írási tokenje (`COLONY_GITEA_WRITE_TOKEN`), egy projekt a Gitea-repó címével, és egy futó terv, amelynek feladatai ehhez a projekthez tartoznak. GitHub-repóval ugyanez megy a `COLONY_GITHUB_WRITE_TOKEN`-nel (`docs/27` 13.22): egy GitHub-projekt feladata PR-t kap a gyűjtőágra, és a zöld (vagy hiányzó) CI után a szerver merge-eli.
 
 - [ ] **K-171** **PR a gyűjtőágra:** Egy review-n (és ha van, teszten) átment feladatnál legfeljebb 30 mp alatt megjelenik a feladat szálában az „integrating. Pull request to `plan/…`” üzenet a PR linkjével; a Gitea-ban a gyűjtőág létezik, a PR a kódoló munkaágáról a gyűjtőágra mutat, a leírásban az összefoglaló és a review javaslatai. A „Figyelmed kell” listán nincs „Integrálás” kártya erre a feladatra.
 - [ ] **K-172** **Bukott CI és ütközés:** Bukott CI-nél a feladat `Javítandó` lesz, a kódoló a feladat szálában megkapja a bukott job linkjét; ütköző PR-nél a rebase teendőjét. Javítás és újra-review után ugyanaz a PR merge-elődik a gyűjtőágra, a feladat `Integrálva`.

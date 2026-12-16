@@ -73,6 +73,10 @@ type Service struct {
 	// Writer is the shared Gitea with the server's write token (the Focus
 	// integration, docs/27 9.2); nil: none.
 	Writer RepoWriter
+	// Writers are the write sides of other providers with the server's
+	// token (GitHub); WriterFor picks the one whose RepoOf takes the
+	// repository's URL.
+	Writers []RepoWriter
 }
 
 // HandleEvent processes message.created events to asynchronously unfurl Git links.
