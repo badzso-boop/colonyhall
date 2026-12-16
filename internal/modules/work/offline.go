@@ -137,8 +137,14 @@ func (s *Service) superviseOffline(ctx context.Context, by identity.Actor, p pla
 		if oldThread != nil {
 			// The worker reads this first when its machine is back: the
 			// item is no longer theirs.
+			// A system message reaches nobody by itself: the old worker gets
+			// its own inbox item, as before through the thread.
 			body := fmt.Sprintf("@%s %s went to another worker: %s. Do not work on it.", worker.Handle, ref, note)
-			if _, err := s.Conversation.PostSystemMessage(ctx, r.WorkspaceID, p.ChannelID, *oldThread, r.ApprovedBy, body, nil); err != nil {
+			m, err := s.Conversation.PostSystemMessage(ctx, r.WorkspaceID, p.ChannelID, *oldThread, r.ApprovedBy, body, nil)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.wake(ctx, r, m, r.ApprovedBy, worker.ID); err != nil {
 				return nil, err
 			}
 		}
