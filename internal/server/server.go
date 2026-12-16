@@ -637,7 +637,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		_, err = cvSvc.PostSystemMessage(ctx, by.WorkspaceID, dm.ID, ids.Nil, by.ID, body, nil)
 		return err
 	}
-	pnSvc := &plans.Service{Store: pnStore, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	pnSvc := &plans.Service{Store: pnStore, Conversation: cvSvc, Actors: idSvc, Projects: pjSvc, Deliveries: dlStore, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
 	sbSvc := sidebar.NewService(sbStore, cvSvc, opt.Clock, opt.IDs)
 	cmSvc := &compaction.Service{
 		Store:        cmStore,
