@@ -471,7 +471,7 @@ Feladatonként, amikor a review (és ha van, a teszt) rendben:
 
 A terv végén a szerver nyitja a **záró PR-t** a gyűjtőágról a main-re: összefoglaló, a feladatok listája, a review és a teszt eredményei, az átvételi jegyzőkönyv linkje. **A main-re csak ember merge-el** (D-27), és az élesítés is csak emberi kérésre megy.
 
-A git-műveleteket a szerver a projekt git-szolgáltatójának API-ján végzi (GitHub, Gitea: a meglévő `git` modul adapterei), nem egy agent gépén. Ez új jogosultság: ma a szerver csak olvasási tokent kap (`COLONY_GITEA_TOKEN`); ehhez projektenként egy írási token kell, amit az ágvédelem a gyűjtőágakra (`plan/*`) és a PR-nyitásra szűkít (13.6).
+A git-műveleteket a szerver a projekt git-szolgáltatójának API-ján végzi (GitHub, Gitea: a meglévő `git` modul adapterei), nem egy agent gépén. Ez új jogosultság: ma a szerver csak olvasási tokent kap (`COLONY_GITEA_TOKEN`); ehhez projektenként egy írási token kell, amit az ágvédelem a gyűjtőágakra (`plan/*`) és a PR-nyitásra szűkít (13.6). A megvalósításban a közös Gitea-hoz és a GitHubhoz egy-egy szerveroldali írási token tartozik (13.10, 13.22).
 
 ### 9.3 Ki pushol? (Norbi döntése, 2026-12-08)
 
@@ -792,7 +792,7 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Kódreviewer�
 
 A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Integrálás kódként”. Ahol eltér a 9.2–9.4-től és a 13.6-tól:
 
-- **Írási token:** nem projektenként, hanem a szerver közös Gitea-jához egy (`COLONY_GITEA_WRITE_TOKEN`, a `deploy/.env`-ben, a `COLONY_GITEA_TOKEN` mintájára). Saját Gitea-val rendelkező munkaterület (45. kör) és GitHub-repó egyelőre nem integrál automatikusan: ott az F2 kézi lépése marad (`POST /work/{id}/integrated`). A GitHub egy új adapter lesz a `git` modul író portjához (`provider.Writer`), a mag változtatása nélkül. Az ágvédelmet (17. pont 18.) a Gitea-ban kell beállítani, a szerver nem ellenőrzi.
+- **Írási token:** nem projektenként, hanem a szerver közös Gitea-jához egy (`COLONY_GITEA_WRITE_TOKEN`, a `deploy/.env`-ben, a `COLONY_GITEA_TOKEN` mintájára). Saját Gitea-val rendelkező munkaterület (45. kör) a közös Gitea repóit nem integrálja automatikusan: ott az F2 kézi lépése marad (`POST /work/{id}/integrated`). A GitHub-repók 2026-12-16 óta a `COLONY_GITHUB_WRITE_TOKEN`-nel integrálódnak (13.22). Az ágvédelmet (17. pont 18.) a Gitea-ban kell beállítani, a szerver nem ellenőrzi.
 - **Ütemezés:** nem eseményre, hanem 30 mp-enként fut egy háttérciklus (`work.IntegrationLoop`, rendszermódban olvas, tételenként `db.WithWorkspace`-szel szűkít). Lépésenként halad: első körben létrehozza a gyűjtőágat a távoli repóban (ha még nincs, az alapértelmezett ágról) és PR-t nyit; a következő körökben a PR-t és a fej-commit CI-állapotát (Gitea commit status) nézi. A git-szolgáltató hibája nem változtat a feladaton, a következő kör újrapróbálja.
 - **Commithoz kötés:** merge előtt a PR feje a review-zott commit kell legyen, és a merge-kérés is ehhez kötött (`head_commit_id`); ha a munkaág azóta továbbment, a feladat `Javítandó` lesz („submit the new commit for review”), mert a 4.2-ben nincs `integration → review` átmenet.
 - **Visszaküldés:** bukott CI, ütközés, review nélküli commit és merge nélkül lezárt PR egyaránt `Javítandó`, egy blokkoló kifogással (a bukott job vagy a PR linkjével), és a `rounds` nő (a 4.3 körkorlátja ezekre is vonatkozik). A PR nyitva marad, a javítás után ugyanaz megy tovább; lezárt PR helyett újat nyit.
@@ -930,6 +930,17 @@ A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „API- és CLI-
 - **CLI: a terminál nem futtat gombra.** A `tests/cli/*.yaml` forgatókönyvet a `colony scenario run` futtatja (JUnit-jelentéssel, a `colony test -format junit` alatt), a panel a lépéseket a legutóbbi eredménnyel és másolható parancsokkal mutatja. A beágyazott terminál továbbra is csak néz; gombra futó parancs külön biztonsági döntés lenne.
 - **„Kipróbálom” gomb az Átvétel fülön még nincs:** az `E` pontokhoz továbbra sincs hozzárendelt kérés vagy parancs; az API- és CLI-panel a Tesztek fülön belül érhető el (Futások / API / CLI).
 - **`local-preview` környezet nem készült külön:** az előnézet a meglévő `preview_start`, a telepítési környezetek a 13. részben (`deploy` modul).
+
+### 13.22 Integrálás GitHubon (2026-12-16)
+
+Norbi döntése az élő próba után (a for-humanity terv feladatai az integrálásnál megálltak, mert csak a közös Gitea-nak volt író adaptere): a GitHub-repók integrálása is kód, nem agent (9.2, 2026-12-08), egy új adapterrel a `git` modul író portjához, a mag változtatása nélkül (CLAUDE.md 7. szabály). A megvalósítás leírása: `docs/02-muszaki-specifikacio.md`, „Integrálás kódként”.
+
+- **Token:** egy szerveroldali, finomhangolt (fine-grained) GitHub personal access token a `deploy/.env`-ben (`COLONY_GITHUB_WRITE_TOKEN`), a projektek repóira szűkítve, ezekkel a jogokkal: *Contents: Read and write*, *Pull requests: Read and write*, *Commit statuses: Read-only*, *Checks: Read-only* (a *Metadata: Read-only* kötelezően jár vele). GitHub Enterprise Serverhez `COLONY_GITHUB_API_URL` (pl. `https://ghe.example.com/api/v3`). Token nélkül a GitHub-repók feladatai a kézi lépésre várnak, mint eddig.
+- **Melyik adapter:** `git.Service.WriterFor` a repó címe alapján választ (`RepoOf`): a közös Gitea címei a Gitea-adapteré, a `github.com` címek (https, `git@github.com:…`, `ssh://…`, `.git`-tel vagy anélkül) a GitHub-adapteré. A „saját Gitea-s munkaterületnek nincs író” szabály csak a közös Gitea repóira vonatkozik.
+- **CI-állapot:** a fej-commit check runjai és commit státuszai együtt (`/commits/{sha}/check-runs` és `/status`): ha egyik sincs, „nincs CI” (merge mehet); bukott vagy megszakított check run, illetve `failure`/`error` státusz → bukott CI; futó vagy várakozó → vár; különben sikeres. A `neutral` és a `skipped` eredmény sikeresnek számít.
+- **Merge:** `PUT /pulls/{n}/merge` a projekt módjával (`merge` vagy `squash`) és a review-zott commitra kötve (`sha`); a GitHub 409-e (a fej elmozdult) a következő körre vár, a 405-e (nem merge-elhető) ütközésként `Javítandó` lesz, mint a Gitea-nál.
+- **API-panel:** a `bruno/` gyűjtemény a GitHub contents API-ján (`GET`/`PUT`/`DELETE /contents/{path}`); az új ágat a szerver előbb létrehozza (`POST /git/refs`), mert a GitHub nem ismeri a Gitea `new_branch` mezőjét.
+- **Ágvédelem:** a szerver nem ellenőrzi; ha a GitHub ágszabálya a gyűjtőágra kötelező ellenőrzést vagy jóváhagyást ír elő, a merge 405-öt kap, és a feladat ütközésként jelenik meg. A `plan/*` ágakra ezért ne legyen kötelező jóváhagyás.
 
 ## 14. Biztonság, keretek, hibák
 
