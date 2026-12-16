@@ -76,6 +76,7 @@ func (a *Agent) reportRun(ctx context.Context, phase, model, sessionID, channelI
 		WeeklyDeltaPct:      deltaPtr,
 		HasSessionBlock:     hasSess,
 		StartContextTokens:  startCtxTok,
+		TerminalsRunning:    a.terminalRunningIn(channelID, threadRootID),
 	})
 	if err != nil && a.Log != nil {
 		a.Log.Warn("guard: could not report run", "phase", phase, "err", err)
@@ -171,4 +172,23 @@ func summarize(d Decision) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// terminalRunningIn reports whether the agent has a colony-terminal
+// terminal still running in the conversation (the thread, or the channel
+// itself outside a thread): its end wakes the agent there.
+func (a *Agent) terminalRunningIn(channelID, threadRootID string) bool {
+	if a.Terminals == nil {
+		return false
+	}
+	list, err := a.Terminals.List(a.Cfg.Name)
+	if err != nil {
+		return false
+	}
+	for _, m := range list {
+		if m.IsRunning() && m.ThreadRootID == threadRootID && (threadRootID != "" || m.ChannelID == channelID) {
+			return true
+		}
+	}
+	return false
 }

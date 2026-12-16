@@ -9880,6 +9880,7 @@ Agents only. The server builds the silent rate limit note text.
 | `start_context_tokens` | integer (int64) |  | Focus (§19.13): estimated prompt token count at the start of the run. |
 | `status` | string | yes | One of: `ok`, `error`, `halted`, `stopped`. |
 | `steps` | [AgentStep](#agentstep)[] |  | Steps executed during this run, capped at 200. |
+| `terminals_running` | boolean |  | Focus (11): true when the agent still has a running colony-terminal terminal in this run's thread when the run ends; it will be woken when the terminal finishes. |
 | `thread_root_id` | string (uuid) |  |  |
 | `web_reads` | string[] |  | Public web URLs read during this run. |
 | `weekly_delta_pct` | number (double) |  | Focus (7.7): percentage points of the weekly quota consumed by this run (measured before/after by the guard). |

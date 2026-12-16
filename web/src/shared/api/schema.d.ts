@@ -7509,6 +7509,8 @@ export interface components {
              * @description Focus (§19.13): estimated prompt token count at the start of the run.
              */
             start_context_tokens?: number;
+            /** @description Focus (11): true when the agent still has a running colony-terminal terminal in this run's thread when the run ends; it will be woken when the terminal finishes. */
+            terminals_running?: boolean;
         };
         RunRef: {
             /** Format: uuid */

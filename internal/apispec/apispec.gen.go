@@ -8097,8 +8097,11 @@ type ReportRunRequest struct {
 	Status             ReportRunRequestStatus `json:"status"`
 
 	// Steps Steps executed during this run, capped at 200.
-	Steps        *[]AgentStep        `json:"steps,omitempty"`
-	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+	Steps *[]AgentStep `json:"steps,omitempty"`
+
+	// TerminalsRunning Focus (11): true when the agent still has a running colony-terminal terminal in this run's thread when the run ends; it will be woken when the terminal finishes.
+	TerminalsRunning *bool               `json:"terminals_running,omitempty"`
+	ThreadRootId     *openapi_types.UUID `json:"thread_root_id,omitempty"`
 
 	// WebReads Public web URLs read during this run.
 	WebReads *[]string `json:"web_reads,omitempty"`
