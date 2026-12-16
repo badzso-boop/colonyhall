@@ -84,7 +84,7 @@ Jelszó beállítása parancssorból (a jelszó a stdin-ről jön, nem kerül a 
 
 **Gitea** (opcionális): a szerver a `COLONY_GITEA_URL` (belső API-cím), `COLONY_GITEA_PUBLIC_URL` (csak a linkek felismeréséhez), `COLONY_GITEA_TOKEN` (csak olvasási) és `COLONY_GITEA_WEBHOOK_SECRET` változókkal kapcsolódik; a titkok a gitignore-olt `deploy/.env`-ben vannak, az agentek írási tokenje a gépek saját git-beállításában (`~/.config/colonyhall/gitea/`), soha nem a chatben vagy a repóban. Recept, PR és webhook: `docs/04-gitea-agent-hozzaferes.md`.
 
-**Fókusz-integrálás GitHubon** (opcionális): `COLONY_GITHUB_WRITE_TOKEN` (finomhangolt PAT: Contents és Pull requests írás, Commit statuses és Checks olvasás) és GitHub Enterprise-hoz `COLONY_GITHUB_API_URL`; a közös Gitea párja a `COLONY_GITEA_WRITE_TOKEN`. Részletek: `docs/27` 13.22, `docs/16-telepites.md`.
+**Fókusz-integrálás GitHubon** (opcionális): `COLONY_GITHUB_WRITE_TOKEN` (finomhangolt PAT: Contents és Pull requests írás, Commit statuses és Actions olvasás) és GitHub Enterprise-hoz `COLONY_GITHUB_API_URL`; a közös Gitea párja a `COLONY_GITEA_WRITE_TOKEN`. Részletek: `docs/27` 13.22, `docs/16-telepites.md`.
 
 Fájltár környezeti változók: `COLONY_FILES_DIR` (fájltároló könyvtár, alapból `./data/files`), `COLONY_MAX_UPLOAD_MB` (maximális feltöltési méret megabájtban, alapból `25`).
 

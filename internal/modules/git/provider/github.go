@@ -293,8 +293,37 @@ func (g *GitHubWriter) Checks(ctx context.Context, owner, repo, sha string) (Che
 			DetailsURL string `json:"details_url"`
 		} `json:"check_runs"`
 	}
-	if _, err := g.call(ctx, http.MethodGet, g.api(owner, repo, "/commits/"+url.PathEscape(sha)+"/check-runs?per_page=100"), nil, &runs); err != nil {
+	code, err := g.call(ctx, http.MethodGet, g.api(owner, repo, "/commits/"+url.PathEscape(sha)+"/check-runs?per_page=100"), nil, &runs, http.StatusForbidden)
+	if err != nil {
 		return Checks{}, err
+	}
+	if code == http.StatusForbidden {
+		// A fine-grained personal access token cannot get the Checks
+		// permission (GitHub Apps only; live test 2026-12-16): read the
+		// GitHub Actions runs of the commit instead (Actions: read). With
+		// neither, fail loudly rather than merge as if there were no CI.
+		var wr struct {
+			WorkflowRuns []struct {
+				Status     string `json:"status"`
+				Conclusion string `json:"conclusion"`
+				HTMLURL    string `json:"html_url"`
+			} `json:"workflow_runs"`
+		}
+		code, err = g.call(ctx, http.MethodGet, g.api(owner, repo, "/actions/runs?per_page=100&head_sha="+url.QueryEscape(sha)), nil, &wr, http.StatusForbidden)
+		if err != nil {
+			return Checks{}, err
+		}
+		if code == http.StatusForbidden {
+			return Checks{}, fmt.Errorf("%w: the token can read neither check runs nor Actions runs of %s/%s: grant it Actions: read", ErrWriteFailed, owner, repo)
+		}
+		for _, r := range wr.WorkflowRuns {
+			runs.CheckRuns = append(runs.CheckRuns, struct {
+				Status     string `json:"status"`
+				Conclusion string `json:"conclusion"`
+				HTMLURL    string `json:"html_url"`
+				DetailsURL string `json:"details_url"`
+			}{Status: r.Status, Conclusion: r.Conclusion, HTMLURL: r.HTMLURL})
+		}
 	}
 	var st struct {
 		TotalCount int `json:"total_count"`

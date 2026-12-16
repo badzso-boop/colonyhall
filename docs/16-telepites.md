@@ -76,7 +76,7 @@ Az agent webalkalmazása a beszélgetés mellett, beágyazva fut; a szerver ford
 A Fókusz (`COLONY_FEATURE_FOCUS=1`) a feladatokat a szerverről integrálja: PR a gyűjtőágra, CI-re várás, merge (`docs/27` 9.2). Ehhez a repó szolgáltatójának írási tokenje kell a `.env`-ben; nélküle a feladat a kézi „Integrálva” lépésre vár.
 
 - **Közös Gitea:** `COLONY_GITEA_WRITE_TOKEN` (`write:repository`; recept: `docs/04-gitea-agent-hozzaferes.md`).
-- **GitHub:** `COLONY_GITHUB_WRITE_TOKEN`, egy finomhangolt (fine-grained) personal access token a projektek repóira szűkítve: *Contents: Read and write*, *Pull requests: Read and write*, *Commit statuses: Read-only*, *Checks: Read-only* (és a kötelező *Metadata: Read-only*). GitHub Enterprise Serverhez `COLONY_GITHUB_API_URL=https://ghe.example.com/api/v3`. A gyűjtőágakra (`plan/*`) ne legyen kötelező jóváhagyás, különben a merge ütközésnek látszik (`docs/27` 13.22).
+- **GitHub:** `COLONY_GITHUB_WRITE_TOKEN`, egy finomhangolt (fine-grained) personal access token a projektek repóira szűkítve: *Contents: Read and write*, *Pull requests: Read and write*, *Commit statuses: Read-only*, *Actions: Read-only* (és a kötelező *Metadata: Read-only*; a *Checks* jogot finomhangolt token nem kaphatja meg, ezért a szerver a check runok helyett a GitHub Actions futásait olvassa). GitHub Enterprise Serverhez `COLONY_GITHUB_API_URL=https://ghe.example.com/api/v3`. A gyűjtőágakra (`plan/*`) ne legyen kötelező jóváhagyás, különben a merge ütközésnek látszik (`docs/27` 13.22).
 
 ### Több ügyfél egy szerveren (többbérlős mód)
 

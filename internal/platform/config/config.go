@@ -49,7 +49,7 @@ type Config struct {
 	// GitHubWriteToken lets the Focus integration (docs/27 9.2) do the same
 	// on GitHub: a fine-grained personal access token for the projects'
 	// repositories (contents and pull requests read-write, commit statuses
-	// and checks read); empty: a human integrates GitHub repositories.
+	// and Actions read); empty: a human integrates GitHub repositories.
 	GitHubWriteToken string
 	// GitHubAPIURL is the REST API of a GitHub Enterprise Server
 	// (https://ghe.example.com/api/v3); empty: github.com.

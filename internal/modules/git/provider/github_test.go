@@ -378,3 +378,44 @@ func TestGitHubWriterRepoOf(t *testing.T) {
 		}
 	}
 }
+
+// A fine-grained personal access token cannot read check runs (403, live
+// test 2026-12-16): the GitHub Actions runs of the commit stand in for
+// them; with no Actions access either, Checks fails instead of reading
+// "no CI" and letting the merge through.
+func TestGitHubWriterChecksWithoutChecksPermission(t *testing.T) {
+	actions := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/check-runs"):
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"Resource not accessible by personal access token"}`))
+		case strings.HasSuffix(r.URL.Path, "/actions/runs"):
+			if r.URL.Query().Get("head_sha") != "abc" {
+				t.Errorf("head_sha: %s", r.URL.RawQuery)
+			}
+			w.WriteHeader(actions)
+			if actions == http.StatusOK {
+				_, _ = w.Write([]byte(`{"workflow_runs":[{"status":"completed","conclusion":"failure","html_url":"https://ci/run/1"}]}`))
+			}
+		case strings.HasSuffix(r.URL.Path, "/status"):
+			_, _ = w.Write([]byte(`{"total_count":0,"statuses":[]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	g, err := NewGitHubWriter("t", srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := g.Checks(context.Background(), "acme", "quiz", "abc")
+	if err != nil || c.State != ChecksFailure || c.URL != "https://ci/run/1" {
+		t.Fatalf("from the Actions runs: %+v %v", c, err)
+	}
+	actions = http.StatusForbidden
+	if c, err := g.Checks(context.Background(), "acme", "quiz", "abc"); err == nil {
+		t.Fatalf("no check runs and no Actions access read as %+v, want an error", c)
+	}
+}
