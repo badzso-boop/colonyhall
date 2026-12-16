@@ -18,6 +18,8 @@ type Store interface {
 	// UpdateState writes the state columns (state, paused_from,
 	// ready_proposed_at, ready_at, ready_by, updated_at).
 	UpdateState(ctx context.Context, p Plan) error
+	// SetProject writes the project column (project_id, updated_at).
+	SetProject(ctx context.Context, p Plan) error
 	Get(ctx context.Context, workspaceID, id ids.ID) (Plan, error)
 	GetByNumber(ctx context.Context, workspaceID ids.ID, number int) (Plan, error)
 	// List returns the newest plans first; state "" means every state.

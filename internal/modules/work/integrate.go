@@ -14,6 +14,7 @@ import (
 	"colonyhall/internal/eventlog"
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/plans"
+	"colonyhall/internal/modules/projects"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 )
@@ -180,25 +181,76 @@ func (s *Service) IntegrateDue(ctx context.Context, logf func(msg string, args .
 	return n, nil
 }
 
+// Why the server cannot integrate an item (integration_blocked).
+const (
+	blockedNoProject = "no_project"
+	blockedNoRepo    = "no_repo"
+	blockedNoWriter  = "no_writer"
+	blockedLookup    = "lookup" // the project could not be read: retried, told nobody
+)
+
 // repoFor returns the item's repository: the first one of its project (or
-// the plan's project) and its default branch.
-func (s *Service) repoFor(ctx context.Context, by identity.Actor, p plans.Plan, it Item) (url, base string, ok bool) {
+// the plan's project) and its default branch. Without one, blocked says
+// why: no project, or a project without a repository.
+func (s *Service) repoFor(ctx context.Context, by identity.Actor, p plans.Plan, it Item) (url, base, blocked string) {
 	pid := it.ProjectID
 	if pid == nil {
 		pid = p.ProjectID
 	}
 	if pid == nil || s.Projects == nil {
-		return "", "", false
+		return "", "", blockedNoProject
 	}
 	pr, err := s.Projects.Get(ctx, by, *pid)
-	if err != nil || len(pr.Repos) == 0 || pr.Repos[0].URL == "" {
-		return "", "", false
+	if errors.Is(err, projects.ErrNotFound) {
+		return "", "", blockedNoProject
+	}
+	if err != nil {
+		return "", "", blockedLookup
+	}
+	if len(pr.Repos) == 0 || pr.Repos[0].URL == "" {
+		return "", "", blockedNoRepo
 	}
 	base = pr.Repos[0].DefaultBranch
 	if base == "" {
 		base = "main"
 	}
-	return pr.Repos[0].URL, base, true
+	return pr.Repos[0].URL, base, ""
+}
+
+// integrationBlocked tells the human who said "Mehet" once why the server
+// cannot integrate the plan's items (live test, 2026-12-16: P-2 had no
+// project, and its reviewed and tested items waited in integration without
+// a word). One signal per plan, reason and project or repository: a human
+// fixes it once for every item, and a new problem after the fix is told
+// again. It goes into the supervisor's combined notice; no agent is woken,
+// as none of them can fix it.
+func (s *Service) integrationBlocked(ctx context.Context, by identity.Actor, p plans.Plan, r Run, it Item, reason, what string) error {
+	var note string
+	switch reason {
+	case blockedNoProject:
+		note = fmt.Sprintf("the server cannot integrate %s: %s has no project, so it has no repository to merge into. "+
+			"Set the plan's project (PUT /api/v1/plans/%s/project); the waiting items go on by themselves.", Ref(p.Number, it.Number), p.Ref(), p.ID)
+	case blockedNoRepo:
+		note = fmt.Sprintf("the server cannot integrate %s: its project has no repository. Add one to the project; "+
+			"the waiting items go on by themselves.", Ref(p.Number, it.Number))
+	default:
+		note = fmt.Sprintf("the server cannot integrate %s: it has no write token for %s (COLONY_GITHUB_WRITE_TOKEN or "+
+			"COLONY_GITEA_WRITE_TOKEN, docs/27 13.22). Integrate by hand, or add the token and restart the server.", Ref(p.Number, it.Number), what)
+	}
+	key := fmt.Sprintf("integration_blocked:%s:%s:%s", p.ID, reason, what)
+	_, err := s.signal(ctx, by, p, r, &it, SignalIntegration, key, TargetHuman, note)
+	return err
+}
+
+// projectOf is the id of the item's project, or the plan's.
+func projectOf(p plans.Plan, it Item) string {
+	if it.ProjectID != nil {
+		return it.ProjectID.String()
+	}
+	if p.ProjectID != nil {
+		return p.ProjectID.String()
+	}
+	return ""
 }
 
 // mergeStyle is how the item's project merges into the plan branch (13.10):
@@ -242,13 +294,20 @@ func (s *Service) integrateOne(ctx context.Context, it Item) (bool, error) {
 	if p.State != plans.StateInProgress || p.PlanBranch == "" || it.Branch == "" || it.CommitSHA == "" {
 		return false, nil // paused, or nothing to integrate yet
 	}
-	url, base, ok := s.repoFor(ctx, by, p, it)
-	if !ok {
+	url, base, blocked := s.repoFor(ctx, by, p, it)
+	if blocked == blockedLookup {
 		return false, nil
+	}
+	if blocked != "" {
+		what := ""
+		if blocked == blockedNoRepo {
+			what = projectOf(p, it)
+		}
+		return false, s.integrationBlocked(ctx, by, p, r, it, blocked, what)
 	}
 	g, ok := s.Git.Repo(ctx, it.WorkspaceID, url)
 	if !ok {
-		return false, nil
+		return false, s.integrationBlocked(ctx, by, p, r, it, blockedNoWriter, url)
 	}
 	ref := Ref(p.Number, it.Number)
 	if it.ReviewCommit != "" && !sameCommit(it.ReviewCommit, it.CommitSHA) {
@@ -458,8 +517,8 @@ func (s *Service) finalTargets(ctx context.Context, by identity.Actor, p plans.P
 		if it.State != StateIntegrated {
 			continue
 		}
-		url, base, ok := s.repoFor(ctx, by, p, it)
-		if !ok {
+		url, base, blocked := s.repoFor(ctx, by, p, it)
+		if blocked != "" {
 			continue
 		}
 		i, seen := index[url]

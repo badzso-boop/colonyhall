@@ -216,6 +216,20 @@ func Register(mux *http.ServeMux, svc *plans.Service, auth identity.RequestAuthe
 		httpx.JSON(w, http.StatusOK, toRequest(q))
 	}))
 
+	mux.Handle("PUT /api/v1/plans/{planId}/project", withPlan(func(w http.ResponseWriter, r *http.Request, id ids.ID) {
+		var in apispec.FocusSetPlanProject
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		p, err := svc.SetProject(r.Context(), httpx.Actor(r), id, in.ProjectId.String())
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, toPlan(p))
+	}))
+
 	actions := map[string]func(ctx context.Context, by identity.Actor, id ids.ID) (plans.Plan, error){
 		"propose-ready": svc.ProposeReady,
 		"ready":         svc.Ready,

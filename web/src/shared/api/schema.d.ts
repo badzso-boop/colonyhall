@@ -5038,6 +5038,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{planId}/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Focus (docs/27 5.1, 9.2). Humans only. Sets the plan's project: its first repository is where the server integrates the items (an item's own project wins). A plan without a project is set in any state but closed and cancelled; a project already set changes only in Draft or Ready (else 409). The same project again changes nothing. 400 for a project not in the workspace or archived. */
+        put: operations["setFocusPlanProject"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{planId}/document": {
         parameters: {
             query?: never;
@@ -10178,7 +10197,10 @@ export interface components {
              * @description The thread the plan grew out of; omitted, the server starts one
              */
             thread_root_id?: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Omitted: the channel's project when the channel has exactly one (not archived); else none, set later with PUT /plans/{planId}/project
+             */
             project_id?: string;
             /**
              * Format: uuid
@@ -10317,6 +10339,13 @@ export interface components {
         };
         FocusRoleRuleList: {
             roles: components["schemas"]["FocusRoleRule"][];
+        };
+        FocusSetPlanProject: {
+            /**
+             * Format: uuid
+             * @description A project of the workspace, not archived
+             */
+            project_id: string;
         };
         FocusRunTesters: {
             /** @description Agents with the tester (or general) role (10.1), with no other role in the plan; empty: a human tests */
@@ -19668,6 +19697,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusPlanDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setFocusPlanProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusSetPlanProject"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlan"];
                 };
             };
             default: components["responses"]["Problem"];

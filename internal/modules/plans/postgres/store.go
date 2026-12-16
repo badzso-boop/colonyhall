@@ -80,6 +80,16 @@ func (s *Store) UpdateState(ctx context.Context, p plans.Plan) error {
 	return err
 }
 
+// SetProject implements plans.Store.
+func (s *Store) SetProject(ctx context.Context, p plans.Plan) error {
+	n, err := s.q(ctx).UpdatePlanProject(ctx, sqlcgen.UpdatePlanProjectParams{ProjectID: p.ProjectID, UpdatedAt: p.UpdatedAt,
+		WorkspaceID: p.WorkspaceID, ID: p.ID})
+	if err == nil && n == 0 {
+		return db.ErrNotFound
+	}
+	return err
+}
+
 // Get implements plans.Store.
 func (s *Store) Get(ctx context.Context, ws, id ids.ID) (plans.Plan, error) {
 	r, err := s.q(ctx).GetPlan(ctx, sqlcgen.GetPlanParams{WorkspaceID: ws, ID: id})

@@ -34,7 +34,7 @@ type PlanListInput struct {
 type PlanCreateInput struct {
 	Title   string `json:"title" jsonschema:"the plan's title"`
 	Message string `json:"message" jsonschema:"the id of a message in the conversation the plan grows out of; the plan's thread is that message's thread"`
-	Project string `json:"project,omitempty" jsonschema:"the project's name or id"`
+	Project string `json:"project,omitempty" jsonschema:"the project's name or id; omitted, the channel's project when it has exactly one"`
 }
 
 // PlanRef names a plan.

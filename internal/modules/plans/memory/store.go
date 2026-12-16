@@ -80,6 +80,19 @@ func (s *Store) UpdateState(_ context.Context, p plans.Plan) error {
 	return nil
 }
 
+// SetProject implements plans.Store.
+func (s *Store) SetProject(_ context.Context, p plans.Plan) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	o, ok := s.plans[p.ID]
+	if !ok || o.WorkspaceID != p.WorkspaceID {
+		return db.ErrNotFound
+	}
+	o.ProjectID, o.UpdatedAt = p.ProjectID, p.UpdatedAt
+	s.plans[p.ID] = o
+	return nil
+}
+
 // Get implements plans.Store.
 func (s *Store) Get(_ context.Context, ws, id ids.ID) (plans.Plan, error) {
 	s.mu.RLock()
