@@ -45,7 +45,7 @@ func TestPlanCheckWalksEveryCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := 0
-	doc := planfile.New("P-1", "Quiz", func() string { n++; return fmt.Sprintf("00000000-0000-7000-8000-%012d", n) })
+	doc := planfile.New("P-1", "Quiz", func() string { n++; return fmt.Sprintf("00000000-0000-7000-8000-%012d", n) }, nil)
 	base := planfile.Render(doc)
 	commitPlan(t, dir, base, "template")
 	git(t, dir, "checkout", "-q", "-b", "docs/plan-p1-quiz")
@@ -81,7 +81,7 @@ func TestPlanCheckWalksEveryCommit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "docs/plans/p1-quiz.md"), []byte("# P-1: Quiz\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code := runPlan([]string{"check", "--repo", dir}, &out, &out); code != 1 || !strings.Contains(out.String(), "chapter 1 (Cél és háttér) is missing") {
+	if code := runPlan([]string{"check", "--repo", dir}, &out, &out); code != 1 || !strings.Contains(out.String(), "chapter 1 is missing") {
 		t.Fatalf("a broken work tree file: %d\n%s", code, out.String())
 	}
 

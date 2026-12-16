@@ -141,3 +141,40 @@ func TestItemWorktree_OtherAgentLeavesDirtyOrNoCommit(t *testing.T) {
 		t.Fatalf("WARN logged: %s", warn.String())
 	}
 }
+
+// Live test, 2026-12-16: a reviewer with no worktree of its own yet ran from
+// the root, the repository's shared checkout, and switched it to the
+// worker's task branch; the worker's next run could not check its own
+// branch out. Such an agent now gets its own worktree, detached at the
+// item's commit, and the shared checkout stays where it was.
+func TestItemWorktree_OtherAgentWithoutWorktreeGetsOne(t *testing.T) {
+	ctx := context.Background()
+	repo, sha := itemTestRepo(t)
+	rootHead, err := gitExec(ctx, repo, "symbolic-ref", "--short", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var warn bytes.Buffer
+	wctx := GuardWorkContext{Ref: "P-12/1", Branch: "colony/coder-1/p12-1-api", PlanBranch: "plan/p12-quiz",
+		DefaultBranch: "main", AssignedToCaller: boolPtr(false), CommitSHA: sha}
+	dir, branch, ok := itemTestAgent("reviewer-1", &warn).itemWorktree(ctx, repo, "reviewer-1", wctx)
+	if !ok || branch != "" || dir != filepath.Join(repo+"-worktrees", "reviewer-1") {
+		t.Fatalf("itemWorktree = %q %q %v, warn: %s", dir, branch, ok, warn.String())
+	}
+	if head, err := gitExec(ctx, dir, "rev-parse", "HEAD"); err != nil || head != sha {
+		t.Fatalf("reviewer HEAD = %q (%v), want %s", head, err, sha)
+	}
+	if _, err := gitExec(ctx, dir, "symbolic-ref", "-q", "HEAD"); err == nil {
+		t.Fatal("the reviewer's new worktree is on a branch, want detached")
+	}
+	if head, err := gitExec(ctx, repo, "symbolic-ref", "--short", "HEAD"); err != nil || head != rootHead {
+		t.Fatalf("the shared checkout moved: %q -> %q (%v)", rootHead, head, err)
+	}
+	// The worker still gets its own branch.
+	if _, err := EnsurePlanWorktree(ctx, repo, "coder-1", "plan/p12-quiz", "colony/coder-1/p12-1-api", "main"); err != nil {
+		t.Fatalf("the worker's worktree: %v", err)
+	}
+	if warn.Len() > 0 {
+		t.Fatalf("WARN logged: %s", warn.String())
+	}
+}

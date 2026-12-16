@@ -129,7 +129,7 @@ func Register(s *mcp.Server, svc *plans.Service, current CurrentActor) {
 		d, changes, err := svc.ChangesSince(ctx, actor, p.ID, max(in.SinceRevision, 0))
 		if errors.Is(err, plans.ErrNoValidRevision) {
 			return mcpx.Text(fmt.Sprintf("%s has no valid version yet: commit the file %s on %s, push, then plan_submit.\n%s\n"+
-				"The template to commit:\n\n%s", p.Ref(), p.FilePath, p.PlanBranch, rulesText, svc.Template(p))), nil, nil
+				"The template to commit:\n\n%s", p.Ref(), p.FilePath, p.PlanBranch, rulesText, svc.Template(ctx, p))), nil, nil
 		}
 		if err != nil {
 			return nil, nil, err
@@ -197,7 +197,7 @@ func Register(s *mcp.Server, svc *plans.Service, current CurrentActor) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "plan_propose_ready",
-		Description: "Say a plan is complete (chapters 1-6 filled, every requirement with an acceptance criterion); a human decides on \"Mehet\".",
+		Description: "Say a plan is complete (chapters 1-6 filled, every requirement with an acceptance criterion); a human decides on Go (\"Mehet\" in Hungarian).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in PlanRef) (*mcp.CallToolResult, any, error) {
 		actor, err := current(ctx)
 		if err != nil {

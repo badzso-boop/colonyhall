@@ -49,7 +49,7 @@ const (
 // Chapter is one chapter of the template (5.2).
 type Chapter struct {
 	N     int
-	Title string // Hungarian title, as in the plan document
+	Title string // Hungarian title; a new plan gets the workspace language's (New, systext.PlanChapter)
 }
 
 // Template is the fixed chapter list; a plan may add its own chapters before
@@ -306,7 +306,7 @@ func number(doc *Doc) []Problem {
 		b.Chapter, b.ChapterKey, b.Number = chapter, key, key+"."+strconv.Itoa(idx)
 	}
 	for _, c := range Template[nextTemplate-1:] {
-		probs = append(probs, Problem{Code: CodeMissingChap, Text: fmt.Sprintf("chapter %d (%s) is missing", c.N, c.Title)})
+		probs = append(probs, Problem{Code: CodeMissingChap, Text: fmt.Sprintf("chapter %d is missing", c.N)})
 	}
 	for i := range doc.Blocks {
 		b := doc.Blocks[i]
@@ -465,12 +465,20 @@ func Render(d Doc) string {
 }
 
 // New returns the template of a new plan: the title line and the eleven
-// chapter blocks, with ids from newID.
-func New(number, title string, newID func() string) Doc {
+// chapter blocks, with ids from newID. chapterTitle gives a chapter's title
+// in the workspace's language (a chapter is identified by its n= number, so
+// its title is free text); nil or "" keeps the Hungarian Template title.
+func New(number, title string, newID func() string, chapterTitle func(n int) string) Doc {
 	d := Doc{Header: "# " + number + ": " + strings.TrimSpace(title)}
 	for _, c := range Template {
 		n := strconv.Itoa(c.N)
-		d.Blocks = append(d.Blocks, Block{ID: newID(), Kind: KindChapter, ChapterKey: n, Chapter: c.N, Number: n, Text: "## " + n + ". " + c.Title})
+		t := c.Title
+		if chapterTitle != nil {
+			if s := chapterTitle(c.N); s != "" {
+				t = s
+			}
+		}
+		d.Blocks = append(d.Blocks, Block{ID: newID(), Kind: KindChapter, ChapterKey: n, Chapter: c.N, Number: n, Text: "## " + n + ". " + t})
 	}
 	return d
 }

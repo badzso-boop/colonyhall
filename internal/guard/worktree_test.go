@@ -6,6 +6,7 @@ package guard
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -982,5 +984,32 @@ func TestDirect_WorkContextUsesPlanWorktree(t *testing.T) {
 	head, err := gitExec(ctx, wantDir, "symbolic-ref", "--short", "HEAD")
 	if err != nil || head != "colony/coder-1/p12-1-api" {
 		t.Fatalf("worktree HEAD = %q (%v), want colony/coder-1/p12-1-api", head, err)
+	}
+}
+
+// Live test, 2026-12-16: two workers of a new plan started together, both
+// created the plan branch, and one failed with "reference already exists".
+// The guard now changes a repository's branches and worktrees one at a time.
+func TestEnsurePlanWorktree_WorkersStartingTogether(t *testing.T) {
+	ctx := context.Background()
+	repo := initTestRepo(t)
+	const n = 6
+	errs := make(chan error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			h := fmt.Sprintf("coder-%d", i)
+			_, err := EnsurePlanWorktree(ctx, repo, h, "plan/p7-race", fmt.Sprintf("colony/%s/p7-%d-item", h, i), "main")
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("a worker's worktree: %v", err)
+		}
 	}
 }

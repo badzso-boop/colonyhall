@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -151,6 +152,7 @@ func EnsurePlanWorktree(ctx context.Context, repoPath, handle, planBranch, taskB
 	if strings.TrimSpace(planBranch) == "" || strings.TrimSpace(taskBranch) == "" || strings.TrimSpace(handle) == "" {
 		return "", fmt.Errorf("planBranch, taskBranch and handle are required")
 	}
+	defer lockRepo(cleanRepo)()
 	if hasRemote(ctx, cleanRepo, "origin") {
 		_, _ = gitExec(ctx, cleanRepo, "fetch", "origin", "--prune")
 	}
@@ -163,7 +165,7 @@ func EnsurePlanWorktree(ctx context.Context, repoPath, handle, planBranch, taskB
 		if remoteBranchExists(ctx, cleanRepo, taskBranch) {
 			startRef = "refs/remotes/origin/" + taskBranch
 		}
-		if _, err := gitExec(ctx, cleanRepo, "branch", taskBranch, startRef); err != nil {
+		if _, err := gitExec(ctx, cleanRepo, "branch", taskBranch, startRef); err != nil && !branchExists(ctx, cleanRepo, taskBranch) {
 			return "", fmt.Errorf("create task branch %s: %w", taskBranch, err)
 		}
 	}
@@ -212,7 +214,16 @@ func CheckoutItemCommit(ctx context.Context, repoPath, handle, commit string) (s
 	if commit == "" || strings.TrimSpace(handle) == "" || strings.HasPrefix(commit, "-") {
 		return "", fmt.Errorf("commit and handle are required")
 	}
+	defer lockRepo(cleanRepo)()
 	worktreeDir := filepath.Join(cleanRepo+"-worktrees", handle)
+	if _, err := os.Stat(worktreeDir); errors.Is(err, os.ErrNotExist) {
+		// No worktree of its own yet (a reviewer's or tester's first run on
+		// this repo): make one, detached at the commit. Running from the
+		// root instead put the agent in the shared checkout, where it
+		// switched branches and took the worker's task branch (live test,
+		// 2026-12-16).
+		return addDetachedWorktree(ctx, cleanRepo, worktreeDir, commit)
+	}
 	if fi, err := os.Stat(worktreeDir); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("no worktree at %s", worktreeDir)
 	}
@@ -238,6 +249,36 @@ func CheckoutItemCommit(ctx context.Context, repoPath, handle, commit string) (s
 	return worktreeDir, nil
 }
 
+// addDetachedWorktree creates worktreeDir detached at commit, fetching
+// origin first when the commit is not here yet.
+func addDetachedWorktree(ctx context.Context, repo, worktreeDir, commit string) (string, error) {
+	if _, err := gitExec(ctx, repo, "cat-file", "-e", commit+"^{commit}"); err != nil && hasRemote(ctx, repo, "origin") {
+		_, _ = gitExec(ctx, repo, "fetch", "origin", "--prune")
+	}
+	_, _ = gitExec(ctx, repo, "worktree", "prune")
+	if err := os.MkdirAll(filepath.Dir(worktreeDir), 0o755); err != nil {
+		return "", fmt.Errorf("mkdir worktrees parent: %w", err)
+	}
+	if _, err := gitExec(ctx, repo, "worktree", "add", "--detach", worktreeDir, commit); err != nil {
+		return "", fmt.Errorf("git worktree add --detach %s: %w", commit, err)
+	}
+	return worktreeDir, nil
+}
+
+// repoLocks serializes this guard's branch and worktree changes per
+// repository: agents of one plan run at the same time, and two workers
+// creating the plan branch together made one fail with "reference already
+// exists" (live test, 2026-12-16).
+var repoLocks sync.Map // clean repo path -> *sync.Mutex
+
+// lockRepo locks repo for this guard and returns the unlock.
+func lockRepo(repo string) func() {
+	m, _ := repoLocks.LoadOrStore(repo, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
 // SyncPlanBranch merges baseBranch (or the repo's default branch) into
 // planBranch in an isolated temporary worktree without touching the main
 // working tree. When conflicts occur, it aborts the merge and returns
@@ -247,6 +288,7 @@ func SyncPlanBranch(ctx context.Context, repoPath, planBranch, baseBranch string
 	if !IsGitRepo(ctx, cleanRepo) {
 		return false, nil, fmt.Errorf("not a git repository")
 	}
+	defer lockRepo(cleanRepo)()
 	if hasRemote(ctx, cleanRepo, "origin") {
 		_, _ = gitExec(ctx, cleanRepo, "fetch", "origin", "--prune")
 	}
@@ -327,7 +369,7 @@ func ensurePlanBranchRef(ctx context.Context, repo, planBranch, baseRef string) 
 		if hasRemote {
 			startRef = "refs/remotes/origin/" + planBranch
 		}
-		if _, err := gitExec(ctx, repo, "branch", planBranch, startRef); err != nil {
+		if _, err := gitExec(ctx, repo, "branch", planBranch, startRef); err != nil && !branchExists(ctx, repo, planBranch) {
 			return fmt.Errorf("create plan branch %s: %w", planBranch, err)
 		}
 		return nil

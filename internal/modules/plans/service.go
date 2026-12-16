@@ -24,6 +24,7 @@ import (
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/systext"
 )
 
 // Conversation is what plans need from the conversation module: the plan's
@@ -160,7 +161,7 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 		if err := s.Store.Insert(ctx, p); err != nil {
 			return nil, err
 		}
-		out = Created{Plan: p, File: s.Template(p)}
+		out = Created{Plan: p, File: s.Template(ctx, p)}
 		ev, err := s.event(by, EventCreated, p, Changed{})
 		if err != nil {
 			return nil, err
@@ -246,9 +247,23 @@ func (s *Service) SetProject(ctx context.Context, by identity.Actor, planID ids.
 }
 
 // Template is a fresh template of the plan's file: chapters 1-11 with new
-// block ids, which the architect commits to the plan branch.
-func (s *Service) Template(p Plan) string {
-	return planfile.Render(planfile.New(p.Ref(), p.Title, func() string { return s.IDs.New().String() }))
+// block ids and titles in the workspace's language, which the architect
+// commits to the plan branch.
+func (s *Service) Template(ctx context.Context, p Plan) string {
+	lang := s.language(ctx, p.WorkspaceID)
+	return planfile.Render(planfile.New(p.Ref(), p.Title, func() string { return s.IDs.New().String() },
+		func(n int) string { return systext.PlanChapter(lang, n) }))
+}
+
+// language is the workspace's language for the texts the server writes
+// (systext); the default when the conversation service does not tell.
+func (s *Service) language(ctx context.Context, workspaceID ids.ID) string {
+	if l, ok := s.Conversation.(interface {
+		Language(ctx context.Context, workspaceID ids.ID) string
+	}); ok {
+		return l.Language(ctx, workspaceID)
+	}
+	return systext.Default
 }
 
 // wakeArchitect tells the architect about a plan a human started for it
@@ -632,9 +647,10 @@ func (s *Service) Readiness(ctx context.Context, p Plan) ([]string, error) {
 	}
 	if r, err := s.Store.LatestValidRevision(ctx, p.WorkspaceID, p.ID); err == nil {
 		d, _ := planfile.Parse(r.Content)
+		lang := s.language(ctx, p.WorkspaceID)
 		for _, c := range planfile.Template[:planfile.ReadyMaxChapter] {
 			if d.Empty(c.N) {
-				why = append(why, fmt.Sprintf("chapter %d (%s) is empty", c.N, c.Title))
+				why = append(why, fmt.Sprintf("chapter %d (%s) is empty", c.N, systext.PlanChapter(lang, c.N)))
 			}
 		}
 	} else if !errors.Is(err, db.ErrNotFound) {
