@@ -46,6 +46,14 @@ type Config struct {
 	// requests to plan branches and merge them on the shared Gitea; empty: a
 	// human integrates. Branch protection narrows it (plan/* and pull requests).
 	GiteaWriteToken string
+	// GitHubWriteToken lets the Focus integration (docs/27 9.2) do the same
+	// on GitHub: a fine-grained personal access token for the projects'
+	// repositories (contents and pull requests read-write, commit statuses
+	// and checks read); empty: a human integrates GitHub repositories.
+	GitHubWriteToken string
+	// GitHubAPIURL is the REST API of a GitHub Enterprise Server
+	// (https://ghe.example.com/api/v3); empty: github.com.
+	GitHubAPIURL string
 	// SourceURL is where this server's source code can be downloaded (AGPL
 	// section 13): the web app links there and GET /api/v1/version returns
 	// it. Someone running a modified version points it at their own source.
@@ -293,6 +301,8 @@ func FromEnv() (Config, error) {
 		GiteaURL:           os.Getenv("COLONY_GITEA_URL"),
 		GiteaToken:         os.Getenv("COLONY_GITEA_TOKEN"),
 		GiteaWriteToken:    os.Getenv("COLONY_GITEA_WRITE_TOKEN"),
+		GitHubWriteToken:   strings.TrimSpace(os.Getenv("COLONY_GITHUB_WRITE_TOKEN")),
+		GitHubAPIURL:       strings.TrimSpace(os.Getenv("COLONY_GITHUB_API_URL")),
 		GiteaPublicURL:     os.Getenv("COLONY_GITEA_PUBLIC_URL"),
 		PreviewAddr:        os.Getenv("COLONY_PREVIEW_ADDR"),
 		PreviewOrigin:      os.Getenv("COLONY_PREVIEW_ORIGIN"),
