@@ -5289,6 +5289,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{planId}/run/testers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Focus (docs/27 10.1). Humans only. Replaces the testers of a plan that has its "Mehet" and is not closed or cancelled (else 409; 404 before "Mehet"). The checks are those of "Mehet" (422 otherwise). The plan's items waiting for their test without a tester, or with one no longer listed, go to one of the new testers at once; with no tester left they wait for a human. */
+        put: operations["setPlanRunTesters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{planId}/integration-test": {
         parameters: {
             query?: never;
@@ -10298,6 +10317,10 @@ export interface components {
         };
         FocusRoleRuleList: {
             roles: components["schemas"]["FocusRoleRule"][];
+        };
+        FocusRunTesters: {
+            /** @description Agents with the tester (or general) role (10.1), with no other role in the plan; empty: a human tests */
+            tester_ids: string[];
         };
         FocusGoRequest: {
             /**
@@ -19998,6 +20021,33 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusPlanRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setPlanRunTesters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusRunTesters"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

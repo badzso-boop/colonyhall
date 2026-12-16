@@ -8,6 +8,7 @@ import { workKeys } from "./api";
 
 const workEvents = [
   "work.go",
+  "work.testers_set",
   "work.breakdown_proposed",
   "work.breakdown_decided",
   "work.created",

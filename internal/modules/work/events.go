@@ -7,6 +7,7 @@ package work
 // event stream; later parts react to them (work.review_passed -> tester or integration).
 const (
 	EventGo                = "work.go"
+	EventTestersSet        = "work.testers_set"
 	EventBreakdownProposed = "work.breakdown_proposed"
 	EventBreakdownDecided  = "work.breakdown_decided"
 	EventCreated           = "work.created"

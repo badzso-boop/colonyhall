@@ -203,6 +203,7 @@ var (
 	ErrNoDocumenter      = errors.New("the plan has no documenter: a documentation item needs one in \"Mehet\"")
 	ErrDocImpact         = errors.New("work_submit needs a documentation impact line (doc_impact): what changed for users, the API or operations, or \"none\"")
 	ErrDocsPaths         = errors.New("a documentation item may only change the paths of the project's Documentation rules")
+	ErrTestersInvalid    = errors.New("testers: at most 20 agents with the tester (or general) role, each listed once and with no other role in the plan")
 )
 
 // Run is a plan's "Mehet" (4.1, 7.3).
