@@ -286,3 +286,93 @@ func TestWorkSupervisorSettings(t *testing.T) {
 		t.Fatalf("the stall after 30 minutes: %d", n)
 	}
 }
+
+// TestWorkSupervisorScopeGlob: a dir/** area matches files at any depth below
+// dir/ without raising a scope alert, while files outside the area still do
+// (issue #114).
+func TestWorkSupervisorScopeGlob(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	ctx := context.Background()
+	planID, _ := readyPlan(t, e)
+	orch := e.newRoleAgent(t, "orch", "orchestrator")
+	w1 := e.newRoleAgent(t, "coder-1", "worker")
+	rev := e.newRoleAgent(t, "rev-1", "reviewer")
+	sup := e.newRoleAgent(t, "watch-1", "supervisor")
+	threadHas := func(root, text string) int {
+		t.Helper()
+		var th apispec.Thread
+		e.do("GET", "/api/v1/messages/"+root+"/thread", owner, nil, &th)
+		n := 0
+		for _, m := range th.Replies {
+			if strings.Contains(m.Body, text) {
+				n++
+			}
+		}
+		return n
+	}
+
+	if st := e.do("POST", "/api/v1/plans/"+planID+"/go", owner, map[string]any{
+		"orchestrator_id": orch.id, "worker_ids": []string{w1.id},
+		"reviewer_ids": []string{rev.id}, "supervisor_id": sup.id, "approve_breakdown": false,
+	}, nil); st != http.StatusCreated {
+		t.Fatalf("Mehet: %d", st)
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_create", map[string]any{
+		"plan": "P-1", "title": "Admin endpoint", "size": "S",
+		"refs": []string{"K1", "E1", "K2", "E2"}, "areas": []string{"backend/internal/**"},
+	}); isErr {
+		t.Fatalf("work_create: %s", text)
+	}
+	if text, isErr := e.mcpCall(orch.token, "work_breakdown_submit", map[string]any{"plan": "P-1"}); isErr {
+		t.Fatalf("breakdown: %s", text)
+	}
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	item := e.items(t, planID)[1]
+	itemThread := item.ThreadRootId.String()
+
+	if text, isErr := e.mcpCall(w1.token, "work_start", map[string]any{"task": "P-1/1"}); isErr {
+		t.Fatalf("work_start: %s", text)
+	}
+	checklist := []map[string]any{{"item": "tests", "status": "ok"}}
+	if text, isErr := e.mcpCall(w1.token, "work_submit", map[string]any{
+		"task": "P-1/1", "summary": "Added admin handler.", "checklist": checklist,
+		"commit": "abc1234", "test_run": e.passedRun(t, w1.token, item.Id.String()),
+		"files": []string{"backend/internal/api/admin.go"},
+	}); isErr {
+		t.Fatalf("work_submit (in scope): %s", text)
+	}
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := threadHas(itemThread, "changed files outside its areas"); got != 0 {
+		t.Fatalf("nested file inside backend/internal/** raised %d scope alert(s), want 0", got)
+	}
+
+	// Send back for a fix and resubmit with a file outside the area: only the
+	// outside file must be reported.
+	if text, isErr := e.mcpCall(rev.token, "review_fail", map[string]any{
+		"task": "P-1/1", "commit": "abc1234",
+		"findings": []map[string]any{{"file": "backend/internal/api/admin.go", "line": 1, "severity": "blocking", "reason": "add check", "ref": "errors_logging"}},
+	}); isErr {
+		t.Fatalf("review_fail: %s", text)
+	}
+	if text, isErr := e.mcpCall(w1.token, "work_start", map[string]any{"task": "P-1/1"}); isErr {
+		t.Fatalf("work_start (resubmit): %s", text)
+	}
+	if text, isErr := e.mcpCall(w1.token, "work_submit", map[string]any{
+		"task": "P-1/1", "summary": "Added check and touched frontend.", "checklist": checklist,
+		"commit": "def5678", "test_run": e.passedRun(t, w1.token, item.Id.String()),
+		"files": []string{"backend/internal/api/admin.go", "frontend/src/a.ts"},
+	}); isErr {
+		t.Fatalf("work_submit (out of scope): %s", text)
+	}
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := threadHas(itemThread, "changed files outside its areas (backend/internal/**): frontend/src/a.ts."); got != 1 {
+		t.Fatalf("scope alert for frontend/src/a.ts: %d, want 1", got)
+	}
+}
