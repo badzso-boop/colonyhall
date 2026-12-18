@@ -87,6 +87,9 @@ type Supervisor struct {
 	DockerRunner DockerRunner
 	// Now overrides time.Now (tests).
 	Now func() time.Time
+	// RejectedRetryInterval overrides how often rejected agents are retried
+	// even when the server config version has not changed (tests).
+	RejectedRetryInterval time.Duration
 
 	host          *Client
 	claudeLimiter *ClaudeLimiter
@@ -116,6 +119,9 @@ type Supervisor struct {
 	mu               sync.Mutex
 	lastOK           time.Time
 	version          string
+	lastCfg          HostConfig
+	hasCfg           bool
+	lastReconcile    time.Time
 	agents           map[string]*managed
 	rejected         []Rejected
 	reported         time.Time
@@ -130,6 +136,15 @@ type Supervisor struct {
 
 // stateDir is the guard's own state folder.
 func (s *Supervisor) stateDir() string { return filepath.Dir(s.Cfg.SandboxDir) }
+
+const defaultRejectedRetryInterval = time.Minute
+
+func (s *Supervisor) rejectedRetryInterval() time.Duration {
+	if s.RejectedRetryInterval > 0 {
+		return s.RejectedRetryInterval
+	}
+	return defaultRejectedRetryInterval
+}
 
 func (s *Supervisor) now() time.Time {
 	if s.Now != nil {
@@ -350,10 +365,15 @@ func (s *Supervisor) sync(ctx context.Context) {
 		return
 	}
 	s.mu.Lock()
-	s.lastOK = time.Now()
+	now := s.now()
+	s.lastOK = now
+	retryRejected := !changed && s.hasCfg && len(s.rejected) > 0 && now.Sub(s.lastReconcile) >= s.rejectedRetryInterval()
+	retryCfg := s.lastCfg
 	s.mu.Unlock()
 	if changed {
 		s.reconcile(ctx, cfg)
+	} else if retryRejected {
+		s.reconcile(ctx, retryCfg)
 	} else {
 		if s.previews != nil {
 			s.previews.CheckExpired(ctx)
@@ -385,11 +405,21 @@ func (s *Supervisor) sync(ctx context.Context) {
 func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 	s.storage.Set(cfg.Storage)
 	s.lang.Set(cfg.Language)
+	s.mu.Lock()
+	prevRejected := slices.Clone(s.rejected)
+	s.mu.Unlock()
+	logRejected := func(r Rejected, msg string, args ...any) {
+		if slices.Contains(prevRejected, r) {
+			s.Log.Debug(msg, args...)
+			return
+		}
+		s.Log.Warn(msg, args...)
+	}
 	var rejected []Rejected
 	want := map[string]bool{}
 	for _, ha := range cfg.Agents {
 		want[ha.AgentID] = true
-		grants := s.checkGrants(ha, &rejected)
+		grants := s.checkGrants(ha, prevRejected, &rejected)
 		s.mu.Lock()
 		m := s.agents[ha.AgentID]
 		s.mu.Unlock()
@@ -400,8 +430,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 			if ha.Sandbox {
 				reason = "direct mode runs without the sandbox; not allowed on this machine (guard.yaml allow_unsandboxed)"
 			}
-			rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason})
-			s.Log.Warn("guard: unsandboxed agent refused", "agent", "@"+ha.Handle, "reason", reason)
+			r := Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason}
+			rejected = append(rejected, r)
+			logRejected(r, "guard: unsandboxed agent refused", "agent", "@"+ha.Handle, "reason", reason)
 			if m != nil {
 				s.stop(ha.AgentID, "halt")
 			}
@@ -411,18 +442,20 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		if ha.WorktreeRepo != "" {
 			realRepo, reason := CheckGrant(ha.WorktreeRepo, s.roots, s.home)
 			if reason != "" {
-				rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: reason})
-				s.Log.Warn("guard: worktree_repo refused", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "reason", reason)
+				r := Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: reason}
+				rejected = append(rejected, r)
+				logRejected(r, "guard: worktree_repo refused", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "reason", reason)
 				if m != nil {
 					s.stop(ha.AgentID, "halt")
 				}
 				continue
 			}
 			ha.WorktreeRepo = realRepo
-			wtPath, branch, err := EnsureWorktree(ctx, ha.WorktreeRepo, ha.Handle)
+			wtPath, branch, err := ensureWorktree(ctx, ha.WorktreeRepo, ha.Handle, s.Log)
 			if err != nil {
-				rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: err.Error()})
-				s.Log.Warn("guard: worktree setup failed", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "err", err)
+				r := Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: err.Error()}
+				rejected = append(rejected, r)
+				logRejected(r, "guard: worktree setup failed", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "err", err)
 				if m != nil {
 					s.stop(ha.AgentID, "halt")
 				}
@@ -433,8 +466,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		} else if !ha.Sandbox || ha.Mode == "direct" || ha.RootDir != "" {
 			realRoot, reason := CheckGrant(ha.RootDir, s.roots, s.home)
 			if reason != "" {
-				rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason})
-				s.Log.Warn("guard: root_dir refused", "agent", "@"+ha.Handle, "path", ha.RootDir, "reason", reason)
+				r := Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason}
+				rejected = append(rejected, r)
+				logRejected(r, "guard: root_dir refused", "agent", "@"+ha.Handle, "path", ha.RootDir, "reason", reason)
 				if m != nil {
 					s.stop(ha.AgentID, "halt")
 				}
@@ -475,6 +509,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		}
 	}
 	s.version = cfg.Version
+	s.lastCfg = cfg
+	s.hasCfg = true
+	s.lastReconcile = s.now()
 	var curWT []Worktree
 	for _, m := range s.agents {
 		if m.worktree != nil {
@@ -519,13 +556,18 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 }
 
 // checkGrants keeps the grants that are valid on this machine.
-func (s *Supervisor) checkGrants(ha HostAgent, rejected *[]Rejected) []Grant {
+func (s *Supervisor) checkGrants(ha HostAgent, prevRejected []Rejected, rejected *[]Rejected) []Grant {
 	var out []Grant
 	for _, g := range ha.Grants {
 		real, reason := CheckGrant(g.Path, s.roots, s.home)
 		if reason != "" {
-			*rejected = append(*rejected, Rejected{AgentID: ha.AgentID, Path: g.Path, Reason: reason})
-			s.Log.Warn("guard: grant refused", "agent", "@"+ha.Handle, "path", g.Path, "reason", reason)
+			r := Rejected{AgentID: ha.AgentID, Path: g.Path, Reason: reason}
+			*rejected = append(*rejected, r)
+			if slices.Contains(prevRejected, r) {
+				s.Log.Debug("guard: grant refused", "agent", "@"+ha.Handle, "path", g.Path, "reason", reason)
+			} else {
+				s.Log.Warn("guard: grant refused", "agent", "@"+ha.Handle, "path", g.Path, "reason", reason)
+			}
 			continue
 		}
 		out = append(out, Grant{Path: real, Mode: g.Mode, Write: g.Mode == "write"})
