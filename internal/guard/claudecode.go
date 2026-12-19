@@ -33,10 +33,6 @@ type ClaudeCode struct {
 	// the sandbox gets it as CLAUDE_CODE_OAUTH_TOKEN in its own environment
 	// only. nil or "": the user's own login.
 	Token func() string
-	// ConfigDir, when set, is passed to unsandboxed Claude Code runs as
-	// CLAUDE_CONFIG_DIR (allowing multiple Claude accounts on one OS user,
-	// e.g. on Windows).
-	ConfigDir string
 
 	helpMu                 sync.Mutex
 	hasAppendPromptChecked bool
@@ -301,9 +297,6 @@ func (c *ClaudeCode) execStream(ctx context.Context, dir string, wrap Wrapper, a
 		if tok := c.token(); tok != "" {
 			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CODE_OAUTH_TOKEN="+tok)
 		}
-		if c.ConfigDir != "" {
-			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CONFIG_DIR="+c.ConfigDir)
-		}
 		if len(extraEnv) > 0 {
 			env = os.Environ()
 		}
@@ -468,7 +461,7 @@ func (c *ClaudeCode) execStream(ctx context.Context, dir string, wrap Wrapper, a
 	if lastContextTokens > 0 {
 		res.ContextTokens = lastContextTokens
 	} else {
-		res.ContextTokens = claudeContextTokens(res.SessionID, res.Usage, out.NumTurns, c.ConfigDir)
+		res.ContextTokens = claudeContextTokens(res.SessionID, res.Usage, out.NumTurns)
 	}
 	return res, out, nil
 }
@@ -529,8 +522,8 @@ func mapClaudeTool(block claudeStreamBlock, baseDirs []string) Step {
 // claudeContextTokens is the context size at the run's last model call: the
 // last assistant message's usage in the session transcript. Without the
 // transcript it falls back to the run's usage averaged over its turns.
-func claudeContextTokens(sessionID string, u Usage, turns int, extraDirs ...string) int {
-	if p := claudeSessionFile(sessionID, extraDirs...); p != "" {
+func claudeContextTokens(sessionID string, u Usage, turns int) int {
+	if p := claudeSessionFile(sessionID); p != "" {
 		if n, ok := lastTranscriptContext(p); ok {
 			return n
 		}
@@ -557,9 +550,6 @@ func (c *ClaudeCode) execAs(ctx context.Context, dir string, wrap Wrapper, args 
 		name = c.bin()
 		if tok := c.token(); tok != "" {
 			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CODE_OAUTH_TOKEN="+tok)
-		}
-		if c.ConfigDir != "" {
-			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CONFIG_DIR="+c.ConfigDir)
 		}
 		if len(extraEnv) > 0 {
 			env = os.Environ()

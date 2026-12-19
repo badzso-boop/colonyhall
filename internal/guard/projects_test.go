@@ -117,8 +117,8 @@ func TestFindReposSkipsTheDenyList(t *testing.T) {
 }
 
 func TestMatchLocations(t *testing.T) {
-	root := t.TempDir()
-	outside := t.TempDir()
+	root := normalizePath(t.TempDir())
+	outside := normalizePath(t.TempDir())
 	listed := filepath.Join(root, "mirror")
 	if err := os.MkdirAll(listed, 0o755); err != nil {
 		t.Fatal(err)

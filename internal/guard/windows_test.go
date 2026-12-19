@@ -4,11 +4,9 @@
 package guard
 
 import (
-	"context"
 	"encoding/xml"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -48,41 +46,6 @@ func TestExpandHomeBothSeparators(t *testing.T) {
 	}
 	if got := expandHome(`~\.config\colonyhall\host.token`, home); got != want {
 		t.Errorf(`~\: got %q, want %q`, got, want)
-	}
-}
-
-func TestClaudeConfigDirPropagationAndDeny(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	root := filepath.Join(home, "projects")
-	cfg := Config{
-		Server:          "http://127.0.0.1:8080",
-		HostTokenFile:   "~/.config/colonyhall/host.token",
-		ClaudeConfigDir: `~\.claude-work`,
-		Roots:           []string{root},
-	}
-	if err := cfg.Validate(); err != nil {
-		t.Fatalf("Validate: %v", err)
-	}
-	wantDir := filepath.Join(home, ".claude-work")
-	if cfg.ClaudeConfigDir != wantDir {
-		t.Fatalf("ClaudeConfigDir = %q, want %q", cfg.ClaudeConfigDir, wantDir)
-	}
-
-	s := &Supervisor{Cfg: cfg}
-	if !slices.Contains(s.denyFiles(), wantDir) {
-		t.Fatalf("ClaudeConfigDir must be in denyFiles: %v", s.denyFiles())
-	}
-
-	var f fakeRunner
-	f.stdout = `{"result":"ok","session_id":"s1"}`
-	cc := &ClaudeCode{Run: f.run, ConfigDir: wantDir}
-	if _, err := cc.Direct(context.Background(), DirectRequest{Prompt: "hi", Dir: root, SessionID: "s1"}); err != nil {
-		t.Fatalf("Direct: %v", err)
-	}
-	if !slices.Contains(f.env, "CLAUDE_CONFIG_DIR="+wantDir) {
-		t.Fatalf("CLAUDE_CONFIG_DIR not passed to ClaudeCode run: %v", f.env)
 	}
 }
 

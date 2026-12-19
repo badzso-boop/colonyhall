@@ -545,7 +545,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 		exchangeDir = a.ExchangeDir
 	}
 
-	isClaudeResume := state.ClaudeSessions[sessionID] || claudeSessionFile(sessionID, a.ClaudeConfigDir) != ""
+	isClaudeResume := state.ClaudeSessions[sessionID] || claudeSessionExists(sessionID)
 	isAgyResume := state.Conversations[threadRoot] != ""
 	isFresh := (!isClaudeResume && a.Cfg.Client == "claude-code") ||
 		(!isAgyResume && a.Cfg.Client == "antigravity") ||
@@ -1004,16 +1004,11 @@ func claudeSessionExists(id string) bool {
 }
 
 // claudeSessionFile is the transcript of a Claude Code session, or "".
-func claudeSessionFile(id string, extraDirs ...string) string {
+func claudeSessionFile(id string) string {
 	if id == "" || strings.ContainsAny(id, "/*?[\\") {
 		return ""
 	}
 	var patterns []string
-	for _, d := range extraDirs {
-		if d != "" {
-			patterns = append(patterns, filepath.Join(d, "projects", "*", id+".jsonl"))
-		}
-	}
 	if cfgDir := os.Getenv("CLAUDE_CONFIG_DIR"); cfgDir != "" {
 		patterns = append(patterns, filepath.Join(cfgDir, "projects", "*", id+".jsonl"))
 	}

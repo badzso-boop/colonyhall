@@ -44,11 +44,7 @@ type Config struct {
 	// as CLAUDE_CODE_OAUTH_TOKEN; sandboxed runs then get no copy of the
 	// user's login file. Host mode default: claude.token next to the host
 	// token. A missing file means no token.
-	ClaudeTokenFile string `yaml:"claude_token_file"`
-	// ClaudeConfigDir, when set, is passed as CLAUDE_CONFIG_DIR to Claude Code
-	// runs, usage checks and login checks so multiple Claude accounts can run
-	// on one OS user (for example, personal + work guards on Windows).
-	ClaudeConfigDir string      `yaml:"claude_config_dir"`
+	ClaudeTokenFile string      `yaml:"claude_token_file"`
 	ExchangeDir     string      `yaml:"exchange_dir"`  // shared secrets exchange folder
 	Defaults        AgentConfig `yaml:"defaults"`      // poll, debounce, batch, timeouts for host-mode agents
 	PreviewPorts    string      `yaml:"preview_ports"` // port range for previews, e.g. 41000-41999
@@ -184,7 +180,7 @@ func (c *Config) validateHost() error {
 	if c.SandboxDir == "" {
 		c.SandboxDir = filepath.Join(home, ".local", "share", "colonyhall", "sandbox")
 	}
-	for _, p := range []*string{&c.HostTokenFile, &c.ClaudeTokenFile, &c.ClaudeConfigDir, &c.SandboxDir, &c.ExchangeDir} {
+	for _, p := range []*string{&c.HostTokenFile, &c.ClaudeTokenFile, &c.SandboxDir, &c.ExchangeDir} {
 		*p = expandHome(*p, home)
 	}
 	for i := range c.Projects.Paths {

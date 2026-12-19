@@ -55,7 +55,7 @@ func TestCheckGrant(t *testing.T) {
 }
 
 func TestSandboxArgs(t *testing.T) {
-	base := t.TempDir()
+	base := normalizePath(t.TempDir())
 	home := filepath.Join(base, "home")
 	ro, rw := filepath.Join(base, "docs"), filepath.Join(base, "app")
 	for _, d := range []string{filepath.Join(home, ".claude"), filepath.Join(home, ".gemini"), filepath.Join(home, ".ssh"), ro, rw} {

@@ -655,7 +655,7 @@ func (s *Sandbox) IndexCommand(cg *CodeGraph, repo, bin string, args []string) (
 	if fi, err := os.Lstat(index); err != nil || !fi.IsDir() {
 		return "", nil, nil, fmt.Errorf("%s is not a folder", index)
 	}
-	if real, err := filepath.EvalSymlinks(repo); err != nil || real != repo {
+	if real, err := filepath.EvalSymlinks(repo); err != nil || !samePath(real, repo) {
 		return "", nil, nil, fmt.Errorf("%s is not a real path", repo)
 	}
 	a := []string{"--die-with-parent", "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts"}

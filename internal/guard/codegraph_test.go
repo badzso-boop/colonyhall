@@ -137,7 +137,7 @@ func TestDetectCodeGraph(t *testing.T) {
 	if cg == nil {
 		t.Fatal("not detected")
 	}
-	if cg.Version != "1.6.2" || cg.Bin != bin || cg.Bundle != filepath.Join(home, ".codegraph", "versions", "v9") {
+	if cg.Version != "1.6.2" || !samePath(cg.Bin, bin) || !samePath(cg.Bundle, filepath.Join(home, ".codegraph", "versions", "v9")) {
 		t.Fatalf("detected %+v", cg)
 	}
 	off := false

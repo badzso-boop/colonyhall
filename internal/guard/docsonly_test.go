@@ -163,7 +163,7 @@ func TestDocsOnlySettingsRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantLink := "Edit(//" + strings.TrimPrefix(filepath.ToSlash(link), "/") + "/**/*.md)"
-	wantReal := "Edit(//" + strings.TrimPrefix(filepath.ToSlash(real), "/") + "/**/*.md)"
+	wantReal := "Edit(//" + strings.TrimPrefix(filepath.ToSlash(normalizePath(real)), "/") + "/**/*.md)"
 	if !strings.Contains(raw, wantLink) || !strings.Contains(raw, wantReal) {
 		t.Fatalf("settings: %s", raw)
 	}

@@ -8,18 +8,26 @@ package guard
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"syscall"
 )
+
+func normalizePath(p string) string {
+	return filepath.Clean(p)
+}
+
+func samePath(a, b string) bool {
+	return filepath.Clean(a) == filepath.Clean(b)
+}
 
 // openNoFollowAppend opens p for append/create without following a symlink at p.
 func openNoFollowAppend(p string) (*os.File, error) {
 	return os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY|syscall.O_NOFOLLOW, 0o644)
 }
 
-// verifyOpenedPath confirms the open file descriptor still refers to realPath
-// (not a symlink swapped in between the path check and os.Open).
+// verifyOpenedPath confirms the opened file descriptor still points to realPath.
 func verifyOpenedPath(f *os.File, realPath string) error {
-	if opened, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", f.Fd())); err == nil && opened != realPath {
+	if opened, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", f.Fd())); err == nil && filepath.Clean(opened) != filepath.Clean(realPath) {
 		return fmt.Errorf("path changed after the check: %s", opened)
 	}
 	return nil

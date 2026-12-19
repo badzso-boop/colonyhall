@@ -17,7 +17,7 @@ import (
 // share; before, they were hidden inside the sandbox only.
 func secretHome(t *testing.T) string {
 	t.Helper()
-	home := t.TempDir()
+	home := normalizePath(t.TempDir())
 	for _, f := range []string{".config/colonyhall/host.token", ".config/colonyhall/gitea/token", ".claude/.credentials.json",
 		".claude.json", ".gemini/antigravity-cli/antigravity-oauth-token", ".codex/auth.json", "project/main.go", ".config/other/x"} {
 		p := filepath.Join(home, f)

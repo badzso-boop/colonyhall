@@ -128,16 +128,6 @@ type Supervisor struct {
 	usageCheckedAt   time.Time
 }
 
-// denyFiles lists the guard's own secret files and optional Claude config dir
-// so agents can never read or fetch credentials from them.
-func (s *Supervisor) denyFiles() []string {
-	files := []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}
-	if s.Cfg.ClaudeConfigDir != "" {
-		files = append(files, s.Cfg.ClaudeConfigDir)
-	}
-	return files
-}
-
 // stateDir is the guard's own state folder.
 func (s *Supervisor) stateDir() string { return filepath.Dir(s.Cfg.SandboxDir) }
 
@@ -179,7 +169,7 @@ func (s *Supervisor) start(ctx context.Context) error {
 	s.sandbox = DetectSandbox(ctx, s.home, s.Cfg.SandboxDir)
 	if s.sandbox != nil {
 		s.sandbox.NetworkMode = s.Cfg.SandboxNetwork
-		s.sandbox.Hide = s.denyFiles()
+		s.sandbox.Hide = []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}
 	}
 	if s.login, err = LoadClaudeLogin(s.Cfg.ClaudeTokenFile); err != nil {
 		return err
@@ -341,7 +331,7 @@ func (s *Supervisor) hostWS() *HostWS {
 		run = ExecRunner
 	}
 	return &HostWS{Client: s.host, Log: s.Log, Scope: HostFsScope{Roots: s.roots, Home: s.home,
-		DenyFiles: s.denyFiles(), ExchangeDir: s.Cfg.ExchangeDir},
+		DenyFiles: []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}, ExchangeDir: s.Cfg.ExchangeDir},
 		Login:      s.login,
 		CheckLogin: NewLoginChecker(run, s.clientBin("claude-code"), filepath.Join(s.stateDir(), "login-check")),
 		OnLogin:    func() { s.report(context.Background()) },
@@ -652,7 +642,6 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 			ad := factory(ac, agentRunner)
 			if cc, ok := ad.(*ClaudeCode); ok {
 				cc.Token = s.login.Token // the PWA-set login, read at each run
-				cc.ConfigDir = s.Cfg.ClaudeConfigDir
 			}
 			if s.StreamRun != nil {
 				switch a := ad.(type) {
@@ -751,8 +740,7 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 			defer s.mu.Unlock()
 			return slices.Clone(m.grants)
 		},
-		DenyFiles:        s.denyFiles(),
-		ClaudeConfigDir:  s.Cfg.ClaudeConfigDir,
+		DenyFiles:        []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile},
 		FileFetchLimiter: s.fileFetchLimiter,
 		Terminals:        s.terminals,
 		RunSlots:         s.runSlots,
@@ -830,7 +818,7 @@ func (s *Supervisor) policy(m *managed, agentDir string) WorkPolicy {
 	// granted subfolder for a symlink since the config arrived.
 	var ok []Grant
 	for _, g := range grants {
-		if real, reason := CheckGrant(g.Path, s.roots, s.home); reason == "" && real == g.Path {
+		if real, reason := CheckGrant(g.Path, s.roots, s.home); reason == "" && samePath(real, g.Path) {
 			ok = append(ok, g)
 		} else {
 			s.Log.Warn("guard: grant dropped for this run", "agent", "@"+conf.Handle, "path", g.Path, "reason", reason)

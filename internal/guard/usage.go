@@ -204,16 +204,8 @@ func (s *Supervisor) checkUsage(ctx context.Context, dir string) {
 		cctx, cancel := context.WithTimeout(ctx, usageTimeout)
 		defer cancel()
 		var env []string
-		if name == "claude-code" {
-			if tok := s.login.Token(); tok != "" {
-				env = append(os.Environ(), "CLAUDE_CODE_OAUTH_TOKEN="+tok)
-			}
-			if s.Cfg.ClaudeConfigDir != "" {
-				if env == nil {
-					env = os.Environ()
-				}
-				env = append(env, "CLAUDE_CONFIG_DIR="+s.Cfg.ClaudeConfigDir)
-			}
+		if tok := s.login.Token(); tok != "" && name == "claude-code" {
+			env = append(os.Environ(), "CLAUDE_CODE_OAUTH_TOKEN="+tok)
 		}
 		stdout, _, err := run(cctx, dir, s.clientBin(name), args, env)
 		if err != nil {

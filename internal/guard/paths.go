@@ -47,8 +47,8 @@ func ResolveRoots(roots []string) ([]string, error) {
 }
 
 func within(p, root string) bool {
-	p = filepath.Clean(p)
-	root = filepath.Clean(root)
+	p = normalizePath(p)
+	root = normalizePath(root)
 	if runtime.GOOS == "windows" {
 		p = strings.ToLower(p)
 		root = strings.ToLower(root)
@@ -129,7 +129,7 @@ func deniedPaths(home string) []string {
 func deniedInside(grant, home string) []string {
 	var out []string
 	for _, d := range deniedPaths(home) {
-		if within(d, grant) && d != grant {
+		if within(d, grant) && !samePath(d, grant) {
 			if _, err := os.Lstat(d); err == nil {
 				out = append(out, d)
 			}

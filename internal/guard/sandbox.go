@@ -598,7 +598,7 @@ func worktreeCommonDir(gf, gitdir string) string {
 		return ""
 	}
 	realBack, err := filepath.EvalSymlinks(strings.TrimSpace(string(back)))
-	if err != nil || realBack != realGF {
+	if err != nil || !samePath(realBack, realGF) {
 		return ""
 	}
 	common := filepath.Dir(parent)

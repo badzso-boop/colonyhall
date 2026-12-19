@@ -29,13 +29,6 @@ roots:
 # The file is 0600 and agents can never read it.
 # claude_token_file: ~/.config/colonyhall/claude.token
 
-# Optional Claude Code config directory (passed as CLAUDE_CONFIG_DIR to Claude
-# Code runs and usage checks). Lets two guards on the same OS user (e.g.
-# personal and work accounts on Windows) use separate Claude logins alongside
-# separate host_token_file, sandbox_dir and preview_ports. Never readable by
-# agents via file fetch or hostfs.
-# claude_config_dir: ~/.claude-work
-
 # Each agent gets its own folder here (work dir, empty dir for wake-ups).
 # The guard's state lives next to it (its parent folder): usage checks,
 # terminals, preview override files, the proxy and web_read sockets.
