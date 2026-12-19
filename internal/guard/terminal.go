@@ -47,6 +47,11 @@ const (
 
 	// TerminalRetention is the time after which finished terminals are removed.
 	TerminalRetention = 7 * 24 * time.Hour
+
+	// terminalStartGrace is how long a newly written meta.json without an exit
+	// file or live tmux session is left alone so WatchTick does not race with
+	// an external `colony term start` still launching its tmux session.
+	terminalStartGrace = 10 * time.Second
 )
 
 var (
@@ -59,18 +64,20 @@ var (
 
 // TerminalMeta contains persistent metadata for an agent terminal.
 type TerminalMeta struct {
-	AgentID       string     `json:"agent_id"`
-	Handle        string     `json:"handle"`
-	Name          string     `json:"name"`
-	Command       string     `json:"command"`
-	Cwd           string     `json:"cwd"`
-	ChannelID     string     `json:"channel_id"`
-	ThreadRootID  string     `json:"thread_root_id,omitempty"`
-	StartedAt     time.Time  `json:"started_at"`
-	FinishedAt    *time.Time `json:"finished_at,omitempty"`
-	ExitCode      *int       `json:"exit_code,omitempty"`
-	KilledBy      string     `json:"killed_by,omitempty"`
-	StartNotified bool       `json:"start_notified,omitempty"`
+	AgentID        string     `json:"agent_id"`
+	Handle         string     `json:"handle"`
+	Name           string     `json:"name"`
+	Command        string     `json:"command"`
+	Cwd            string     `json:"cwd"`
+	ChannelID      string     `json:"channel_id"`
+	ThreadRootID   string     `json:"thread_root_id,omitempty"`
+	StartedAt      time.Time  `json:"started_at"`
+	FinishedAt     *time.Time `json:"finished_at,omitempty"`
+	ExitCode       *int       `json:"exit_code,omitempty"`
+	KilledBy       string     `json:"killed_by,omitempty"`
+	StartNotified  bool       `json:"start_notified,omitempty"`
+	FinishPending  bool       `json:"finish_pending,omitempty"`
+	FinishNotified bool       `json:"finish_notified,omitempty"`
 }
 
 // IsRunning reports whether the terminal is currently active.
@@ -132,8 +139,9 @@ type TerminalManager struct {
 	home       string
 	clock      func() time.Time
 	onStart    func(m *TerminalMeta)
-	onFinish   func(m *TerminalMeta)
+	onFinish   func(m *TerminalMeta) error
 	running    map[string]*TerminalMeta // key: handle + "/" + name
+	delivering map[string]bool          // keys currently delivering onFinish
 }
 
 // NewTerminalManager creates a manager storing state under stateDir/terminals.
@@ -148,6 +156,7 @@ func NewTerminalManager(stateDir string, roots []string, home string) *TerminalM
 		home:       home,
 		clock:      time.Now,
 		running:    make(map[string]*TerminalMeta),
+		delivering: make(map[string]bool),
 	}
 }
 
@@ -181,6 +190,21 @@ func (tm *TerminalManager) SetOnStart(fn func(m *TerminalMeta)) {
 
 // SetOnFinish registers a callback invoked whenever a terminal completes or is killed.
 func (tm *TerminalManager) SetOnFinish(fn func(m *TerminalMeta)) {
+	tm.mu.Lock()
+	defer tm.mu.Unlock()
+	if fn == nil {
+		tm.onFinish = nil
+		return
+	}
+	tm.onFinish = func(m *TerminalMeta) error {
+		fn(m)
+		return nil
+	}
+}
+
+// SetOnFinishErr registers a delivery callback whose error keeps the finish
+// pending in meta.json so subsequent watcher ticks retry until it succeeds.
+func (tm *TerminalManager) SetOnFinishErr(fn func(m *TerminalMeta) error) {
 	tm.mu.Lock()
 	defer tm.mu.Unlock()
 	tm.onFinish = fn
@@ -364,7 +388,30 @@ func (tm *TerminalManager) saveMetaLocked(m *TerminalMeta) error {
 		return err
 	}
 	metaPath := filepath.Join(termDir, "meta.json")
-	return os.WriteFile(metaPath, raw, 0o600)
+	f, err := os.CreateTemp(termDir, ".meta.json.*")
+	if err != nil {
+		return os.WriteFile(metaPath, raw, 0o600)
+	}
+	tmpPath := f.Name()
+	if _, err := f.Write(raw); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Rename(tmpPath, metaPath); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	return nil
 }
 
 func (tm *TerminalManager) loadMeta(handle, name string) (*TerminalMeta, error) {
@@ -515,14 +562,16 @@ func (tm *TerminalManager) Kill(handle, name, killedBy string) error {
 	if meta.FinishedAt == nil {
 		meta.FinishedAt = &now
 		meta.KilledBy = killedBy
+		meta.FinishPending = true
+		meta.FinishNotified = false
 		_ = tm.saveMetaLocked(meta)
 		_ = trimOutputFile(filepath.Join(tm.terminalDir(handle, name), "output.log"), MaxOutputFileSize)
 	}
 	delete(tm.running, key)
 
-	if tm.onFinish != nil {
-		cb := tm.onFinish
-		go cb(meta)
+	if tm.onFinish != nil && meta.FinishPending && !meta.FinishNotified {
+		cp := *meta
+		go tm.deliverFinish(&cp)
 	}
 	return nil
 }
@@ -574,6 +623,115 @@ func (tm *TerminalManager) CheckHalted(haltedAgents map[string]bool) {
 	}
 }
 
+// finishTime returns the exit file's modification time when available, clamped
+// to [startedAt, now] so coarse filesystem mtimes or fake test clocks never
+// produce negative durations or future timestamps.
+func finishTime(exitPath string, hasExit bool, startedAt, now time.Time) time.Time {
+	if hasExit {
+		if fi, err := os.Stat(exitPath); err == nil {
+			t := fi.ModTime()
+			if !startedAt.IsZero() && t.Before(startedAt) {
+				t = startedAt
+			}
+			if !now.IsZero() && t.After(now) {
+				t = now
+			}
+			return t
+		}
+	}
+	return now
+}
+
+func (tm *TerminalManager) finalizeTerminalLocked(meta *TerminalMeta, exitPath, logPath, session string, hasExit bool, exitData []byte, now time.Time) {
+	finAt := finishTime(exitPath, hasExit, meta.StartedAt, now)
+	meta.FinishedAt = &finAt
+	meta.FinishPending = true
+	meta.FinishNotified = false
+	if hasExit {
+		if code, parseErr := strconv.Atoi(strings.TrimSpace(string(exitData))); parseErr == nil {
+			meta.ExitCode = &code
+		}
+	}
+	_ = tm.killSession(session)
+	_ = trimOutputFile(logPath, MaxOutputFileSize)
+	_ = tm.saveMetaLocked(meta)
+}
+
+func (tm *TerminalManager) deliverFinish(meta *TerminalMeta) {
+	if meta == nil {
+		return
+	}
+	tm.mu.Lock()
+	if tm.onFinish == nil {
+		tm.mu.Unlock()
+		return
+	}
+	key := meta.Handle + "/" + meta.Name
+	if tm.delivering == nil {
+		tm.delivering = make(map[string]bool)
+	}
+	if tm.delivering[key] {
+		tm.mu.Unlock()
+		return
+	}
+	tm.delivering[key] = true
+	cb := tm.onFinish
+	cp := *meta
+	tm.mu.Unlock()
+
+	err := cb(&cp)
+
+	tm.mu.Lock()
+	delete(tm.delivering, key)
+	if err == nil {
+		if cur, loadErr := tm.loadMeta(cp.Handle, cp.Name); loadErr == nil && cur != nil &&
+			cur.StartedAt.Equal(cp.StartedAt) && cur.FinishedAt != nil {
+			cur.FinishPending = false
+			cur.FinishNotified = true
+			_ = tm.saveMetaLocked(cur)
+		}
+	}
+	tm.mu.Unlock()
+}
+
+// DeliverPending retries delivery of any finished terminals whose finish
+// notification has not succeeded yet (for example, finishes found by
+// AdoptExisting before the supervisor loaded any agents).
+func (tm *TerminalManager) DeliverPending() {
+	root := tm.terminalsDir()
+	hEntries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	var pending []*TerminalMeta
+	tm.mu.Lock()
+	for _, he := range hEntries {
+		if !he.IsDir() {
+			continue
+		}
+		tEntries, err := os.ReadDir(filepath.Join(root, he.Name()))
+		if err != nil {
+			continue
+		}
+		for _, te := range tEntries {
+			if !te.IsDir() {
+				continue
+			}
+			meta, err := tm.loadMeta(he.Name(), te.Name())
+			if err != nil || meta == nil {
+				continue
+			}
+			if meta.FinishedAt != nil && meta.FinishPending && !meta.FinishNotified {
+				pending = append(pending, meta)
+			}
+		}
+	}
+	tm.mu.Unlock()
+	for _, m := range pending {
+		tm.deliverFinish(m)
+	}
+}
+
 // AdoptExisting discovers existing terminals on disk upon guard startup.
 func (tm *TerminalManager) AdoptExisting() error {
 	root := tm.terminalsDir()
@@ -586,8 +744,6 @@ func (tm *TerminalManager) AdoptExisting() error {
 	}
 
 	tm.mu.Lock()
-	defer tm.mu.Unlock()
-
 	now := tm.now()
 	var finishedReports []*TerminalMeta
 
@@ -609,12 +765,16 @@ func (tm *TerminalManager) AdoptExisting() error {
 				continue
 			}
 			if meta.FinishedAt != nil {
+				if meta.FinishPending && !meta.FinishNotified {
+					finishedReports = append(finishedReports, meta)
+				}
 				continue
 			}
 
 			session := tm.sessionName(meta.Handle, meta.Name)
 			termDir := tm.terminalDir(meta.Handle, meta.Name)
 			exitPath := filepath.Join(termDir, "exit")
+			logPath := filepath.Join(termDir, "output.log")
 			exitData, exitErr := os.ReadFile(exitPath)
 			hasExit := exitErr == nil
 			alive := tm.hasSession(session)
@@ -624,38 +784,30 @@ func (tm *TerminalManager) AdoptExisting() error {
 				tm.running[meta.Handle+"/"+meta.Name] = meta
 			} else {
 				// Finished while guard was offline
-				meta.FinishedAt = &now
-				if hasExit {
-					if code, parseErr := strconv.Atoi(strings.TrimSpace(string(exitData))); parseErr == nil {
-						meta.ExitCode = &code
-					}
-				}
-				_ = tm.killSession(session)
-				_ = trimOutputFile(filepath.Join(termDir, "output.log"), MaxOutputFileSize)
-				_ = tm.saveMetaLocked(meta)
+				tm.finalizeTerminalLocked(meta, exitPath, logPath, session, hasExit, exitData, now)
 				finishedReports = append(finishedReports, meta)
 			}
 		}
 	}
+	hasFinishCB := tm.onFinish != nil
+	tm.mu.Unlock()
 
-	if tm.onFinish != nil && len(finishedReports) > 0 {
-		cb := tm.onFinish
+	if hasFinishCB && len(finishedReports) > 0 {
 		go func() {
 			for _, m := range finishedReports {
-				cb(m)
+				tm.deliverFinish(m)
 			}
 		}()
 	}
 	return nil
 }
 
-func (tm *TerminalManager) scanRunningLocked() []*TerminalMeta {
+func (tm *TerminalManager) scanRunningLocked(now time.Time) (started []*TerminalMeta, finished []*TerminalMeta) {
 	root := tm.terminalsDir()
 	hEntries, err := os.ReadDir(root)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
-	var started []*TerminalMeta
 	for _, he := range hEntries {
 		if !he.IsDir() {
 			continue
@@ -674,13 +826,20 @@ func (tm *TerminalManager) scanRunningLocked() []*TerminalMeta {
 				continue
 			}
 			meta, err := tm.loadMeta(he.Name(), te.Name())
-			if err != nil || meta == nil || meta.FinishedAt != nil {
+			if err != nil || meta == nil {
+				continue
+			}
+			if meta.FinishedAt != nil {
+				if meta.FinishPending && !meta.FinishNotified {
+					finished = append(finished, meta)
+				}
 				continue
 			}
 			session := tm.sessionName(meta.Handle, meta.Name)
 			termDir := tm.terminalDir(meta.Handle, meta.Name)
 			exitPath := filepath.Join(termDir, "exit")
-			_, exitErr := os.ReadFile(exitPath)
+			logPath := filepath.Join(termDir, "output.log")
+			exitData, exitErr := os.ReadFile(exitPath)
 			hasExit := exitErr == nil
 			alive := tm.hasSession(session)
 			if alive && !hasExit {
@@ -690,31 +849,35 @@ func (tm *TerminalManager) scanRunningLocked() []*TerminalMeta {
 					_ = tm.saveMetaLocked(meta)
 					started = append(started, meta)
 				}
+			} else if hasExit || now.Sub(meta.StartedAt) >= terminalStartGrace {
+				// Short command that ended before the first watcher tick, or a
+				// terminal whose tmux session died without writing an exit file
+				// (after the startup grace period so we do not race with Start).
+				tm.finalizeTerminalLocked(meta, exitPath, logPath, session, hasExit, exitData, now)
+				finished = append(finished, meta)
 			}
 		}
 	}
-	return started
+	return started, finished
 }
 
 // WatchTick checks active terminals once and cleans up aged records.
 func (tm *TerminalManager) WatchTick() {
 	tm.mu.Lock()
-	newStarted := tm.scanRunningLocked()
+	now := tm.now()
+	newStarted, finished := tm.scanRunningLocked(now)
 	var active []*TerminalMeta
 	for _, m := range tm.running {
 		active = append(active, m)
 	}
-	now := tm.now()
+	onStart := tm.onStart
 	tm.mu.Unlock()
 
-	if tm.onStart != nil && len(newStarted) > 0 {
-		cb := tm.onStart
+	if onStart != nil && len(newStarted) > 0 {
 		for _, m := range newStarted {
-			cb(m)
+			onStart(m)
 		}
 	}
-
-	var finished []*TerminalMeta
 
 	for _, meta := range active {
 		termDir := tm.terminalDir(meta.Handle, meta.Name)
@@ -731,14 +894,7 @@ func (tm *TerminalManager) WatchTick() {
 
 		if hasExit || !alive {
 			tm.mu.Lock()
-			meta.FinishedAt = &now
-			if hasExit {
-				if code, parseErr := strconv.Atoi(strings.TrimSpace(string(exitData))); parseErr == nil {
-					meta.ExitCode = &code
-				}
-			}
-			_ = tm.killSession(session)
-			_ = tm.saveMetaLocked(meta)
+			tm.finalizeTerminalLocked(meta, exitPath, logPath, session, hasExit, exitData, now)
 			delete(tm.running, meta.Handle+"/"+meta.Name)
 			tm.mu.Unlock()
 
@@ -746,11 +902,8 @@ func (tm *TerminalManager) WatchTick() {
 		}
 	}
 
-	if tm.onFinish != nil && len(finished) > 0 {
-		cb := tm.onFinish
-		for _, m := range finished {
-			cb(m)
-		}
+	for _, m := range finished {
+		tm.deliverFinish(m)
 	}
 
 	// 7-day retention cleanup
