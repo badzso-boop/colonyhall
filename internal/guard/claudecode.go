@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -32,6 +33,10 @@ type ClaudeCode struct {
 	// the sandbox gets it as CLAUDE_CODE_OAUTH_TOKEN in its own environment
 	// only. nil or "": the user's own login.
 	Token func() string
+	// ConfigDir, when set, is passed to unsandboxed Claude Code runs as
+	// CLAUDE_CONFIG_DIR (allowing multiple Claude accounts on one OS user,
+	// e.g. on Windows).
+	ConfigDir string
 
 	helpMu                 sync.Mutex
 	hasAppendPromptChecked bool
@@ -296,6 +301,9 @@ func (c *ClaudeCode) execStream(ctx context.Context, dir string, wrap Wrapper, a
 		if tok := c.token(); tok != "" {
 			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CODE_OAUTH_TOKEN="+tok)
 		}
+		if c.ConfigDir != "" {
+			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CONFIG_DIR="+c.ConfigDir)
+		}
 		if len(extraEnv) > 0 {
 			env = os.Environ()
 		}
@@ -460,7 +468,7 @@ func (c *ClaudeCode) execStream(ctx context.Context, dir string, wrap Wrapper, a
 	if lastContextTokens > 0 {
 		res.ContextTokens = lastContextTokens
 	} else {
-		res.ContextTokens = claudeContextTokens(res.SessionID, res.Usage, out.NumTurns)
+		res.ContextTokens = claudeContextTokens(res.SessionID, res.Usage, out.NumTurns, c.ConfigDir)
 	}
 	return res, out, nil
 }
@@ -521,8 +529,8 @@ func mapClaudeTool(block claudeStreamBlock, baseDirs []string) Step {
 // claudeContextTokens is the context size at the run's last model call: the
 // last assistant message's usage in the session transcript. Without the
 // transcript it falls back to the run's usage averaged over its turns.
-func claudeContextTokens(sessionID string, u Usage, turns int) int {
-	if p := claudeSessionFile(sessionID); p != "" {
+func claudeContextTokens(sessionID string, u Usage, turns int, extraDirs ...string) int {
+	if p := claudeSessionFile(sessionID, extraDirs...); p != "" {
 		if n, ok := lastTranscriptContext(p); ok {
 			return n
 		}
@@ -549,6 +557,9 @@ func (c *ClaudeCode) execAs(ctx context.Context, dir string, wrap Wrapper, args 
 		name = c.bin()
 		if tok := c.token(); tok != "" {
 			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CODE_OAUTH_TOKEN="+tok)
+		}
+		if c.ConfigDir != "" {
+			extraEnv = append(slices.Clip(extraEnv), "CLAUDE_CONFIG_DIR="+c.ConfigDir)
 		}
 		if len(extraEnv) > 0 {
 			env = os.Environ()
@@ -719,11 +730,15 @@ func DocsOnlySettings(dir string, extraAllow ...string) (string, error) {
 	}
 	allow := []string{}
 	for _, r := range roots {
-		if !filepath.IsAbs(r) || filepath.Clean(r) != r || r == "/" || strings.ContainsAny(r, " \t\r\n,()[]{}*?!\"'\\`$") {
+		slashed := filepath.ToSlash(r)
+		isWinDriveRoot := runtime.GOOS == "windows" && len(slashed) == 3 && slashed[1] == ':' && slashed[2] == '/'
+		if !filepath.IsAbs(r) || filepath.Clean(r) != r || r == "/" || isWinDriveRoot ||
+			strings.ContainsAny(slashed, " \t\r\n,()[]{}*?!\"'\\`$") {
 			return "", ErrDocsOnlyRoot
 		}
 		// "//" starts an absolute path in a Claude Code permission rule.
-		allow = append(allow, "Edit(/"+r+"/**/*.md)", "Write(/"+r+"/**/*.md)")
+		ruleRoot := "//" + strings.TrimPrefix(slashed, "/")
+		allow = append(allow, "Edit("+ruleRoot+"/**/*.md)", "Write("+ruleRoot+"/**/*.md)")
 	}
 	allow = append(allow, "mcp__colonyhall")
 	allow = append(allow, extraAllow...)

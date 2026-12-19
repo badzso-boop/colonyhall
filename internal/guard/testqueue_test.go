@@ -26,6 +26,7 @@ func twoCommitRepo(t *testing.T) (string, string) {
 		t.Skip("no git")
 	}
 	dir := t.TempDir()
+	cleanupWritable(t, dir)
 	run := func(args ...string) string {
 		t.Helper()
 		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)

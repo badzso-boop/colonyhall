@@ -128,7 +128,7 @@ func RelPath(path string, baseDirs ...string) string {
 		cleanBase := filepath.Clean(base)
 		rel, err := filepath.Rel(cleanBase, cleanPath)
 		if err == nil && !strings.HasPrefix(rel, "..") && rel != "." {
-			return rel
+			return filepath.ToSlash(rel)
 		}
 		if cleanPath == cleanBase {
 			return filepath.Base(cleanBase)

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -168,7 +169,7 @@ func enroll(ctx context.Context, args []string) error {
 	server := fs.String("server", "", "Colonyhall server URL")
 	code := fs.String("code", "", "pairing code from the admin")
 	name := fs.String("name", "", "a name for this machine")
-	tokenFile := fs.String("token-file", home+"/.config/colonyhall/host.token", "where to store the host token (0600)")
+	tokenFile := fs.String("token-file", filepath.Join(home, ".config", "colonyhall", "host.token"), "where to store the host token (0600)")
 	_ = fs.Parse(args)
 	if *server == "" || *code == "" || *name == "" {
 		return fmt.Errorf("-server, -code and -name are required")

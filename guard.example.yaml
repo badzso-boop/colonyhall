@@ -11,6 +11,7 @@ host_token_file: ~/.config/colonyhall/host.token
 
 # The ONLY folders agents on this machine can ever be given. The server
 # cannot extend this list; every granted path is checked against it.
+# On Windows, use drive-letter paths such as G:\Projects.
 roots:
   - /home/alice/projects
 
@@ -28,6 +29,13 @@ roots:
 # The file is 0600 and agents can never read it.
 # claude_token_file: ~/.config/colonyhall/claude.token
 
+# Optional Claude Code config directory (passed as CLAUDE_CONFIG_DIR to Claude
+# Code runs and usage checks). Lets two guards on the same OS user (e.g.
+# personal and work accounts on Windows) use separate Claude logins alongside
+# separate host_token_file, sandbox_dir and preview_ports. Never readable by
+# agents via file fetch or hostfs.
+# claude_config_dir: ~/.claude-work
+
 # Each agent gets its own folder here (work dir, empty dir for wake-ups).
 # The guard's state lives next to it (its parent folder): usage checks,
 # terminals, preview override files, the proxy and web_read sockets.
@@ -35,8 +43,9 @@ roots:
 # another Linux user needs no change here.
 # sandbox_dir: ~/.local/share/colonyhall/sandbox
 
-# Work runs happen inside bwrap. Without bwrap, work is refused unless
-# you set this to false.
+# Work runs happen inside bwrap (Linux only). Without bwrap, work is refused
+# unless you set this to false. On Windows, set require_sandbox: false and
+# allow_unsandboxed: true (sandbox_network is ignored without bwrap).
 # require_sandbox: true
 
 # Sandbox network isolation:

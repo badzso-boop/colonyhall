@@ -156,10 +156,14 @@ roots:
 }
 
 func restartHint(p Platform) string {
-	if p.OS == "darwin" {
+	switch p.OS {
+	case "windows":
+		return `schtasks /End /TN "Colonyhall Guard" & schtasks /Run /TN "Colonyhall Guard"`
+	case "darwin":
 		return "launchctl kickstart -k gui/$(id -u)/hu.colonyhall.guard"
+	default:
+		return "systemctl --user restart colony-guard"
 	}
-	return "systemctl --user restart colony-guard"
 }
 
 // yamlString quotes a scalar when YAML needs it.

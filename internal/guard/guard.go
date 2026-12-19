@@ -122,8 +122,9 @@ type Agent struct {
 	// AgyLimiter pauses this machine's Antigravity models after a quota
 	// error; AgyConfigDir is this agent's agy config folder (~/.gemini),
 	// whose log is the fallback for an error agy did not put in its result.
-	AgyLimiter   *AgyLimiter
-	AgyConfigDir string
+	AgyLimiter      *AgyLimiter
+	AgyConfigDir    string
+	ClaudeConfigDir string
 	// AgyScope limits the agent's pauses to itself. Set for sandboxed
 	// agents: their config folder (and log) is writable from the sandbox, so
 	// what it says must not stop other agents on the machine.

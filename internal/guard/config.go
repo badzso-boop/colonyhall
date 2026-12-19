@@ -44,7 +44,11 @@ type Config struct {
 	// as CLAUDE_CODE_OAUTH_TOKEN; sandboxed runs then get no copy of the
 	// user's login file. Host mode default: claude.token next to the host
 	// token. A missing file means no token.
-	ClaudeTokenFile string      `yaml:"claude_token_file"`
+	ClaudeTokenFile string `yaml:"claude_token_file"`
+	// ClaudeConfigDir, when set, is passed as CLAUDE_CONFIG_DIR to Claude Code
+	// runs, usage checks and login checks so multiple Claude accounts can run
+	// on one OS user (for example, personal + work guards on Windows).
+	ClaudeConfigDir string      `yaml:"claude_config_dir"`
 	ExchangeDir     string      `yaml:"exchange_dir"`  // shared secrets exchange folder
 	Defaults        AgentConfig `yaml:"defaults"`      // poll, debounce, batch, timeouts for host-mode agents
 	PreviewPorts    string      `yaml:"preview_ports"` // port range for previews, e.g. 41000-41999
@@ -180,27 +184,22 @@ func (c *Config) validateHost() error {
 	if c.SandboxDir == "" {
 		c.SandboxDir = filepath.Join(home, ".local", "share", "colonyhall", "sandbox")
 	}
-	for _, p := range []*string{&c.HostTokenFile, &c.ClaudeTokenFile, &c.SandboxDir, &c.ExchangeDir} {
-		if *p == "~" {
-			*p = home
-		} else if strings.HasPrefix(*p, "~/") {
-			*p = filepath.Join(home, (*p)[2:])
-		}
+	for _, p := range []*string{&c.HostTokenFile, &c.ClaudeTokenFile, &c.ClaudeConfigDir, &c.SandboxDir, &c.ExchangeDir} {
+		*p = expandHome(*p, home)
 	}
 	for i := range c.Projects.Paths {
 		pp := &c.Projects.Paths[i]
 		if pp.Project == "" || pp.Path == "" {
 			return fmt.Errorf("guard: projects.paths %d: needs a project and a path", i+1)
 		}
-		if pp.Path == "~" {
-			pp.Path = home
-		} else if strings.HasPrefix(pp.Path, "~/") {
-			pp.Path = filepath.Join(home, pp.Path[2:])
-		}
+		pp.Path = expandHome(pp.Path, home)
 		if !filepath.IsAbs(pp.Path) {
 			return fmt.Errorf("guard: projects.paths %d: %q must be an absolute path", i+1, pp.Path)
 		}
 		pp.Path = filepath.Clean(pp.Path)
+	}
+	if c.Projects.DeployEnvFile != "" {
+		c.Projects.DeployEnvFile = expandHome(c.Projects.DeployEnvFile, home)
 	}
 	if c.ClaudeTokenFile == "" {
 		c.ClaudeTokenFile = filepath.Join(filepath.Dir(c.HostTokenFile), "claude.token")

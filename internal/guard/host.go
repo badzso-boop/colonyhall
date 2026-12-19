@@ -128,6 +128,16 @@ type Supervisor struct {
 	usageCheckedAt   time.Time
 }
 
+// denyFiles lists the guard's own secret files and optional Claude config dir
+// so agents can never read or fetch credentials from them.
+func (s *Supervisor) denyFiles() []string {
+	files := []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}
+	if s.Cfg.ClaudeConfigDir != "" {
+		files = append(files, s.Cfg.ClaudeConfigDir)
+	}
+	return files
+}
+
 // stateDir is the guard's own state folder.
 func (s *Supervisor) stateDir() string { return filepath.Dir(s.Cfg.SandboxDir) }
 
@@ -169,7 +179,7 @@ func (s *Supervisor) start(ctx context.Context) error {
 	s.sandbox = DetectSandbox(ctx, s.home, s.Cfg.SandboxDir)
 	if s.sandbox != nil {
 		s.sandbox.NetworkMode = s.Cfg.SandboxNetwork
-		s.sandbox.Hide = []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}
+		s.sandbox.Hide = s.denyFiles()
 	}
 	if s.login, err = LoadClaudeLogin(s.Cfg.ClaudeTokenFile); err != nil {
 		return err
@@ -178,7 +188,14 @@ func (s *Supervisor) start(ctx context.Context) error {
 		s.sandbox.TokenSource = s.login.Token
 	}
 	if s.sandbox == nil && s.Cfg.requireSandbox() {
-		s.Log.Warn("guard: no working bwrap; work runs are disabled (install bubblewrap or set require_sandbox: false)")
+		if runtime.GOOS == "windows" {
+			s.Log.Warn("guard: bubblewrap sandbox is Linux-only; on Windows use allow_unsandboxed: true and require_sandbox: false for unsandboxed agents")
+		} else {
+			s.Log.Warn("guard: no working bwrap; work runs are disabled (install bubblewrap or set require_sandbox: false)")
+		}
+	}
+	if runtime.GOOS == "windows" && !s.Cfg.AllowUnsandboxed {
+		s.Log.Warn("guard: allow_unsandboxed is false on Windows; no agents can run without a Linux sandbox (set allow_unsandboxed: true in guard.yaml)")
 	}
 	run := s.Run
 	if run == nil {
@@ -324,7 +341,7 @@ func (s *Supervisor) hostWS() *HostWS {
 		run = ExecRunner
 	}
 	return &HostWS{Client: s.host, Log: s.Log, Scope: HostFsScope{Roots: s.roots, Home: s.home,
-		DenyFiles: []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile}, ExchangeDir: s.Cfg.ExchangeDir},
+		DenyFiles: s.denyFiles(), ExchangeDir: s.Cfg.ExchangeDir},
 		Login:      s.login,
 		CheckLogin: NewLoginChecker(run, s.clientBin("claude-code"), filepath.Join(s.stateDir(), "login-check")),
 		OnLogin:    func() { s.report(context.Background()) },
@@ -402,6 +419,15 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 			}
 			rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason})
 			s.Log.Warn("guard: unsandboxed agent refused", "agent", "@"+ha.Handle, "reason", reason)
+			if m != nil {
+				s.stop(ha.AgentID, "halt")
+			}
+			continue
+		}
+		if runtime.GOOS == "windows" && ha.Sandbox && ha.Mode != "direct" && s.Cfg.requireSandbox() {
+			reason := "sandboxed agents require Linux (bubblewrap); on Windows configure sandbox: false with allow_unsandboxed: true"
+			rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason})
+			s.Log.Warn("guard: sandboxed agent refused on Windows", "agent", "@"+ha.Handle, "reason", reason)
 			if m != nil {
 				s.stop(ha.AgentID, "halt")
 			}
@@ -626,6 +652,7 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 			ad := factory(ac, agentRunner)
 			if cc, ok := ad.(*ClaudeCode); ok {
 				cc.Token = s.login.Token // the PWA-set login, read at each run
+				cc.ConfigDir = s.Cfg.ClaudeConfigDir
 			}
 			if s.StreamRun != nil {
 				switch a := ad.(type) {
@@ -724,7 +751,8 @@ func (s *Supervisor) startAgent(ctx context.Context, ha HostAgent, key string, g
 			defer s.mu.Unlock()
 			return slices.Clone(m.grants)
 		},
-		DenyFiles:        []string{s.Cfg.HostTokenFile, s.Cfg.ClaudeTokenFile},
+		DenyFiles:        s.denyFiles(),
+		ClaudeConfigDir:  s.Cfg.ClaudeConfigDir,
 		FileFetchLimiter: s.fileFetchLimiter,
 		Terminals:        s.terminals,
 		RunSlots:         s.runSlots,
@@ -791,6 +819,9 @@ func (s *Supervisor) policy(m *managed, agentDir string) WorkPolicy {
 	case !fresh:
 		return WorkPolicy{Reason: "I cannot confirm my folder access with the server right now; try again later."}
 	case conf.Sandbox && s.sandbox == nil && s.Cfg.requireSandbox():
+		if runtime.GOOS == "windows" {
+			return WorkPolicy{Reason: "Work is disabled on my machine: sandbox (bwrap) is Linux-only; use an unsandboxed agent on Windows."}
+		}
 		return WorkPolicy{Reason: "Work is disabled on my machine: no sandbox (bwrap) is available there."}
 	case conf.Sandbox && s.sandbox != nil && !s.sandbox.HasUnshareNet && s.Cfg.SandboxNetwork != "open":
 		return WorkPolicy{Reason: "Work is disabled on my machine: sandbox network isolation (--unshare-net) is not available (update bubblewrap or set sandbox_network: open)."}

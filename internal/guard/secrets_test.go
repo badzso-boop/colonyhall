@@ -6,6 +6,7 @@ package guard
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -114,8 +115,10 @@ func TestWritePrivateFixesModeAndSymlinks(t *testing.T) {
 	if err := writePrivate(tok, []byte("new\n")); err != nil {
 		t.Fatal(err)
 	}
-	if fi, _ := os.Stat(tok); fi.Mode().Perm() != 0o600 {
-		t.Fatalf("mode %v", fi.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		if fi, _ := os.Stat(tok); fi.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %v", fi.Mode().Perm())
+		}
 	}
 	victim := filepath.Join(dir, "victim")
 	if err := os.WriteFile(victim, []byte("keep"), 0o644); err != nil {
@@ -131,7 +134,7 @@ func TestWritePrivateFixesModeAndSymlinks(t *testing.T) {
 	if raw, _ := os.ReadFile(victim); string(raw) != "keep" {
 		t.Fatal("the symlink was followed")
 	}
-	if fi, _ := os.Lstat(link); fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Lstat(link); fi.Mode()&os.ModeSymlink != 0 || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("the token is not a private regular file: %v", fi.Mode())
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, ".*")); len(left) != 0 {

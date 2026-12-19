@@ -80,7 +80,11 @@ func TestFindRepos(t *testing.T) {
 	got := findRepos([]string{root}, 3, home)
 	var dirs []string
 	for d := range got {
-		dirs = append(dirs, strings.TrimPrefix(d, root+"/"))
+		rel, err := filepath.Rel(root, d)
+		if err != nil {
+			t.Fatalf("rel %q: %v", d, err)
+		}
+		dirs = append(dirs, filepath.ToSlash(rel))
 	}
 	slices.Sort(dirs)
 	if want := []string{"local-only", "quiz-app", "shop-feature", "work/clients/shop"}; !slices.Equal(dirs, want) {

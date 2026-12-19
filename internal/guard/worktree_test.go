@@ -14,15 +14,34 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
+// cleanupWritable clears read-only bits before t.TempDir() cleanup on Windows
+// (git marks .git/objects/* files read-only, which makes os.RemoveAll fail).
+func cleanupWritable(t *testing.T, dir string) {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		return
+	}
+	t.Cleanup(func() {
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				_ = os.Chmod(p, 0o644)
+			}
+			return nil
+		})
+	})
+}
+
 func initTestRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
+	cleanupWritable(t, dir)
 	repoDir := filepath.Join(dir, "myrepo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -249,6 +268,7 @@ func TestSupervisor_WorktreeOutsideRootsRefused(t *testing.T) {
 func TestSupervisor_WorktreeReconcileAndReport(t *testing.T) {
 	ctx := context.Background()
 	rootsDir := t.TempDir()
+	cleanupWritable(t, rootsDir)
 	repoDir := filepath.Join(rootsDir, "local-repo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -365,6 +385,7 @@ func TestDirectPrompt_WithWorktreeBranch(t *testing.T) {
 func TestSandboxedWorktree_ReconcileAndPolicy(t *testing.T) {
 	ctx := context.Background()
 	rootsDir := t.TempDir()
+	cleanupWritable(t, rootsDir)
 	repoDir := filepath.Join(rootsDir, "sandboxed-repo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
 		t.Fatal(err)

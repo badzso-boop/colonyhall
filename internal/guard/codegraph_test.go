@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -34,20 +35,49 @@ if [ "$1" = "init" ]; then mkdir -p "$3/.codegraph" && : > "$3/.codegraph/codegr
 echo "end $1" >> "$log"
 `
 
+const fakeCodeGraphCmd = `@echo off
+if "%~1"=="--version" (
+  echo 1.6.2
+  exit /b 0
+)
+if not "%CG_FAKE_LOG%"=="" (
+  >>"%CG_FAKE_LOG%" echo start %*
+  >>"%CG_FAKE_LOG%" echo env TELEMETRY=%CODEGRAPH_TELEMETRY% DNT=%DO_NOT_TRACK% NODAEMON=%CODEGRAPH_NO_DAEMON% DIR=%CODEGRAPH_DIR% NOUPDATE=%CODEGRAPH_NO_UPDATE_CHECK%
+)
+if not "%CG_FAKE_SLEEP%"=="" (
+  ping -n 2 127.0.0.1 >nul
+)
+if not "%CG_FAKE_FAIL%"=="" (
+  if not "%CG_FAKE_LOG%"=="" >>"%CG_FAKE_LOG%" echo end fail
+  exit /b 1
+)
+if "%~1"=="init" (
+  if not exist "%~3\.codegraph" mkdir "%~3\.codegraph"
+  type nul >"%~3\.codegraph\codegraph.db"
+)
+if not "%CG_FAKE_LOG%"=="" >>"%CG_FAKE_LOG%" echo end %~1
+`
+
 func discardLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // installFakeCodeGraph puts the fake at home/.codegraph/versions/v9/bin
 // with the ~/.local/bin/codegraph link, like the real install.sh.
 func installFakeCodeGraph(t *testing.T, home string) string {
 	t.Helper()
-	bin := filepath.Join(home, ".codegraph", "versions", "v9", "bin", "codegraph")
+	name := "codegraph"
+	body := fakeCodeGraph
+	if runtime.GOOS == "windows" {
+		name = "codegraph.cmd"
+		body = fakeCodeGraphCmd
+	}
+	bin := filepath.Join(home, ".codegraph", "versions", "v9", "bin", name)
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(bin, []byte(fakeCodeGraph), 0o755); err != nil {
+	if err := os.WriteFile(bin, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(home, ".local", "bin", "codegraph")
+	link := filepath.Join(home, ".local", "bin", name)
 	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +119,7 @@ func readCalls(t *testing.T, path string) []string {
 	}
 	var out []string
 	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		l = strings.TrimRight(l, "\r")
 		if l != "" {
 			out = append(out, l)
 		}
@@ -396,8 +427,10 @@ func TestCodeGraphMCPConfigs(t *testing.T) {
 	if strings.Contains(string(data2), "colonyhall") || strings.Contains(string(data2), "Bearer") {
 		t.Fatalf("codegraph-only config %s", data2)
 	}
-	if fi, _ := os.Stat(p2); fi.Mode().Perm() != 0o600 {
-		t.Fatalf("mode %v", fi.Mode())
+	if runtime.GOOS != "windows" {
+		if fi, _ := os.Stat(p2); fi.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %v", fi.Mode())
+		}
 	}
 }
 

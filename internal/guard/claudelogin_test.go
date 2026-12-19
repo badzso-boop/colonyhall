@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -32,7 +33,7 @@ func TestClaudeLoginFailingCheckKeepsTheOldToken(t *testing.T) {
 		t.Fatalf("first set: %+v", r)
 	}
 	st, err := os.Stat(path)
-	if err != nil || st.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o600) {
 		t.Fatalf("token file mode: %v %v", st, err)
 	}
 	// A token the check refuses changes nothing.
