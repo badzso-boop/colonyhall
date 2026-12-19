@@ -113,19 +113,25 @@ type Supervisor struct {
 	testRunWake chan struct{}
 	deployWake  chan struct{}
 
-	mu               sync.Mutex
-	lastOK           time.Time
-	version          string
-	agents           map[string]*managed
-	rejected         []Rejected
-	reported         time.Time
-	exchangeOK       bool
-	worktrees        []Worktree
-	projectLocs      []ProjectLocation // the last matched checkouts
-	projectsScanned  bool              // projectLocs is set
-	fileFetchLimiter chan struct{}
-	agyUsage         []apispec.AgyUsageGroup
-	usageCheckedAt   time.Time
+	mu                   sync.Mutex
+	lastOK               time.Time
+	version              string
+	agents               map[string]*managed
+	rejected             []Rejected
+	reported             time.Time
+	exchangeOK           bool
+	worktrees            []Worktree
+	projectLocs          []ProjectLocation // the last matched checkouts
+	projectsScanned      bool              // projectLocs is set
+	fileFetchLimiter     chan struct{}
+	agyUsage             []apispec.AgyUsageGroup
+	usageCheckedAt       time.Time
+	terminalFinishWarned map[string]terminalFinishWarn
+}
+
+type terminalFinishWarn struct {
+	startedAt time.Time
+	reason    string
 }
 
 // stateDir is the guard's own state folder.
@@ -971,6 +977,36 @@ func (s *Supervisor) handleTerminalStart(meta *TerminalMeta) {
 	}
 }
 
+func (s *Supervisor) logTerminalFinishFailure(meta *TerminalMeta, reason, msg string, args ...any) {
+	key := meta.Handle + "/" + meta.Name
+	warn := terminalFinishWarn{startedAt: meta.StartedAt, reason: reason}
+	s.mu.Lock()
+	if s.terminalFinishWarned == nil {
+		s.terminalFinishWarned = make(map[string]terminalFinishWarn)
+	}
+	prev, seen := s.terminalFinishWarned[key]
+	repeat := seen && prev.startedAt.Equal(warn.startedAt) && prev.reason == warn.reason
+	if !repeat {
+		s.terminalFinishWarned[key] = warn
+	}
+	s.mu.Unlock()
+	if s.Log == nil {
+		return
+	}
+	if repeat {
+		s.Log.Debug(msg, args...)
+	} else {
+		s.Log.Warn(msg, args...)
+	}
+}
+
+func (s *Supervisor) clearTerminalFinishWarning(meta *TerminalMeta) {
+	key := meta.Handle + "/" + meta.Name
+	s.mu.Lock()
+	delete(s.terminalFinishWarned, key)
+	s.mu.Unlock()
+}
+
 func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) error {
 	if meta == nil {
 		return nil
@@ -989,7 +1025,7 @@ func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) error {
 	s.mu.Unlock()
 
 	if client == nil {
-		s.Log.Warn("guard: terminal finished but agent client not found; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name)
+		s.logTerminalFinishFailure(meta, "no_client", "guard: terminal finished but agent client not found; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name)
 		return errors.New("agent client not found")
 	}
 
@@ -1008,9 +1044,10 @@ func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) error {
 	defer cancel()
 
 	if err := HandleTerminalFinish(ctx, s.lang.Get(), client, s.terminals, meta); err != nil {
-		s.Log.Warn("guard: handle terminal finish failed; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name, "err", err)
+		s.logTerminalFinishFailure(meta, err.Error(), "guard: handle terminal finish failed; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name, "err", err)
 		return err
 	}
+	s.clearTerminalFinishWarning(meta)
 	return nil
 }
 

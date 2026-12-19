@@ -129,6 +129,19 @@ func FilterTerminalOutput(s string) string {
 	return b.String()
 }
 
+const (
+	terminalTickRetryWindow = 5 * time.Minute
+	terminalTickRetryBase   = 5 * time.Second
+	terminalTickRetryMax    = time.Minute
+)
+
+type finishRetryState struct {
+	startedAt time.Time
+	firstFail time.Time
+	lastFail  time.Time
+	attempts  int
+}
+
 // TerminalManager manages long-running agent tmux sessions, their state files,
 // periodic watching, cleanup, and halt lifecycle.
 type TerminalManager struct {
@@ -140,8 +153,9 @@ type TerminalManager struct {
 	clock      func() time.Time
 	onStart    func(m *TerminalMeta)
 	onFinish   func(m *TerminalMeta) error
-	running    map[string]*TerminalMeta // key: handle + "/" + name
-	delivering map[string]bool          // keys currently delivering onFinish
+	running    map[string]*TerminalMeta    // key: handle + "/" + name
+	delivering map[string]bool             // keys currently delivering onFinish
+	retry      map[string]finishRetryState // key: handle + "/" + name
 }
 
 // NewTerminalManager creates a manager storing state under stateDir/terminals.
@@ -157,6 +171,7 @@ func NewTerminalManager(stateDir string, roots []string, home string) *TerminalM
 		clock:      time.Now,
 		running:    make(map[string]*TerminalMeta),
 		delivering: make(map[string]bool),
+		retry:      make(map[string]finishRetryState),
 	}
 }
 
@@ -657,6 +672,44 @@ func (tm *TerminalManager) finalizeTerminalLocked(meta *TerminalMeta, exitPath, 
 	_ = tm.saveMetaLocked(meta)
 }
 
+func (tm *TerminalManager) recordFinishFailureLocked(key string, startedAt, now time.Time) {
+	if tm.retry == nil {
+		tm.retry = make(map[string]finishRetryState)
+	}
+	st, ok := tm.retry[key]
+	if !ok || !st.startedAt.Equal(startedAt) {
+		st = finishRetryState{
+			startedAt: startedAt,
+			firstFail: now,
+		}
+	}
+	st.attempts++
+	st.lastFail = now
+	tm.retry[key] = st
+}
+
+// shouldRetryOnTickLocked reports whether WatchTick should retry delivering a
+// previously failed finish notification. Ticks back off exponentially and stop
+// after terminalTickRetryWindow; DeliverPending (called from reconcile) still
+// retries unconditionally when an agent becomes available later.
+func (tm *TerminalManager) shouldRetryOnTickLocked(key string, meta *TerminalMeta, now time.Time) bool {
+	st, ok := tm.retry[key]
+	if !ok || !st.startedAt.Equal(meta.StartedAt) {
+		return true
+	}
+	if now.Sub(st.firstFail) >= terminalTickRetryWindow {
+		return false
+	}
+	delay := terminalTickRetryBase
+	for i := 1; i < st.attempts && delay < terminalTickRetryMax; i++ {
+		delay *= 2
+	}
+	if delay > terminalTickRetryMax {
+		delay = terminalTickRetryMax
+	}
+	return now.Sub(st.lastFail) >= delay
+}
+
 func (tm *TerminalManager) deliverFinish(meta *TerminalMeta) {
 	if meta == nil {
 		return
@@ -674,9 +727,14 @@ func (tm *TerminalManager) deliverFinish(meta *TerminalMeta) {
 		tm.mu.Unlock()
 		return
 	}
+	cur, loadErr := tm.loadMeta(meta.Handle, meta.Name)
+	if loadErr != nil || cur == nil || cur.FinishedAt == nil || !cur.FinishPending || cur.FinishNotified || !cur.StartedAt.Equal(meta.StartedAt) {
+		tm.mu.Unlock()
+		return
+	}
 	tm.delivering[key] = true
 	cb := tm.onFinish
-	cp := *meta
+	cp := *cur
 	tm.mu.Unlock()
 
 	err := cb(&cp)
@@ -684,12 +742,15 @@ func (tm *TerminalManager) deliverFinish(meta *TerminalMeta) {
 	tm.mu.Lock()
 	delete(tm.delivering, key)
 	if err == nil {
-		if cur, loadErr := tm.loadMeta(cp.Handle, cp.Name); loadErr == nil && cur != nil &&
-			cur.StartedAt.Equal(cp.StartedAt) && cur.FinishedAt != nil {
-			cur.FinishPending = false
-			cur.FinishNotified = true
-			_ = tm.saveMetaLocked(cur)
+		delete(tm.retry, key)
+		if latest, lErr := tm.loadMeta(cp.Handle, cp.Name); lErr == nil && latest != nil &&
+			latest.StartedAt.Equal(cp.StartedAt) && latest.FinishedAt != nil {
+			latest.FinishPending = false
+			latest.FinishNotified = true
+			_ = tm.saveMetaLocked(latest)
 		}
+	} else {
+		tm.recordFinishFailureLocked(key, cp.StartedAt, tm.now())
 	}
 	tm.mu.Unlock()
 }
@@ -830,7 +891,7 @@ func (tm *TerminalManager) scanRunningLocked(now time.Time) (started []*Terminal
 				continue
 			}
 			if meta.FinishedAt != nil {
-				if meta.FinishPending && !meta.FinishNotified {
+				if meta.FinishPending && !meta.FinishNotified && tm.shouldRetryOnTickLocked(key, meta, now) {
 					finished = append(finished, meta)
 				}
 				continue
@@ -936,6 +997,9 @@ func (tm *TerminalManager) cleanupAged(now time.Time) {
 			}
 			if meta.FinishedAt != nil && now.Sub(*meta.FinishedAt) > TerminalRetention {
 				_ = os.RemoveAll(tDir)
+				tm.mu.Lock()
+				delete(tm.retry, he.Name()+"/"+te.Name())
+				tm.mu.Unlock()
 			}
 		}
 	}
