@@ -1034,3 +1034,249 @@ func TestEnsurePlanWorktree_WorkersStartingTogether(t *testing.T) {
 		}
 	}
 }
+
+// Issue #100: a worktree left mid-merge on another branch must be kept as-is
+// when the guard restarts. EnsureWorktree succeeds on the current branch,
+// without aborting, resetting or removing MERGE_HEAD or the working files.
+func TestEnsureWorktree_UnfinishedMergeKept(t *testing.T) {
+	ctx := context.Background()
+	repo := initTestRepo(t)
+
+	// Create colony/x/work at the initial commit and a linked worktree on branch "plan".
+	if _, err := gitExec(ctx, repo, "branch", "colony/x/work"); err != nil {
+		t.Fatal(err)
+	}
+	wtDir := filepath.Join(repo+"-worktrees", "x")
+	if _, err := gitExec(ctx, repo, "worktree", "add", wtDir, "-b", "plan"); err != nil {
+		t.Fatal(err)
+	}
+	// Make conflicting commits on "plan" and "main".
+	wtFile := filepath.Join(wtDir, "README.md")
+	if err := os.WriteFile(wtFile, []byte("plan side\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, wtDir, "commit", "-am", "plan change"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("main side\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, repo, "commit", "-am", "main change"); err != nil {
+		t.Fatal(err)
+	}
+	// Trigger a merge conflict and leave it unresolved.
+	if _, err := gitExec(ctx, wtDir, "merge", "main"); err == nil {
+		t.Fatal("expected merge conflict")
+	}
+	mergeHeadBefore, err := gitExec(ctx, wtDir, "rev-parse", "--verify", "MERGE_HEAD")
+	if err != nil || mergeHeadBefore == "" {
+		t.Fatalf("expected MERGE_HEAD before EnsureWorktree: %v", err)
+	}
+	contentBefore, err := os.ReadFile(wtFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gotDir, gotBranch, err := EnsureWorktree(ctx, repo, "x")
+	if err != nil {
+		t.Fatalf("EnsureWorktree with unfinished merge failed: %v", err)
+	}
+	if gotDir != wtDir {
+		t.Errorf("worktree dir = %q, want %q", gotDir, wtDir)
+	}
+	if gotBranch != "plan" {
+		t.Errorf("worktree branch = %q, want %q", gotBranch, "plan")
+	}
+
+	// MERGE_HEAD and conflicted file must be untouched.
+	mergeHeadAfter, err := gitExec(ctx, wtDir, "rev-parse", "--verify", "MERGE_HEAD")
+	if err != nil || mergeHeadAfter != mergeHeadBefore {
+		t.Fatalf("MERGE_HEAD changed: before=%q after=%q err=%v", mergeHeadBefore, mergeHeadAfter, err)
+	}
+	contentAfter, err := os.ReadFile(wtFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(contentAfter) != string(contentBefore) {
+		t.Fatalf("conflicted file changed:\nbefore:\n%s\nafter:\n%s", contentBefore, contentAfter)
+	}
+}
+
+// Issue #100: uncommitted changes on another branch that checkout would
+// overwrite must also keep the worktree as-is on its current branch.
+func TestEnsureWorktree_UncommittedChangesConflictKept(t *testing.T) {
+	ctx := context.Background()
+	repo := initTestRepo(t)
+
+	if _, err := gitExec(ctx, repo, "branch", "colony/x/work"); err != nil {
+		t.Fatal(err)
+	}
+	wtDir := filepath.Join(repo+"-worktrees", "x")
+	if _, err := gitExec(ctx, repo, "worktree", "add", wtDir, "-b", "feature"); err != nil {
+		t.Fatal(err)
+	}
+	// Advance colony/x/work so checkout would need to overwrite README.md.
+	if _, err := gitExec(ctx, repo, "checkout", "colony/x/work"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("updated on work\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, repo, "commit", "-am", "update work"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, repo, "checkout", "main"); err != nil {
+		t.Fatal(err)
+	}
+	// Leave uncommitted local edit in the worktree on "feature".
+	dirtyContent := "wip uncommitted edit\n"
+	if err := os.WriteFile(filepath.Join(wtDir, "README.md"), []byte(dirtyContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	gotDir, gotBranch, err := EnsureWorktree(ctx, repo, "x")
+	if err != nil {
+		t.Fatalf("EnsureWorktree with uncommitted changes failed: %v", err)
+	}
+	if gotDir != wtDir || gotBranch != "feature" {
+		t.Fatalf("got (%q, %q), want (%q, %q)", gotDir, gotBranch, wtDir, "feature")
+	}
+	raw, err := os.ReadFile(filepath.Join(wtDir, "README.md"))
+	if err != nil || string(raw) != dirtyContent {
+		t.Fatalf("uncommitted file was modified: %q (%v)", string(raw), err)
+	}
+}
+
+// Issue #100: a directory at <repo>-worktrees/<handle> that belongs to a
+// different git repository must not be reused as this repo's worktree.
+func TestEnsureWorktree_ForeignRepoNotReused(t *testing.T) {
+	ctx := context.Background()
+	repo := initTestRepo(t)
+	foreignDir := filepath.Join(repo+"-worktrees", "x")
+	if err := os.MkdirAll(foreignDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitExec(ctx, foreignDir, "init", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := EnsureWorktree(ctx, repo, "x"); err == nil {
+		t.Fatal("expected error when worktree path belongs to another git repository")
+	}
+}
+
+// Issue #100: rejected agents are retried periodically even when the server
+// config version has not changed (304 Not Modified).
+func TestSupervisor_RetriesRejectedAgentsPeriodically(t *testing.T) {
+	ctx := context.Background()
+	rootsDir := t.TempDir()
+	repoDir := filepath.Join(rootsDir, "delayed-repo")
+	// Directory exists inside roots, but is not yet a git repository.
+	if err := os.MkdirAll(repoDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	agentID := "44444444-4444-4444-4444-444444444444"
+	cfg := HostConfig{
+		Version: "v1",
+		Agents: []HostAgent{
+			{
+				AgentID:      agentID,
+				Handle:       "coder",
+				Client:       "claude-code",
+				Mode:         "direct",
+				WorktreeRepo: repoDir,
+				Sandbox:      false,
+			},
+		},
+	}
+
+	var reports int
+	var repMu sync.Mutex
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/config"):
+			if r.Header.Get("If-None-Match") == `"v1"` {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("ETag", `"v1"`)
+			_ = json.NewEncoder(w).Encode(cfg)
+		case strings.HasSuffix(r.URL.Path, "/report"):
+			repMu.Lock()
+			reports++
+			repMu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		case strings.HasSuffix(r.URL.Path, "/token"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"token": "tok", "expires_at": time.Now().Add(time.Hour)})
+		case strings.HasSuffix(r.URL.Path, "/me"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": agentID, "handle": "coder", "state": "active"})
+		default:
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer ts.Close()
+
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	s := &Supervisor{
+		Cfg:                   Config{Server: ts.URL, Roots: []string{rootsDir}, SandboxDir: filepath.Join(rootsDir, "sb"), AllowUnsandboxed: true},
+		host:                  &Client{BaseURL: ts.URL, Token: "host-tok", HTTP: ts.Client()},
+		roots:                 []string{rootsDir},
+		agents:                map[string]*managed{},
+		Log:                   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		NewAdapter:            func(ac AgentConfig) Adapter { return &ClaudeCode{} },
+		Now:                   func() time.Time { return now },
+		RejectedRetryInterval: time.Minute,
+	}
+	defer s.stopAll()
+
+	// 1. Initial sync fetches v1 and rejects the agent because repoDir is not a git repo yet.
+	s.sync(ctx)
+	if len(s.agents) != 0 || len(s.rejected) != 1 {
+		t.Fatalf("after initial sync: agents=%d rejected=%+v", len(s.agents), s.rejected)
+	}
+
+	// 2. Make repoDir a valid git repo, then sync BEFORE the retry interval: still rejected (304).
+	for _, args := range [][]string{
+		{"init", "-b", "main"},
+		{"config", "user.name", "Tester"},
+		{"config", "user.email", "test@test.com"},
+	} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repoDir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repoDir, "init.txt"), []byte("init"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "init.txt"}, {"commit", "-m", "init"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repoDir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+
+	now = now.Add(30 * time.Second)
+	s.sync(ctx)
+	if len(s.agents) != 0 || len(s.rejected) != 1 {
+		t.Fatalf("before retry interval: agents=%d rejected=%+v", len(s.agents), s.rejected)
+	}
+
+	// 3. Sync AFTER the retry interval (server still returns 304): agent starts and rejection clears.
+	now = now.Add(31 * time.Second)
+	s.sync(ctx)
+	if len(s.rejected) != 0 {
+		t.Fatalf("expected rejections cleared after retry, got %+v", s.rejected)
+	}
+	if _, ok := s.agents[agentID]; !ok {
+		t.Fatal("expected agent to be started after periodic retry")
+	}
+	repMu.Lock()
+	gotReports := reports
+	repMu.Unlock()
+	if gotReports != 2 {
+		t.Fatalf("expected 2 host reports (initial rejection + recovery), got %d", gotReports)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -149,13 +150,36 @@ func TestPreviewPortsHeldByAnotherProgram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pool.Bindable = func(port int) bool { return port > 41008 }
+	pool.Bindable = func(port int) error {
+		if port > 41008 {
+			return nil
+		}
+		return syscall.EADDRINUSE
+	}
 	if _, err := pool.Allocate("a", "p1", 2); err == nil || !strings.Contains(err.Error(), "its own preview_ports range") {
 		t.Fatalf("want a clear error, got %v", err)
 	}
 	got, err := pool.Allocate("a", "p1", 1)
 	if err != nil || got[0] != 41009 {
 		t.Fatalf("got %v, %v", got, err)
+	}
+}
+
+// A preview_host that is not an address of this machine (a stale Docker
+// gateway, an old IP) fails every port: the error names preview_host, not
+// "held by another program".
+func TestPreviewHostNotOnThisMachine(t *testing.T) {
+	pool, err := NewPortPool("41000-41009")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Bindable = bindable("192.0.2.1") // TEST-NET-1: never a local address
+	_, err = pool.Allocate("a", "p1", 1)
+	if err == nil || !strings.Contains(err.Error(), "preview_host in guard.yaml is not an address of this machine") {
+		t.Fatalf("want the preview_host error, got %v", err)
+	}
+	if strings.Contains(err.Error(), "held by another program") {
+		t.Fatalf("misleading error: %v", err)
 	}
 }
 
