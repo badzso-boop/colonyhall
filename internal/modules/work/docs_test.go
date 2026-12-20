@@ -35,6 +35,28 @@ func TestDocPatterns(t *testing.T) {
 	}
 }
 
+func TestDocPathDoubleStarFolder(t *testing.T) {
+	cases := []struct {
+		pattern string
+		file    string
+		want    bool
+	}{
+		{"backend/internal/**", "backend/internal/a.go", true},
+		{"backend/internal/**", "backend/internal/api/admin.go", true},
+		{"backend/internal/**", "backend/internalx/a.go", false},
+		{"backend/internal/**", "backend/internal", false},
+		{"backend/internal/**", "frontend/src/a.ts", false},
+		{"frontend/**", "frontend/src/pages/A.tsx", true},
+		{"docs/", "docs/a/b.md", true},
+		{"/**", "a/b.go", false},
+	}
+	for _, c := range cases {
+		if got := DocPath([]string{c.pattern}, c.file); got != c.want {
+			t.Errorf("DocPath(%q, %q) = %v, want %v", c.pattern, c.file, got, c.want)
+		}
+	}
+}
+
 // With a documenter every code item is documented by a documentation item
 // depending on it, directly or through other items; without one there is
 // no documentation item.
