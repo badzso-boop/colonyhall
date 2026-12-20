@@ -29,11 +29,13 @@ import (
 // clicks, round 56c).
 const ConsumerName = "workshop"
 
-// Channels is what the routines need from the conversation module.
+// Channels is what the routines and automations need from the conversation module.
 type Channels interface {
 	ChannelIDByName(ctx context.Context, by identity.Actor, name string) (ids.ID, error)
 	AddMember(ctx context.Context, by identity.Actor, channelID, actorID ids.ID, canWrite bool) error
 	IsMember(ctx context.Context, channelID, actorID ids.ID) bool
+	CanRead(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
+	CanWrite(ctx context.Context, by identity.Actor, channelID ids.ID) (bool, error)
 	SendMessage(ctx context.Context, by identity.Actor, in conversation.SendInput) (conversation.SendResult, error)
 	ChannelByID(ctx context.Context, id ids.ID) (conversation.Channel, error)
 	CreateChannel(ctx context.Context, by identity.Actor, name, description string, kind conversation.ChannelKind) (conversation.Channel, error)
@@ -126,8 +128,10 @@ func (s *Service) clearWebhooks(ctx context.Context, e Extension) error {
 	return nil
 }
 
-// TickRoutines queues the cron routines that are due (the background
-// loop, system scope; each item in its workspace).
+// TickRoutines queues the cron/one-off routines and automations that are due
+// (the background loop, system scope; each item in its workspace). Each due
+// time is claimed conditionally on next_run_at so concurrent tickers enqueue
+// at most one run.
 func (s *Service) TickRoutines(ctx context.Context) (int, error) {
 	now := s.Clock.Now()
 	due, err := s.Store.DueRoutines(ctx, now, 100)
@@ -136,10 +140,25 @@ func (s *Service) TickRoutines(ctx context.Context) (int, error) {
 	}
 	n := 0
 	for _, st := range due {
+		if st.NextRunAt == nil {
+			continue
+		}
+		dueAt := *st.NextRunAt
 		wctx := db.WithWorkspace(ctx, st.WorkspaceID)
+		if st.AutomationID != ids.Nil {
+			queued, err := s.tickAutomation(wctx, st, dueAt, now)
+			if err != nil && s.Logger != nil {
+				s.Logger.Warn("workshop: automation tick", "automation", st.AutomationID, "err", err)
+			}
+			if queued {
+				n++
+			}
+			continue
+		}
 		err := s.Tx.InTx(wctx, func(ctx context.Context) error {
 			var next *time.Time
 			e, err := s.Store.GetExtension(ctx, st.WorkspaceID, st.ExtensionID)
+			var toRun *Routine
 			if err == nil && e.State == StateLive && e.LiveVersion > 0 {
 				v, err := s.Store.GetVersion(ctx, e.WorkspaceID, e.ID, e.LiveVersion)
 				if err != nil {
@@ -149,15 +168,23 @@ func (s *Service) TickRoutines(ctx context.Context) (int, error) {
 					if t, err := schedule.Next(r.Trigger.Cron, r.Trigger.Timezone, now); err == nil {
 						next = &t
 					}
-					in, _ := json.Marshal(map[string]any{"kind": TriggerCron, "at": now})
-					if err := s.Store.InsertRoutineRun(ctx, RoutineRun{ID: s.IDs.New(), WorkspaceID: e.WorkspaceID, ExtensionID: e.ID,
-						Routine: r.Name, Trigger: TriggerCron, Input: in, CreatedAt: now}); err != nil {
-						return err
-					}
-					n++
+					rCopy := r
+					toRun = &rCopy
 				}
 			}
-			return s.Store.SetRoutineNext(ctx, st.WorkspaceID, st.ID, next, &now)
+			claimed, err := s.Store.ClaimRoutineState(ctx, st.WorkspaceID, st.ID, dueAt, next, now)
+			if err != nil || !claimed {
+				return err
+			}
+			if toRun != nil {
+				in, _ := json.Marshal(map[string]any{"kind": TriggerCron, "at": now})
+				if err := s.Store.InsertRoutineRun(ctx, RoutineRun{ID: s.IDs.New(), WorkspaceID: e.WorkspaceID, ExtensionID: e.ID,
+					Routine: toRun.Name, Trigger: TriggerCron, Input: in, DueAt: &dueAt, CreatedAt: now}); err != nil {
+					return err
+				}
+				n++
+			}
+			return nil
 		})
 		if err != nil && s.Logger != nil {
 			s.Logger.Warn("workshop: routine tick", "routine", st.Routine, "err", err)
@@ -166,9 +193,9 @@ func (s *Service) TickRoutines(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// WorkRoutines runs the queued routine runs (the background loop, system
-// scope). Each run goes in its own goroutine (an approval may take
-// minutes); done is called when it ends (tests wait on it).
+// WorkRoutines runs the queued routine and automation runs (the background
+// loop, system scope). Each run goes in its own goroutine (an approval may
+// take minutes); done is called when it ends (tests wait on it).
 func (s *Service) WorkRoutines(ctx context.Context, done func()) (int, error) {
 	runs, err := s.Store.ClaimRoutineRuns(ctx, s.Clock.Now(), 20)
 	if err != nil {
@@ -177,15 +204,19 @@ func (s *Service) WorkRoutines(ctx context.Context, done func()) (int, error) {
 	for _, run := range runs {
 		go func(run RoutineRun) {
 			wctx := db.WithWorkspace(ctx, run.WorkspaceID)
-			state, msg := RunDone, ""
-			if err := s.executeRun(wctx, run); err != nil {
-				state, msg = RunFailed, errText(err)
-				if s.Logger != nil {
-					s.Logger.Info("workshop: routine failed", "routine", run.Routine, "err", msg)
+			if run.AutomationID != ids.Nil {
+				s.runAutomation(wctx, run)
+			} else {
+				state, msg := RunDone, ""
+				if err := s.executeRun(wctx, run); err != nil {
+					state, msg = RunFailed, errText(err)
+					if s.Logger != nil {
+						s.Logger.Info("workshop: routine failed", "routine", run.Routine, "err", msg)
+					}
 				}
-			}
-			if err := s.Store.FinishRoutineRun(wctx, run.WorkspaceID, run.ID, state, msg, s.Clock.Now()); err != nil && s.Logger != nil {
-				s.Logger.Warn("workshop: routine finish", "err", err)
+				if err := s.Store.FinishRoutineRun(wctx, run.WorkspaceID, run.ID, state, msg, ids.Nil, s.Clock.Now()); err != nil && s.Logger != nil {
+					s.Logger.Warn("workshop: routine finish", "err", err)
+				}
 			}
 			if done != nil {
 				done()
@@ -438,7 +469,7 @@ func (s *Service) queue(ctx context.Context, e Extension, routine, trigger strin
 
 func (s *Service) onMessage(ctx context.Context, workspaceID ids.ID, p conversation.MessageCreated) error {
 	exts, versions, bots, err := s.liveRoutines(ctx, workspaceID, TriggerMessage)
-	if err != nil || len(exts) == 0 {
+	if err != nil {
 		return err
 	}
 	author, _ := ids.Parse(p.AuthorID)
@@ -469,6 +500,13 @@ func (s *Service) onMessage(ctx context.Context, workspaceID ids.ID, p conversat
 				ThreadRootID: p.ThreadRootID, ChannelID: p.ChannelID, Channel: "#" + ch.Name, Author: handle, Text: textutil.Clip(p.Body, 8000)}); err != nil {
 				return err
 			}
+		}
+	}
+	// Active message-triggered automations (#108). Skip messages posted by an
+	// automation itself (ClientMsgID "a-...") to prevent trigger loops.
+	if !strings.HasPrefix(p.ClientMsgID, "a-") {
+		if err := s.onMessageAutomations(ctx, workspaceID, ch, p, handle); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -592,6 +630,13 @@ func (s *Service) ReceiveWebhook(ctx context.Context, workspaceID, stateID ids.I
 	if subtle.ConstantTimeCompare(sum[:], st.WebhookTokenHash) != 1 {
 		return ErrBadWebhook
 	}
+	payload := json.RawMessage(body)
+	if !json.Valid(body) {
+		payload, _ = json.Marshal(string(body))
+	}
+	if st.AutomationID != ids.Nil {
+		return s.receiveAutomationWebhook(ctx, workspaceID, st.AutomationID, payload)
+	}
 	e, err := s.Store.GetExtension(ctx, workspaceID, st.ExtensionID)
 	if err != nil || e.State != StateLive || e.LiveVersion == 0 {
 		return ErrNotLive
@@ -602,10 +647,6 @@ func (s *Service) ReceiveWebhook(ctx context.Context, workspaceID, stateID ids.I
 	}
 	if r, ok := v.Manifest.Routine(st.Routine); !ok || r.Trigger.Kind() != TriggerWebhook {
 		return ErrBadWebhook
-	}
-	payload := json.RawMessage(body)
-	if !json.Valid(body) {
-		payload, _ = json.Marshal(string(body))
 	}
 	return s.Tx.InTx(ctx, func(ctx context.Context) error {
 		return s.queue(ctx, e, st.Routine, TriggerWebhook, triggerData{Kind: TriggerWebhook, Payload: payload})

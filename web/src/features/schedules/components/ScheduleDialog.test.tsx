@@ -44,6 +44,7 @@ function setup(ui: React.ReactNode) {
             { id: "r2", due_at: "2026-11-01T08:00:00Z", started_at: "2026-11-01T08:00:01Z", state: "failed", late: false, manual: false, error: "channel archived" },
           ],
         });
+      if (path.endsWith("/automations")) return json({ automations: [] });
       if (path.endsWith("/schedules"))
         return json({
           schedules: [

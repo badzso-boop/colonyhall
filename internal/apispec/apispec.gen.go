@@ -402,6 +402,96 @@ func (e AssignRequestWriteScope) Valid() bool {
 	}
 }
 
+// Defines values for AutomationState.
+const (
+	AutomationStateActive  AutomationState = "active"
+	AutomationStateDeleted AutomationState = "deleted"
+	AutomationStateDone    AutomationState = "done"
+	AutomationStateDraft   AutomationState = "draft"
+	AutomationStatePaused  AutomationState = "paused"
+)
+
+// Valid indicates whether the value is a known member of the AutomationState enum.
+func (e AutomationState) Valid() bool {
+	switch e {
+	case AutomationStateActive:
+		return true
+	case AutomationStateDeleted:
+		return true
+	case AutomationStateDone:
+		return true
+	case AutomationStateDraft:
+		return true
+	case AutomationStatePaused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationActionKind.
+const (
+	AskAgent    AutomationActionKind = "ask_agent"
+	PostMessage AutomationActionKind = "post_message"
+	RunTool     AutomationActionKind = "run_tool"
+)
+
+// Valid indicates whether the value is a known member of the AutomationActionKind enum.
+func (e AutomationActionKind) Valid() bool {
+	switch e {
+	case AskAgent:
+		return true
+	case PostMessage:
+		return true
+	case RunTool:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerCatchUp.
+const (
+	AutomationTriggerCatchUpOnce AutomationTriggerCatchUp = "once"
+	AutomationTriggerCatchUpSkip AutomationTriggerCatchUp = "skip"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerCatchUp enum.
+func (e AutomationTriggerCatchUp) Valid() bool {
+	switch e {
+	case AutomationTriggerCatchUpOnce:
+		return true
+	case AutomationTriggerCatchUpSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutomationTriggerKind.
+const (
+	AutomationTriggerKindAt      AutomationTriggerKind = "at"
+	AutomationTriggerKindCron    AutomationTriggerKind = "cron"
+	AutomationTriggerKindMessage AutomationTriggerKind = "message"
+	AutomationTriggerKindWebhook AutomationTriggerKind = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the AutomationTriggerKind enum.
+func (e AutomationTriggerKind) Valid() bool {
+	switch e {
+	case AutomationTriggerKindAt:
+		return true
+	case AutomationTriggerKindCron:
+		return true
+	case AutomationTriggerKindMessage:
+		return true
+	case AutomationTriggerKindWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChannelKind.
 const (
 	Dm      ChannelKind = "dm"
@@ -4375,6 +4465,88 @@ type AuditVerify struct {
 	Ok       bool   `json:"ok"`
 }
 
+// Automation defines model for Automation.
+type Automation struct {
+	Action        AutomationAction    `json:"action"`
+	CreatedAt     time.Time           `json:"created_at"`
+	CreatedBy     openapi_types.UUID  `json:"created_by"`
+	DraftedBy     *openapi_types.UUID `json:"drafted_by,omitempty"`
+	HasWebhook    bool                `json:"has_webhook"`
+	Id            openapi_types.UUID  `json:"id"`
+	LastError     string              `json:"last_error"`
+	LastMessageId *openapi_types.UUID `json:"last_message_id,omitempty"`
+	LastRunAt     *time.Time          `json:"last_run_at,omitempty"`
+	NextRunAt     *time.Time          `json:"next_run_at,omitempty"`
+	Output        AutomationOutput    `json:"output"`
+	RunCount      int                 `json:"run_count"`
+	State         AutomationState     `json:"state"`
+	Title         string              `json:"title"`
+	Trigger       AutomationTrigger   `json:"trigger"`
+	UpdatedAt     time.Time           `json:"updated_at"`
+
+	// WebhookPath Shown once on creation for webhook triggers
+	WebhookPath *string `json:"webhook_path,omitempty"`
+}
+
+// AutomationState defines model for Automation.State.
+type AutomationState string
+
+// AutomationAction defines model for AutomationAction.
+type AutomationAction struct {
+	Agent         *string                 `json:"agent,omitempty"`
+	Body          *string                 `json:"body,omitempty"`
+	ConnectorSlug *string                 `json:"connector_slug,omitempty"`
+	Input         *map[string]interface{} `json:"input,omitempty"`
+	Kind          AutomationActionKind    `json:"kind"`
+	Prompt        *string                 `json:"prompt,omitempty"`
+	Tool          *string                 `json:"tool,omitempty"`
+}
+
+// AutomationActionKind defines model for AutomationAction.Kind.
+type AutomationActionKind string
+
+// AutomationList defines model for AutomationList.
+type AutomationList struct {
+	Automations []Automation `json:"automations"`
+}
+
+// AutomationMessageTrigger defines model for AutomationMessageTrigger.
+type AutomationMessageTrigger struct {
+	ChannelId openapi_types.UUID `json:"channel_id"`
+	Contains  *string            `json:"contains,omitempty"`
+}
+
+// AutomationOutput defines model for AutomationOutput.
+type AutomationOutput struct {
+	ChannelId    openapi_types.UUID  `json:"channel_id"`
+	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+}
+
+// AutomationRequest defines model for AutomationRequest.
+type AutomationRequest struct {
+	Action  AutomationAction  `json:"action"`
+	Output  AutomationOutput  `json:"output"`
+	Title   string            `json:"title"`
+	Trigger AutomationTrigger `json:"trigger"`
+}
+
+// AutomationTrigger defines model for AutomationTrigger.
+type AutomationTrigger struct {
+	// At One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM
+	At       *string                   `json:"at,omitempty"`
+	CatchUp  *AutomationTriggerCatchUp `json:"catch_up,omitempty"`
+	Cron     *string                   `json:"cron,omitempty"`
+	Kind     AutomationTriggerKind     `json:"kind"`
+	Message  *AutomationMessageTrigger `json:"message,omitempty"`
+	Timezone *string                   `json:"timezone,omitempty"`
+}
+
+// AutomationTriggerCatchUp defines model for AutomationTrigger.CatchUp.
+type AutomationTriggerCatchUp string
+
+// AutomationTriggerKind defines model for AutomationTrigger.Kind.
+type AutomationTriggerKind string
+
 // BreakGlass defines model for BreakGlass.
 type BreakGlass struct {
 	ClosedAt *time.Time `json:"closed_at,omitempty"`
@@ -4645,11 +4817,12 @@ type ConnectorList struct {
 
 // ConnectorTool defines model for ConnectorTool.
 type ConnectorTool struct {
-	Description   string   `json:"description"`
-	EffectiveRisk ToolRisk `json:"effective_risk"`
-	Name          string   `json:"name"`
-	Overridden    *bool    `json:"overridden,omitempty"`
-	Risk          ToolRisk `json:"risk"`
+	Description   string                  `json:"description"`
+	EffectiveRisk ToolRisk                `json:"effective_risk"`
+	InputSchema   *map[string]interface{} `json:"input_schema,omitempty"`
+	Name          string                  `json:"name"`
+	Overridden    *bool                   `json:"overridden,omitempty"`
+	Risk          ToolRisk                `json:"risk"`
 }
 
 // ContextMessage defines model for ContextMessage.
@@ -9603,6 +9776,11 @@ type ListAgentNotesParams struct {
 	Thread *openapi_types.UUID `form:"thread,omitempty" json:"thread,omitempty"`
 }
 
+// ListAutomationRunsParams defines parameters for ListAutomationRuns.
+type ListAutomationRunsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListChannelsParams defines parameters for ListChannels.
 type ListChannelsParams struct {
 	// Archived Admins: include archived channels
@@ -10059,6 +10237,12 @@ type DecideApprovalJSONRequestBody = DecideApprovalRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// CreateAutomationJSONRequestBody defines body for CreateAutomation for application/json ContentType.
+type CreateAutomationJSONRequestBody = AutomationRequest
+
+// UpdateAutomationJSONRequestBody defines body for UpdateAutomation for application/json ContentType.
+type UpdateAutomationJSONRequestBody = AutomationRequest
 
 // RedeemBreakGlassJSONRequestBody defines body for RedeemBreakGlass for application/json ContentType.
 type RedeemBreakGlassJSONRequestBody = RedeemBreakGlassRequest

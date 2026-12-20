@@ -15,6 +15,7 @@ import (
 	"colonyhall/internal/modules/question"
 	"colonyhall/internal/modules/saved"
 	"colonyhall/internal/modules/schedule"
+	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/platform/bus"
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
@@ -250,6 +251,14 @@ func (s *Service) HandleEvent(ctx context.Context, e eventlog.Event) error {
 		return s.add(ctx, e, KindScheduleFailed, parse(p.CreatedBy), false, Item{
 			RefID: parse(p.ScheduleID),
 		})
+	case workshop.EventAutomationFailing:
+		var p workshop.AutomationFailingEvent
+		if json.Unmarshal(e.Payload, &p) != nil {
+			return nil
+		}
+		return s.add(ctx, e, KindScheduleFailed, parse(p.CreatedBy), false, Item{
+			RefID: parse(p.AutomationID),
+		})
 	}
 	return nil
 }
@@ -308,7 +317,14 @@ func (s *Service) onApproval(ctx context.Context, e eventlog.Event, p approval.A
 	}
 	for _, id := range members {
 		a, err := s.Directory.ActorByID(ctx, id)
-		if err != nil || a.Kind != identity.KindHuman || !a.SeesAgent(agent) {
+		if err != nil || a.Kind != identity.KindHuman {
+			continue
+		}
+		if agent.Kind == identity.KindHuman {
+			if a.ID != agent.ID && !a.IsAdmin() {
+				continue
+			}
+		} else if !a.SeesAgent(agent) {
 			continue
 		}
 		if ok, err := s.Conversation.CanWrite(ctx, a, channel); err != nil || !ok {

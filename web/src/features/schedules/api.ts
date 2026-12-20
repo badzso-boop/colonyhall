@@ -6,12 +6,22 @@ import { api, onResync, onUntypedEvent, unwrap, type Schemas } from "@/shared/ap
 
 export type Schedule = Schemas["Schedule"];
 export type ScheduleRun = Schemas["ScheduleRun"];
+export type Automation = Schemas["Automation"];
+export type AutomationRequest = Schemas["AutomationRequest"];
+export type Connector = Schemas["Connector"];
 
 export const scheduleKeys = {
   list: ["schedules"] as const,
   runsRoot: ["schedules", "runs"] as const,
   runs: (id: string, limit: number) => ["schedules", "runs", id, limit] as const,
   preview: (body: Schemas["SchedulePreviewRequest"]) => ["schedules", "preview", body] as const,
+};
+
+export const automationKeys = {
+  list: ["automations"] as const,
+  runsRoot: ["automations", "runs"] as const,
+  runs: (id: string, limit: number) => ["automations", "runs", id, limit] as const,
+  connectors: ["schedules", "connectors"] as const,
 };
 
 export function useSchedules() {
@@ -92,16 +102,114 @@ export function useCancelSchedule() {
   });
 }
 
+export function useAutomations() {
+  return useQuery({ queryKey: automationKeys.list, queryFn: async () => unwrap(await api.GET("/automations")).automations });
+}
+
+export function useAutomationRuns(id: string | null, limit = 10) {
+  return useQuery({
+    queryKey: automationKeys.runs(id ?? "", limit),
+    enabled: Boolean(id),
+    queryFn: async () => unwrap(await api.GET("/automations/{automationId}/runs", { params: { path: { automationId: id! }, query: { limit } } })).runs,
+  });
+}
+
+export function useAvailableConnectors(enabled: boolean) {
+  return useQuery({
+    queryKey: automationKeys.connectors,
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/workshop/connectors")).connectors,
+  });
+}
+
+export function useCreateAutomation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: AutomationRequest) => unwrap(await api.POST("/automations", { body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true }),
+  });
+}
+
+export function useUpdateAutomation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: AutomationRequest }) =>
+      unwrap(await api.PATCH("/automations/{automationId}", { params: { path: { automationId: id } }, body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true }),
+  });
+}
+
+export function usePauseAutomation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/automations/{automationId}/pause", { params: { path: { automationId: id } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true }),
+  });
+}
+
+export function useResumeAutomation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/automations/{automationId}/resume", { params: { path: { automationId: id } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true }),
+  });
+}
+
+export function useRunAutomationNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/automations/{automationId}/run-now", { params: { path: { automationId: id } } })),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true });
+      void qc.invalidateQueries({ queryKey: automationKeys.runsRoot });
+    },
+  });
+}
+
+export function useDeleteAutomation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await api.DELETE("/automations/{automationId}", { params: { path: { automationId: id } } }));
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true }),
+  });
+}
+
+export function useRotateAutomationWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/automations/{automationId}/webhook", { params: { path: { automationId: id } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true }),
+  });
+}
+
 export function registerScheduleEvents(qc: QueryClient): () => void {
-  const refetch = () => {
+  const refetchSchedules = () => {
     void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true });
     void qc.invalidateQueries({ queryKey: scheduleKeys.runsRoot });
   };
+  const refetchAutomations = () => {
+    void qc.invalidateQueries({ queryKey: automationKeys.list, exact: true });
+    void qc.invalidateQueries({ queryKey: automationKeys.runsRoot });
+  };
   const offs = [
     ...["schedule.created", "schedule.updated", "schedule.paused", "schedule.resumed", "schedule.run_now", "schedule.canceled", "schedule.fired"].map((t) =>
-      onUntypedEvent(t, refetch),
+      onUntypedEvent(t, refetchSchedules),
     ),
-    onResync(refetch),
+    ...[
+      "automation.created",
+      "automation.updated",
+      "automation.paused",
+      "automation.resumed",
+      "automation.deleted",
+      "automation.run_now",
+      "automation.webhook_created",
+    ].map((t) => onUntypedEvent(t, refetchAutomations)),
+    onResync(() => {
+      refetchSchedules();
+      refetchAutomations();
+    }),
   ];
   return () => offs.forEach((off) => off());
 }

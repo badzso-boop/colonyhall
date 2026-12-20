@@ -903,6 +903,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		}}
 	wsSvc.Channels = cvSvc
 	wsSvc.Wiki = wiSvc
+	wsSvc.Actors = idSvc
 	consumers = append(consumers, &eventlog.Consumer{Name: workshop.ConsumerName, Store: events, Tx: tx, Bus: b,
 		Handle: wsSvc.HandleEvent, Logger: opt.Logger})
 	workshophttp.Register(mux, wsSvc, idSvc)

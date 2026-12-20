@@ -53,11 +53,14 @@ type CreateInput struct {
 	ToolName     string
 	Input        string
 	Timeout      time.Duration
+	// AllowHuman permits an automation running as its human creator to
+	// request approval for a write/external connector tool.
+	AllowHuman bool
 }
 
-// CreateRequest creates and stores an approval request, posting a notice in the thread as the agent.
+// CreateRequest creates and stores an approval request, posting a notice in the thread as the requester.
 func (s *Service) CreateRequest(ctx context.Context, by identity.Actor, in CreateInput) (ApprovalRequest, error) {
-	if by.Kind != identity.KindAgent {
+	if by.Kind != identity.KindAgent && !(in.AllowHuman && by.Kind == identity.KindHuman) {
 		return ApprovalRequest{}, ErrForbidden
 	}
 	toolName := textutil.Clip(strings.TrimSpace(in.ToolName), 120)
@@ -214,9 +217,6 @@ func (s *Service) Decide(ctx context.Context, by identity.Actor, id ids.ID, deci
 	if r.WorkspaceID != by.WorkspaceID {
 		return ApprovalRequest{}, db.ErrNotFound
 	}
-	if by.ID == r.AgentID {
-		return ApprovalRequest{}, ErrForbidden
-	}
 	// Deciding acts in the channel: a read-only member may watch, not decide.
 	if ok, err := s.Conversation.CanWrite(ctx, by, r.ChannelID); err != nil || !ok {
 		if err == nil {
@@ -303,6 +303,8 @@ func (s *Service) HandleEvent(ctx context.Context, ev eventlog.Event) error {
 
 // seesAgent answers db.ErrNotFound when the request belongs to another
 // person's agent: approving its tool use is giving it a task (round 38).
+// For a human requester (an automation running as its creator), only the
+// creator or an admin may see or decide it.
 func (s *Service) seesAgent(ctx context.Context, by identity.Actor, agentID ids.ID) error {
 	if s.Agents == nil || by.IsAdmin() {
 		return nil
@@ -310,6 +312,12 @@ func (s *Service) seesAgent(ctx context.Context, by identity.Actor, agentID ids.
 	a, err := s.Agents.ActorByID(ctx, agentID)
 	if err != nil {
 		return err
+	}
+	if a.Kind == identity.KindHuman {
+		if by.ID == a.ID {
+			return nil
+		}
+		return db.ErrNotFound
 	}
 	if !by.SeesAgent(a) {
 		return db.ErrNotFound

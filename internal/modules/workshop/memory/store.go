@@ -17,22 +17,24 @@ import (
 
 // Store keeps the Workshop in memory.
 type Store struct {
-	mu         sync.Mutex
-	connectors map[ids.ID]workshop.Connector
-	grants     map[ids.ID]workshop.Grant
-	calls      []workshop.ToolCall
-	exts       map[ids.ID]workshop.Extension
-	versions   map[ids.ID][]workshop.Version // by extension
-	approvals  []workshop.Approval
-	docs       map[string]workshop.StoreDoc // extension/collection/doc
-	states     []workshop.RoutineState
-	runs       []workshop.RoutineRun
+	mu          sync.Mutex
+	connectors  map[ids.ID]workshop.Connector
+	grants      map[ids.ID]workshop.Grant
+	calls       []workshop.ToolCall
+	exts        map[ids.ID]workshop.Extension
+	versions    map[ids.ID][]workshop.Version // by extension
+	approvals   []workshop.Approval
+	docs        map[string]workshop.StoreDoc // extension/collection/doc
+	states      []workshop.RoutineState
+	runs        []workshop.RoutineRun
+	automations map[ids.ID]workshop.Automation
 }
 
 // New returns an empty store.
 func New() *Store {
 	return &Store{connectors: map[ids.ID]workshop.Connector{}, grants: map[ids.ID]workshop.Grant{},
-		exts: map[ids.ID]workshop.Extension{}, versions: map[ids.ID][]workshop.Version{}, docs: map[string]workshop.StoreDoc{}}
+		exts: map[ids.ID]workshop.Extension{}, versions: map[ids.ID][]workshop.Version{},
+		docs: map[string]workshop.StoreDoc{}, automations: map[ids.ID]workshop.Automation{}}
 }
 
 func copyConnector(c workshop.Connector) workshop.Connector {

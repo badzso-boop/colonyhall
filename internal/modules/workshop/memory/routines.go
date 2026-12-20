@@ -18,13 +18,42 @@ func (s *Store) UpsertRoutineState(_ context.Context, st workshop.RoutineState) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, x := range s.states {
-		if x.ExtensionID == st.ExtensionID && x.Routine == st.Routine {
+		if x.ExtensionID != ids.Nil && x.ExtensionID == st.ExtensionID && x.Routine == st.Routine {
 			s.states[i].NextRunAt = st.NextRunAt
 			return nil
 		}
 	}
 	s.states = append(s.states, st)
 	return nil
+}
+
+// UpsertAutomationRoutineState implements workshop.Store.
+func (s *Store) UpsertAutomationRoutineState(_ context.Context, st workshop.RoutineState) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, x := range s.states {
+		if x.AutomationID != ids.Nil && x.AutomationID == st.AutomationID {
+			s.states[i].NextRunAt = st.NextRunAt
+			if st.WebhookTokenHash != nil {
+				s.states[i].WebhookTokenHash = st.WebhookTokenHash
+			}
+			return nil
+		}
+	}
+	s.states = append(s.states, st)
+	return nil
+}
+
+// GetRoutineStateByAutomation implements workshop.Store.
+func (s *Store) GetRoutineStateByAutomation(_ context.Context, workspaceID, automationID ids.ID) (workshop.RoutineState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, x := range s.states {
+		if x.WorkspaceID == workspaceID && x.AutomationID == automationID {
+			return x, nil
+		}
+	}
+	return workshop.RoutineState{}, db.ErrNotFound
 }
 
 // ListRoutineStates implements workshop.Store.
@@ -69,6 +98,25 @@ func (s *Store) SetRoutineNext(_ context.Context, workspaceID, id ids.ID, next, 
 	return nil
 }
 
+// ClaimRoutineState implements workshop.Store.
+func (s *Store) ClaimRoutineState(_ context.Context, workspaceID, id ids.ID, dueAt time.Time, next *time.Time, last time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.states {
+		st := &s.states[i]
+		if st.ID == id && st.WorkspaceID == workspaceID {
+			if st.NextRunAt == nil || !st.NextRunAt.Equal(dueAt) {
+				return false, nil
+			}
+			st.NextRunAt = next
+			t := last
+			st.LastRunAt = &t
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // SetRoutineWebhook implements workshop.Store.
 func (s *Store) SetRoutineWebhook(_ context.Context, workspaceID, id ids.ID, hash []byte) error {
 	s.mu.Lock()
@@ -98,7 +146,9 @@ func (s *Store) DueRoutines(_ context.Context, now time.Time, limit int) ([]work
 func (s *Store) InsertRoutineRun(_ context.Context, r workshop.RoutineRun) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r.State = workshop.RunPending
+	if r.State == "" {
+		r.State = workshop.RunPending
+	}
 	s.runs = append(s.runs, r)
 	return nil
 }
@@ -121,14 +171,26 @@ func (s *Store) ClaimRoutineRuns(_ context.Context, now time.Time, limit int) ([
 	return out, nil
 }
 
+// SetRoutineRunState implements workshop.Store.
+func (s *Store) SetRoutineRunState(_ context.Context, workspaceID, id ids.ID, state string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.runs {
+		if s.runs[i].ID == id && s.runs[i].WorkspaceID == workspaceID {
+			s.runs[i].State = state
+		}
+	}
+	return nil
+}
+
 // FinishRoutineRun implements workshop.Store.
-func (s *Store) FinishRoutineRun(_ context.Context, workspaceID, id ids.ID, state, errText string, at time.Time) error {
+func (s *Store) FinishRoutineRun(_ context.Context, workspaceID, id ids.ID, state, errText string, messageID ids.ID, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.runs {
 		if s.runs[i].ID == id && s.runs[i].WorkspaceID == workspaceID {
 			t := at
-			s.runs[i].State, s.runs[i].Error, s.runs[i].FinishedAt = state, errText, &t
+			s.runs[i].State, s.runs[i].Error, s.runs[i].MessageID, s.runs[i].FinishedAt = state, errText, messageID, &t
 		}
 	}
 	return nil
@@ -145,4 +207,34 @@ func (s *Store) ListRoutineRuns(_ context.Context, workspaceID, extensionID ids.
 		}
 	}
 	return out, nil
+}
+
+// ListAutomationRuns implements workshop.Store.
+func (s *Store) ListAutomationRuns(_ context.Context, workspaceID, automationID ids.ID, limit int) ([]workshop.RoutineRun, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workshop.RoutineRun
+	for i := len(s.runs) - 1; i >= 0 && len(out) < limit; i-- {
+		if s.runs[i].WorkspaceID == workspaceID && s.runs[i].AutomationID == automationID {
+			out = append(out, s.runs[i])
+		}
+	}
+	return out, nil
+}
+
+// DeleteRoutineRunsBefore implements workshop.Store.
+func (s *Store) DeleteRoutineRunsBefore(_ context.Context, cutoff time.Time) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var kept []workshop.RoutineRun
+	var n int64
+	for _, r := range s.runs {
+		if r.CreatedAt.Before(cutoff) {
+			n++
+			continue
+		}
+		kept = append(kept, r)
+	}
+	s.runs = kept
+	return n, nil
 }

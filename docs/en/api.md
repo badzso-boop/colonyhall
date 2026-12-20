@@ -46,7 +46,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (31)
-- [workshop](#workshop) (29)
+- [workshop](#workshop) (39)
 - [Schemas](#schemas)
 
 ## activity
@@ -5435,6 +5435,143 @@ Request body (`application/json`, required): [FocusWorkVerdict](#focusworkverdic
 
 ## workshop
 
+### `GET /automations`
+
+`listAutomations` · Auth: signed in
+
+Humans. Your automations (admins see all).
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [AutomationList](#automationlist) (`application/json`) |
+
+### `POST /automations`
+
+`createAutomation` · Auth: signed in
+
+Humans. Creates an automation backed by the Workshop routine engine. `run_tool` requires owner or admin.
+
+Request body (`application/json`, required): [AutomationRequest](#automationrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [Automation](#automation) (`application/json`) |
+
+### `DELETE /automations/{automationId}`
+
+`deleteAutomation` · Auth: signed in
+
+The creator or an admin. Soft-deletes the automation and revokes its schedule and webhook.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Deleted |
+
+### `GET /automations/{automationId}`
+
+`getAutomation` · Auth: signed in
+
+The creator or an admin.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Automation: [Automation](#automation) (`application/json`) |
+
+### `PATCH /automations/{automationId}`
+
+`updateAutomation` · Auth: signed in
+
+The creator or an admin. Edits an active or paused automation and recalculates `next_run_at`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [AutomationRequest](#automationrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Updated: [Automation](#automation) (`application/json`) |
+
+### `POST /automations/{automationId}/pause`
+
+`pauseAutomation` · Auth: signed in
+
+The creator or an admin. Pauses an active automation.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Paused: [Automation](#automation) (`application/json`) |
+
+### `POST /automations/{automationId}/resume`
+
+`resumeAutomation` · Auth: signed in
+
+The creator or an admin. Resumes a paused automation, calculating `next_run_at` from now.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Resumed: [Automation](#automation) (`application/json`) |
+
+### `POST /automations/{automationId}/run-now`
+
+`runAutomationNow` · Auth: signed in
+
+The creator or an admin. Queues an immediate manual run without altering `next_run_at` or `catch_up`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Queued: [Automation](#automation) (`application/json`) |
+
+### `GET /automations/{automationId}/runs`
+
+`listAutomationRuns` · Auth: signed in
+
+The creator or an admin. Recent runs of an automation, newest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [ScheduleRunList](#schedulerunlist) (`application/json`) |
+
+### `POST /automations/{automationId}/webhook`
+
+`rotateAutomationWebhook` · Auth: signed in
+
+The creator or an admin. Rotates a webhook automation's secret URL (shown once).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Path: [RoutineWebhook](#routinewebhook) (`application/json`) |
+
 ### `POST /hooks/ext/{workspaceId}/{routineId}/{token}`
 
 `receiveRoutineWebhook` · Auth: public
@@ -6454,6 +6591,80 @@ Type: string
 | `checked` | integer | yes |  |
 | `ok` | boolean | yes |  |
 
+### Automation
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | [AutomationAction](#automationaction) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `drafted_by` | string (uuid) |  |  |
+| `has_webhook` | boolean | yes |  |
+| `id` | string (uuid) | yes |  |
+| `last_error` | string | yes |  |
+| `last_message_id` | string (uuid) |  |  |
+| `last_run_at` | string (date-time) |  |  |
+| `next_run_at` | string (date-time) |  |  |
+| `output` | [AutomationOutput](#automationoutput) | yes |  |
+| `run_count` | integer | yes |  |
+| `state` | string | yes | One of: `draft`, `active`, `paused`, `done`, `deleted`. |
+| `title` | string | yes |  |
+| `trigger` | [AutomationTrigger](#automationtrigger) | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `webhook_path` | string |  | Shown once on creation for webhook triggers |
+
+### AutomationAction
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agent` | string |  |  |
+| `body` | string |  |  |
+| `connector_slug` | string |  |  |
+| `input` | object |  |  |
+| `kind` | string | yes | One of: `post_message`, `ask_agent`, `run_tool`. |
+| `prompt` | string |  |  |
+| `tool` | string |  |  |
+
+### AutomationList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `automations` | [Automation](#automation)[] | yes |  |
+
+### AutomationMessageTrigger
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid) | yes |  |
+| `contains` | string |  |  |
+
+### AutomationOutput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid) | yes |  |
+| `thread_root_id` | string (uuid) |  |  |
+
+### AutomationRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | [AutomationAction](#automationaction) | yes |  |
+| `output` | [AutomationOutput](#automationoutput) | yes |  |
+| `title` | string | yes |  |
+| `trigger` | [AutomationTrigger](#automationtrigger) | yes |  |
+
+### AutomationTrigger
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | string |  | One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM |
+| `catch_up` | string |  | One of: `once`, `skip`. |
+| `cron` | string |  |  |
+| `kind` | string | yes | One of: `cron`, `at`, `message`, `webhook`. |
+| `message` | [AutomationMessageTrigger](#automationmessagetrigger) |  |  |
+| `timezone` | string |  |  |
+
 ### BreakGlass
 
 | Field | Type | Required | Description |
@@ -6703,6 +6914,7 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | --- | --- | --- | --- |
 | `description` | string | yes |  |
 | `effective_risk` | [ToolRisk](#toolrisk) | yes | One of: `read`, `write`, `external`. |
+| `input_schema` | object |  |  |
 | `name` | string | yes |  |
 | `overridden` | boolean |  |  |
 | `risk` | [ToolRisk](#toolrisk) | yes | One of: `read`, `write`, `external`. |

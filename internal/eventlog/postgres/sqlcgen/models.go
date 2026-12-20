@@ -280,6 +280,27 @@ type AuthFailure struct {
 	ClearedAt   *time.Time
 }
 
+type Automation struct {
+	ID                  uuid.UUID
+	WorkspaceID         uuid.UUID
+	CreatedBy           uuid.UUID
+	DraftedBy           *uuid.UUID
+	Title               string
+	State               string
+	Trigger             []byte
+	Action              []byte
+	Output              []byte
+	RunCount            int32
+	LastRunAt           *time.Time
+	LastMessageID       *uuid.UUID
+	LastError           string
+	ConsecutiveFailures int32
+	FailureNotified     bool
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeletedAt           *time.Time
+}
+
 type BreakGlass struct {
 	ID               uuid.UUID
 	WorkspaceID      uuid.UUID
@@ -1095,31 +1116,33 @@ type Reaction struct {
 }
 
 type RoutineRun struct {
-	ID          uuid.UUID
-	WorkspaceID uuid.UUID
-	ExtensionID uuid.UUID
-	Routine     string
-	Trigger     string
-	Input       []byte
-	State       string
-	Error       string
-	CreatedAt   time.Time
-	StartedAt   *time.Time
-	FinishedAt  *time.Time
-	DueAt       *time.Time
-	MessageID   *uuid.UUID
-	Skipped     bool
-	Manual      bool
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	ExtensionID  *uuid.UUID
+	Routine      string
+	Trigger      string
+	Input        []byte
+	State        string
+	Error        string
+	CreatedAt    time.Time
+	StartedAt    *time.Time
+	FinishedAt   *time.Time
+	DueAt        *time.Time
+	MessageID    *uuid.UUID
+	Skipped      bool
+	Manual       bool
+	AutomationID *uuid.UUID
 }
 
 type RoutineState struct {
 	ID               uuid.UUID
 	WorkspaceID      uuid.UUID
-	ExtensionID      uuid.UUID
+	ExtensionID      *uuid.UUID
 	Routine          string
 	NextRunAt        *time.Time
 	LastRunAt        *time.Time
 	WebhookTokenHash []byte
+	AutomationID     *uuid.UUID
 }
 
 type RunError struct {

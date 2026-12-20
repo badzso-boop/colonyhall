@@ -73,6 +73,15 @@ func (a *App) Maintain(ctx context.Context) {
 			a.logger.Info("deleted old schedule runs", "rows", n)
 		}
 	}
+	if a.Workshop != nil {
+		if n, err := a.Workshop.CleanupRoutineRuns(ctx); err != nil {
+			if ctx.Err() == nil {
+				a.logger.Warn("routine run cleanup failed", "err", err)
+			}
+		} else if n > 0 {
+			a.logger.Info("deleted old routine runs", "rows", n)
+		}
+	}
 	res, err := a.Identity.CleanupCredentials(ctx)
 	if err != nil {
 		if ctx.Err() == nil {

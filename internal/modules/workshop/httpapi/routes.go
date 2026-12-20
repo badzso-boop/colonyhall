@@ -6,6 +6,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -48,6 +49,12 @@ func ToAPI(v workshop.ConnectorView) apispec.Connector {
 			EffectiveRisk: apispec.ToolRisk(v.EffectiveRisk(t))}
 		if _, ok := v.RiskOverrides[t.Name]; ok {
 			ct.Overridden = httpx.Ptr(true)
+		}
+		if len(t.InputSchema) > 0 {
+			var schema map[string]any
+			if json.Unmarshal(t.InputSchema, &schema) == nil && len(schema) > 0 {
+				ct.InputSchema = &schema
+			}
 		}
 		out.Tools = append(out.Tools, ct)
 	}
@@ -96,6 +103,7 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 
 	registerExtensions(mux, svc, wrap)
 	registerRoutines(mux, svc, wrap)
+	registerAutomations(mux, svc, wrap)
 	registerBundles(mux, svc, wrap)
 
 	mux.Handle("GET /api/v1/workshop/connectors", wrap(func(w http.ResponseWriter, r *http.Request) {

@@ -77,8 +77,10 @@
   "state": {
     "active": "aktív",
     "paused": "szünetel",
+    "draft": "vázlat",
     "done": "kész",
-    "canceled": "törölve"
+    "canceled": "törölve",
+    "deleted": "törölve"
   },
   "edit": "Szerkesztés",
   "pause": "Szüneteltetés",
@@ -110,5 +112,56 @@
   "runManual": "kézi",
   "runLate": "késett",
   "openMessage": "Üzenet megnyitása",
+  "automation": {
+    "newButton": "Új automatizálás",
+    "newTitle": "Új automatizálás",
+    "editTitle": "Automatizálás szerkesztése",
+    "save": "Automatizálás létrehozása",
+    "saved": "Automatizálás létrehozva.",
+    "updated": "Automatizálás frissítve.",
+    "resumedNoDate": "Automatizálás folytatva.",
+    "queuedToast": "Futás sorba állítva.",
+    "back": "Vissza",
+    "nextStep": "Tovább",
+    "steps": {
+      "1": "Mikor",
+      "2": "Mit",
+      "3": "Hova"
+    },
+    "titleLabel": "Név",
+    "titlePlaceholder": "pl. Napi Jira-ellenőrzés",
+    "scheduleKind": "Időzítés típusa",
+    "triggers": {
+      "schedule": "Ütemezve",
+      "message": "Üzenet csatornában",
+      "webhook": "Webhook"
+    },
+    "triggerChannel": "Figyelt csatorna",
+    "contains": "Tartalmazza (opcionális)",
+    "containsHint": "Üresen hagyva a csatorna minden üzenetére lefut.",
+    "triggerMessageSummary": "Üzenet: {{channel}}",
+    "webhookHint": "Mentés után létrejön egy titkos webhook-cím, amely csak egyszer látható.",
+    "webhookReadyTitle": "Webhook-cím",
+    "webhookReadyHint": "Másold ki most ezt a titkos címet — csak egyszer jelenik meg. POST kéréssel indítja az automatizálást.",
+    "copyUrl": "Másolás",
+    "copied": "Másolva",
+    "rotateWebhook": "Új webhook-cím",
+    "actions": {
+      "post_message": "Üzenet küldése",
+      "ask_agent": "Agent megkérése",
+      "run_tool": "MCP-eszköz futtatása"
+    },
+    "runToolAdminOnly": "Eszközfuttató automatizálást csak tulajdonos és admin hozhat létre.",
+    "agent": "Agent",
+    "prompt": "Utasítás",
+    "connector": "Kapcsolat",
+    "tool": "Eszköz",
+    "noConnectors": "Még nincs eszközzel rendelkező kapcsolat beállítva.",
+    "toolInput": "Eszköz bemenete (JSON)",
+    "toolInputHint": "Az eszköz bemeneti sémája alapján ellenőrizve.",
+    "threadOptional": "Szál azonosítója (opcionális)",
+    "threadHint": "Üresen hagyva a csatornába posztol.",
+    "draftedBy": "Vázlat: @{{handle}}"
+  },
   "never": "–"
 }

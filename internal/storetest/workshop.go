@@ -294,10 +294,75 @@ func testRoutines(t *testing.T, b Backend) {
 	if again, _ := st.ClaimRoutineRuns(sys, t0, 10); len(again) != 0 {
 		t.Fatalf("claimed twice: %+v", again)
 	}
-	must(t, st.FinishRoutineRun(ctx, f.ws.ID, run.ID, workshop.RunFailed, "boom", t0.Add(time.Minute)))
+	must(t, st.FinishRoutineRun(ctx, f.ws.ID, run.ID, workshop.RunFailed, "boom", ids.Nil, t0.Add(time.Minute)))
 	runs, err := st.ListRoutineRuns(ctx, f.ws.ID, e.ID, 10)
 	must(t, err)
 	if len(runs) != 1 || runs[0].State != workshop.RunFailed || runs[0].Error != "boom" || runs[0].FinishedAt == nil {
 		t.Fatalf("runs: %+v", runs)
+	}
+
+	// Automations (#108): CRUD, conditional ClaimRoutineState, runs, retention.
+	auto := workshop.Automation{
+		ID: gen.New(), WorkspaceID: f.ws.ID, CreatedBy: f.human.ID, Title: "Daily report",
+		State:     workshop.AutoActive,
+		Trigger:   workshop.AutomationTrigger{Kind: workshop.TriggerCron, Cron: "0 9 * * *", Timezone: "Europe/Budapest", CatchUp: "once"},
+		Action:    workshop.AutomationAction{Kind: workshop.ActionPostMessage, Body: "hello"},
+		Output:    workshop.AutomationOutput{ChannelID: f.channel.ID},
+		CreatedAt: t0, UpdatedAt: t0,
+	}
+	must(t, st.InsertAutomation(ctx, auto))
+	gotAuto, err := st.GetAutomation(ctx, f.ws.ID, auto.ID)
+	must(t, err)
+	if gotAuto.Title != "Daily report" || gotAuto.Action.Body != "hello" {
+		t.Fatalf("GetAutomation: %+v", gotAuto)
+	}
+	auto.Title = "Daily report v2"
+	auto.UpdatedAt = t0.Add(time.Minute)
+	must(t, st.UpdateAutomation(ctx, auto))
+	autos, err := st.ListAutomations(ctx, f.ws.ID)
+	must(t, err)
+	if len(autos) != 1 || autos[0].Title != "Daily report v2" {
+		t.Fatalf("ListAutomations: %+v", autos)
+	}
+	dueAt := t0.Add(time.Hour)
+	ast := workshop.RoutineState{ID: gen.New(), WorkspaceID: f.ws.ID, AutomationID: auto.ID, Routine: "automation", NextRunAt: &dueAt}
+	must(t, st.UpsertAutomationRoutineState(ctx, ast))
+	gotAST, err := st.GetRoutineStateByAutomation(ctx, f.ws.ID, auto.ID)
+	must(t, err)
+	if gotAST.AutomationID != auto.ID || gotAST.NextRunAt == nil || !gotAST.NextRunAt.Equal(dueAt) {
+		t.Fatalf("GetRoutineStateByAutomation: %+v", gotAST)
+	}
+	nextDue := dueAt.Add(24 * time.Hour)
+	ok, err := st.ClaimRoutineState(ctx, f.ws.ID, ast.ID, dueAt, &nextDue, dueAt)
+	must(t, err)
+	if !ok {
+		t.Fatal("first ClaimRoutineState should succeed")
+	}
+	ok2, err := st.ClaimRoutineState(ctx, f.ws.ID, ast.ID, dueAt, &nextDue, dueAt)
+	must(t, err)
+	if ok2 {
+		t.Fatal("second ClaimRoutineState for same dueAt must fail")
+	}
+	msgID := gen.New()
+	arun := workshop.RoutineRun{ID: gen.New(), WorkspaceID: f.ws.ID, AutomationID: auto.ID, Routine: auto.Title,
+		Trigger: workshop.TriggerCron, Input: json.RawMessage(`{"kind":"cron"}`), DueAt: &dueAt, Manual: true, CreatedAt: t0.Add(-100 * 24 * time.Hour)}
+	must(t, st.InsertRoutineRun(ctx, arun))
+	must(t, st.SetRoutineRunState(ctx, f.ws.ID, arun.ID, workshop.RunAwaitingApproval))
+	must(t, st.FinishRoutineRun(ctx, f.ws.ID, arun.ID, workshop.RunDone, "", msgID, t0))
+	must(t, st.RecordAutomationRun(ctx, f.ws.ID, auto.ID, t0, msgID, ""))
+	must(t, st.SetAutomationFailureState(ctx, f.ws.ID, auto.ID, 3, true))
+	aruns, err := st.ListAutomationRuns(ctx, f.ws.ID, auto.ID, 10)
+	must(t, err)
+	if len(aruns) != 1 || aruns[0].MessageID != msgID || !aruns[0].Manual || aruns[0].State != workshop.RunDone {
+		t.Fatalf("ListAutomationRuns: %+v", aruns)
+	}
+	deleted, err := st.DeleteRoutineRunsBefore(sys, t0.Add(-90*24*time.Hour))
+	must(t, err)
+	if deleted != 1 {
+		t.Fatalf("DeleteRoutineRunsBefore: got %d, want 1", deleted)
+	}
+	must(t, st.DeleteAutomation(ctx, f.ws.ID, auto.ID, t0.Add(2*time.Minute)))
+	if _, err := st.GetAutomation(ctx, f.ws.ID, auto.ID); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("deleted automation should not be found: %v", err)
 	}
 }
