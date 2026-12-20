@@ -254,3 +254,32 @@ test("AcceptanceTab links the final pull request of every repository the plan ch
       .getAttribute("href"),
   ).toBe(finals[1]!.url);
 });
+
+// A point is Markdown in the plan (a ### title and a list of fields): rendered, not one raw paragraph.
+test("AcceptanceTab renders a point's Markdown", async () => {
+  const md =
+    "### E1: The result is saved\n- **requirement:** K1\n- **expected:** `42` is shown";
+  stub((c) =>
+    c.path === "/plans/p1/document"
+      ? json({
+          plan,
+          revision: {
+            revision: 1,
+            commit_sha: "abc1234",
+            valid: true,
+            problems: [],
+            submitted_by: "u1",
+            created_at: "",
+          },
+          header: "",
+          blocks: [block("E1", md)],
+        })
+      : undefined,
+  );
+  renderWithProviders(<AcceptanceTab plan={plan} />);
+  const e1 = await screen.findByTestId("acceptance-point-E1");
+  expect(within(e1).getByText("E1: The result is saved")).toBeTruthy();
+  expect(within(e1).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(e1).getByText("requirement:").tagName).toBe("STRONG");
+  expect(within(e1).queryByText(/###|\*\*/)).toBeNull();
+});

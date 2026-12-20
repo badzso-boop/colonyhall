@@ -18,6 +18,7 @@ jobs="
 changes:-
 privacy:-
 go-test:go
+go-windows:go
 go-e2e:go
 go-race:race
 go-pg:go

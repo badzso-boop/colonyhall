@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,12 +23,12 @@ func gitExecRaw(ctx context.Context, dir string, args ...string) ([]byte, error)
 	tctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
 
-	cmdArgs := append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)
+	cmdArgs := append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false"}, args...)
 	cmd := exec.CommandContext(tctx, "git", cmdArgs...)
 	if dir != "" {
 		cmd.Dir = dir
 	}
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TERMINAL_PROMPT=0")
 	return cmd.CombinedOutput()
 }
 
@@ -70,7 +71,7 @@ func SandboxedGitExec(ctx context.Context, repoPath, worktreePath, handle string
 	// of defence behind the read-only .git in the sandbox.
 	fullArgs := append([]string{
 		"-c", "core.quotepath=false",
-		"-c", "core.attributesFile=/dev/null",
+		"-c", "core.attributesFile=" + os.DevNull,
 		"--attr-source=" + emptyTree,
 		"--git-dir=" + gitDir,
 		"--work-tree=" + worktreePath,
@@ -88,34 +89,58 @@ func IsGitRepo(ctx context.Context, dir string) bool {
 // on branch colony/<handle>/work.
 // It creates the branch from the repo's current default branch if missing,
 // reuses an existing worktree if present, and never touches the main working tree.
+// When an existing worktree of this repo cannot switch branches (e.g. an
+// unfinished merge or uncommitted changes), it is returned as-is on its
+// current branch so the agent starts and can finish its work.
 func EnsureWorktree(ctx context.Context, repoPath, handle string) (string, string, error) {
+	return ensureWorktree(ctx, repoPath, handle, slog.Default())
+}
+
+func ensureWorktree(ctx context.Context, repoPath, handle string, log *slog.Logger) (string, string, error) {
 	cleanRepo := filepath.Clean(repoPath)
 	if !IsGitRepo(ctx, cleanRepo) {
 		return "", "", fmt.Errorf("not a git repository")
 	}
+	defer lockRepo(cleanRepo)()
 
 	worktreeDir := filepath.Join(cleanRepo+"-worktrees", handle)
 	branch := "colony/" + handle + "/work"
 
 	// Check if an existing worktree directory is present on disk.
 	if fi, err := os.Stat(worktreeDir); err == nil && fi.IsDir() {
-		if _, err := gitExec(ctx, worktreeDir, "rev-parse", "--is-inside-work-tree"); err == nil {
-			// Worktree directory already exists and is inside a worktree.
-			head, err := gitExec(ctx, worktreeDir, "symbolic-ref", "--short", "HEAD")
-			if err == nil && head == branch {
+		if _, err := gitExec(ctx, worktreeDir, "rev-parse", "--is-inside-work-tree"); err == nil && sameGitRepo(ctx, worktreeDir, cleanRepo) {
+			// Worktree directory already exists and belongs to this repo.
+			head, headErr := gitExec(ctx, worktreeDir, "symbolic-ref", "--short", "HEAD")
+			if headErr == nil && head == branch {
 				return worktreeDir, branch, nil
 			}
-			// If on a different branch, switch to the target branch.
+			// If on a different branch (or detached), try switching to the target branch.
+			var checkoutErr error
 			if branchExists(ctx, cleanRepo, branch) {
-				if _, err := gitExec(ctx, worktreeDir, "checkout", branch); err == nil {
-					return worktreeDir, branch, nil
-				}
+				_, checkoutErr = gitExec(ctx, worktreeDir, "checkout", branch)
 			} else {
 				def := defaultBranch(ctx, cleanRepo)
-				if _, err := gitExec(ctx, worktreeDir, "checkout", "-b", branch, def); err == nil {
-					return worktreeDir, branch, nil
+				_, checkoutErr = gitExec(ctx, worktreeDir, "checkout", "-b", branch, def)
+			}
+			if checkoutErr == nil {
+				return worktreeDir, branch, nil
+			}
+			// Checkout failed (e.g. unfinished merge or uncommitted changes):
+			// keep the worktree as-is on its current branch/HEAD instead of
+			// falling through to `git worktree add` or discarding work (issue #100).
+			current := head
+			if headErr != nil || current == "" {
+				if sha, err := gitExec(ctx, worktreeDir, "rev-parse", "--short", "HEAD"); err == nil && sha != "" {
+					current = sha
+				} else {
+					current = "HEAD"
 				}
 			}
+			if log != nil {
+				log.Warn("guard: worktree checkout failed; keeping current branch",
+					"agent", "@"+handle, "worktree", worktreeDir, "target_branch", branch, "current_branch", current, "err", checkoutErr)
+			}
+			return worktreeDir, current, nil
 		}
 	}
 
@@ -139,6 +164,27 @@ func EnsureWorktree(ctx context.Context, repoPath, handle string) (string, strin
 	}
 
 	return worktreeDir, branch, nil
+}
+
+// sameGitRepo reports whether dirA and dirB share the same git common dir
+// (e.g. a main checkout and one of its linked worktrees).
+func sameGitRepo(ctx context.Context, dirA, dirB string) bool {
+	commonDir := func(d string) (string, bool) {
+		out, err := gitExec(ctx, d, "rev-parse", "--git-common-dir")
+		if err != nil || out == "" {
+			return "", false
+		}
+		if !filepath.IsAbs(out) {
+			out = filepath.Join(d, out)
+		}
+		if real, err := filepath.EvalSymlinks(out); err == nil {
+			out = real
+		}
+		return filepath.Clean(out), true
+	}
+	a, okA := commonDir(dirA)
+	b, okB := commonDir(dirB)
+	return okA && okB && a == b
 }
 
 // EnsurePlanWorktree ensures a worker's worktree at <repo>-worktrees/<handle>

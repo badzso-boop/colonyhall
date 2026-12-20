@@ -179,6 +179,8 @@
   },
   "acceptance": {
     "intro": "Pontonként jelöld, mi működik és mi nem, aztán fogadd el a tervet vagy küldd vissza a karmesternek.",
+    "copy": "Másolás",
+    "copied": "Másolva",
     "closed": "A terv lezárva: elfogadva, a záró PR merge-elve.",
     "waitingMerge": "Elfogadva: a terv lezárul, amint a záró PR merge-elve van.",
     "finalPr": "Záró PR megnyitása",

@@ -686,8 +686,9 @@ func TestWorkItemSessionName(t *testing.T) {
 	if s := ensure(coder1, items[1].ThreadRootId.String()); s.Name != "add-quiz-result-api-dto" || s.Unnamed {
 		t.Fatalf("the coder's session: %+v", s)
 	}
-	// Another agent in the thread does not take the item's name.
-	if s := ensure(orch.token, items[1].ThreadRootId.String()); !s.Unnamed || !strings.HasPrefix(s.Name, "untitled-") {
+	// Another agent in the thread does not take the item's name itself: the
+	// thread's name told apart by its handle (19.3), not "untitled".
+	if s := ensure(orch.token, items[1].ThreadRootId.String()); s.Unnamed || s.Name != "add-quiz-result-api-dto-orch" {
 		t.Fatalf("the orchestrator's session: %+v", s)
 	}
 	// The same name open already: the item's reference tells them apart.

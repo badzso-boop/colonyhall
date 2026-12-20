@@ -126,6 +126,43 @@ func ValidateComposeFile(composePath, rootDir string) (*ComposeInfo, error) {
 	return ValidateComposeYAML(raw, composePath, rootDir)
 }
 
+// parseComposeVolumeSource extracts the host source path from a compose short
+// volume string ("src:dst[:opts]"), handling Windows drive prefixes ("C:\dir:/app").
+func parseComposeVolumeSource(val string) (src string, hasColon bool) {
+	// Windows drive-letter prefix, e.g. C:\path:/app or C:/path:/app.
+	if len(val) >= 3 && ((val[0] >= 'a' && val[0] <= 'z') || (val[0] >= 'A' && val[0] <= 'Z')) &&
+		val[1] == ':' && (val[2] == '\\' || val[2] == '/') {
+		idx := strings.IndexByte(val[2:], ':')
+		if idx < 0 {
+			return "", false
+		}
+		return strings.TrimSpace(val[:2+idx]), true
+	}
+	parts := strings.Split(val, ":")
+	if len(parts) <= 1 {
+		return "", false
+	}
+	return strings.TrimSpace(parts[0]), true
+}
+
+func looksLikeHostPath(s string) bool {
+	if s == "" {
+		return false
+	}
+	if len(s) >= 2 && ((s[0] >= 'a' && s[0] <= 'z') || (s[0] >= 'A' && s[0] <= 'Z')) && s[1] == ':' {
+		return true
+	}
+	return filepath.IsAbs(s) || strings.HasPrefix(s, "/") || strings.HasPrefix(s, ".") ||
+		strings.HasPrefix(s, "~") || strings.Contains(s, "/") || strings.Contains(s, `\`)
+}
+
+// isComposeAbsolute reports whether p is an absolute path on the host or a
+// POSIX root-anchored path (e.g. "/etc"), which on Windows is not filepath.IsAbs
+// yet must never be resolved relative to composeDir.
+func isComposeAbsolute(p string) bool {
+	return filepath.IsAbs(p) || strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`)
+}
+
 // ValidateComposeYAML parses and validates compose YAML bytes.
 func ValidateComposeYAML(raw []byte, composePath, rootDir string) (*ComposeInfo, error) {
 	var c RawCompose
@@ -226,7 +263,7 @@ func ValidateComposeYAML(raw []byte, composePath, rootDir string) (*ComposeInfo,
 			}
 			for _, f := range files {
 				target := f
-				if !filepath.IsAbs(target) {
+				if !isComposeAbsolute(target) {
 					target = filepath.Join(composeDir, target)
 				}
 				if real, err := filepath.EvalSymlinks(target); err == nil {
@@ -254,7 +291,7 @@ func ValidateComposeYAML(raw []byte, composePath, rootDir string) (*ComposeInfo,
 			}
 			if bContext != "" {
 				target := bContext
-				if !filepath.IsAbs(target) {
+				if !isComposeAbsolute(target) {
 					target = filepath.Join(composeDir, target)
 				}
 				realTarget, err := filepath.EvalSymlinks(target)
@@ -279,16 +316,12 @@ func ValidateComposeYAML(raw []byte, composePath, rootDir string) (*ComposeInfo,
 				if strings.Contains(val, "$") {
 					return nil, fmt.Errorf("refused: service %q volume %q uses ~ or a variable", sName, val)
 				}
-				parts := strings.Split(val, ":")
-				// A single container path ("/app/node_modules") is an
-				// anonymous volume, not a bind mount of a host path.
-				if len(parts) > 1 {
-					sPart := strings.TrimSpace(parts[0])
+				if sPart, ok := parseComposeVolumeSource(val); ok {
 					if strings.Contains(sPart, "docker.sock") {
 						return nil, fmt.Errorf("refused: service %q mounts docker socket", sName)
 					}
-					// If it looks like a path (starts with /, ./, ../, ~ or contains separator)
-					if strings.HasPrefix(sPart, "/") || strings.HasPrefix(sPart, ".") || strings.HasPrefix(sPart, "~") || strings.Contains(sPart, "/") || strings.Contains(sPart, `\`) {
+					// If it looks like a path (starts with /, ./, ../, ~, drive letter or contains separator)
+					if looksLikeHostPath(sPart) {
 						src = sPart
 						isBind = true
 					}
@@ -304,7 +337,7 @@ func ValidateComposeYAML(raw []byte, composePath, rootDir string) (*ComposeInfo,
 						return nil, fmt.Errorf("refused: service %q mounts docker socket", sName)
 					}
 					vType, _ := val["type"].(string)
-					if vType == "bind" || strings.HasPrefix(sVal, "/") || strings.HasPrefix(sVal, ".") {
+					if vType == "bind" || looksLikeHostPath(sVal) {
 						src = sVal
 						isBind = true
 					}
@@ -316,7 +349,7 @@ func ValidateComposeYAML(raw []byte, composePath, rootDir string) (*ComposeInfo,
 			}
 			if isBind && src != "" {
 				target := src
-				if !filepath.IsAbs(target) {
+				if !isComposeAbsolute(target) {
 					target = filepath.Join(composeDir, target)
 				}
 				realTarget, err := filepath.EvalSymlinks(target)
@@ -402,10 +435,12 @@ type PortPool struct {
 	numSlots  int
 	mu        sync.Mutex
 	used      map[int]string // port -> previewID
-	// Free, if set, reports whether a port can still be bound on this
-	// machine: another program (e.g. a second guard of another Linux user
-	// with an overlapping preview_ports range) may hold it.
-	Bindable func(port int) bool
+	// Bindable, if set, tries to bind a port on the preview address: nil
+	// when it is free. Another program (e.g. a second guard of another Linux
+	// user with an overlapping preview_ports range) may hold it, or the
+	// address may not be one of this machine's (EADDRNOTAVAIL: a stale
+	// preview_host), which no port of the range can fix.
+	Bindable func(port int) error
 }
 
 // NewPortPool initializes a port pool from a range string (e.g. "41000-41999").
@@ -457,9 +492,14 @@ func (p *PortPool) Allocate(agentID, previewID string, count int) ([]int, error)
 		if _, inUse := p.used[port]; inUse {
 			continue
 		}
-		if p.Bindable != nil && !p.Bindable(port) {
-			taken++
-			continue
+		if p.Bindable != nil {
+			if err := p.Bindable(port); err != nil {
+				if isAddrNotAvail(err) {
+					return nil, fmt.Errorf("cannot publish previews: preview_host in guard.yaml is not an address of this machine (%w)", err)
+				}
+				taken++
+				continue
+			}
 		}
 		allocated = append(allocated, port)
 	}

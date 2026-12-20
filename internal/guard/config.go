@@ -181,26 +181,21 @@ func (c *Config) validateHost() error {
 		c.SandboxDir = filepath.Join(home, ".local", "share", "colonyhall", "sandbox")
 	}
 	for _, p := range []*string{&c.HostTokenFile, &c.ClaudeTokenFile, &c.SandboxDir, &c.ExchangeDir} {
-		if *p == "~" {
-			*p = home
-		} else if strings.HasPrefix(*p, "~/") {
-			*p = filepath.Join(home, (*p)[2:])
-		}
+		*p = expandHome(*p, home)
 	}
 	for i := range c.Projects.Paths {
 		pp := &c.Projects.Paths[i]
 		if pp.Project == "" || pp.Path == "" {
 			return fmt.Errorf("guard: projects.paths %d: needs a project and a path", i+1)
 		}
-		if pp.Path == "~" {
-			pp.Path = home
-		} else if strings.HasPrefix(pp.Path, "~/") {
-			pp.Path = filepath.Join(home, pp.Path[2:])
-		}
+		pp.Path = expandHome(pp.Path, home)
 		if !filepath.IsAbs(pp.Path) {
 			return fmt.Errorf("guard: projects.paths %d: %q must be an absolute path", i+1, pp.Path)
 		}
 		pp.Path = filepath.Clean(pp.Path)
+	}
+	if c.Projects.DeployEnvFile != "" {
+		c.Projects.DeployEnvFile = expandHome(c.Projects.DeployEnvFile, home)
 	}
 	if c.ClaudeTokenFile == "" {
 		c.ClaudeTokenFile = filepath.Join(filepath.Dir(c.HostTokenFile), "claude.token")

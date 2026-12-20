@@ -65,6 +65,8 @@ func Detect(r Runner, fsys FS, getenv func(string) string) Platform {
 		}
 	}
 	switch {
+	case p.OS == "windows" && r.Look("winget"):
+		p.Manager = "winget"
 	case p.OS == "darwin" && r.Look("brew"):
 		p.Manager = "brew"
 	case r.Look("apt-get"):
@@ -77,10 +79,14 @@ func Detect(r Runner, fsys FS, getenv func(string) string) Platform {
 
 // ServiceKind is the service manager the guard uses here.
 func (p Platform) ServiceKind() string {
-	if p.OS == "darwin" {
+	switch p.OS {
+	case "windows":
+		return "task-scheduler"
+	case "darwin":
 		return "launchd"
+	default:
+		return "systemd"
 	}
-	return "systemd"
 }
 
 // Sandbox reports whether agents can be sandboxed here (bwrap on Linux).

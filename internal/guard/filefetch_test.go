@@ -45,7 +45,7 @@ func TestCheckFileFetch_Scope(t *testing.T) {
 	// 1. Sandboxed agent
 	// File inside grant -> OK
 	realPath, _, isImg, errCode := CheckFileFetch(validFile, roots, grants, true, tmp, nil, "")
-	if errCode != "" || realPath != validFile || isImg {
+	if errCode != "" || !samePath(realPath, validFile) || isImg {
 		t.Fatalf("sandboxed inside grant: got real=%s err=%s, want no err", realPath, errCode)
 	}
 
@@ -60,7 +60,7 @@ func TestCheckFileFetch_Scope(t *testing.T) {
 		{Path: grantDir, Mode: "write", Write: true},
 	}
 	realPath, _, _, errCode = CheckFileFetch(validFile, roots, writeGrants, true, tmp, nil, "")
-	if errCode != "" || realPath != validFile {
+	if errCode != "" || !samePath(realPath, validFile) {
 		t.Fatalf("sandboxed write grant: got real=%s err=%s, want no err", realPath, errCode)
 	}
 
@@ -69,7 +69,7 @@ func TestCheckFileFetch_Scope(t *testing.T) {
 	fileInRoot := filepath.Join(root, "config.json")
 	_ = os.WriteFile(fileInRoot, []byte("{}"), 0o644)
 	realPath, _, _, errCode = CheckFileFetch(fileInRoot, roots, nil, false, tmp, nil, "")
-	if errCode != "" || realPath != fileInRoot {
+	if errCode != "" || !samePath(realPath, fileInRoot) {
 		t.Fatalf("full-access inside roots: got real=%s err=%s, want no err", realPath, errCode)
 	}
 
@@ -218,7 +218,7 @@ func TestCheckFileFetch_MIMEAndSize(t *testing.T) {
 	_ = os.WriteFile(imgFile, pngHeader, 0o644)
 
 	realPath, mimeType, isImg, errCode := CheckFileFetch(imgFile, []string{root}, nil, false, tmp, nil, "")
-	if errCode != "" || realPath != imgFile {
+	if errCode != "" || !samePath(realPath, imgFile) {
 		t.Fatalf("PNG check: err=%s", errCode)
 	}
 	if !isImg || !strings.Contains(mimeType, "image/") {
@@ -229,7 +229,7 @@ func TestCheckFileFetch_MIMEAndSize(t *testing.T) {
 	txtFile := filepath.Join(root, "doc.txt")
 	_ = os.WriteFile(txtFile, []byte("plain text"), 0o644)
 	realPath, mimeType, isImg, errCode = CheckFileFetch(txtFile, []string{root}, nil, false, tmp, nil, "")
-	if errCode != "" || realPath != txtFile {
+	if errCode != "" || !samePath(realPath, txtFile) {
 		t.Fatalf("text check: err=%s", errCode)
 	}
 	if isImg || !strings.HasPrefix(mimeType, "text/") {

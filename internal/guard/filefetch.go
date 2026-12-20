@@ -6,7 +6,6 @@ package guard
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -239,9 +238,9 @@ func openSnapshot(realPath string) (*os.File, int64, error) {
 		_ = f.Close()
 		return nil, 0, errors.New("not a regular file")
 	}
-	if opened, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", f.Fd())); err == nil && opened != realPath {
+	if err := verifyOpenedPath(f, realPath); err != nil {
 		_ = f.Close()
-		return nil, 0, fmt.Errorf("path changed after the check: %s", opened)
+		return nil, 0, err
 	}
 	return f, fi.Size(), nil
 }

@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  Markdown,
   Notice,
   Skeleton,
   Textarea,
@@ -324,7 +325,14 @@ function PointCard({
     >
       <div className="flex flex-wrap items-start gap-2">
         <Badge mono>{ref_}</Badge>
-        <p className="min-w-0 flex-1 text-body">{text}</p>
+        {/* The point is Markdown in the plan (### title, - **steps:** …): rendered, not shown raw. */}
+        <Markdown
+          text={text}
+          inChat
+          className="min-w-0 flex-1 text-body"
+          copyLabel={t("acceptance.copy")}
+          copiedLabel={t("acceptance.copied")}
+        />
       </div>
       <p className="text-meta text-fg-muted">
         {result ? (

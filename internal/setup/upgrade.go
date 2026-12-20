@@ -172,12 +172,18 @@ func Swap(path string, bin []byte) error {
 }
 
 func (e *Env) restartGuard() error {
-	if e.P.OS == "darwin" {
+	switch e.P.OS {
+	case "windows":
+		_, _ = e.Exec(Cmd{Name: "schtasks", Args: []string{"/End", "/TN", "Colonyhall Guard"}})
+		_, err := e.Exec(Cmd{Name: "schtasks", Args: []string{"/Run", "/TN", "Colonyhall Guard"}})
+		return err
+	case "darwin":
 		_, err := e.Exec(Cmd{Name: "launchctl", Args: []string{"kickstart", "-k", fmt.Sprintf("gui/%d/hu.colonyhall.guard", os.Getuid())}})
 		return err
+	default:
+		_, err := e.Exec(Cmd{Name: "systemctl", Args: []string{"--user", "restart", "colony-guard"}})
+		return err
 	}
-	_, err := e.Exec(Cmd{Name: "systemctl", Args: []string{"--user", "restart", "colony-guard"}})
-	return err
 }
 
 func runUpgrade(e *Env, args []string) error {
@@ -233,12 +239,19 @@ func (e *Env) Uninstall(server, purge bool) error {
 		}
 		return nil
 	}
-	if e.P.OS == "darwin" {
+	switch e.P.OS {
+	case "windows":
+		_, _ = e.Exec(Cmd{Name: "schtasks", Args: []string{"/End", "/TN", "Colonyhall Guard"}})
+		_, _ = e.Exec(Cmd{Name: "schtasks", Args: []string{"/Delete", "/TN", "Colonyhall Guard", "/F"}})
+		if err := e.remove(filepath.Join(e.configDir(), "guard-task.xml")); err != nil {
+			return err
+		}
+	case "darwin":
 		_, _ = e.Exec(Cmd{Name: "launchctl", Args: []string{"bootout", fmt.Sprintf("gui/%d/hu.colonyhall.guard", os.Getuid())}})
 		if err := e.remove(e.launchAgentPath()); err != nil {
 			return err
 		}
-	} else {
+	default:
 		_, _ = e.Exec(Cmd{Name: "systemctl", Args: []string{"--user", "disable", "--now", "colony-guard"}})
 		if err := e.remove(filepath.Join(e.Home, ".config", "systemd", "user", "colony-guard.service")); err != nil {
 			return err

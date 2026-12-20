@@ -11,6 +11,7 @@ host_token_file: ~/.config/colonyhall/host.token
 
 # The ONLY folders agents on this machine can ever be given. The server
 # cannot extend this list; every granted path is checked against it.
+# On Windows, use drive-letter paths such as G:\Projects.
 roots:
   - /home/alice/projects
 
@@ -35,8 +36,9 @@ roots:
 # another Linux user needs no change here.
 # sandbox_dir: ~/.local/share/colonyhall/sandbox
 
-# Work runs happen inside bwrap. Without bwrap, work is refused unless
-# you set this to false.
+# Work runs happen inside bwrap (Linux only). Without bwrap, work is refused
+# unless you set this to false. On Windows, set require_sandbox: false and
+# allow_unsandboxed: true (sandbox_network is ignored without bwrap).
 # require_sandbox: true
 
 # Sandbox network isolation:

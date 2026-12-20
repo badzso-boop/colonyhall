@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -46,7 +47,37 @@ func ResolveRoots(roots []string) ([]string, error) {
 }
 
 func within(p, root string) bool {
-	return p == root || root == "/" || strings.HasPrefix(p, root+string(filepath.Separator))
+	p = normalizePath(p)
+	root = normalizePath(root)
+	if runtime.GOOS == "windows" {
+		p = strings.ToLower(p)
+		root = strings.ToLower(root)
+	}
+	if p == root {
+		return true
+	}
+	sep := string(filepath.Separator)
+	if strings.HasSuffix(root, sep) {
+		return strings.HasPrefix(p, root)
+	}
+	return strings.HasPrefix(p, root+sep)
+}
+
+// expandHome expands a leading "~", "~/" or "~\" against home.
+func expandHome(p, home string) string {
+	if home == "" {
+		return p
+	}
+	if p == "~" {
+		return home
+	}
+	if strings.HasPrefix(p, "~/") {
+		return filepath.Join(home, filepath.FromSlash(p[2:]))
+	}
+	if strings.HasPrefix(p, `~\`) {
+		return filepath.Join(home, filepath.FromSlash(strings.ReplaceAll(p[2:], `\`, "/")))
+	}
+	return p
 }
 
 // CheckGrant resolves a granted path on this machine and checks it against
@@ -98,7 +129,7 @@ func deniedPaths(home string) []string {
 func deniedInside(grant, home string) []string {
 	var out []string
 	for _, d := range deniedPaths(home) {
-		if within(d, grant) && d != grant {
+		if within(d, grant) && !samePath(d, grant) {
 			if _, err := os.Lstat(d); err == nil {
 				out = append(out, d)
 			}
