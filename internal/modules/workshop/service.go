@@ -673,6 +673,71 @@ func (s *Service) view(ctx context.Context, c Connector) ConnectorView {
 	return v
 }
 
+// TestConnectorResult is the outcome of testing a connector before saving it.
+type TestConnectorResult struct {
+	OK    bool
+	Tools []ToolInfo
+	Error string
+}
+
+// TestConnector checks connectivity and lists tools for a connector input
+// without persisting the connector or its secret (#105).
+func (s *Service) TestConnector(ctx context.Context, by identity.Actor, in ConnectorInput) (TestConnectorResult, error) {
+	if err := admin(by); err != nil {
+		return TestConnectorResult{}, err
+	}
+	kind := in.Kind
+	if kind == "" {
+		kind = KindMCP
+	}
+	if kind != KindMCP && kind != KindHTTP {
+		return TestConnectorResult{}, ErrBadKind
+	}
+	title := "test"
+	if in.Title != nil && strings.TrimSpace(*in.Title) != "" {
+		title = strings.TrimSpace(*in.Title)
+	}
+	c := Connector{Kind: kind, Auth: AuthNone, Title: title}
+	if err := c.apply(in); err != nil {
+		return TestConnectorResult{}, err
+	}
+	if c.Auth == AuthOAuth {
+		return TestConnectorResult{}, ErrOAuthTestAfterLogin
+	}
+	var secretVal string
+	if c.Auth != AuthNone {
+		if in.Secret == nil || *in.Secret == "" {
+			return TestConnectorResult{}, ErrSecretNeeded
+		}
+		secretVal = *in.Secret
+	}
+	if kind != KindMCP {
+		return TestConnectorResult{OK: true, Tools: []ToolInfo{}}, nil
+	}
+	ep := buildAuthEndpoint(c, secretVal)
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	tools, rerr := s.Remote.ListTools(cctx, ep)
+	if rerr != nil {
+		return TestConnectorResult{OK: false, Tools: []ToolInfo{}, Error: errText(errors.New(ep.Redact(rerr.Error())))}, nil
+	}
+	kept := make([]ToolInfo, 0, len(tools))
+	for _, t := range tools {
+		if ValidToolName(t.Name) && validRisk(t.Risk) {
+			kept = append(kept, t)
+		}
+	}
+	return TestConnectorResult{OK: true, Tools: kept}, nil
+}
+
+// ListCatalog returns the built-in remote MCP server catalog (owner and admins).
+func (s *Service) ListCatalog(by identity.Actor) ([]CatalogEntry, error) {
+	if err := admin(by); err != nil {
+		return nil, err
+	}
+	return Catalog(), nil
+}
+
 // RefreshTools fetches an MCP connector's tool list again.
 func (s *Service) RefreshTools(ctx context.Context, by identity.Actor, id ids.ID) (ConnectorView, error) {
 	if err := admin(by); err != nil {
@@ -759,6 +824,14 @@ func (s *Service) endpointWithToken(ctx context.Context, c Connector) (Endpoint,
 	if err != nil {
 		return ep, "", err
 	}
+	return buildAuthEndpoint(c, v), "", nil
+}
+
+func buildAuthEndpoint(c Connector, v string) Endpoint {
+	ep := Endpoint{URL: c.BaseURL, Header: map[string]string{}}
+	if c.Auth == AuthNone {
+		return ep
+	}
 	switch c.Auth {
 	case AuthBearer:
 		ep.Header["Authorization"] = "Bearer " + v
@@ -775,7 +848,7 @@ func (s *Service) endpointWithToken(ctx context.Context, c Connector) (Endpoint,
 	addRedact(&ep, v)
 	// Longest first: a value inside another is not left half-hidden.
 	sort.Slice(ep.secrets, func(i, j int) bool { return len(ep.secrets[i]) > len(ep.secrets[j]) })
-	return ep, "", nil
+	return ep
 }
 
 // GrantView is a grant with the names the Workshop shows.

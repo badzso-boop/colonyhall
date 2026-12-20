@@ -46,7 +46,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (31)
-- [workshop](#workshop) (31)
+- [workshop](#workshop) (33)
 - [Schemas](#schemas)
 
 ## activity
@@ -5406,6 +5406,17 @@ how long, how big, the outcome. Never the input or the output.
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 
+### `GET /workshop/catalog`
+
+`listWorkshopCatalog` · Auth: signed in
+
+Owner and admins. Built-in list of well-known remote MCP servers for the setup wizard.
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [CatalogList](#cataloglist) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
 ### `GET /workshop/connectors`
 
 `listConnectors` · Auth: signed in
@@ -5437,6 +5448,21 @@ Request body (`application/json`, required): [CreateConnectorRequest](#createcon
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /workshop/connectors/test`
+
+`testConnector` · Auth: signed in
+
+Owner and admins. Tests connecting to an MCP server and listing its
+tools before saving. Neither the connector nor its secret is stored.
+
+Request body (`application/json`, required): [TestConnectorRequest](#testconnectorrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [TestConnectorResponse](#testconnectorresponse) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
 
 ### `DELETE /workshop/connectors/{connectorId}`
 
@@ -6465,6 +6491,24 @@ The session is the operator's read-only break-glass access (round 51b)
 | `expires_at` | string (date-time) | yes |  |
 | `id` | string (uuid) | yes |  |
 | `operator_handle` | string | yes | The operator's display name (never the login handle) |
+
+### CatalogEntry
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `auth` | string | yes | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
+| `default_scopes` | string |  |  |
+| `description_key` | string | yes |  |
+| `docs_url` | string | yes |  |
+| `id` | string | yes |  |
+| `title` | string | yes |  |
+| `url` | string | yes |  |
+
+### CatalogList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entries` | [CatalogEntry](#catalogentry)[] | yes |  |
 
 ### Channel
 
@@ -10749,6 +10793,24 @@ Type: string
 One of: `passed`, `failed`, `skipped`
 
 Type: string
+
+### TestConnectorRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
+| `base_url` | string | yes |  |
+| `header_name` | string |  |  |
+| `kind` | string |  | One of: `mcp`, `http`. |
+| `secret` | string |  | Write-only; never stored |
+
+### TestConnectorResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `error` | string |  |  |
+| `ok` | boolean | yes |  |
+| `tools` | [ConnectorTool](#connectortool)[] | yes |  |
 
 ### TestExtensionToolRequest
 

@@ -28,6 +28,7 @@ import {
   type ToolRisk,
 } from "../api";
 import { ConnectorDialog } from "./ConnectorDialog";
+import { ConnectorWizard } from "./ConnectorWizard";
 
 const riskTone = {
   read: "neutral",
@@ -83,9 +84,15 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
           ))}
         </ul>
       )}
-      {editing ? (
+      {editing === "new" ? (
+        <ConnectorWizard
+          secretsAvailable={keys}
+          oauthAvailable={oauthAvailable}
+          onClose={() => setEditing(null)}
+        />
+      ) : editing ? (
         <ConnectorDialog
-          connector={editing === "new" ? null : editing}
+          connector={editing}
           secretsAvailable={keys}
           oauthAvailable={oauthAvailable}
           onClose={() => setEditing(null)}

@@ -769,6 +769,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workshop/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner and admins. Built-in list of well-known remote MCP servers for the setup wizard. */
+        get: operations["listWorkshopCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workshop/connectors/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Owner and admins. Tests connecting to an MCP server and listing its
+         *     tools before saving. Neither the connector nor its secret is stored.
+         */
+        post: operations["testConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workshop/connectors": {
         parameters: {
             query?: never;
@@ -8351,6 +8388,40 @@ export interface components {
         OAuthStartResponse: {
             authorize_url: string;
         };
+        CatalogEntry: {
+            id: string;
+            title: string;
+            description_key: string;
+            url: string;
+            /** @enum {string} */
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
+            default_scopes?: string;
+            docs_url: string;
+        };
+        CatalogList: {
+            entries: components["schemas"]["CatalogEntry"][];
+        };
+        TestConnectorRequest: {
+            /**
+             * @default mcp
+             * @enum {string}
+             */
+            kind: "mcp" | "http";
+            base_url: string;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
+            header_name?: string;
+            /** @description Write-only; never stored */
+            secret?: string;
+        };
+        TestConnectorResponse: {
+            ok: boolean;
+            tools: components["schemas"]["ConnectorTool"][];
+            error?: string;
+        };
         CreateConnectorRequest: {
             slug: string;
             title: string;
@@ -12657,6 +12728,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceStorage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWorkshopCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    testConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestConnectorRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestConnectorResponse"];
                 };
             };
             400: components["responses"]["Problem"];

@@ -24,6 +24,7 @@ func init() {
 	httpx.RegisterValidation(workshop.ErrBadSlug, workshop.ErrBadTitle, workshop.ErrBadKind, workshop.ErrBadAuth,
 		workshop.ErrBadHeader, workshop.ErrSecretNeeded, workshop.ErrSecretAgain, workshop.ErrBadRisk, workshop.ErrNotAgent,
 		workshop.ErrOAuthUnavailable, workshop.ErrOAuthState, workshop.ErrNotOAuth, workshop.ErrSignInAgain,
+		workshop.ErrBadURL, workshop.ErrOAuthTestAfterLogin,
 		secrets.ErrNoKeys, secrets.ErrBadValue, secrets.ErrBadName, secrets.ErrBadKind)
 	httpx.RegisterStatus(http.StatusNotFound, workshop.ErrNotFound, workshop.ErrUnknownTool, secrets.ErrNotFound)
 	httpx.RegisterStatus(http.StatusConflict, workshop.ErrSlugTaken)
@@ -110,6 +111,69 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 	registerExtensions(mux, svc, wrap)
 	registerRoutines(mux, svc, wrap)
 	registerBundles(mux, svc, wrap)
+
+	mux.Handle("GET /api/v1/workshop/catalog", wrap(func(w http.ResponseWriter, r *http.Request) {
+		entries, err := svc.ListCatalog(httpx.Actor(r))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		out := apispec.CatalogList{Entries: make([]apispec.CatalogEntry, len(entries))}
+		for i, e := range entries {
+			ce := apispec.CatalogEntry{
+				Id:             e.ID,
+				Title:          e.Title,
+				DescriptionKey: e.DescriptionKey,
+				Url:            e.URL,
+				Auth:           apispec.CatalogEntryAuth(e.Auth),
+				DocsUrl:        e.DocsURL,
+			}
+			if e.DefaultScopes != "" {
+				ce.DefaultScopes = httpx.Ptr(e.DefaultScopes)
+			}
+			out.Entries[i] = ce
+		}
+		httpx.JSON(w, http.StatusOK, out)
+	}))
+
+	mux.Handle("POST /api/v1/workshop/connectors/test", wrap(func(w http.ResponseWriter, r *http.Request) {
+		var req apispec.TestConnectorRequest
+		if err := httpx.Decode(r, &req); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		kind := workshop.KindMCP
+		if req.Kind != nil {
+			kind = string(*req.Kind)
+		}
+		res, err := svc.TestConnector(r.Context(), httpx.Actor(r), workshop.ConnectorInput{
+			Kind:       kind,
+			BaseURL:    &req.BaseUrl,
+			Auth:       strPtr(req.Auth),
+			HeaderName: req.HeaderName,
+			Secret:     req.Secret,
+		})
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		out := apispec.TestConnectorResponse{
+			Ok:    res.OK,
+			Tools: make([]apispec.ConnectorTool, 0, len(res.Tools)),
+		}
+		if res.Error != "" {
+			out.Error = httpx.Ptr(res.Error)
+		}
+		for _, t := range res.Tools {
+			out.Tools = append(out.Tools, apispec.ConnectorTool{
+				Name:          t.Name,
+				Description:   t.Description,
+				Risk:          apispec.ToolRisk(t.Risk),
+				EffectiveRisk: apispec.ToolRisk(t.Risk),
+			})
+		}
+		httpx.JSON(w, http.StatusOK, out)
+	}))
 
 	mux.Handle("GET /api/v1/workshop/connectors", wrap(func(w http.ResponseWriter, r *http.Request) {
 		vs, err := svc.ListConnectors(r.Context(), httpx.Actor(r))

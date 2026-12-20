@@ -402,6 +402,33 @@ func (e AssignRequestWriteScope) Valid() bool {
 	}
 }
 
+// Defines values for CatalogEntryAuth.
+const (
+	CatalogEntryAuthBasic  CatalogEntryAuth = "basic"
+	CatalogEntryAuthBearer CatalogEntryAuth = "bearer"
+	CatalogEntryAuthHeader CatalogEntryAuth = "header"
+	CatalogEntryAuthNone   CatalogEntryAuth = "none"
+	CatalogEntryAuthOauth  CatalogEntryAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the CatalogEntryAuth enum.
+func (e CatalogEntryAuth) Valid() bool {
+	switch e {
+	case CatalogEntryAuthBasic:
+		return true
+	case CatalogEntryAuthBearer:
+		return true
+	case CatalogEntryAuthHeader:
+		return true
+	case CatalogEntryAuthNone:
+		return true
+	case CatalogEntryAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChannelKind.
 const (
 	Dm      ChannelKind = "dm"
@@ -3225,6 +3252,51 @@ func (e TestCaseStatus) Valid() bool {
 	}
 }
 
+// Defines values for TestConnectorRequestAuth.
+const (
+	TestConnectorRequestAuthBasic  TestConnectorRequestAuth = "basic"
+	TestConnectorRequestAuthBearer TestConnectorRequestAuth = "bearer"
+	TestConnectorRequestAuthHeader TestConnectorRequestAuth = "header"
+	TestConnectorRequestAuthNone   TestConnectorRequestAuth = "none"
+	TestConnectorRequestAuthOauth  TestConnectorRequestAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the TestConnectorRequestAuth enum.
+func (e TestConnectorRequestAuth) Valid() bool {
+	switch e {
+	case TestConnectorRequestAuthBasic:
+		return true
+	case TestConnectorRequestAuthBearer:
+		return true
+	case TestConnectorRequestAuthHeader:
+		return true
+	case TestConnectorRequestAuthNone:
+		return true
+	case TestConnectorRequestAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestConnectorRequestKind.
+const (
+	TestConnectorRequestKindHttp TestConnectorRequestKind = "http"
+	TestConnectorRequestKindMcp  TestConnectorRequestKind = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the TestConnectorRequestKind enum.
+func (e TestConnectorRequestKind) Valid() bool {
+	switch e {
+	case TestConnectorRequestKindHttp:
+		return true
+	case TestConnectorRequestKindMcp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TestRunLevel.
 const (
 	TestRunLevelE2e         TestRunLevel = "e2e"
@@ -4383,6 +4455,25 @@ type BreakGlassSession struct {
 
 	// OperatorHandle The operator's display name (never the login handle)
 	OperatorHandle string `json:"operator_handle"`
+}
+
+// CatalogEntry defines model for CatalogEntry.
+type CatalogEntry struct {
+	Auth           CatalogEntryAuth `json:"auth"`
+	DefaultScopes  *string          `json:"default_scopes,omitempty"`
+	DescriptionKey string           `json:"description_key"`
+	DocsUrl        string           `json:"docs_url"`
+	Id             string           `json:"id"`
+	Title          string           `json:"title"`
+	Url            string           `json:"url"`
+}
+
+// CatalogEntryAuth defines model for CatalogEntry.Auth.
+type CatalogEntryAuth string
+
+// CatalogList defines model for CatalogList.
+type CatalogList struct {
+	Entries []CatalogEntry `json:"entries"`
 }
 
 // Channel defines model for Channel.
@@ -9017,6 +9108,30 @@ type TestCaseList struct {
 // TestCaseStatus defines model for TestCaseStatus.
 type TestCaseStatus string
 
+// TestConnectorRequest defines model for TestConnectorRequest.
+type TestConnectorRequest struct {
+	Auth       *TestConnectorRequestAuth `json:"auth,omitempty"`
+	BaseUrl    string                    `json:"base_url"`
+	HeaderName *string                   `json:"header_name,omitempty"`
+	Kind       *TestConnectorRequestKind `json:"kind,omitempty"`
+
+	// Secret Write-only; never stored
+	Secret *string `json:"secret,omitempty"`
+}
+
+// TestConnectorRequestAuth defines model for TestConnectorRequest.Auth.
+type TestConnectorRequestAuth string
+
+// TestConnectorRequestKind defines model for TestConnectorRequest.Kind.
+type TestConnectorRequestKind string
+
+// TestConnectorResponse defines model for TestConnectorResponse.
+type TestConnectorResponse struct {
+	Error *string         `json:"error,omitempty"`
+	Ok    bool            `json:"ok"`
+	Tools []ConnectorTool `json:"tools"`
+}
+
 // TestExtensionToolRequest defines model for TestExtensionToolRequest.
 type TestExtensionToolRequest struct {
 	Input *map[string]interface{} `json:"input,omitempty"`
@@ -10364,6 +10479,9 @@ type TestWorkItemJSONRequestBody = FocusWorkVerdict
 
 // CreateConnectorJSONRequestBody defines body for CreateConnector for application/json ContentType.
 type CreateConnectorJSONRequestBody = CreateConnectorRequest
+
+// TestConnectorJSONRequestBody defines body for TestConnector for application/json ContentType.
+type TestConnectorJSONRequestBody = TestConnectorRequest
 
 // UpdateConnectorJSONRequestBody defines body for UpdateConnector for application/json ContentType.
 type UpdateConnectorJSONRequestBody = UpdateConnectorRequest

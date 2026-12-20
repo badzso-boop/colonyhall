@@ -71,6 +71,20 @@ function show(
           secrets_available: keys,
           oauth_available: oauthAvailable,
         });
+      if (path.endsWith("/workshop/catalog"))
+        return json({
+          entries: [
+            {
+              id: "context7",
+              title: "Context7",
+              description_key: "catalog.entries.context7",
+              url: "https://mcp.context7.com/mcp",
+              auth: "bearer",
+              docs_url: "https://context7.com/docs",
+            },
+          ],
+        });
+      if (path.endsWith("/actors")) return json({ actors: [] });
       return json({});
     }),
   );
@@ -113,9 +127,10 @@ test("the owner switches the approval off", async () => {
   );
 });
 
-test("a new connector gets a short name from its title, needs an address and a secret, and sends the secret once", async () => {
+test("a new connector uses the wizard, tests or saves anyway, and sends the secret once", async () => {
   const calls = show(true, []);
   fireEvent.click(await screen.findByRole("button", { name: "Új kapcsolat" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Egyéni szerver/ }));
   fireEvent.change(screen.getByRole("textbox", { name: "Név" }), {
     target: { value: "Könyvelő API" },
   });
@@ -126,7 +141,13 @@ test("a new connector gets a short name from its title, needs an address and a s
   fireEvent.change(screen.getByRole("combobox", { name: "Hitelesítés" }), {
     target: { value: "bearer" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Létrehozás" }));
+  const saveBtn = screen.getByRole("button", {
+    name: "Mentés és tovább",
+  }) as HTMLButtonElement;
+  expect(saveBtn.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Mentés mégis" }));
+  expect(saveBtn.disabled).toBe(false);
+  fireEvent.click(saveBtn);
   expect(await screen.findByText("Adj meg egy http(s) címet.")).toBeTruthy();
   expect(calls).toHaveLength(0);
   fireEvent.change(screen.getByRole("textbox", { name: /^Cím/ }), {
@@ -135,7 +156,7 @@ test("a new connector gets a short name from its title, needs an address and a s
   fireEvent.change(screen.getByLabelText(/^Titok/), {
     target: { value: "tok-123" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Létrehozás" }));
+  fireEvent.click(saveBtn);
   await waitFor(() =>
     expect(calls).toContainEqual({
       method: "POST",
@@ -156,6 +177,7 @@ test("without the server's key only connectors without a secret can be added", a
   show(true, [], false, false);
   expect(await screen.findByText(/COLONY_SECRET_KEYS/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Új kapcsolat" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Egyéni szerver/ }));
   expect(screen.getByText(/COLONY_PUBLIC_URL/)).toBeTruthy();
   const bearer = screen.getByRole("option", {
     name: "Bearer token",

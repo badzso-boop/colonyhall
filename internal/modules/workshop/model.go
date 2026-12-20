@@ -88,27 +88,29 @@ const (
 
 // Errors.
 var (
-	ErrForbidden        = errors.New("only the owner and the admins manage the Workshop")
-	ErrNotFound         = errors.New("not found")
-	ErrBadSlug          = errors.New("the short name must be 2–16 characters: lower-case letters, digits and _, starting with a letter, without __")
-	ErrSlugTaken        = errors.New("a connector with this short name already exists")
-	ErrBadTitle         = errors.New("the title must be 1–80 characters")
-	ErrBadKind          = errors.New("the kind must be mcp or http")
-	ErrBadAuth          = errors.New("the authentication must be none, bearer, header, basic or oauth")
-	ErrBadHeader        = errors.New("a header name is needed for header authentication (letters, digits and -)")
-	ErrSecretNeeded     = errors.New("this authentication needs a secret")
-	ErrBadRisk          = errors.New("the risk must be read, write or external")
-	ErrNotAgent         = errors.New("grants are given to agents")
-	ErrUnknownTool      = errors.New("unknown tool")
-	ErrNoGrant          = errors.New("this agent may not use this tool")
-	ErrOwnerOnly        = errors.New("only the owner may lower a tool's risk: it skips the approval")
-	ErrSecretAgain      = errors.New("the address points to another server: give the secret again")
-	ErrNoChannel        = errors.New("this tool needs approval, but the call is not in a conversation (missing X-Colonyhall-Channel)")
-	ErrSignInAgain      = errors.New("sign in again to use this connector")
-	ErrOAuthUnavailable = errors.New("OAuth is unavailable: set COLONY_PUBLIC_URL and COLONY_SECRET_KEYS on the server")
-	ErrOAuthState       = errors.New("invalid or expired OAuth state")
-	ErrNotOAuth         = errors.New("this connector does not use OAuth")
-	ErrUnauthorized     = errors.New("unauthorized")
+	ErrForbidden           = errors.New("only the owner and the admins manage the Workshop")
+	ErrNotFound            = errors.New("not found")
+	ErrBadSlug             = errors.New("the short name must be 2–16 characters: lower-case letters, digits and _, starting with a letter, without __")
+	ErrSlugTaken           = errors.New("a connector with this short name already exists")
+	ErrBadTitle            = errors.New("the title must be 1–80 characters")
+	ErrBadKind             = errors.New("the kind must be mcp or http")
+	ErrBadAuth             = errors.New("the authentication must be none, bearer, header, basic or oauth")
+	ErrBadHeader           = errors.New("a header name is needed for header authentication (letters, digits and -)")
+	ErrSecretNeeded        = errors.New("this authentication needs a secret")
+	ErrBadRisk             = errors.New("the risk must be read, write or external")
+	ErrNotAgent            = errors.New("grants are given to agents")
+	ErrUnknownTool         = errors.New("unknown tool")
+	ErrNoGrant             = errors.New("this agent may not use this tool")
+	ErrOwnerOnly           = errors.New("only the owner may lower a tool's risk: it skips the approval")
+	ErrSecretAgain         = errors.New("the address points to another server: give the secret again")
+	ErrNoChannel           = errors.New("this tool needs approval, but the call is not in a conversation (missing X-Colonyhall-Channel)")
+	ErrSignInAgain         = errors.New("sign in again to use this connector")
+	ErrOAuthUnavailable    = errors.New("OAuth is unavailable: set COLONY_PUBLIC_URL and COLONY_SECRET_KEYS on the server")
+	ErrOAuthState          = errors.New("invalid or expired OAuth state")
+	ErrNotOAuth            = errors.New("this connector does not use OAuth")
+	ErrUnauthorized        = errors.New("unauthorized")
+	ErrBadURL              = errors.New("the address must be an http(s) URL with a host, at most 500 characters")
+	ErrOAuthTestAfterLogin = errors.New("OAuth connectors are tested after sign-in")
 )
 
 var slugRe = regexp.MustCompile(`^[a-z][a-z0-9_]{1,15}$`)
@@ -245,7 +247,7 @@ type ToolCall struct {
 func checkBaseURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") || len(raw) > 500 {
-		return errors.New("the address must be an http(s) URL with a host, at most 500 characters")
+		return ErrBadURL
 	}
 	return nil
 }

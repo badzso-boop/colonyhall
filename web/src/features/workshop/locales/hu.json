@@ -84,6 +84,45 @@
     "create": "Létrehozás",
     "cancel": "Mégse"
   },
+  "catalog": {
+    "entries": {
+      "github": "Issue-k, pull requestek, repók és kódkeresés a GitHubon.",
+      "linear": "Feladatok, projektek és ciklusok a Linearban.",
+      "notion": "Notion-oldalak és adatbázisok keresése, olvasása és szerkesztése.",
+      "sentry": "Hibák, események és stack trace-ek vizsgálata a Sentryben.",
+      "atlassian": "Jira-feladatok és Confluence-oldalak az Atlassian távoli MCP-szerverén.",
+      "context7": "Naprakész könyvtár- és keretrendszer-dokumentáció keresése."
+    }
+  },
+  "wizard": {
+    "steps": {
+      "choose": "Szerver kiválasztása",
+      "details": "Kapcsolat adatai",
+      "signin": "Bejelentkezés",
+      "grants": "Agentek kiválasztása",
+      "done": "Kapcsolat kész"
+    },
+    "chooseIntro": "Válassz egy ismert MCP-szervert, vagy adj meg egyéni címet.",
+    "customTitle": "Egyéni szerver",
+    "customBody": "Bármilyen távoli MCP-szerver vagy HTTP API címe.",
+    "docs": "Dokumentáció",
+    "back": "Vissza",
+    "testButton": "Kapcsolat tesztelése",
+    "saveAnyway": "Mentés mégis",
+    "testOk_one": "Sikeres kapcsolat: {{count}} eszköz található.",
+    "testOk_other": "Sikeres kapcsolat: {{count}} eszköz található.",
+    "testFailed": "A kapcsolat tesztelése nem sikerült.",
+    "oauthTestNote": "Az OAuth kapcsolatok tesztelése közvetlenül a bejelentkezés után történik.",
+    "saveAndSignIn": "Mentés és bejelentkezés",
+    "saveAndContinue": "Mentés és tovább",
+    "signInBody": "A(z) {{name}} kapcsolat elmentve. Jelentkezz be a jogosultság megadásához és az eszközlista lekéréséhez.",
+    "continueToAgents": "Tovább az agentekhez",
+    "grantsIntro": "Válaszd ki, mely agentek használhatják ennek a kapcsolatnak az eszközeit.",
+    "skipGrants": "Kihagyás",
+    "grantAndFinish": "Engedélyezés és befejezés",
+    "doneSummary": "A(z) {{name}} kapcsolat készen áll.",
+    "doneButton": "Kész"
+  },
   "grants": {
     "intro": "Egy agent csak azokat a kapcsolatokat látja, amelyekre engedélyt kapott.",
     "agent": "Agent",

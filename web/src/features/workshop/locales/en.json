@@ -84,6 +84,45 @@
     "create": "Create",
     "cancel": "Cancel"
   },
+  "catalog": {
+    "entries": {
+      "github": "Issues, pull requests, repositories and code search on GitHub.",
+      "linear": "Issues, projects and cycles in Linear.",
+      "notion": "Search, read and update Notion pages and databases.",
+      "sentry": "Inspect errors, issues and stack traces in Sentry.",
+      "atlassian": "Jira issues and Confluence pages via Atlassian's remote MCP server.",
+      "context7": "Up-to-date library and framework documentation lookup."
+    }
+  },
+  "wizard": {
+    "steps": {
+      "choose": "Choose a server",
+      "details": "Connection details",
+      "signin": "Sign in",
+      "grants": "Choose agents",
+      "done": "Connector ready"
+    },
+    "chooseIntro": "Pick a well-known MCP server or connect a custom one.",
+    "customTitle": "Custom server",
+    "customBody": "Enter any remote MCP server or HTTP API URL.",
+    "docs": "Docs",
+    "back": "Back",
+    "testButton": "Test connection",
+    "saveAnyway": "Save anyway",
+    "testOk_one": "Connection succeeded: {{count}} tool found.",
+    "testOk_other": "Connection succeeded: {{count}} tools found.",
+    "testFailed": "Connection test failed.",
+    "oauthTestNote": "OAuth connectors are tested right after you sign in.",
+    "saveAndSignIn": "Save and sign in",
+    "saveAndContinue": "Save and continue",
+    "signInBody": "Connector {{name}} is saved. Sign in to authorize access and fetch its tool list.",
+    "continueToAgents": "Continue to agents",
+    "grantsIntro": "Select which agents may use this connector's tools.",
+    "skipGrants": "Skip",
+    "grantAndFinish": "Grant and finish",
+    "doneSummary": "{{name}} is connected.",
+    "doneButton": "Done"
+  },
   "grants": {
     "intro": "An agent sees only the connectors it has a grant for.",
     "agent": "Agent",

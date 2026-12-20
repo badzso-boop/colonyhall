@@ -680,6 +680,32 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /workshop/catalog:
+    get:
+      operationId: listWorkshopCatalog
+      tags: [workshop]
+      description: Owner and admins. Built-in list of well-known remote MCP servers for the setup wizard.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CatalogList" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /workshop/connectors/test:
+    post:
+      operationId: testConnector
+      tags: [workshop]
+      description: |
+        Owner and admins. Tests connecting to an MCP server and listing its
+        tools before saving. Neither the connector nor its secret is stored.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TestConnectorRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TestConnectorResponse" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /workshop/connectors:
     get:
       operationId: listConnectors
@@ -7470,6 +7496,38 @@ components:
       required: [authorize_url]
       properties:
         authorize_url: { type: string }
+    CatalogEntry:
+      type: object
+      required: [id, title, description_key, url, auth, docs_url]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description_key: { type: string }
+        url: { type: string }
+        auth: { type: string, enum: [none, bearer, header, basic, oauth] }
+        default_scopes: { type: string }
+        docs_url: { type: string }
+    CatalogList:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: "#/components/schemas/CatalogEntry" } }
+    TestConnectorRequest:
+      type: object
+      required: [base_url]
+      properties:
+        kind: { type: string, enum: [mcp, http], default: mcp }
+        base_url: { type: string, maxLength: 500 }
+        auth: { type: string, enum: [none, bearer, header, basic, oauth], default: none }
+        header_name: { type: string, maxLength: 64 }
+        secret: { type: string, maxLength: 8192, description: "Write-only; never stored" }
+    TestConnectorResponse:
+      type: object
+      required: [ok, tools]
+      properties:
+        ok: { type: boolean }
+        tools: { type: array, items: { $ref: "#/components/schemas/ConnectorTool" } }
+        error: { type: string }
     CreateConnectorRequest:
       type: object
       required: [slug, title, kind, base_url]
