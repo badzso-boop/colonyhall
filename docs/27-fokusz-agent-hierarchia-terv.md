@@ -1138,6 +1138,7 @@ Egy szálban több agent is dolgozhat (pl. a kódoló és a kódreviewer ugyanaz
 1. Feladatnál a karmester a bontáskor (a feladat címéből), a kódoló ezt örökli.
 2. Tervnél a tervező, amint a cél egy mondatban megvan (`plan-quiz-results-legymernok`).
 3. Önálló kérésnél (ember ír egy agentnek egy csatornában) az agent az első futásában `session_name`-mel javasol egyet; ha nem tesz így, az őr a futás végén a szál első üzenetéből egy ideiglenes nevet ad (`untitled-<dátum>`), és a felület sárgán jelzi, hogy nincs elnevezve.
+   - **Egy már elnevezett szálban (2026-12-18):** ha a szál nem ad nevet (nem a feladat felelőse a feladat szálában), az új munkamenet az agent saját korábbi, már lezárt munkamenetének nevét kapja a szálban (a tervező következő köre a terv szálában `plan-…` marad), ennek híján a szál első elnevezett munkamenetének nevét (nem egy már kiegészítettét) az agent nevével kiegészítve (a tesztelő a terv szálában: `plan-quiz-results-legymernok-tess`, a reviewer a kódoló szálában: `add-quiz-result-api-dto-rex`). Csak elnevezett munkamenet nélküli szálban marad `untitled-<dátum>`.
 4. Az ember bármikor átnevezheti (a felületen a név mellett ceruza). A régi név a névelőzményben megmarad, a keresés megtalálja.
 
 **Hol jelenik meg a név:** a szál címe (a szám mellett: `P-12/3 · add-quiz-result-api-dto`), az ág neve (`colony/<agent>/p12-3-add-quiz-result-api-dto`), a futásnapló, a PR címe előtagként, a munkamenet-tábla, az értesítések. Így egy értesítésből is látszik, miről szól, megnyitás nélkül.

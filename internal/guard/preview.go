@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -402,10 +403,12 @@ type PortPool struct {
 	numSlots  int
 	mu        sync.Mutex
 	used      map[int]string // port -> previewID
-	// Free, if set, reports whether a port can still be bound on this
-	// machine: another program (e.g. a second guard of another Linux user
-	// with an overlapping preview_ports range) may hold it.
-	Bindable func(port int) bool
+	// Bindable, if set, tries to bind a port on the preview address: nil
+	// when it is free. Another program (e.g. a second guard of another Linux
+	// user with an overlapping preview_ports range) may hold it, or the
+	// address may not be one of this machine's (EADDRNOTAVAIL: a stale
+	// preview_host), which no port of the range can fix.
+	Bindable func(port int) error
 }
 
 // NewPortPool initializes a port pool from a range string (e.g. "41000-41999").
@@ -457,9 +460,14 @@ func (p *PortPool) Allocate(agentID, previewID string, count int) ([]int, error)
 		if _, inUse := p.used[port]; inUse {
 			continue
 		}
-		if p.Bindable != nil && !p.Bindable(port) {
-			taken++
-			continue
+		if p.Bindable != nil {
+			if err := p.Bindable(port); err != nil {
+				if errors.Is(err, syscall.EADDRNOTAVAIL) {
+					return nil, fmt.Errorf("cannot publish previews: preview_host in guard.yaml is not an address of this machine (%w)", err)
+				}
+				taken++
+				continue
+			}
 		}
 		allocated = append(allocated, port)
 	}

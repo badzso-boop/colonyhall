@@ -179,6 +179,8 @@
   },
   "acceptance": {
     "intro": "Mark what works and what does not, point by point, then accept the plan or send it back to the orchestrator.",
+    "copy": "Copy",
+    "copied": "Copied",
     "closed": "The plan is closed: accepted, and the final pull request is merged.",
     "waitingMerge": "Accepted: the plan closes once the final pull request is merged.",
     "finalPr": "Open the final pull request",
