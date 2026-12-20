@@ -39,7 +39,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [question](#question) (3)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
-- [schedule](#schedule) (4)
+- [schedule](#schedule) (8)
 - [search](#search) (1)
 - [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
@@ -4156,6 +4156,64 @@ The creator or an admin.
 | Response | Body |
 | --- | --- |
 | 204 | Canceled |
+
+### `PATCH /schedules/{scheduleId}`
+
+`updateSchedule` · Auth: signed in
+
+The creator or an admin. Edits an active or paused schedule and recalculates `next_run_at` from now.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [UpdateScheduleRequest](#updateschedulerequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Updated: [Schedule](#schedule) (`application/json`) |
+
+### `POST /schedules/{scheduleId}/pause`
+
+`pauseSchedule` · Auth: signed in
+
+The creator or an admin. Pauses an active schedule so it skips due times until resumed.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Paused: [Schedule](#schedule) (`application/json`) |
+
+### `POST /schedules/{scheduleId}/resume`
+
+`resumeSchedule` · Auth: signed in
+
+The creator or an admin. Resumes a paused schedule, calculating `next_run_at` from now (missed runs are not made up). Refuses expired one-offs.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Resumed: [Schedule](#schedule) (`application/json`) |
+
+### `POST /schedules/{scheduleId}/run-now`
+
+`runScheduleNow` · Auth: signed in
+
+The creator or an admin. Posts the scheduled message immediately without changing `next_run_at` or `catch_up`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Ran: [Schedule](#schedule) (`application/json`) |
 
 ## search
 
@@ -10162,7 +10220,7 @@ What the caller may see of a saved message; body is cut to 300 characters.
 | `last_run_at` | string (date-time) |  |  |
 | `next_run_at` | string (date-time) | yes |  |
 | `run_count` | integer | yes |  |
-| `state` | string | yes | One of: `active`, `done`, `canceled`. |
+| `state` | string | yes | One of: `active`, `paused`, `done`, `canceled`. |
 | `thread_root_id` | string (uuid) |  |  |
 | `timezone` | string | yes |  |
 
@@ -10960,6 +11018,19 @@ Fields left out stay; channel_id null removes the channel.
 | `clear_reminder` | boolean |  |  |
 | `done` | boolean |  |  |
 | `remind_at` | string (date-time) |  |  |
+
+### UpdateScheduleRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | string |  | One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM |
+| `body` | string |  |  |
+| `catch_up` | string |  | One of: `once`, `skip`. |
+| `channel_id` | string (uuid) |  |  |
+| `clear_thread` | boolean |  | Remove thread_root_id so the schedule posts to the channel |
+| `cron` | string |  | Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * * |
+| `thread_root_id` | string (uuid) |  |  |
+| `timezone` | string |  | IANA zone, default Europe/Budapest |
 
 ### UpdateSidebarSectionRequest
 

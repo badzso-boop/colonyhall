@@ -3271,6 +3271,64 @@ export interface paths {
         delete: operations["cancelSchedule"];
         options?: never;
         head?: never;
+        /** @description The creator or an admin. Edits an active or paused schedule and recalculates `next_run_at` from now. */
+        patch: operations["updateSchedule"];
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Pauses an active schedule so it skips due times until resumed. */
+        post: operations["pauseSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Resumes a paused schedule, calculating `next_run_at` from now (missed runs are not made up). Refuses expired one-offs. */
+        post: operations["resumeSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Posts the scheduled message immediately without changing `next_run_at` or `catch_up`. */
+        post: operations["runScheduleNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -7794,6 +7852,23 @@ export interface components {
              */
             catch_up?: "once" | "skip";
         };
+        UpdateScheduleRequest: {
+            /** Format: uuid */
+            channel_id?: string;
+            /** Format: uuid */
+            thread_root_id?: string;
+            /** @description Remove thread_root_id so the schedule posts to the channel */
+            clear_thread?: boolean;
+            body?: string;
+            /** @description One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM */
+            at?: string;
+            /** @description Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * * */
+            cron?: string;
+            /** @description IANA zone, default Europe/Budapest */
+            timezone?: string;
+            /** @enum {string} */
+            catch_up?: "once" | "skip";
+        };
         Schedule: {
             /** Format: uuid */
             id: string;
@@ -7809,7 +7884,7 @@ export interface components {
             /** @enum {string} */
             catch_up: "once" | "skip";
             /** @enum {string} */
-            state: "active" | "done" | "canceled";
+            state: "active" | "paused" | "done" | "canceled";
             /** Format: date-time */
             next_run_at: string;
             /** Format: date-time */
@@ -16464,6 +16539,102 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    pauseSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resumeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runScheduleNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ran */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
             };
             default: components["responses"]["Problem"];
         };

@@ -2,6 +2,7 @@
   "title": "Ütemezések",
   "new": "Új ütemezés",
   "builder": "Ütemezés",
+  "editTitle": "Ütemezés szerkesztése",
   "what": "Mit?",
   "message": "Üzenet",
   "where": "Hova?",
@@ -39,9 +40,11 @@
   "nextOne": "A futás ideje",
   "previewError": "Ez az időzítés nem érvényes: {{error}}",
   "save": "Ütemezés mentése",
+  "saveChanges": "Változások mentése",
   "cancel": "Mégse",
   "close": "Bezárás",
   "saved": "Ütemezve: {{when}}",
+  "updated": "Frissítve: következő futás {{when}}",
   "to": "a(z) {{name}} csatornába",
   "toThread": "a(z) {{name}} csatorna egy szálába",
   "rule": {
@@ -55,6 +58,7 @@
   "filters": {
     "label": "Szűrés",
     "active": "Aktív",
+    "paused": "Szüneteltetve",
     "done": "Kész",
     "canceled": "Törölt",
     "everyone": "Mindenkié"
@@ -72,9 +76,17 @@
   },
   "state": {
     "active": "aktív",
+    "paused": "szünetel",
     "done": "kész",
     "canceled": "törölve"
   },
+  "edit": "Szerkesztés",
+  "pause": "Szüneteltetés",
+  "resume": "Folytatás",
+  "runNow": "Futtatás most",
+  "pausedToast": "Ütemezés szüneteltetve.",
+  "resumedToast": "Folytatva: következő futás {{when}}",
+  "ranNowToast": "Elküldve most.",
   "cancelSchedule": "Megszakítás",
   "cancelTitle": "Megszakítod az ütemezést?",
   "cancelBody": "„{{body}}” többé nem fut. A korábbi üzenetek megmaradnak.",

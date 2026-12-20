@@ -6,6 +6,10 @@ package schedule
 // Event types (audit log; admins see them live).
 const (
 	EventCreated  = "schedule.created"
+	EventUpdated  = "schedule.updated"
+	EventPaused   = "schedule.paused"
+	EventResumed  = "schedule.resumed"
+	EventRunNow   = "schedule.run_now"
 	EventCanceled = "schedule.canceled"
 	EventFired    = "schedule.fired"
 )

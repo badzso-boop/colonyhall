@@ -35,6 +35,39 @@ export function useCreateSchedule() {
   });
 }
 
+export function useUpdateSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: Schemas["UpdateScheduleRequest"] }) =>
+      unwrap(await api.PATCH("/schedules/{scheduleId}", { params: { path: { scheduleId: id } }, body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true }),
+  });
+}
+
+export function usePauseSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/schedules/{scheduleId}/pause", { params: { path: { scheduleId: id } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true }),
+  });
+}
+
+export function useResumeSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/schedules/{scheduleId}/resume", { params: { path: { scheduleId: id } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true }),
+  });
+}
+
+export function useRunScheduleNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/schedules/{scheduleId}/run-now", { params: { path: { scheduleId: id } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true }),
+  });
+}
+
 export function useCancelSchedule() {
   const qc = useQueryClient();
   return useMutation({
@@ -47,6 +80,11 @@ export function useCancelSchedule() {
 
 export function registerScheduleEvents(qc: QueryClient): () => void {
   const refetch = () => void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true });
-  const offs = [...["schedule.created", "schedule.canceled", "schedule.fired"].map((t) => onUntypedEvent(t, refetch)), onResync(refetch)];
+  const offs = [
+    ...["schedule.created", "schedule.updated", "schedule.paused", "schedule.resumed", "schedule.run_now", "schedule.canceled", "schedule.fired"].map((t) =>
+      onUntypedEvent(t, refetch),
+    ),
+    onResync(refetch),
+  ];
   return () => offs.forEach((off) => off());
 }

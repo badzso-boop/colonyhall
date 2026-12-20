@@ -21,5 +21,20 @@ WHERE id = sqlc.arg(id) AND state = 'active' AND next_run_at = sqlc.arg(due_at);
 -- name: RecordRun :exec
 UPDATE schedule SET last_message_id = sqlc.narg(message_id), last_error = sqlc.arg(run_error) WHERE id = sqlc.arg(id);
 
+-- name: RecordManualScheduleRun :exec
+UPDATE schedule
+SET last_run_at = sqlc.arg(at), last_message_id = sqlc.narg(message_id), last_error = sqlc.arg(run_error), run_count = run_count + 1
+WHERE id = sqlc.arg(id);
+
+-- name: UpdateSchedule :exec
+UPDATE schedule
+SET channel_id = sqlc.arg(channel_id), thread_root_id = sqlc.narg(thread_root_id),
+    body = sqlc.arg(body), cron = sqlc.arg(cron), timezone = sqlc.arg(timezone),
+    catch_up = sqlc.arg(catch_up), next_run_at = sqlc.arg(next_run_at)
+WHERE id = sqlc.arg(id);
+
+-- name: ResumeSchedule :exec
+UPDATE schedule SET state = 'active', next_run_at = sqlc.arg(next_run_at) WHERE id = sqlc.arg(id);
+
 -- name: SetScheduleState :exec
 UPDATE schedule SET state = $2 WHERE id = $1;

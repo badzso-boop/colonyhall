@@ -112,6 +112,55 @@ func (s *Store) Record(_ context.Context, id, messageID ids.ID, runErr string) e
 	return nil
 }
 
+// RecordManualRun stores a run-now outcome without changing next_run_at or state.
+func (s *Store) RecordManualRun(_ context.Context, id ids.ID, at time.Time, messageID ids.ID, runErr string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sc, ok := s.all[id]
+	if !ok {
+		return db.ErrNotFound
+	}
+	sc.LastRunAt = &at
+	sc.LastMessageID = messageID
+	sc.LastError = runErr
+	sc.RunCount++
+	s.all[id] = sc
+	return nil
+}
+
+// Update replaces editable schedule fields and next_run_at.
+func (s *Store) Update(_ context.Context, upd schedule.Schedule) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sc, ok := s.all[upd.ID]
+	if !ok {
+		return db.ErrNotFound
+	}
+	sc.ChannelID = upd.ChannelID
+	sc.ThreadRootID = upd.ThreadRootID
+	sc.Body = upd.Body
+	sc.Cron = upd.Cron
+	sc.Timezone = upd.Timezone
+	sc.CatchUp = upd.CatchUp
+	sc.NextRunAt = upd.NextRunAt
+	s.all[upd.ID] = sc
+	return nil
+}
+
+// Resume moves a paused schedule back to active with a freshly computed next_run_at.
+func (s *Store) Resume(_ context.Context, id ids.ID, next time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sc, ok := s.all[id]
+	if !ok {
+		return db.ErrNotFound
+	}
+	sc.State = schedule.StateActive
+	sc.NextRunAt = next
+	s.all[id] = sc
+	return nil
+}
+
 // SetState changes a schedule's state.
 func (s *Store) SetState(_ context.Context, id ids.ID, state string) error {
 	s.mu.Lock()

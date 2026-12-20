@@ -168,6 +168,29 @@ func (q *Queries) ListSchedules(ctx context.Context, workspaceID uuid.UUID) ([]S
 	return items, nil
 }
 
+const recordManualScheduleRun = `-- name: RecordManualScheduleRun :exec
+UPDATE schedule
+SET last_run_at = $1, last_message_id = $2, last_error = $3, run_count = run_count + 1
+WHERE id = $4
+`
+
+type RecordManualScheduleRunParams struct {
+	At        *time.Time
+	MessageID *uuid.UUID
+	RunError  string
+	ID        uuid.UUID
+}
+
+func (q *Queries) RecordManualScheduleRun(ctx context.Context, arg RecordManualScheduleRunParams) error {
+	_, err := q.db.Exec(ctx, recordManualScheduleRun,
+		arg.At,
+		arg.MessageID,
+		arg.RunError,
+		arg.ID,
+	)
+	return err
+}
+
 const recordRun = `-- name: RecordRun :exec
 UPDATE schedule SET last_message_id = $1, last_error = $2 WHERE id = $3
 `
@@ -180,6 +203,20 @@ type RecordRunParams struct {
 
 func (q *Queries) RecordRun(ctx context.Context, arg RecordRunParams) error {
 	_, err := q.db.Exec(ctx, recordRun, arg.MessageID, arg.RunError, arg.ID)
+	return err
+}
+
+const resumeSchedule = `-- name: ResumeSchedule :exec
+UPDATE schedule SET state = 'active', next_run_at = $1 WHERE id = $2
+`
+
+type ResumeScheduleParams struct {
+	NextRunAt time.Time
+	ID        uuid.UUID
+}
+
+func (q *Queries) ResumeSchedule(ctx context.Context, arg ResumeScheduleParams) error {
+	_, err := q.db.Exec(ctx, resumeSchedule, arg.NextRunAt, arg.ID)
 	return err
 }
 
@@ -222,5 +259,38 @@ type SetScheduleStateParams struct {
 
 func (q *Queries) SetScheduleState(ctx context.Context, arg SetScheduleStateParams) error {
 	_, err := q.db.Exec(ctx, setScheduleState, arg.ID, arg.State)
+	return err
+}
+
+const updateSchedule = `-- name: UpdateSchedule :exec
+UPDATE schedule
+SET channel_id = $1, thread_root_id = $2,
+    body = $3, cron = $4, timezone = $5,
+    catch_up = $6, next_run_at = $7
+WHERE id = $8
+`
+
+type UpdateScheduleParams struct {
+	ChannelID    uuid.UUID
+	ThreadRootID *uuid.UUID
+	Body         string
+	Cron         string
+	Timezone     string
+	CatchUp      string
+	NextRunAt    time.Time
+	ID           uuid.UUID
+}
+
+func (q *Queries) UpdateSchedule(ctx context.Context, arg UpdateScheduleParams) error {
+	_, err := q.db.Exec(ctx, updateSchedule,
+		arg.ChannelID,
+		arg.ThreadRootID,
+		arg.Body,
+		arg.Cron,
+		arg.Timezone,
+		arg.CatchUp,
+		arg.NextRunAt,
+		arg.ID,
+	)
 	return err
 }

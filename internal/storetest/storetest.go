@@ -1228,6 +1228,35 @@ func testSchedule(t *testing.T, b Backend) {
 	if due, _ := st.Due(ctx, t0.Add(10*time.Hour), 10, nil); len(due) != 0 {
 		t.Fatalf("canceled and future schedules are not due: %+v", due)
 	}
+	// Pause hides a due schedule from Due; Resume restores it with a new next_run_at.
+	must(t, st.SetState(ctx, sc.ID, schedule.StatePaused))
+	if due, _ := st.Due(ctx, next.Add(time.Hour), 10, nil); len(due) != 0 {
+		t.Fatalf("paused schedule must not be due: %+v", due)
+	}
+	resumedNext := next.Add(48 * time.Hour)
+	must(t, st.Resume(ctx, sc.ID, resumedNext))
+	got, err = st.ByID(ctx, sc.ID)
+	if err != nil || got.State != schedule.StateActive || !got.NextRunAt.Equal(resumedNext) {
+		t.Fatalf("after Resume: %+v %v", got, err)
+	}
+	// Update changes body, cron and next_run_at.
+	updatedNext := resumedNext.Add(2 * time.Hour)
+	got.Body = "updated body"
+	got.Cron = "30 2 * * *"
+	got.NextRunAt = updatedNext
+	must(t, st.Update(ctx, got))
+	got, err = st.ByID(ctx, sc.ID)
+	if err != nil || got.Body != "updated body" || got.Cron != "30 2 * * *" || !got.NextRunAt.Equal(updatedNext) {
+		t.Fatalf("after Update: %+v %v", got, err)
+	}
+	// RecordManualRun increments run_count without altering next_run_at or state.
+	manualMsg := gen.New()
+	manualAt := t0.Add(2 * time.Hour)
+	must(t, st.RecordManualRun(ctx, sc.ID, manualAt, manualMsg, ""))
+	got, err = st.ByID(ctx, sc.ID)
+	if err != nil || got.RunCount != 2 || !got.NextRunAt.Equal(updatedNext) || got.LastMessageID != manualMsg || got.State != schedule.StateActive {
+		t.Fatalf("after RecordManualRun: %+v %v", got, err)
+	}
 	list, err := st.List(ctx, f.ws.ID)
 	if err != nil || len(list) != 2 || list[0].ThreadRootID != other.ThreadRootID { // by next run
 		t.Fatalf("List: %+v %v", list, err)

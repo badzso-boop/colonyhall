@@ -2885,6 +2885,16 @@ paths:
   /schedules/{scheduleId}:
     parameters:
       - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateSchedule
+      tags: [schedule]
+      description: The creator or an admin. Edits an active or paused schedule and recalculates `next_run_at` from now.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateScheduleRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
     delete:
       operationId: cancelSchedule
       tags: [schedule]
@@ -2892,6 +2902,39 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Canceled }
+
+  /schedules/{scheduleId}/pause:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: pauseSchedule
+      tags: [schedule]
+      description: The creator or an admin. Pauses an active schedule so it skips due times until resumed.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+
+  /schedules/{scheduleId}/resume:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumeSchedule
+      tags: [schedule]
+      description: The creator or an admin. Resumes a paused schedule, calculating `next_run_at` from now (missed runs are not made up). Refuses expired one-offs.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Resumed, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+
+  /schedules/{scheduleId}/run-now:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runScheduleNow
+      tags: [schedule]
+      description: The creator or an admin. Posts the scheduled message immediately without changing `next_run_at` or `catch_up`.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Ran, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
 
   /test-runs:
     get:
@@ -7019,6 +7062,17 @@ components:
         cron: { type: string, description: "Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * *" }
         timezone: { type: string, description: "IANA zone, default Europe/Budapest" }
         catch_up: { type: string, enum: [once, skip], description: "Missed while the server was down: run once (within 12 h) or skip" }
+    UpdateScheduleRequest:
+      type: object
+      properties:
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
+        clear_thread: { type: boolean, description: "Remove thread_root_id so the schedule posts to the channel" }
+        body: { type: string, maxLength: 20000 }
+        at: { type: string, description: "One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM" }
+        cron: { type: string, description: "Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * *" }
+        timezone: { type: string, description: "IANA zone, default Europe/Budapest" }
+        catch_up: { type: string, enum: [once, skip] }
     Schedule:
       type: object
       required: [id, created_by, channel_id, body, cron, timezone, catch_up, state, next_run_at, last_error, run_count, created_at]
@@ -7031,7 +7085,7 @@ components:
         cron: { type: string }
         timezone: { type: string }
         catch_up: { type: string, enum: [once, skip] }
-        state: { type: string, enum: [active, done, canceled] }
+        state: { type: string, enum: [active, paused, done, canceled] }
         next_run_at: { type: string, format: date-time }
         last_run_at: { type: string, format: date-time }
         last_message_id: { type: string, format: uuid }

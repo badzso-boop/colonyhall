@@ -90,6 +90,27 @@ func (s *Store) Record(ctx context.Context, id, messageID ids.ID, runErr string)
 	return s.q(ctx).RecordRun(ctx, sqlcgen.RecordRunParams{MessageID: ids.NilAsNull(messageID), RunError: runErr, ID: id})
 }
 
+// RecordManualRun stores a manual run's outcome without changing next_run_at or state.
+func (s *Store) RecordManualRun(ctx context.Context, id ids.ID, at time.Time, messageID ids.ID, runErr string) error {
+	return s.q(ctx).RecordManualScheduleRun(ctx, sqlcgen.RecordManualScheduleRunParams{
+		At: &at, MessageID: ids.NilAsNull(messageID), RunError: runErr, ID: id,
+	})
+}
+
+// Update updates a schedule's editable fields and next_run_at.
+func (s *Store) Update(ctx context.Context, sc schedule.Schedule) error {
+	return s.q(ctx).UpdateSchedule(ctx, sqlcgen.UpdateScheduleParams{
+		ChannelID: sc.ChannelID, ThreadRootID: ids.NilAsNull(sc.ThreadRootID),
+		Body: sc.Body, Cron: sc.Cron, Timezone: sc.Timezone, CatchUp: sc.CatchUp,
+		NextRunAt: sc.NextRunAt, ID: sc.ID,
+	})
+}
+
+// Resume activates a paused schedule with a newly calculated next_run_at.
+func (s *Store) Resume(ctx context.Context, id ids.ID, next time.Time) error {
+	return s.q(ctx).ResumeSchedule(ctx, sqlcgen.ResumeScheduleParams{NextRunAt: next, ID: id})
+}
+
 // SetState changes a schedule's state.
 func (s *Store) SetState(ctx context.Context, id ids.ID, state string) error {
 	return s.q(ctx).SetScheduleState(ctx, sqlcgen.SetScheduleStateParams{ID: id, State: state})

@@ -19,6 +19,7 @@ import (
 func init() {
 	httpx.RegisterForbidden(schedule.ErrForbidden)
 	httpx.RegisterValidation(schedule.ErrBadTime, schedule.ErrBadCron, schedule.ErrBadZone, schedule.ErrBadCatchUp, schedule.ErrEmptyBody)
+	httpx.RegisterStatus(http.StatusConflict, schedule.ErrNotEditable, schedule.ErrNotActive, schedule.ErrNotPaused, schedule.ErrOneOffExpired, schedule.ErrCannotRun)
 }
 
 // parseAt accepts RFC 3339 or a local "YYYY-MM-DD HH:MM" in zone.
@@ -119,6 +120,81 @@ func Register(mux *http.ServeMux, svc *schedule.Service, auth identity.RequestAu
 			out.Schedules = append(out.Schedules, toAPI(sc))
 		}
 		httpx.JSON(w, http.StatusOK, out)
+	}))
+
+	mux.Handle("PATCH /api/v1/schedules/{scheduleId}", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, err := ids.Parse(r.PathValue("scheduleId"))
+		if err != nil {
+			httpx.Error(w, r, &httpx.BadRequest{Detail: "scheduleId must be a UUID"})
+			return
+		}
+		var in apispec.UpdateScheduleRequest
+		if err := httpx.Decode(r, &in); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		zone := httpx.Deref(in.Timezone, "")
+		at, err := parseAt(httpx.Deref(in.At, ""), zone)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		var catchUp *string
+		if in.CatchUp != nil {
+			v := string(*in.CatchUp)
+			catchUp = &v
+		}
+		sc, err := svc.Update(r.Context(), httpx.Actor(r), id, schedule.UpdateInput{
+			ChannelID: in.ChannelId, ThreadRootID: in.ThreadRootId, ClearThread: httpx.Deref(in.ClearThread, false),
+			Body: in.Body, At: at, Cron: in.Cron, Timezone: in.Timezone, CatchUp: catchUp,
+		})
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, toAPI(sc))
+	}))
+
+	mux.Handle("POST /api/v1/schedules/{scheduleId}/pause", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, err := ids.Parse(r.PathValue("scheduleId"))
+		if err != nil {
+			httpx.Error(w, r, &httpx.BadRequest{Detail: "scheduleId must be a UUID"})
+			return
+		}
+		sc, err := svc.Pause(r.Context(), httpx.Actor(r), id)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, toAPI(sc))
+	}))
+
+	mux.Handle("POST /api/v1/schedules/{scheduleId}/resume", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, err := ids.Parse(r.PathValue("scheduleId"))
+		if err != nil {
+			httpx.Error(w, r, &httpx.BadRequest{Detail: "scheduleId must be a UUID"})
+			return
+		}
+		sc, err := svc.Resume(r.Context(), httpx.Actor(r), id)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, toAPI(sc))
+	}))
+
+	mux.Handle("POST /api/v1/schedules/{scheduleId}/run-now", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, err := ids.Parse(r.PathValue("scheduleId"))
+		if err != nil {
+			httpx.Error(w, r, &httpx.BadRequest{Detail: "scheduleId must be a UUID"})
+			return
+		}
+		sc, err := svc.RunNow(r.Context(), httpx.Actor(r), id)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, toAPI(sc))
 	}))
 
 	mux.Handle("DELETE /api/v1/schedules/{scheduleId}", wrap(func(w http.ResponseWriter, r *http.Request) {

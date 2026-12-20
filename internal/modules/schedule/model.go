@@ -20,6 +20,7 @@ import (
 // States.
 const (
 	StateActive   = "active"
+	StatePaused   = "paused"
 	StateDone     = "done"
 	StateCanceled = "canceled"
 )
@@ -58,12 +59,17 @@ type Schedule struct {
 
 // Errors.
 var (
-	ErrForbidden  = errors.New("not allowed")
-	ErrBadTime    = errors.New("give either a time in the future (at) or a cron expression, not both")
-	ErrBadCron    = errors.New("invalid cron expression (5 fields: minute hour day-of-month month day-of-week)")
-	ErrBadZone    = errors.New("unknown time zone")
-	ErrBadCatchUp = errors.New("catch_up must be once or skip")
-	ErrEmptyBody  = errors.New("message is empty")
+	ErrForbidden     = errors.New("not allowed")
+	ErrBadTime       = errors.New("give either a time in the future (at) or a cron expression, not both")
+	ErrBadCron       = errors.New("invalid cron expression (5 fields: minute hour day-of-month month day-of-week)")
+	ErrBadZone       = errors.New("unknown time zone")
+	ErrBadCatchUp    = errors.New("catch_up must be once or skip")
+	ErrEmptyBody     = errors.New("message is empty")
+	ErrNotEditable   = errors.New("only active or paused schedules can be edited")
+	ErrNotActive     = errors.New("schedule is not active")
+	ErrNotPaused     = errors.New("schedule is not paused")
+	ErrOneOffExpired = errors.New("this one-off schedule's time has already passed")
+	ErrCannotRun     = errors.New("canceled schedules cannot be run")
 )
 
 var parser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)

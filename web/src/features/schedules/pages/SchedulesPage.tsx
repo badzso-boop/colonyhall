@@ -4,18 +4,18 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { CalendarClock, Copy, Plus, XCircle } from "lucide-react";
+import { CalendarClock, Copy, Pause, Pencil, Play, Plus, XCircle, Zap } from "lucide-react";
 import { conversationTitle, useChannels } from "@/features/conversation";
 import { useActors, useSession } from "@/features/identity";
 import { localeOf } from "@/shared/i18n";
 import { useLocalStorage } from "@/shared/hooks";
 import { cn, fullTime, openScheduleBuilder, relativeTime } from "@/shared/lib";
-import { Badge, Button, Dialog, EmptyState, IconButton, PageHeader, Skeleton } from "@/shared/ui";
-import { useCancelSchedule, useSchedules, type Schedule } from "../api";
+import { Badge, Button, Dialog, EmptyState, IconButton, PageHeader, Skeleton, toast } from "@/shared/ui";
+import { useCancelSchedule, usePauseSchedule, useResumeSchedule, useRunScheduleNow, useSchedules, type Schedule } from "../api";
 import { describeRule, parseCron } from "../rule";
 
-type Filter = "active" | "done" | "canceled";
-const tone = { active: "success", done: "neutral", canceled: "danger" } as const;
+type Filter = "active" | "paused" | "done" | "canceled";
+const tone = { active: "success", paused: "warning", done: "neutral", canceled: "danger" } as const;
 
 /** Ütemezések (round 32, part 6): the table, filters, cancel and copy-into-new. */
 export default function SchedulesPage() {
@@ -26,6 +26,9 @@ export default function SchedulesPage() {
   const actors = useActors();
   const session = useSession();
   const cancel = useCancelSchedule();
+  const pause = usePauseSchedule();
+  const resume = useResumeSchedule();
+  const runNow = useRunScheduleNow();
   const [filter, setFilter] = useLocalStorage<Filter>("colony.schedules.filter", "active");
   const [everyone, setEveryone] = useState(false);
   const [confirm, setConfirm] = useState<Schedule | null>(null);
@@ -49,6 +52,18 @@ export default function SchedulesPage() {
   };
   const copy = (s: Schedule) =>
     openScheduleBuilder({ body: s.body, channelId: s.channel_id, threadRootId: s.thread_root_id, cron: s.cron || undefined, timezone: s.timezone, catchUp: s.catch_up });
+  const edit = (s: Schedule) =>
+    openScheduleBuilder({
+      id: s.id,
+      body: s.body,
+      channelId: s.channel_id,
+      threadRootId: s.thread_root_id,
+      cron: s.cron || undefined,
+      at: s.cron ? undefined : s.next_run_at,
+      timezone: s.timezone,
+      catchUp: s.catch_up,
+    });
+  const onErr = (e: unknown) => toast(e instanceof Error ? e.message : String(e), { tone: "danger" });
   const when = (iso?: string) =>
     iso ? (
       <time dateTime={iso} title={`${fullTime(iso, locale)} (${relativeTime(iso, now, locale)})`}>
@@ -72,7 +87,7 @@ export default function SchedulesPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
         <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label={t("filters.label")} className="flex rounded-md border border-border p-0.5">
-            {(["active", "done", "canceled"] as const).map((f) => (
+            {(["active", "paused", "done", "canceled"] as const).map((f) => (
               <button
                 key={f}
                 type="button"
@@ -95,7 +110,6 @@ export default function SchedulesPage() {
               {t("filters.everyone")}
             </button>
           ) : null}
-          <p className="ml-auto text-meta text-fg-subtle">{t("editHint")}</p>
         </div>
         {list.isPending ? <Skeleton className="h-6 w-2/3" /> : null}
         {list.data && rows.length === 0 ? <EmptyState icon={<CalendarClock className="size-8" />} title={t("empty")} body={t("emptyBody")} /> : null}
@@ -154,8 +168,42 @@ export default function SchedulesPage() {
                         ) : null}
                       </td>
                       <td className="px-2 py-1.5 whitespace-nowrap">
+                        {s.state === "active" || s.state === "paused" ? (
+                          <IconButton size="sm" label={t("edit")} icon={<Pencil className="size-3.5" />} onClick={() => edit(s)} />
+                        ) : null}
+                        {s.state === "active" ? (
+                          <IconButton
+                            size="sm"
+                            label={t("pause")}
+                            icon={<Pause className="size-3.5" />}
+                            onClick={() => pause.mutate(s.id, { onSuccess: () => toast(t("pausedToast")), onError: onErr })}
+                          />
+                        ) : null}
+                        {s.state === "paused" ? (
+                          <IconButton
+                            size="sm"
+                            label={t("resume")}
+                            icon={<Play className="size-3.5" />}
+                            onClick={() =>
+                              resume.mutate(s.id, {
+                                onSuccess: (res) => toast(t("resumedToast", { when: new Date(res.next_run_at).toLocaleString(locale) })),
+                                onError: onErr,
+                              })
+                            }
+                          />
+                        ) : null}
+                        {s.state !== "canceled" ? (
+                          <IconButton
+                            size="sm"
+                            label={t("runNow")}
+                            icon={<Zap className="size-3.5" />}
+                            onClick={() => runNow.mutate(s.id, { onSuccess: () => toast(t("ranNowToast")), onError: onErr })}
+                          />
+                        ) : null}
                         <IconButton size="sm" label={t("copy")} icon={<Copy className="size-3.5" />} onClick={() => copy(s)} />
-                        {s.state === "active" ? <IconButton size="sm" label={t("cancelSchedule")} icon={<XCircle className="size-3.5" />} onClick={() => setConfirm(s)} /> : null}
+                        {s.state === "active" || s.state === "paused" ? (
+                          <IconButton size="sm" label={t("cancelSchedule")} icon={<XCircle className="size-3.5" />} onClick={() => setConfirm(s)} />
+                        ) : null}
                       </td>
                     </tr>
                   );

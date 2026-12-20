@@ -2,6 +2,7 @@
   "title": "Schedules",
   "new": "New schedule",
   "builder": "Schedule",
+  "editTitle": "Edit schedule",
   "what": "What?",
   "message": "Message",
   "where": "Where?",
@@ -39,9 +40,11 @@
   "nextOne": "Runs at",
   "previewError": "This timing is not valid: {{error}}",
   "save": "Save schedule",
+  "saveChanges": "Save changes",
   "cancel": "Cancel",
   "close": "Close",
   "saved": "Scheduled: {{when}}",
+  "updated": "Updated: next run {{when}}",
   "to": "to #{{name}}",
   "toThread": "to a thread in #{{name}}",
   "rule": {
@@ -55,6 +58,7 @@
   "filters": {
     "label": "Filter",
     "active": "Active",
+    "paused": "Paused",
     "done": "Done",
     "canceled": "Canceled",
     "everyone": "Everyone's"
@@ -72,9 +76,17 @@
   },
   "state": {
     "active": "active",
+    "paused": "paused",
     "done": "done",
     "canceled": "canceled"
   },
+  "edit": "Edit",
+  "pause": "Pause",
+  "resume": "Resume",
+  "runNow": "Run now",
+  "pausedToast": "Schedule paused.",
+  "resumedToast": "Resumed: next run {{when}}",
+  "ranNowToast": "Sent now.",
   "cancelSchedule": "Cancel",
   "cancelTitle": "Cancel the schedule?",
   "cancelBody": "“{{body}}” will not run again. Earlier messages stay.",

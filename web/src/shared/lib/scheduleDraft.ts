@@ -9,9 +9,13 @@ import { create } from "zustand";
  * schedules feature; this store keeps the composer from importing it.
  */
 export type ScheduleDraft = {
+  /** Present when editing an existing schedule instead of creating a new one. */
+  id?: string;
   body: string;
   channelId?: string;
   threadRootId?: string;
+  /** ISO timestamp for pre-filling a one-off schedule in edit mode. */
+  at?: string;
   cron?: string;
   timezone?: string;
   catchUp?: "once" | "skip";

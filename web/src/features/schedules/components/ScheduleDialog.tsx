@@ -9,7 +9,7 @@ import { useActors, useSession } from "@/features/identity";
 import { localeOf } from "@/shared/i18n";
 import { cn, type ScheduleDraft } from "@/shared/lib";
 import { Button, Dialog, IconButton, Input, Select, Switch, Textarea, toast } from "@/shared/ui";
-import { useCreateSchedule, useSchedulePreview } from "../api";
+import { useCreateSchedule, useSchedulePreview, useUpdateSchedule } from "../api";
 import { buildCron, describeRule, parseCron, quickChips, weekOrder, type Mode, type Rule } from "../rule";
 
 const DefaultZone = "Europe/Budapest";
@@ -41,9 +41,36 @@ function validZone(z: string): boolean {
   }
 }
 
-/** The starting rule: the draft's cron read back, or a one-off tomorrow at 09:00. */
+function formatInZone(iso: string, zone: string): { date: string; time: string } | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: validZone(zone) ? zone : DefaultZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(d);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    const date = `${get("year")}-${get("month")}-${get("day")}`;
+    const time = `${get("hour")}:${get("minute")}`;
+    if (date.length === 10 && time.length === 5) return { date, time };
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** The starting rule: the draft's cron or one-off timestamp read back, or tomorrow at 09:00. */
 function initialRule(draft: ScheduleDraft): Rule {
   if (draft.cron) return parseCron(draft.cron);
+  if (draft.at) {
+    const parsed = formatInZone(draft.at, draft.timezone ?? DefaultZone);
+    if (parsed) return { mode: "once", date: parsed.date, time: parsed.time };
+  }
   const tomorrow = quickChips(new Date()).find((c) => c.id === "tomorrow")!;
   return { mode: "once", date: tomorrow.date, time: tomorrow.time };
 }
@@ -88,6 +115,8 @@ export function ScheduleDialog({ draft, onClose }: { draft: ScheduleDraft; onClo
   const actors = useActors();
   const session = useSession();
   const create = useCreateSchedule();
+  const update = useUpdateSchedule();
+  const editing = Boolean(draft.id);
   const [body, setBody] = useState(draft.body);
   const [chosen, setChannelId] = useState(draft.channelId ?? "");
   const [thread, setThread] = useState(draft.threadRootId);
@@ -111,6 +140,31 @@ export function ScheduleDialog({ draft, onClose }: { draft: ScheduleDraft; onClo
 
   const save = () => {
     if (!built || !ready) return;
+    if (draft.id) {
+      update.mutate(
+        {
+          id: draft.id,
+          body: {
+            channel_id: channelId,
+            ...(thread ? { thread_root_id: thread } : {}),
+            ...(draft.threadRootId && !thread ? { clear_thread: true } : {}),
+            body: body.trim(),
+            ...built,
+            timezone: zone,
+            catch_up: catchUp,
+          },
+        },
+        {
+          onSuccess: (s) => {
+            toast(t("updated", { when: new Date(s.next_run_at).toLocaleString(locale) }));
+            draft.onSaved?.();
+            onClose();
+          },
+          onError: (e) => toast(e instanceof Error ? e.message : String(e), { tone: "danger" }),
+        },
+      );
+      return;
+    }
     create.mutate(
       { channel_id: channelId, ...(thread ? { thread_root_id: thread } : {}), body: body.trim(), ...built, timezone: zone, catch_up: catchUp },
       {
@@ -138,7 +192,7 @@ export function ScheduleDialog({ draft, onClose }: { draft: ScheduleDraft; onClo
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t("builder")}
+      title={editing ? t("editTitle") : t("builder")}
       size="lg"
       closeLabel={t("close")}
       footer={
@@ -146,8 +200,8 @@ export function ScheduleDialog({ draft, onClose }: { draft: ScheduleDraft; onClo
           <Button variant="ghost" onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button variant="primary" disabled={!ready} loading={create.isPending} onClick={save}>
-            {t("save")}
+          <Button variant="primary" disabled={!ready} loading={create.isPending || update.isPending} onClick={save}>
+            {editing ? t("saveChanges") : t("save")}
           </Button>
         </>
       }

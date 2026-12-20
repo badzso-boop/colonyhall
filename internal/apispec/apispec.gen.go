@@ -2885,6 +2885,7 @@ const (
 	ScheduleStateActive   ScheduleState = "active"
 	ScheduleStateCanceled ScheduleState = "canceled"
 	ScheduleStateDone     ScheduleState = "done"
+	ScheduleStatePaused   ScheduleState = "paused"
 )
 
 // Valid indicates whether the value is a known member of the ScheduleState enum.
@@ -2895,6 +2896,8 @@ func (e ScheduleState) Valid() bool {
 	case ScheduleStateCanceled:
 		return true
 	case ScheduleStateDone:
+		return true
+	case ScheduleStatePaused:
 		return true
 	default:
 		return false
@@ -3465,6 +3468,24 @@ func (e UpdateConnectorRequestAuth) Valid() bool {
 	case UpdateConnectorRequestAuthHeader:
 		return true
 	case UpdateConnectorRequestAuthNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateScheduleRequestCatchUp.
+const (
+	UpdateScheduleRequestCatchUpOnce UpdateScheduleRequestCatchUp = "once"
+	UpdateScheduleRequestCatchUpSkip UpdateScheduleRequestCatchUp = "skip"
+)
+
+// Valid indicates whether the value is a known member of the UpdateScheduleRequestCatchUp enum.
+func (e UpdateScheduleRequestCatchUp) Valid() bool {
+	switch e {
+	case UpdateScheduleRequestCatchUpOnce:
+		return true
+	case UpdateScheduleRequestCatchUpSkip:
 		return true
 	default:
 		return false
@@ -9272,6 +9293,28 @@ type UpdateSavedRequest struct {
 	RemindAt      *time.Time `json:"remind_at,omitempty"`
 }
 
+// UpdateScheduleRequest defines model for UpdateScheduleRequest.
+type UpdateScheduleRequest struct {
+	// At One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM
+	At        *string                       `json:"at,omitempty"`
+	Body      *string                       `json:"body,omitempty"`
+	CatchUp   *UpdateScheduleRequestCatchUp `json:"catch_up,omitempty"`
+	ChannelId *openapi_types.UUID           `json:"channel_id,omitempty"`
+
+	// ClearThread Remove thread_root_id so the schedule posts to the channel
+	ClearThread *bool `json:"clear_thread,omitempty"`
+
+	// Cron Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * *
+	Cron         *string             `json:"cron,omitempty"`
+	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
+
+	// Timezone IANA zone, default Europe/Budapest
+	Timezone *string `json:"timezone,omitempty"`
+}
+
+// UpdateScheduleRequestCatchUp defines model for UpdateScheduleRequest.CatchUp.
+type UpdateScheduleRequestCatchUp string
+
 // UpdateSidebarSectionRequest defines model for UpdateSidebarSectionRequest.
 type UpdateSidebarSectionRequest struct {
 	Collapsed *bool   `json:"collapsed,omitempty"`
@@ -10224,6 +10267,9 @@ type CreateScheduleJSONRequestBody = CreateScheduleRequest
 
 // PreviewScheduleJSONRequestBody defines body for PreviewSchedule for application/json ContentType.
 type PreviewScheduleJSONRequestBody = SchedulePreviewRequest
+
+// UpdateScheduleJSONRequestBody defines body for UpdateSchedule for application/json ContentType.
+type UpdateScheduleJSONRequestBody = UpdateScheduleRequest
 
 // EnsureSessionJSONRequestBody defines body for EnsureSession for application/json ContentType.
 type EnsureSessionJSONRequestBody = EnsureSessionRequest
