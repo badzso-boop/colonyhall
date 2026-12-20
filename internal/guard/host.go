@@ -453,8 +453,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		}
 		if runtime.GOOS == "windows" && ha.Sandbox && ha.Mode != "direct" && s.Cfg.requireSandbox() {
 			reason := "sandboxed agents require Linux (bubblewrap); on Windows configure sandbox: false with allow_unsandboxed: true"
-			rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason})
-			s.Log.Warn("guard: sandboxed agent refused on Windows", "agent", "@"+ha.Handle, "reason", reason)
+			r := Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason}
+			rejected = append(rejected, r)
+			logRejected(r, "guard: sandboxed agent refused on Windows", "agent", "@"+ha.Handle, "reason", reason)
 			if m != nil {
 				s.stop(ha.AgentID, "halt")
 			}

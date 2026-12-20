@@ -6,6 +6,7 @@
 package guard
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 )
 
 const (
+	winWSAEAddrNotAvail         = syscall.Errno(10049)
 	winFileAppendData           = 0x0004
 	winFileReadAttributes       = 0x0080
 	winSynchronize              = 0x00100000
@@ -62,6 +64,10 @@ func normalizePath(p string) string {
 
 func samePath(a, b string) bool {
 	return strings.EqualFold(normalizePath(a), normalizePath(b))
+}
+
+func isAddrNotAvail(err error) bool {
+	return errors.Is(err, syscall.EADDRNOTAVAIL) || errors.Is(err, winWSAEAddrNotAvail)
 }
 
 func getLongPathName(p string) (string, error) {

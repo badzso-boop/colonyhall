@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -495,7 +494,7 @@ func (p *PortPool) Allocate(agentID, previewID string, count int) ([]int, error)
 		}
 		if p.Bindable != nil {
 			if err := p.Bindable(port); err != nil {
-				if errors.Is(err, syscall.EADDRNOTAVAIL) {
+				if isAddrNotAvail(err) {
 					return nil, fmt.Errorf("cannot publish previews: preview_host in guard.yaml is not an address of this machine (%w)", err)
 				}
 				taken++
