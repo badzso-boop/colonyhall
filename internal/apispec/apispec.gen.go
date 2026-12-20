@@ -12,6 +12,7 @@ import (
 // Defines values for ActivityKind.
 const (
 	ActivityKindApproval       ActivityKind = "approval"
+	ActivityKindConnectorLogin ActivityKind = "connector_login"
 	ActivityKindImportant      ActivityKind = "important"
 	ActivityKindMention        ActivityKind = "mention"
 	ActivityKindOperatorAccess ActivityKind = "operator_access"
@@ -25,6 +26,8 @@ const (
 func (e ActivityKind) Valid() bool {
 	switch e {
 	case ActivityKindApproval:
+		return true
+	case ActivityKindConnectorLogin:
 		return true
 	case ActivityKindImportant:
 		return true
@@ -399,6 +402,33 @@ func (e AssignRequestWriteScope) Valid() bool {
 	}
 }
 
+// Defines values for CatalogEntryAuth.
+const (
+	CatalogEntryAuthBasic  CatalogEntryAuth = "basic"
+	CatalogEntryAuthBearer CatalogEntryAuth = "bearer"
+	CatalogEntryAuthHeader CatalogEntryAuth = "header"
+	CatalogEntryAuthNone   CatalogEntryAuth = "none"
+	CatalogEntryAuthOauth  CatalogEntryAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the CatalogEntryAuth enum.
+func (e CatalogEntryAuth) Valid() bool {
+	switch e {
+	case CatalogEntryAuthBasic:
+		return true
+	case CatalogEntryAuthBearer:
+		return true
+	case CatalogEntryAuthHeader:
+		return true
+	case CatalogEntryAuthNone:
+		return true
+	case CatalogEntryAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChannelKind.
 const (
 	Dm      ChannelKind = "dm"
@@ -492,6 +522,7 @@ const (
 	ConnectorAuthBearer ConnectorAuth = "bearer"
 	ConnectorAuthHeader ConnectorAuth = "header"
 	ConnectorAuthNone   ConnectorAuth = "none"
+	ConnectorAuthOauth  ConnectorAuth = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the ConnectorAuth enum.
@@ -505,6 +536,8 @@ func (e ConnectorAuth) Valid() bool {
 		return true
 	case ConnectorAuthNone:
 		return true
+	case ConnectorAuthOauth:
+		return true
 	default:
 		return false
 	}
@@ -512,8 +545,9 @@ func (e ConnectorAuth) Valid() bool {
 
 // Defines values for ConnectorKind.
 const (
-	ConnectorKindHttp ConnectorKind = "http"
-	ConnectorKindMcp  ConnectorKind = "mcp"
+	ConnectorKindHttp  ConnectorKind = "http"
+	ConnectorKindMcp   ConnectorKind = "mcp"
+	ConnectorKindStdio ConnectorKind = "stdio"
 )
 
 // Valid indicates whether the value is a known member of the ConnectorKind enum.
@@ -523,6 +557,8 @@ func (e ConnectorKind) Valid() bool {
 		return true
 	case ConnectorKindMcp:
 		return true
+	case ConnectorKindStdio:
+		return true
 	default:
 		return false
 	}
@@ -530,9 +566,10 @@ func (e ConnectorKind) Valid() bool {
 
 // Defines values for ConnectorState.
 const (
-	ConnectorStateError ConnectorState = "error"
-	ConnectorStateNew   ConnectorState = "new"
-	ConnectorStateOk    ConnectorState = "ok"
+	ConnectorStateError      ConnectorState = "error"
+	ConnectorStateNeedsLogin ConnectorState = "needs_login"
+	ConnectorStateNew        ConnectorState = "new"
+	ConnectorStateOk         ConnectorState = "ok"
 )
 
 // Valid indicates whether the value is a known member of the ConnectorState enum.
@@ -540,9 +577,35 @@ func (e ConnectorState) Valid() bool {
 	switch e {
 	case ConnectorStateError:
 		return true
+	case ConnectorStateNeedsLogin:
+		return true
 	case ConnectorStateNew:
 		return true
 	case ConnectorStateOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorStdioState.
+const (
+	ConnectorStdioStateCrashed  ConnectorStdioState = "crashed"
+	ConnectorStdioStateRefused  ConnectorStdioState = "refused"
+	ConnectorStdioStateRunning  ConnectorStdioState = "running"
+	ConnectorStdioStateStarting ConnectorStdioState = "starting"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorStdioState enum.
+func (e ConnectorStdioState) Valid() bool {
+	switch e {
+	case ConnectorStdioStateCrashed:
+		return true
+	case ConnectorStdioStateRefused:
+		return true
+	case ConnectorStdioStateRunning:
+		return true
+	case ConnectorStdioStateStarting:
 		return true
 	default:
 		return false
@@ -555,6 +618,7 @@ const (
 	CreateConnectorRequestAuthBearer CreateConnectorRequestAuth = "bearer"
 	CreateConnectorRequestAuthHeader CreateConnectorRequestAuth = "header"
 	CreateConnectorRequestAuthNone   CreateConnectorRequestAuth = "none"
+	CreateConnectorRequestAuthOauth  CreateConnectorRequestAuth = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the CreateConnectorRequestAuth enum.
@@ -568,6 +632,8 @@ func (e CreateConnectorRequestAuth) Valid() bool {
 		return true
 	case CreateConnectorRequestAuthNone:
 		return true
+	case CreateConnectorRequestAuthOauth:
+		return true
 	default:
 		return false
 	}
@@ -575,8 +641,9 @@ func (e CreateConnectorRequestAuth) Valid() bool {
 
 // Defines values for CreateConnectorRequestKind.
 const (
-	CreateConnectorRequestKindHttp CreateConnectorRequestKind = "http"
-	CreateConnectorRequestKindMcp  CreateConnectorRequestKind = "mcp"
+	CreateConnectorRequestKindHttp  CreateConnectorRequestKind = "http"
+	CreateConnectorRequestKindMcp   CreateConnectorRequestKind = "mcp"
+	CreateConnectorRequestKindStdio CreateConnectorRequestKind = "stdio"
 )
 
 // Valid indicates whether the value is a known member of the CreateConnectorRequestKind enum.
@@ -585,6 +652,8 @@ func (e CreateConnectorRequestKind) Valid() bool {
 	case CreateConnectorRequestKindHttp:
 		return true
 	case CreateConnectorRequestKindMcp:
+		return true
+	case CreateConnectorRequestKindStdio:
 		return true
 	default:
 		return false
@@ -1974,6 +2043,48 @@ func (e HostFsRequestOp) Valid() bool {
 	}
 }
 
+// Defines values for HostMcpPendingRequestOp.
+const (
+	Toolscall HostMcpPendingRequestOp = "tools/call"
+	Toolslist HostMcpPendingRequestOp = "tools/list"
+)
+
+// Valid indicates whether the value is a known member of the HostMcpPendingRequestOp enum.
+func (e HostMcpPendingRequestOp) Valid() bool {
+	switch e {
+	case Toolscall:
+		return true
+	case Toolslist:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostMcpServerReportState.
+const (
+	HostMcpServerReportStateCrashed  HostMcpServerReportState = "crashed"
+	HostMcpServerReportStateRefused  HostMcpServerReportState = "refused"
+	HostMcpServerReportStateRunning  HostMcpServerReportState = "running"
+	HostMcpServerReportStateStarting HostMcpServerReportState = "starting"
+)
+
+// Valid indicates whether the value is a known member of the HostMcpServerReportState enum.
+func (e HostMcpServerReportState) Valid() bool {
+	switch e {
+	case HostMcpServerReportStateCrashed:
+		return true
+	case HostMcpServerReportStateRefused:
+		return true
+	case HostMcpServerReportStateRunning:
+		return true
+	case HostMcpServerReportStateStarting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HostPreviewState.
 const (
 	HostPreviewStateFailed    HostPreviewState = "failed"
@@ -2013,6 +2124,24 @@ func (e HostPreviewReportState) Valid() bool {
 	case HostPreviewReportStateRunning:
 		return true
 	case HostPreviewReportStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostReportLocalMcp.
+const (
+	HostReportLocalMcpDisabled HostReportLocalMcp = "disabled"
+	HostReportLocalMcpEnabled  HostReportLocalMcp = "enabled"
+)
+
+// Valid indicates whether the value is a known member of the HostReportLocalMcp enum.
+func (e HostReportLocalMcp) Valid() bool {
+	switch e {
+	case HostReportLocalMcpDisabled:
+		return true
+	case HostReportLocalMcpEnabled:
 		return true
 	default:
 		return false
@@ -3213,6 +3342,51 @@ func (e TestCaseStatus) Valid() bool {
 	}
 }
 
+// Defines values for TestConnectorRequestAuth.
+const (
+	TestConnectorRequestAuthBasic  TestConnectorRequestAuth = "basic"
+	TestConnectorRequestAuthBearer TestConnectorRequestAuth = "bearer"
+	TestConnectorRequestAuthHeader TestConnectorRequestAuth = "header"
+	TestConnectorRequestAuthNone   TestConnectorRequestAuth = "none"
+	TestConnectorRequestAuthOauth  TestConnectorRequestAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the TestConnectorRequestAuth enum.
+func (e TestConnectorRequestAuth) Valid() bool {
+	switch e {
+	case TestConnectorRequestAuthBasic:
+		return true
+	case TestConnectorRequestAuthBearer:
+		return true
+	case TestConnectorRequestAuthHeader:
+		return true
+	case TestConnectorRequestAuthNone:
+		return true
+	case TestConnectorRequestAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestConnectorRequestKind.
+const (
+	TestConnectorRequestKindHttp TestConnectorRequestKind = "http"
+	TestConnectorRequestKindMcp  TestConnectorRequestKind = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the TestConnectorRequestKind enum.
+func (e TestConnectorRequestKind) Valid() bool {
+	switch e {
+	case TestConnectorRequestKindHttp:
+		return true
+	case TestConnectorRequestKindMcp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TestRunLevel.
 const (
 	TestRunLevelE2e         TestRunLevel = "e2e"
@@ -3453,6 +3627,7 @@ const (
 	UpdateConnectorRequestAuthBearer UpdateConnectorRequestAuth = "bearer"
 	UpdateConnectorRequestAuthHeader UpdateConnectorRequestAuth = "header"
 	UpdateConnectorRequestAuthNone   UpdateConnectorRequestAuth = "none"
+	UpdateConnectorRequestAuthOauth  UpdateConnectorRequestAuth = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the UpdateConnectorRequestAuth enum.
@@ -3465,6 +3640,8 @@ func (e UpdateConnectorRequestAuth) Valid() bool {
 	case UpdateConnectorRequestAuthHeader:
 		return true
 	case UpdateConnectorRequestAuthNone:
+		return true
+	case UpdateConnectorRequestAuthOauth:
 		return true
 	default:
 		return false
@@ -4370,6 +4547,25 @@ type BreakGlassSession struct {
 	OperatorHandle string `json:"operator_handle"`
 }
 
+// CatalogEntry defines model for CatalogEntry.
+type CatalogEntry struct {
+	Auth           CatalogEntryAuth `json:"auth"`
+	DefaultScopes  *string          `json:"default_scopes,omitempty"`
+	DescriptionKey string           `json:"description_key"`
+	DocsUrl        string           `json:"docs_url"`
+	Id             string           `json:"id"`
+	Title          string           `json:"title"`
+	Url            string           `json:"url"`
+}
+
+// CatalogEntryAuth defines model for CatalogEntry.Auth.
+type CatalogEntryAuth string
+
+// CatalogList defines model for CatalogList.
+type CatalogList struct {
+	Entries []CatalogEntry `json:"entries"`
+}
+
 // Channel defines model for Channel.
 type Channel struct {
 	// AgentLockedAt Set while agents cannot write or wake here
@@ -4545,26 +4741,41 @@ type CompactionUnitStatus struct {
 // Connector defines model for Connector.
 type Connector struct {
 	// ApprovalOff Write and external calls run without a human's approval (owner's choice)
-	ApprovalOff bool               `json:"approval_off"`
-	Auth        ConnectorAuth      `json:"auth"`
-	BaseUrl     string             `json:"base_url"`
-	CreatedAt   time.Time          `json:"created_at"`
-	HasSecret   bool               `json:"has_secret"`
-	HeaderName  *string            `json:"header_name,omitempty"`
-	Id          openapi_types.UUID `json:"id"`
-	Kind        ConnectorKind      `json:"kind"`
-	LastError   *string            `json:"last_error,omitempty"`
+	ApprovalOff          bool                `json:"approval_off"`
+	Args                 *[]string           `json:"args,omitempty"`
+	Auth                 ConnectorAuth       `json:"auth"`
+	BaseUrl              string              `json:"base_url"`
+	Command              *string             `json:"command,omitempty"`
+	CreatedAt            time.Time           `json:"created_at"`
+	Env                  *map[string]string  `json:"env,omitempty"`
+	HasOauthClientSecret *bool               `json:"has_oauth_client_secret,omitempty"`
+	HasSecret            bool                `json:"has_secret"`
+	HeaderName           *string             `json:"header_name,omitempty"`
+	HostId               *openapi_types.UUID `json:"host_id,omitempty"`
+	HostName             *string             `json:"host_name,omitempty"`
+	Id                   openapi_types.UUID  `json:"id"`
+	Kind                 ConnectorKind       `json:"kind"`
+	LastError            *string             `json:"last_error,omitempty"`
+	Network              *[]string           `json:"network,omitempty"`
+	OauthClientId        *string             `json:"oauth_client_id,omitempty"`
+	OauthConnected       *bool               `json:"oauth_connected,omitempty"`
+	OauthScopes          *string             `json:"oauth_scopes,omitempty"`
+	Sandbox              *bool               `json:"sandbox,omitempty"`
+	SecretEnvKeys        *[]string           `json:"secret_env_keys,omitempty"`
 
 	// SecretHint The last 4 characters of a long secret
 	SecretHint *string `json:"secret_hint,omitempty"`
 
 	// Slug Short name; its tools are <slug>__<tool> in the gateway
-	Slug          string          `json:"slug"`
-	State         ConnectorState  `json:"state"`
-	Title         string          `json:"title"`
-	Tools         []ConnectorTool `json:"tools"`
-	ToolsCachedAt *time.Time      `json:"tools_cached_at,omitempty"`
-	UpdatedAt     time.Time       `json:"updated_at"`
+	Slug          string               `json:"slug"`
+	State         ConnectorState       `json:"state"`
+	StdioError    *string              `json:"stdio_error,omitempty"`
+	StdioState    *ConnectorStdioState `json:"stdio_state,omitempty"`
+	StdioStderr   *[]string            `json:"stdio_stderr,omitempty"`
+	Title         string               `json:"title"`
+	Tools         []ConnectorTool      `json:"tools"`
+	ToolsCachedAt *time.Time           `json:"tools_cached_at,omitempty"`
+	UpdatedAt     time.Time            `json:"updated_at"`
 }
 
 // ConnectorAuth defines model for Connector.Auth.
@@ -4576,6 +4787,9 @@ type ConnectorKind string
 // ConnectorState defines model for Connector.State.
 type ConnectorState string
 
+// ConnectorStdioState defines model for Connector.StdioState.
+type ConnectorStdioState string
+
 // ConnectorApprovalRequest defines model for ConnectorApprovalRequest.
 type ConnectorApprovalRequest struct {
 	ApprovalOff bool `json:"approval_off"`
@@ -4584,6 +4798,9 @@ type ConnectorApprovalRequest struct {
 // ConnectorList defines model for ConnectorList.
 type ConnectorList struct {
 	Connectors []Connector `json:"connectors"`
+
+	// OauthAvailable The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in
+	OauthAvailable bool `json:"oauth_available"`
 
 	// SecretsAvailable The server has COLONY_SECRET_KEYS: connectors may carry a secret
 	SecretsAvailable bool `json:"secrets_available"`
@@ -4674,15 +4891,31 @@ type CreateChannelRequest struct {
 
 // CreateConnectorRequest defines model for CreateConnectorRequest.
 type CreateConnectorRequest struct {
-	Auth       *CreateConnectorRequestAuth `json:"auth,omitempty"`
-	BaseUrl    string                      `json:"base_url"`
-	HeaderName *string                     `json:"header_name,omitempty"`
-	Kind       CreateConnectorRequestKind  `json:"kind"`
+	Args          *[]string                   `json:"args,omitempty"`
+	Auth          *CreateConnectorRequestAuth `json:"auth,omitempty"`
+	BaseUrl       *string                     `json:"base_url,omitempty"`
+	Command       *string                     `json:"command,omitempty"`
+	Env           *map[string]string          `json:"env,omitempty"`
+	HeaderName    *string                     `json:"header_name,omitempty"`
+	HostId        *openapi_types.UUID         `json:"host_id,omitempty"`
+	Kind          CreateConnectorRequestKind  `json:"kind"`
+	Network       *[]string                   `json:"network,omitempty"`
+	OauthClientId *string                     `json:"oauth_client_id,omitempty"`
+
+	// OauthClientSecret Write-only; optional when dynamic client registration is supported
+	OauthClientSecret *string `json:"oauth_client_secret,omitempty"`
+	OauthScopes       *string `json:"oauth_scopes,omitempty"`
+
+	// Sandbox Default true
+	Sandbox *bool `json:"sandbox,omitempty"`
 
 	// Secret Write-only; for basic: user:password
 	Secret *string `json:"secret,omitempty"`
-	Slug   string  `json:"slug"`
-	Title  string  `json:"title"`
+
+	// SecretEnv Write-only secret env vars
+	SecretEnv *map[string]string `json:"secret_env,omitempty"`
+	Slug      string             `json:"slug"`
+	Title     string             `json:"title"`
 }
 
 // CreateConnectorRequestAuth defines model for CreateConnectorRequest.Auth.
@@ -6757,9 +6990,10 @@ type HostClaudeLoginResultErrorCode string
 
 // HostConfig defines model for HostConfig.
 type HostConfig struct {
-	Agents   []HostAgent        `json:"agents"`
-	Language *WorkspaceLanguage `json:"language,omitempty"`
-	Previews *[]HostPreview     `json:"previews,omitempty"`
+	Agents     []HostAgent        `json:"agents"`
+	Language   *WorkspaceLanguage `json:"language,omitempty"`
+	McpServers *[]HostMcpServer   `json:"mcp_servers,omitempty"`
+	Previews   *[]HostPreview     `json:"previews,omitempty"`
 
 	// Storage Round 54: while state is full the guard starts no runs; absent from older servers
 	Storage *HostStorage `json:"storage,omitempty"`
@@ -6859,6 +7093,63 @@ type HostList struct {
 	Hosts []Host `json:"hosts"`
 }
 
+// HostMcpPendingRequest defines model for HostMcpPendingRequest.
+type HostMcpPendingRequest struct {
+	Args        *map[string]interface{} `json:"args,omitempty"`
+	ConnectorId openapi_types.UUID      `json:"connector_id"`
+	Op          HostMcpPendingRequestOp `json:"op"`
+	RequestId   string                  `json:"request_id"`
+	Tool        *string                 `json:"tool,omitempty"`
+}
+
+// HostMcpPendingRequestOp defines model for HostMcpPendingRequest.Op.
+type HostMcpPendingRequestOp string
+
+// HostMcpResult defines model for HostMcpResult.
+type HostMcpResult struct {
+	Error   *string              `json:"error,omitempty"`
+	IsError *bool                `json:"is_error,omitempty"`
+	Text    *string              `json:"text,omitempty"`
+	Tools   *[]HostMcpResultTool `json:"tools,omitempty"`
+}
+
+// HostMcpResultTool defines model for HostMcpResultTool.
+type HostMcpResultTool struct {
+	Description string                  `json:"description"`
+	InputSchema *map[string]interface{} `json:"input_schema,omitempty"`
+	Name        string                  `json:"name"`
+	Risk        ToolRisk                `json:"risk"`
+}
+
+// HostMcpSecrets defines model for HostMcpSecrets.
+type HostMcpSecrets struct {
+	Env map[string]string `json:"env"`
+}
+
+// HostMcpServer defines model for HostMcpServer.
+type HostMcpServer struct {
+	Args          []string           `json:"args"`
+	Command       string             `json:"command"`
+	ConnectorId   openapi_types.UUID `json:"connector_id"`
+	Env           map[string]string  `json:"env"`
+	Network       []string           `json:"network"`
+	Revision      string             `json:"revision"`
+	Sandbox       bool               `json:"sandbox"`
+	SecretEnvKeys []string           `json:"secret_env_keys"`
+	Slug          string             `json:"slug"`
+}
+
+// HostMcpServerReport defines model for HostMcpServerReport.
+type HostMcpServerReport struct {
+	ConnectorId string                   `json:"connector_id"`
+	Error       *string                  `json:"error,omitempty"`
+	State       HostMcpServerReportState `json:"state"`
+	Stderr      *[]string                `json:"stderr,omitempty"`
+}
+
+// HostMcpServerReportState defines model for HostMcpServerReport.State.
+type HostMcpServerReportState string
+
 // HostPreview defines model for HostPreview.
 type HostPreview struct {
 	AgentId     openapi_types.UUID `json:"agent_id"`
@@ -6953,8 +7244,12 @@ type HostReport struct {
 	// ExchangeOk True when exchange_dir exists and is writable
 	ExchangeOk   *bool   `json:"exchange_ok,omitempty"`
 	GuardVersion *string `json:"guard_version,omitempty"`
-	Os           *string `json:"os,omitempty"`
-	Rejected     []struct {
+
+	// LocalMcp Issue #106: whether local_mcp.enabled is true in guard.yaml
+	LocalMcp   *HostReportLocalMcp    `json:"local_mcp,omitempty"`
+	McpServers *[]HostMcpServerReport `json:"mcp_servers,omitempty"`
+	Os         *string                `json:"os,omitempty"`
+	Rejected   []struct {
 		AgentId string `json:"agent_id"`
 		Path    string `json:"path"`
 		Reason  string `json:"reason"`
@@ -6975,6 +7270,9 @@ type HostReport struct {
 		Path    string `json:"path"`
 	} `json:"worktrees,omitempty"`
 }
+
+// HostReportLocalMcp Issue #106: whether local_mcp.enabled is true in guard.yaml
+type HostReportLocalMcp string
 
 // HostStorage defines model for HostStorage.
 type HostStorage struct {
@@ -7311,6 +7609,11 @@ type NotifyLevel string
 type NotifyLevelRequest struct {
 	// Level The caller's notification level: their choice, none while muted, else all for DMs and mentions for channels
 	Level NotifyLevel `json:"level"`
+}
+
+// OAuthStartResponse defines model for OAuthStartResponse.
+type OAuthStartResponse struct {
+	AuthorizeUrl string `json:"authorize_url"`
 }
 
 // OpenDMRequest defines model for OpenDMRequest.
@@ -8985,6 +9288,30 @@ type TestCaseList struct {
 // TestCaseStatus defines model for TestCaseStatus.
 type TestCaseStatus string
 
+// TestConnectorRequest defines model for TestConnectorRequest.
+type TestConnectorRequest struct {
+	Auth       *TestConnectorRequestAuth `json:"auth,omitempty"`
+	BaseUrl    string                    `json:"base_url"`
+	HeaderName *string                   `json:"header_name,omitempty"`
+	Kind       *TestConnectorRequestKind `json:"kind,omitempty"`
+
+	// Secret Write-only; never stored
+	Secret *string `json:"secret,omitempty"`
+}
+
+// TestConnectorRequestAuth defines model for TestConnectorRequest.Auth.
+type TestConnectorRequestAuth string
+
+// TestConnectorRequestKind defines model for TestConnectorRequest.Kind.
+type TestConnectorRequestKind string
+
+// TestConnectorResponse defines model for TestConnectorResponse.
+type TestConnectorResponse struct {
+	Error *string         `json:"error,omitempty"`
+	Ok    bool            `json:"ok"`
+	Tools []ConnectorTool `json:"tools"`
+}
+
 // TestExtensionToolRequest defines model for TestExtensionToolRequest.
 type TestExtensionToolRequest struct {
 	Input *map[string]interface{} `json:"input,omitempty"`
@@ -9199,13 +9526,27 @@ type UpdateCompactionSummaryRequest struct {
 
 // UpdateConnectorRequest defines model for UpdateConnectorRequest.
 type UpdateConnectorRequest struct {
-	Auth       *UpdateConnectorRequestAuth `json:"auth,omitempty"`
-	BaseUrl    *string                     `json:"base_url,omitempty"`
-	HeaderName *string                     `json:"header_name,omitempty"`
+	Args          *[]string                   `json:"args,omitempty"`
+	Auth          *UpdateConnectorRequestAuth `json:"auth,omitempty"`
+	BaseUrl       *string                     `json:"base_url,omitempty"`
+	Command       *string                     `json:"command,omitempty"`
+	Env           *map[string]string          `json:"env,omitempty"`
+	HeaderName    *string                     `json:"header_name,omitempty"`
+	HostId        *openapi_types.UUID         `json:"host_id,omitempty"`
+	Network       *[]string                   `json:"network,omitempty"`
+	OauthClientId *string                     `json:"oauth_client_id,omitempty"`
+
+	// OauthClientSecret Write-only; a new value replaces the old
+	OauthClientSecret *string `json:"oauth_client_secret,omitempty"`
+	OauthScopes       *string `json:"oauth_scopes,omitempty"`
+	Sandbox           *bool   `json:"sandbox,omitempty"`
 
 	// Secret Write-only; a new value replaces the old
 	Secret *string `json:"secret,omitempty"`
-	Title  *string `json:"title,omitempty"`
+
+	// SecretEnv Write-only; empty string deletes the key
+	SecretEnv *map[string]string `json:"secret_env,omitempty"`
+	Title     *string            `json:"title,omitempty"`
 }
 
 // UpdateConnectorRequestAuth defines model for UpdateConnectorRequest.Auth.
@@ -9861,6 +10202,13 @@ type ExportExtensionParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
 
+// CompleteConnectorOAuthParams defines parameters for CompleteConnectorOAuth.
+type CompleteConnectorOAuthParams struct {
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
 // CreateActorJSONRequestBody defines body for CreateActor for application/json ContentType.
 type CreateActorJSONRequestBody = CreateActorRequest
 
@@ -10044,6 +10392,9 @@ type HostAppendDeployLogsJSONRequestBody = HostDeployLogsRequest
 
 // PostHostFsResultJSONRequestBody defines body for PostHostFsResult for application/json ContentType.
 type PostHostFsResultJSONRequestBody = HostDirListing
+
+// PostHostMcpResultJSONRequestBody defines body for PostHostMcpResult for application/json ContentType.
+type PostHostMcpResultJSONRequestBody = HostMcpResult
 
 // HostReportPreviewJSONRequestBody defines body for HostReportPreview for application/json ContentType.
 type HostReportPreviewJSONRequestBody = HostPreviewReport
@@ -10320,6 +10671,9 @@ type TestWorkItemJSONRequestBody = FocusWorkVerdict
 
 // CreateConnectorJSONRequestBody defines body for CreateConnector for application/json ContentType.
 type CreateConnectorJSONRequestBody = CreateConnectorRequest
+
+// TestConnectorJSONRequestBody defines body for TestConnector for application/json ContentType.
+type TestConnectorJSONRequestBody = TestConnectorRequest
 
 // UpdateConnectorJSONRequestBody defines body for UpdateConnector for application/json ContentType.
 type UpdateConnectorJSONRequestBody = UpdateConnectorRequest

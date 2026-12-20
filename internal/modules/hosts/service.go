@@ -33,17 +33,23 @@ type PreviewProvider interface {
 	HostPreviews(ctx context.Context, hostID ids.ID) ([]HostPreview, error)
 }
 
+// MCPServerProvider supplies local stdio MCP servers for a host config (#106).
+type MCPServerProvider interface {
+	HostMCPServers(ctx context.Context, workspaceID, hostID ids.ID) ([]HostMCPServer, error)
+}
+
 // Service holds the hosts use cases.
 type Service struct {
-	Store     Store
-	Directory identity.Directory
-	Tokens    identity.HostTokens
-	Events    eventlog.Store
-	Bus       bus.Bus
-	Tx        db.TxRunner
-	IDs       ids.Generator
-	Clock     clock.Clock
-	Previews  PreviewProvider
+	Store      Store
+	Directory  identity.Directory
+	Tokens     identity.HostTokens
+	Events     eventlog.Store
+	Bus        bus.Bus
+	Tx         db.TxRunner
+	IDs        ids.Generator
+	Clock      clock.Clock
+	Previews   PreviewProvider
+	MCPServers MCPServerProvider
 	// Storage reports the workspace storage state in the host config.
 	Storage StorageStates
 	// OnReport runs after SaveReport succeeds (wired to Focus budget pacing).
@@ -851,6 +857,8 @@ type Config struct {
 	// Language is the workspace's language for the texts the guard writes
 	// into the chat (systext.HU or systext.EN).
 	Language string
+	// MCPServers are the local stdio MCP connectors configured for this host (#106).
+	MCPServers []HostMCPServer
 }
 
 // HostStorage is the workspace storage as the guard sees it: while State is
@@ -911,17 +919,29 @@ func (s *Service) Config(ctx context.Context, h Host) (Config, error) {
 	if language != systext.Default {
 		versionLanguage = language
 	}
+	var mcpServers []HostMCPServer
+	if s.MCPServers != nil {
+		ms, err := s.MCPServers.HostMCPServers(ctx, h.WorkspaceID, h.ID)
+		if err != nil {
+			return Config{}, err
+		}
+		mcpServers = ms
+	}
 	raw, err := json.Marshal(struct {
-		Agents   []AgentConfig `json:"agents"`
-		Previews []HostPreview `json:"previews"`
-		Storage  string        `json:"storage,omitempty"`
-		Language string        `json:"language,omitempty"`
-	}{Agents: agents, Previews: previews, Storage: storageState, Language: versionLanguage})
+		Agents     []AgentConfig   `json:"agents"`
+		Previews   []HostPreview   `json:"previews"`
+		Storage    string          `json:"storage,omitempty"`
+		Language   string          `json:"language,omitempty"`
+		MCPServers []HostMCPServer `json:"mcp_servers,omitempty"`
+	}{Agents: agents, Previews: previews, Storage: storageState, Language: versionLanguage, MCPServers: mcpServers})
 	if err != nil {
 		return Config{}, err
 	}
 	sum := sha256.Sum256(raw)
-	return Config{Version: hex.EncodeToString(sum[:8]), Agents: agents, Previews: previews, Storage: storage, Language: language}, nil
+	if mcpServers == nil {
+		mcpServers = []HostMCPServer{}
+	}
+	return Config{Version: hex.EncodeToString(sum[:8]), Agents: agents, Previews: previews, Storage: storage, Language: language, MCPServers: mcpServers}, nil
 }
 
 func (s *Service) agentConfigs(ctx context.Context, hostID ids.ID) ([]AgentConfig, error) {

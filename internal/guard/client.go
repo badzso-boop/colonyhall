@@ -460,6 +460,29 @@ type HostConfig struct {
 	Storage *HostStorage `json:"storage,omitempty"`
 	// Language of the guard's chat texts; "" from older servers.
 	Language string `json:"language,omitempty"`
+	// MCPServers: issue #106, local stdio MCP connectors assigned to this host.
+	MCPServers []HostMCPServer `json:"mcp_servers,omitempty"`
+}
+
+// HostMCPServer is the non-secret config of one stdio MCP server from /api/v1/host/config.
+type HostMCPServer struct {
+	ConnectorID   string            `json:"connector_id"`
+	Slug          string            `json:"slug"`
+	Command       string            `json:"command"`
+	Args          []string          `json:"args"`
+	Env           map[string]string `json:"env"`
+	SecretEnvKeys []string          `json:"secret_env_keys"`
+	Sandbox       bool              `json:"sandbox"`
+	Network       []string          `json:"network"`
+	Revision      string            `json:"revision"`
+}
+
+// MCPServerReport is the guard's reported state and redacted stderr tail for one stdio server.
+type MCPServerReport struct {
+	ConnectorID string   `json:"connector_id"`
+	State       string   `json:"state"`
+	Error       string   `json:"error,omitempty"`
+	Stderr      []string `json:"stderr,omitempty"`
 }
 
 // HostReport is what the guard tells the server about this machine.
@@ -490,6 +513,8 @@ type HostReport struct {
 	AgyUsage       []apispec.AgyUsageGroup     `json:"agy_usage,omitempty"`
 	UsageCheckedAt *time.Time                  `json:"usage_checked_at,omitempty"`
 	BudgetAccounts []apispec.HostBudgetAccount `json:"budget_accounts,omitempty"`
+	LocalMCP       string                      `json:"local_mcp,omitempty"`
+	MCPServers     []MCPServerReport           `json:"mcp_servers,omitempty"`
 }
 
 // Worktree is an active git worktree on this machine.
@@ -539,6 +564,25 @@ func (c *Client) HostConfig(ctx context.Context, version string) (cfg HostConfig
 		return HostConfig{Version: version}, false, nil
 	}
 	return cfg, err == nil, err
+}
+
+// HostMCPRequest fetches a pending relayed local stdio MCP request (#106).
+func (c *Client) HostMCPRequest(ctx context.Context, requestID string) (apispec.HostMcpPendingRequest, error) {
+	var out apispec.HostMcpPendingRequest
+	err := c.do(ctx, http.MethodGet, "/api/v1/host/mcp/"+requestID, nil, &out)
+	return out, err
+}
+
+// PostHostMCPResult posts the answer of a relayed local stdio MCP request (#106).
+func (c *Client) PostHostMCPResult(ctx context.Context, requestID string, res apispec.HostMcpResult) error {
+	return c.do(ctx, http.MethodPost, "/api/v1/host/mcp/"+requestID+"/result", res, nil)
+}
+
+// HostMCPServerSecrets fetches secret env values for one stdio connector on this host (#106).
+func (c *Client) HostMCPServerSecrets(ctx context.Context, connectorID string) (map[string]string, error) {
+	var out apispec.HostMcpSecrets
+	err := c.do(ctx, http.MethodGet, "/api/v1/host/mcp-servers/"+connectorID+"/secrets", nil, &out)
+	return out.Env, err
 }
 
 // AgentToken requests a short-lived token for an assigned agent.

@@ -27,7 +27,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [draft](#draft) (3)
 - [files](#files) (18)
 - [git](#git) (4)
-- [hosts](#hosts) (20)
+- [hosts](#hosts) (23)
 - [identity](#identity) (22)
 - [leases](#leases) (2)
 - [notes](#notes) (1)
@@ -46,7 +46,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (31)
-- [workshop](#workshop) (29)
+- [workshop](#workshop) (33)
 - [Schemas](#schemas)
 
 ## activity
@@ -2124,6 +2124,58 @@ answer after the timeout is 410.
 | `requestId` | path | string | yes |  |
 
 Request body (`application/json`, required): [HostDirListing](#hostdirlisting)
+
+| Response | Body |
+| --- | --- |
+| 204 | Delivered |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 401 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 410 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /host/mcp-servers/{connectorId}/secrets`
+
+`getHostMcpServerSecrets` · Auth: signed in
+
+Guard (host token). Fetches the secret environment variables of a local stdio MCP connector belonging to this host.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `connectorId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Secret env map: [HostMcpSecrets](#hostmcpsecrets) (`application/json`) |
+| 401 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /host/mcp/{requestId}`
+
+`getHostMcpRequest` · Auth: signed in
+
+Guard (host token). Fetches a pending local stdio MCP request for this host.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `requestId` | path | string | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Pending MCP request: [HostMcpPendingRequest](#hostmcppendingrequest) (`application/json`) |
+| 401 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /host/mcp/{requestId}/result`
+
+`postHostMcpResult` · Auth: signed in
+
+Guard (host token). Delivers the answer of a local stdio MCP request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `requestId` | path | string | yes |  |
+
+Request body (`application/json`, required): [HostMcpResult](#hostmcpresult)
 
 | Response | Body |
 | --- | --- |
@@ -5406,6 +5458,17 @@ how long, how big, the outcome. Never the input or the output.
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 
+### `GET /workshop/catalog`
+
+`listWorkshopCatalog` · Auth: signed in
+
+Owner and admins. Built-in list of well-known remote MCP servers for the setup wizard.
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [CatalogList](#cataloglist) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
 ### `GET /workshop/connectors`
 
 `listConnectors` · Auth: signed in
@@ -5437,6 +5500,21 @@ Request body (`application/json`, required): [CreateConnectorRequest](#createcon
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /workshop/connectors/test`
+
+`testConnector` · Auth: signed in
+
+Owner and admins. Tests connecting to an MCP server and listing its
+tools before saving. Neither the connector nor its secret is stored.
+
+Request body (`application/json`, required): [TestConnectorRequest](#testconnectorrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [TestConnectorResponse](#testconnectorresponse) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
 
 ### `DELETE /workshop/connectors/{connectorId}`
 
@@ -5508,6 +5586,25 @@ Request body (`application/json`, required): [ConnectorApprovalRequest](#connect
 | Response | Body |
 | --- | --- |
 | 200 | OK: [Connector](#connector) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /workshop/connectors/{connectorId}/oauth/start`
+
+`startConnectorOAuth` · Auth: signed in
+
+Owner and admins. Discovers the OAuth metadata of an OAuth connector,
+registers a client dynamically when needed, saves a short-lived PKCE
+state, and returns the authorization URL for the browser.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `connectorId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [OAuthStartResponse](#oauthstartresponse) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
 
@@ -5873,6 +5970,27 @@ Owner and admins. Audited.
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
 
+### `GET /workshop/oauth/callback`
+
+`completeConnectorOAuth` · Auth: signed in
+
+Browser redirect target after OAuth sign-in. Requires a logged-in
+session belonging to the same actor who started the flow; exchanges
+the code with the PKCE verifier, stores the token encrypted, refreshes
+the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `code` | query | string |  |  |
+| `state` | query | string |  |  |
+| `error` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 302 | Redirect back to Workshop |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
 ## Schemas
 
 ### AcceptInviteRequest
@@ -5927,7 +6045,7 @@ Owner and admins. Audited.
 | `emoji` | string |  |  |
 | `excerpt` | string |  | The message's text, cut to 200 characters (only while readable) |
 | `id` | string (uuid) | yes |  |
-| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`. |
+| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`. |
 | `message_id` | string (uuid) |  |  |
 | `read` | boolean | yes |  |
 | `ref_id` | string (uuid) |  | The approval, question or saved item |
@@ -5935,7 +6053,7 @@ Owner and admins. Audited.
 
 ### ActivityKind
 
-One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`
+One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`
 
 Type: string
 
@@ -6426,6 +6544,24 @@ The session is the operator's read-only break-glass access (round 51b)
 | `id` | string (uuid) | yes |  |
 | `operator_handle` | string | yes | The operator's display name (never the login handle) |
 
+### CatalogEntry
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `auth` | string | yes | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
+| `default_scopes` | string |  |  |
+| `description_key` | string | yes |  |
+| `docs_url` | string | yes |  |
+| `id` | string | yes |  |
+| `title` | string | yes |  |
+| `url` | string | yes |  |
+
+### CatalogList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entries` | [CatalogEntry](#catalogentry)[] | yes |  |
+
 ### Channel
 
 | Field | Type | Required | Description |
@@ -6595,17 +6731,32 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `approval_off` | boolean | yes | Write and external calls run without a human's approval (owner's choice) |
-| `auth` | string | yes | One of: `none`, `bearer`, `header`, `basic`. |
+| `args` | string[] |  |  |
+| `auth` | string | yes | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
 | `base_url` | string | yes |  |
+| `command` | string |  |  |
 | `created_at` | string (date-time) | yes |  |
+| `env` | object |  |  |
+| `has_oauth_client_secret` | boolean |  |  |
 | `has_secret` | boolean | yes |  |
 | `header_name` | string |  |  |
+| `host_id` | string (uuid) |  |  |
+| `host_name` | string |  |  |
 | `id` | string (uuid) | yes |  |
-| `kind` | string | yes | One of: `mcp`, `http`. |
+| `kind` | string | yes | One of: `mcp`, `http`, `stdio`. |
 | `last_error` | string |  |  |
+| `network` | string[] |  |  |
+| `oauth_client_id` | string |  |  |
+| `oauth_connected` | boolean |  |  |
+| `oauth_scopes` | string |  |  |
+| `sandbox` | boolean |  |  |
+| `secret_env_keys` | string[] |  |  |
 | `secret_hint` | string |  | The last 4 characters of a long secret |
 | `slug` | string | yes | Short name; its tools are <slug>__<tool> in the gateway |
-| `state` | string | yes | One of: `new`, `ok`, `error`. |
+| `state` | string | yes | One of: `new`, `ok`, `error`, `needs_login`. |
+| `stdio_error` | string |  |  |
+| `stdio_state` | string |  | One of: `starting`, `running`, `crashed`, `refused`. |
+| `stdio_stderr` | string[] |  |  |
 | `title` | string | yes |  |
 | `tools` | [ConnectorTool](#connectortool)[] | yes |  |
 | `tools_cached_at` | string (date-time) |  |  |
@@ -6622,6 +6773,7 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `connectors` | [Connector](#connector)[] | yes |  |
+| `oauth_available` | boolean | yes | The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in |
 | `secrets_available` | boolean | yes | The server has COLONY_SECRET_KEYS: connectors may carry a secret |
 
 ### ConnectorTool
@@ -6702,11 +6854,21 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`. |
-| `base_url` | string | yes |  |
+| `args` | string[] |  |  |
+| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
+| `base_url` | string |  |  |
+| `command` | string |  |  |
+| `env` | object |  |  |
 | `header_name` | string |  |  |
-| `kind` | string | yes | One of: `mcp`, `http`. |
+| `host_id` | string (uuid) |  |  |
+| `kind` | string | yes | One of: `mcp`, `http`, `stdio`. |
+| `network` | string[] |  |  |
+| `oauth_client_id` | string |  |  |
+| `oauth_client_secret` | string |  | Write-only; optional when dynamic client registration is supported |
+| `oauth_scopes` | string |  |  |
+| `sandbox` | boolean |  | Default true |
 | `secret` | string |  | Write-only; for basic: user:password |
+| `secret_env` | object |  | Write-only secret env vars |
 | `slug` | string | yes |  |
 | `title` | string | yes |  |
 
@@ -7176,7 +7338,7 @@ The recipient's feed changed (activity.created, activity.read); sent to them alo
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `item_id` | string (uuid) |  |  |
-| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`. |
+| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`. |
 | `marked` | integer |  |  |
 
 ### EventActorCreated
@@ -8735,6 +8897,7 @@ Type: string
 | --- | --- | --- | --- |
 | `agents` | [HostAgent](#hostagent)[] | yes |  |
 | `language` | [WorkspaceLanguage](#workspacelanguage) |  | One of: `hu`, `en`. |
+| `mcp_servers` | [HostMcpServer](#hostmcpserver)[] |  |  |
 | `previews` | [HostPreview](#hostpreview)[] |  |  |
 | `storage` | [HostStorage](#hoststorage) |  | Round 54: while state is full the guard starts no runs; absent from older servers |
 | `version` | string | yes |  |
@@ -8816,6 +8979,63 @@ Type: string
 | --- | --- | --- | --- |
 | `hosts` | [Host](#host)[] | yes |  |
 
+### HostMcpPendingRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `args` | object |  |  |
+| `connector_id` | string (uuid) | yes |  |
+| `op` | string | yes | One of: `tools/list`, `tools/call`. |
+| `request_id` | string | yes |  |
+| `tool` | string |  |  |
+
+### HostMcpResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `error` | string |  |  |
+| `is_error` | boolean |  |  |
+| `text` | string |  |  |
+| `tools` | [HostMcpResultTool](#hostmcpresulttool)[] |  |  |
+
+### HostMcpResultTool
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `description` | string | yes |  |
+| `input_schema` | object |  |  |
+| `name` | string | yes |  |
+| `risk` | [ToolRisk](#toolrisk) | yes | One of: `read`, `write`, `external`. |
+
+### HostMcpSecrets
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `env` | object | yes |  |
+
+### HostMcpServer
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `args` | string[] | yes |  |
+| `command` | string | yes |  |
+| `connector_id` | string (uuid) | yes |  |
+| `env` | object | yes |  |
+| `network` | string[] | yes |  |
+| `revision` | string | yes |  |
+| `sandbox` | boolean | yes |  |
+| `secret_env_keys` | string[] | yes |  |
+| `slug` | string | yes |  |
+
+### HostMcpServerReport
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `connector_id` | string | yes |  |
+| `error` | string |  |  |
+| `state` | string | yes | One of: `starting`, `running`, `crashed`, `refused`. |
+| `stderr` | string[] |  |  |
+
 ### HostPreview
 
 | Field | Type | Required | Description |
@@ -8883,6 +9103,8 @@ Type: string
 | `exchange_dir` | string |  | Path to the secrets exchange folder (optional) |
 | `exchange_ok` | boolean |  | True when exchange_dir exists and is writable |
 | `guard_version` | string |  |  |
+| `local_mcp` | string |  | Issue #106: whether local_mcp.enabled is true in guard.yaml One of: `enabled`, `disabled`. |
+| `mcp_servers` | [HostMcpServerReport](#hostmcpserverreport)[] |  |  |
 | `os` | string |  |  |
 | `rejected` | object[] | yes |  |
 | `roots` | string[] | yes |  |
@@ -9199,6 +9421,12 @@ Type: string
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `level` | [NotifyLevel](#notifylevel) | yes | The caller's notification level: their choice, none while muted, else all for DMs and mentions for channels One of: `all`, `mentions`, `none`. |
+
+### OAuthStartResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authorize_url` | string | yes |  |
 
 ### OpenDMRequest
 
@@ -10696,6 +10924,24 @@ One of: `passed`, `failed`, `skipped`
 
 Type: string
 
+### TestConnectorRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
+| `base_url` | string | yes |  |
+| `header_name` | string |  |  |
+| `kind` | string |  | One of: `mcp`, `http`. |
+| `secret` | string |  | Write-only; never stored |
+
+### TestConnectorResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `error` | string |  |  |
+| `ok` | boolean | yes |  |
+| `tools` | [ConnectorTool](#connectortool)[] | yes |  |
+
 ### TestExtensionToolRequest
 
 | Field | Type | Required | Description |
@@ -10895,10 +11141,20 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`. |
+| `args` | string[] |  |  |
+| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
 | `base_url` | string |  |  |
+| `command` | string |  |  |
+| `env` | object |  |  |
 | `header_name` | string |  |  |
+| `host_id` | string (uuid) |  |  |
+| `network` | string[] |  |  |
+| `oauth_client_id` | string |  |  |
+| `oauth_client_secret` | string |  | Write-only; a new value replaces the old |
+| `oauth_scopes` | string |  |  |
+| `sandbox` | boolean |  |  |
 | `secret` | string |  | Write-only; a new value replaces the old |
+| `secret_env` | object |  | Write-only; empty string deletes the key |
 | `title` | string |  |  |
 
 ### UpdateDelegationSettingsRequest

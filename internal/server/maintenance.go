@@ -64,6 +64,15 @@ func (a *App) Maintain(ctx context.Context) {
 			a.logger.Info("deleted ended operator sessions", "rows", n)
 		}
 	}
+	if a.Workshop != nil {
+		if n, err := a.Workshop.SweepOAuthPending(ctx); err != nil {
+			if ctx.Err() == nil {
+				a.logger.Warn("oauth pending cleanup failed", "err", err)
+			}
+		} else if n > 0 {
+			a.logger.Info("deleted expired oauth pending rows", "rows", n)
+		}
+	}
 	res, err := a.Identity.CleanupCredentials(ctx)
 	if err != nil {
 		if ctx.Err() == nil {

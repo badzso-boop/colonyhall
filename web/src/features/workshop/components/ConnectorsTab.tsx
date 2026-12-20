@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pencil, Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { LogIn, Pencil, Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { fullTime } from "@/shared/lib";
 import {
   Badge,
@@ -23,10 +23,12 @@ import {
   useRefreshConnector,
   useSetApprovalOff,
   useSetToolRisk,
+  useStartConnectorOAuth,
   type Connector,
   type ToolRisk,
 } from "../api";
 import { ConnectorDialog } from "./ConnectorDialog";
+import { ConnectorWizard } from "./ConnectorWizard";
 
 const riskTone = {
   read: "neutral",
@@ -43,7 +45,11 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
   if (list.isPending) return <Skeleton className="h-24 w-full" />;
   if (list.isError)
     return <p className="text-ui text-danger">{list.error.message}</p>;
-  const { connectors, secrets_available: keys } = list.data;
+  const {
+    connectors,
+    secrets_available: keys,
+    oauth_available: oauthAvailable,
+  } = list.data;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -71,16 +77,24 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
               key={c.id}
               c={c}
               owner={owner}
+              oauthAvailable={oauthAvailable}
               onEdit={() => setEditing(c)}
               onDelete={() => setDeleting(c)}
             />
           ))}
         </ul>
       )}
-      {editing ? (
-        <ConnectorDialog
-          connector={editing === "new" ? null : editing}
+      {editing === "new" ? (
+        <ConnectorWizard
           secretsAvailable={keys}
+          oauthAvailable={oauthAvailable}
+          onClose={() => setEditing(null)}
+        />
+      ) : editing ? (
+        <ConnectorDialog
+          connector={editing}
+          secretsAvailable={keys}
+          oauthAvailable={oauthAvailable}
           onClose={() => setEditing(null)}
         />
       ) : null}
@@ -94,16 +108,19 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
 function ConnectorCard({
   c,
   owner,
+  oauthAvailable,
   onEdit,
   onDelete,
 }: {
   c: Connector;
   owner: boolean;
+  oauthAvailable: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation("workshop");
   const refresh = useRefreshConnector();
+  const startOAuth = useStartConnectorOAuth();
   const approval = useSetApprovalOff();
   const setRisk = useSetToolRisk();
   const fail = (e: Error) => toast(e.message, { tone: "danger" });
@@ -119,20 +136,42 @@ function ConnectorCard({
               tone={
                 c.state === "error"
                   ? "danger"
-                  : c.state === "ok"
-                    ? "success"
-                    : "neutral"
+                  : c.state === "needs_login"
+                    ? "warning"
+                    : c.state === "ok"
+                      ? "success"
+                      : "neutral"
               }
             >
               {t(`connectors.state.${c.state}`)}
             </Badge>
+            {c.stdio_state ? (
+              <Badge
+                tone={
+                  c.stdio_state === "running"
+                    ? "success"
+                    : c.stdio_state === "starting"
+                      ? "warning"
+                      : "danger"
+                }
+              >
+                {t(`stdio.state.${c.stdio_state}`)}
+              </Badge>
+            ) : null}
             {c.approval_off ? (
               <Badge tone="warning">{t("connectors.approvalOff")}</Badge>
             ) : null}
           </div>
-          <p className="mt-1 truncate font-mono text-meta text-fg-muted">
-            {c.base_url}
-          </p>
+          {c.kind === "stdio" ? (
+            <p className="mt-1 truncate font-mono text-meta text-fg-muted">
+              {c.host_name ? `${c.host_name}: ` : ""}
+              {c.command} {(c.args ?? []).join(" ")}
+            </p>
+          ) : (
+            <p className="mt-1 truncate font-mono text-meta text-fg-muted">
+              {c.base_url}
+            </p>
+          )}
           <p className="text-meta text-fg-muted">
             {c.has_secret
               ? c.secret_hint
@@ -147,10 +186,30 @@ function ConnectorCard({
               </span>
             ) : null}
           </p>
+          {c.stdio_error ? <Notice tone="danger">{c.stdio_error}</Notice> : null}
           {c.last_error ? <Notice tone="danger">{c.last_error}</Notice> : null}
         </div>
-        <div className="flex gap-1">
-          {c.kind === "mcp" ? (
+        <div className="flex items-center gap-1">
+          {c.auth === "oauth" ? (
+            <Button
+              size="sm"
+              variant={c.state === "needs_login" ? "primary" : "ghost"}
+              icon={<LogIn className="size-4" />}
+              loading={startOAuth.isPending}
+              disabled={!oauthAvailable}
+              onClick={() =>
+                startOAuth.mutate(c.id, {
+                  onSuccess: (res) => window.location.assign(res.authorize_url),
+                  onError: fail,
+                })
+              }
+            >
+              {c.state === "needs_login" && c.last_error
+                ? t("connectors.signInAgain")
+                : t("connectors.signIn")}
+            </Button>
+          ) : null}
+          {c.kind === "mcp" || c.kind === "stdio" ? (
             <IconButton
               label={t("connectors.refresh")}
               icon={<RefreshCw className="size-4" />}
@@ -247,6 +306,22 @@ function ConnectorCard({
           </ul>
         </details>
       )}
+      {c.kind === "stdio" ? (
+        <details>
+          <summary className="cursor-pointer text-ui font-medium">
+            {t("stdio.logs")}
+          </summary>
+          {c.stdio_stderr && c.stdio_stderr.length > 0 ? (
+            <pre className="mt-2 max-h-48 overflow-auto rounded-md border border-border bg-surface-raised p-2 font-mono text-meta">
+              {c.stdio_stderr.join("\n")}
+            </pre>
+          ) : (
+            <p className="mt-1 text-meta text-fg-muted">
+              {t("stdio.noLogs")}
+            </p>
+          )}
+        </details>
+      ) : null}
     </li>
   );
 }

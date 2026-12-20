@@ -70,6 +70,15 @@ type Config struct {
 	RateLimitReserve int               `yaml:"rate_limit_reserve"` // default 90 (%)
 	RateLimitWarn    int               `yaml:"rate_limit_warn"`    // default 80 (%)
 	BudgetAccounts   map[string]string `yaml:"budget_accounts"`    // optional client -> shared account key (Focus 7.7)
+
+	// LocalMCP controls whether this machine may run local stdio MCP servers
+	// configured in the Workshop (#106). Off by default; server config cannot enable it.
+	LocalMCP LocalMCPConfig `yaml:"local_mcp"`
+}
+
+// LocalMCPConfig controls local stdio MCP servers on this machine (#106).
+type LocalMCPConfig struct {
+	Enabled bool `yaml:"enabled"`
 }
 
 // tmuxSocketRe limits tmux_socket to a plain file name (tmux -L).

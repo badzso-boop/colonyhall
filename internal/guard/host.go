@@ -110,6 +110,7 @@ type Supervisor struct {
 	codegraph *CodeGraph
 	previews  *PreviewSupervisor
 	terminals *TerminalManager
+	mcpMgr    *MCPManager
 	runSlots  *RunSlots // max_concurrent_runs, shared by all agents
 	// testRunWake is poked by the host WebSocket when a person queued a
 	// test run on this machine.
@@ -282,6 +283,18 @@ func (s *Supervisor) start(ctx context.Context) error {
 			}
 		})
 	}
+	s.mcpMgr = NewMCPManager(MCPManagerConfig{
+		Enabled:          s.Cfg.LocalMCP.Enabled,
+		AllowUnsandboxed: s.Cfg.AllowUnsandboxed,
+		Sandbox:          s.sandbox,
+		StateDir:         filepath.Join(stateDir, "mcp"),
+		FetchSecrets: func(ctx context.Context, connectorID string) (map[string]string, error) {
+			return s.host.HostMCPServerSecrets(ctx, connectorID)
+		},
+		OnChange: func() { s.report(context.Background()) },
+		Log:      s.Log,
+		Now:      nowFn,
+	})
 	return nil
 }
 
@@ -357,7 +370,8 @@ func (s *Supervisor) hostWS() *HostWS {
 		CheckLogin: NewLoginChecker(run, s.clientBin("claude-code"), filepath.Join(s.stateDir(), "login-check")),
 		OnLogin:    func() { s.report(context.Background()) },
 		OnTestRun:  s.wakeTestRuns,
-		OnDeploy:   s.wakeDeploys}
+		OnDeploy:   s.wakeDeploys,
+		MCP:        s.mcpMgr}
 }
 
 func (s *Supervisor) sync(ctx context.Context) {
@@ -418,6 +432,9 @@ func (s *Supervisor) sync(ctx context.Context) {
 func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 	s.storage.Set(cfg.Storage)
 	s.lang.Set(cfg.Language)
+	if s.mcpMgr != nil {
+		s.mcpMgr.Reconcile(ctx, cfg.MCPServers)
+	}
 	s.mu.Lock()
 	prevRejected := slices.Clone(s.rejected)
 	s.mu.Unlock()
@@ -995,6 +1012,9 @@ func (s *Supervisor) stopAll() {
 	if s.terminals != nil {
 		s.terminals.KillAll("halt")
 	}
+	if s.mcpMgr != nil {
+		s.mcpMgr.StopAll()
+	}
 }
 
 // WakeAll wakes all managed agents immediately.
@@ -1150,6 +1170,14 @@ func (s *Supervisor) report(ctx context.Context) {
 	r.BudgetAccounts = s.buildBudgetAccountsLocked(r.ClaudeLimits)
 	s.mu.Unlock()
 	r.Codegraph = s.codegraph.Report()
+	if s.Cfg.LocalMCP.Enabled {
+		r.LocalMCP = "enabled"
+	} else {
+		r.LocalMCP = "disabled"
+	}
+	if s.mcpMgr != nil {
+		r.MCPServers = s.mcpMgr.Report()
+	}
 	r.AllowUnsandboxed = s.Cfg.AllowUnsandboxed
 	r.ExchangeDir = s.Cfg.ExchangeDir
 	r.ExchangeOK = s.exchangeOK

@@ -28,12 +28,15 @@ const (
 	// KindOperatorAccess: the platform operator opened a break-glass
 	// access to the workspace (round 51b); for its owners.
 	KindOperatorAccess Kind = "operator_access"
+	// KindConnectorLogin: an OAuth connector's token can no longer be
+	// refreshed and its creator needs to sign in again (issue #104).
+	KindConnectorLogin Kind = "connector_login"
 )
 
 // ValidKind reports whether k is a known kind.
 func ValidKind(k Kind) bool {
 	switch k {
-	case KindMention, KindThreadReply, KindReaction, KindApproval, KindQuestion, KindImportant, KindReminder, KindOperatorAccess:
+	case KindMention, KindThreadReply, KindReaction, KindApproval, KindQuestion, KindImportant, KindReminder, KindOperatorAccess, KindConnectorLogin:
 		return true
 	}
 	return false

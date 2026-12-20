@@ -769,6 +769,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workshop/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner and admins. Built-in list of well-known remote MCP servers for the setup wizard. */
+        get: operations["listWorkshopCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workshop/connectors/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Owner and admins. Tests connecting to an MCP server and listing its
+         *     tools before saving. Neither the connector nor its secret is stored.
+         */
+        post: operations["testConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workshop/connectors": {
         parameters: {
             query?: never;
@@ -835,6 +872,51 @@ export interface paths {
         put?: never;
         /** @description Owner and admins. Fetches an MCP connector's tool list again. */
         post: operations["refreshConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workshop/connectors/{connectorId}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Owner and admins. Discovers the OAuth metadata of an OAuth connector,
+         *     registers a client dynamically when needed, saves a short-lived PKCE
+         *     state, and returns the authorization URL for the browser.
+         */
+        post: operations["startConnectorOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workshop/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Browser redirect target after OAuth sign-in. Requires a logged-in
+         *     session belonging to the same actor who started the flow; exchanges
+         *     the code with the PKCE verifier, stores the token encrypted, refreshes
+         *     the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
+         */
+        get: operations["completeConnectorOAuth"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2750,6 +2832,63 @@ export interface paths {
          *     answer after the timeout is 410.
          */
         post: operations["postHostFsResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/mcp/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Guard (host token). Fetches a pending local stdio MCP request for this host. */
+        get: operations["getHostMcpRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/mcp/{requestId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Guard (host token). Delivers the answer of a local stdio MCP request. */
+        post: operations["postHostMcpResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/mcp-servers/{connectorId}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Guard (host token). Fetches the secret environment variables of a local stdio MCP connector belonging to this host. */
+        get: operations["getHostMcpServerSecrets"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7037,7 +7176,7 @@ export interface components {
             deleted?: boolean;
         };
         /** @enum {string} */
-        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access";
+        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access" | "connector_login";
         ActivityItem: {
             /** Format: uuid */
             id: string;
@@ -7159,6 +7298,12 @@ export interface components {
              * @description Round 38: when the Claude login token (claude setup-token) was set; absent when there is none. The token itself never leaves the machine.
              */
             claude_login_set_at?: string;
+            /**
+             * @description Issue #106: whether local_mcp.enabled is true in guard.yaml
+             * @enum {string}
+             */
+            local_mcp?: "enabled" | "disabled";
+            mcp_servers?: components["schemas"]["HostMcpServerReport"][];
             rejected: {
                 agent_id: string;
                 path: string;
@@ -7408,6 +7553,58 @@ export interface components {
             previews?: components["schemas"]["HostPreview"][];
             /** @description Round 54: while state is full the guard starts no runs; absent from older servers */
             storage?: components["schemas"]["HostStorage"];
+            mcp_servers?: components["schemas"]["HostMcpServer"][];
+        };
+        HostMcpServer: {
+            /** Format: uuid */
+            connector_id: string;
+            slug: string;
+            command: string;
+            args: string[];
+            env: {
+                [key: string]: string;
+            };
+            secret_env_keys: string[];
+            sandbox: boolean;
+            network: string[];
+            revision: string;
+        };
+        HostMcpServerReport: {
+            connector_id: string;
+            /** @enum {string} */
+            state: "starting" | "running" | "crashed" | "refused";
+            error?: string;
+            stderr?: string[];
+        };
+        HostMcpPendingRequest: {
+            request_id: string;
+            /** Format: uuid */
+            connector_id: string;
+            /** @enum {string} */
+            op: "tools/list" | "tools/call";
+            tool?: string;
+            args?: {
+                [key: string]: unknown;
+            };
+        };
+        HostMcpResultTool: {
+            name: string;
+            description: string;
+            input_schema?: {
+                [key: string]: unknown;
+            };
+            risk: components["schemas"]["ToolRisk"];
+        };
+        HostMcpResult: {
+            tools?: components["schemas"]["HostMcpResultTool"][];
+            text?: string;
+            is_error?: boolean;
+            error?: string;
+        };
+        HostMcpSecrets: {
+            env: {
+                [key: string]: string;
+            };
         };
         /** @enum {string} */
         WorkspaceLanguage: "hu" | "en";
@@ -8271,18 +8468,37 @@ export interface components {
             slug: string;
             title: string;
             /** @enum {string} */
-            kind: "mcp" | "http";
+            kind: "mcp" | "http" | "stdio";
             base_url: string;
             /** @enum {string} */
-            auth: "none" | "bearer" | "header" | "basic";
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
             header_name?: string;
             has_secret: boolean;
             /** @description The last 4 characters of a long secret */
             secret_hint?: string;
+            oauth_client_id?: string;
+            has_oauth_client_secret?: boolean;
+            oauth_connected?: boolean;
+            oauth_scopes?: string;
+            /** Format: uuid */
+            host_id?: string;
+            host_name?: string;
+            command?: string;
+            args?: string[];
+            env?: {
+                [key: string]: string;
+            };
+            secret_env_keys?: string[];
+            sandbox?: boolean;
+            network?: string[];
+            /** @enum {string} */
+            stdio_state?: "starting" | "running" | "crashed" | "refused";
+            stdio_error?: string;
+            stdio_stderr?: string[];
             /** @description Write and external calls run without a human's approval (owner's choice) */
             approval_off: boolean;
             /** @enum {string} */
-            state: "new" | "ok" | "error";
+            state: "new" | "ok" | "error" | "needs_login";
             last_error?: string;
             tools: components["schemas"]["ConnectorTool"][];
             /** Format: date-time */
@@ -8296,30 +8512,104 @@ export interface components {
             connectors: components["schemas"]["Connector"][];
             /** @description The server has COLONY_SECRET_KEYS: connectors may carry a secret */
             secrets_available: boolean;
+            /** @description The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in */
+            oauth_available: boolean;
         };
-        CreateConnectorRequest: {
-            slug: string;
+        OAuthStartResponse: {
+            authorize_url: string;
+        };
+        CatalogEntry: {
+            id: string;
             title: string;
+            description_key: string;
+            url: string;
             /** @enum {string} */
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
+            default_scopes?: string;
+            docs_url: string;
+        };
+        CatalogList: {
+            entries: components["schemas"]["CatalogEntry"][];
+        };
+        TestConnectorRequest: {
+            /**
+             * @default mcp
+             * @enum {string}
+             */
             kind: "mcp" | "http";
             base_url: string;
             /**
              * @default none
              * @enum {string}
              */
-            auth: "none" | "bearer" | "header" | "basic";
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
+            header_name?: string;
+            /** @description Write-only; never stored */
+            secret?: string;
+        };
+        TestConnectorResponse: {
+            ok: boolean;
+            tools: components["schemas"]["ConnectorTool"][];
+            error?: string;
+        };
+        CreateConnectorRequest: {
+            slug: string;
+            title: string;
+            /** @enum {string} */
+            kind: "mcp" | "http" | "stdio";
+            base_url?: string;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
             header_name?: string;
             /** @description Write-only; for basic: user:password */
             secret?: string;
+            oauth_client_id?: string;
+            /** @description Write-only; optional when dynamic client registration is supported */
+            oauth_client_secret?: string;
+            oauth_scopes?: string;
+            /** Format: uuid */
+            host_id?: string;
+            command?: string;
+            args?: string[];
+            env?: {
+                [key: string]: string;
+            };
+            /** @description Write-only secret env vars */
+            secret_env?: {
+                [key: string]: string;
+            };
+            /** @description Default true */
+            sandbox?: boolean;
+            network?: string[];
         };
         UpdateConnectorRequest: {
             title?: string;
             base_url?: string;
             /** @enum {string} */
-            auth?: "none" | "bearer" | "header" | "basic";
+            auth?: "none" | "bearer" | "header" | "basic" | "oauth";
             header_name?: string;
             /** @description Write-only; a new value replaces the old */
             secret?: string;
+            oauth_client_id?: string;
+            /** @description Write-only; a new value replaces the old */
+            oauth_client_secret?: string;
+            oauth_scopes?: string;
+            /** Format: uuid */
+            host_id?: string;
+            command?: string;
+            args?: string[];
+            env?: {
+                [key: string]: string;
+            };
+            /** @description Write-only; empty string deletes the key */
+            secret_env?: {
+                [key: string]: string;
+            };
+            sandbox?: boolean;
+            network?: string[];
         };
         ConnectorApprovalRequest: {
             approval_off: boolean;
@@ -12602,6 +12892,55 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listWorkshopCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogList"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    testConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestConnectorRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestConnectorResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listConnectors: {
         parameters: {
             query?: never;
@@ -12752,6 +13091,57 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    startConnectorOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeConnectorOAuth: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect back to Workshop */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
@@ -15730,6 +16120,85 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             410: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHostMcpRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending MCP request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostMcpPendingRequest"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    postHostMcpResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostMcpResult"];
+            };
+        };
+        responses: {
+            /** @description Delivered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHostMcpServerSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Secret env map */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostMcpSecrets"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

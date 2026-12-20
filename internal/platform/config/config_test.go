@@ -205,3 +205,18 @@ func TestFeatureFocus(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicURL(t *testing.T) {
+	t.Setenv("COLONY_STORE", "memory")
+	t.Setenv("COLONY_PUBLIC_URL", "https://colony.example.com/")
+	c, err := FromEnv()
+	if err != nil || c.PublicURL != "https://colony.example.com" {
+		t.Fatalf("valid COLONY_PUBLIC_URL: %q %v", c.PublicURL, err)
+	}
+	for _, bad := range []string{"not-a-url", "ftp://colony.example.com", "https://colony.example.com/?x=1"} {
+		t.Setenv("COLONY_PUBLIC_URL", bad)
+		if _, err := FromEnv(); err == nil {
+			t.Errorf("expected COLONY_PUBLIC_URL=%q to fail", bad)
+		}
+	}
+}

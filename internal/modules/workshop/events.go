@@ -5,13 +5,15 @@ package workshop
 
 // Events (audited). Never a secret or a tool's input or output.
 const (
-	EventConnectorCreated   = "workshop.connector_created"
-	EventConnectorUpdated   = "workshop.connector_updated"
-	EventConnectorDeleted   = "workshop.connector_deleted"
-	EventApprovalOffChanged = "workshop.approval_off_changed"
-	EventRiskOverridden     = "workshop.risk_overridden"
-	EventGrantAdded         = "workshop.grant_added"
-	EventGrantRevoked       = "workshop.grant_revoked"
+	EventConnectorCreated        = "workshop.connector_created"
+	EventConnectorUpdated        = "workshop.connector_updated"
+	EventConnectorDeleted        = "workshop.connector_deleted"
+	EventConnectorOAuthConnected = "workshop.connector_oauth_connected"
+	EventConnectorNeedsLogin     = "workshop.connector_needs_login"
+	EventApprovalOffChanged      = "workshop.approval_off_changed"
+	EventRiskOverridden          = "workshop.risk_overridden"
+	EventGrantAdded              = "workshop.grant_added"
+	EventGrantRevoked            = "workshop.grant_revoked"
 
 	EventExtensionCreated  = "workshop.extension_created"
 	EventVersionAdded      = "workshop.version_added"
@@ -45,6 +47,14 @@ type ConnectorChanged struct {
 	// Tool and Risk are set on risk_overridden ("" risk: override removed).
 	Tool string `json:"tool,omitempty"`
 	Risk string `json:"risk,omitempty"`
+}
+
+// ConnectorNeedsLogin is emitted once when an OAuth connector's token can
+// no longer be refreshed and its creator must sign in again.
+type ConnectorNeedsLogin struct {
+	ConnectorID string `json:"connector_id"`
+	Slug        string `json:"slug"`
+	CreatedBy   string `json:"created_by"`
 }
 
 // GrantChanged is the payload of the grant events.
