@@ -574,6 +574,97 @@ func TestAgentDraftsAutomationEndToEnd(t *testing.T) {
 	}
 }
 
+// TestAgentDraftsWebhookAutomationCreateAddress verifies that approving a
+// draft webhook automation activates it without a discarded token
+// (has_webhook=false) and lets the approver create a working webhook address.
+func TestAgentDraftsWebhookAutomationCreateAddress(t *testing.T) {
+	e := newEnv(t)
+	general := getGeneralChannelID(t, e)
+	ctx := context.Background()
+
+	sess, err := fakeagent.Connect(ctx, e.srv.URL+"/mcp", server.DevAgentToken, headerMap{
+		"X-Colonyhall-Channel": general,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	out, isErr := callIn(t, sess, "automation_draft", map[string]any{
+		"title":   "Deploy webhook from draft",
+		"trigger": map[string]any{"kind": "webhook"},
+		"action":  map[string]any{"kind": "post_message", "body": "Deploy webhook received"},
+		"output":  map[string]any{"channel": general},
+	})
+	if isErr {
+		t.Fatalf("automation_draft webhook: %s", out)
+	}
+	var draftRes struct {
+		ID         string `json:"id"`
+		ApprovalID string `json:"approval_id"`
+	}
+	if err := jsonUnmarshal(out, &draftRes); err != nil {
+		t.Fatalf("decode draft response: %v (%s)", err, out)
+	}
+
+	if s := e.do("POST", "/api/v1/approvals/"+draftRes.ApprovalID, server.DevAdminToken,
+		map[string]any{"decision": "allow"}, nil); s != http.StatusOK {
+		t.Fatalf("approve draft: %d", s)
+	}
+	if err := e.app.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Activated without a secret token so nothing is discarded unseen.
+	var active apispec.Automation
+	if s := e.do("GET", "/api/v1/automations/"+draftRes.ID, server.DevAdminToken, nil, &active); s != http.StatusOK {
+		t.Fatalf("get activated webhook automation: %d", s)
+	}
+	if active.State != "active" || active.HasWebhook {
+		t.Fatalf("expected active with has_webhook=false before address creation, got %+v", active)
+	}
+
+	// Human creates the address from the Schedules page endpoint.
+	var created struct {
+		Path string `json:"path"`
+	}
+	if s := e.do("POST", "/api/v1/automations/"+draftRes.ID+"/webhook", server.DevAdminToken, nil, &created); s != http.StatusOK || created.Path == "" {
+		t.Fatalf("create webhook address: %d %+v", s, created)
+	}
+	if s := e.do("GET", "/api/v1/automations/"+draftRes.ID, server.DevAdminToken, nil, &active); s != http.StatusOK {
+		t.Fatalf("get webhook automation after creation: %d", s)
+	}
+	if !active.HasWebhook {
+		t.Fatalf("expected has_webhook=true after creating address, got %+v", active)
+	}
+
+	// Posting to the created address fires the automation.
+	req, _ := http.NewRequest("POST", e.srv.URL+created.Path, bytes.NewBufferString(`{"release":"v2.0"}`))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("webhook POST status=%d, want 202", resp.StatusCode)
+	}
+	work(t, e)
+	var msgs struct {
+		Messages []struct{ Body string } `json:"messages"`
+	}
+	e.do("GET", "/api/v1/channels/"+general+"/messages", server.DevAdminToken, nil, &msgs)
+	found := false
+	for _, m := range msgs.Messages {
+		if m.Body == "Deploy webhook received" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected webhook automation message in #general, got %+v", msgs.Messages)
+	}
+}
+
 type headerMap map[string]string
 
 func (h headerMap) RoundTrip(r *http.Request) (*http.Response, error) {

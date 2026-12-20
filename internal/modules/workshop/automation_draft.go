@@ -369,7 +369,8 @@ func (s *Service) ExpireDraftAutomations(ctx context.Context) (int64, error) {
 }
 
 // onApprovalDecided activates or applies an agent-drafted automation when its
-// approval card is decided by a human (runs inside the workshop consumer tx).
+// approval card is decided by a human. Each mutation runs atomically inside
+// s.Tx.InTx and notifies subscribers only after the transaction commits.
 func (s *Service) onApprovalDecided(ctx context.Context, workspaceID ids.ID, p approval.ApprovalDecided) error {
 	appID, err := ids.Parse(p.ApprovalID)
 	if err != nil || appID == ids.Nil {
@@ -409,36 +410,40 @@ func (s *Service) onApprovalDecided(ctx context.Context, workspaceID ids.ID, p a
 		if err != nil {
 			return s.Store.DeleteAutomation(ctx, workspaceID, draft.ID, now)
 		}
-		if err := s.Store.ActivateDraftAutomation(ctx, workspaceID, draft.ID, approver.ID, now); err != nil {
-			return err
-		}
-		st := RoutineState{
-			ID:           s.IDs.New(),
-			WorkspaceID:  workspaceID,
-			AutomationID: draft.ID,
-			Routine:      "automation",
-			NextRunAt:    next,
-		}
-		if draft.Trigger.Kind == TriggerWebhook {
-			if _, hash, err := generateWebhookToken(); err == nil {
-				st.WebhookTokenHash = hash
+		var seq int64
+		err = s.Tx.InTx(ctx, func(ctx context.Context) error {
+			// For webhook triggers drafted by an agent, create the routine state
+			// without a token so no unusable secret is discarded; the approver
+			// creates the one-time address from the Schedules page.
+			st := RoutineState{
+				ID:           s.IDs.New(),
+				WorkspaceID:  workspaceID,
+				AutomationID: draft.ID,
+				Routine:      "automation",
+				NextRunAt:    next,
 			}
-		}
-		if err := s.Store.UpsertAutomationRoutineState(ctx, st); err != nil {
+			if err := s.Store.UpsertAutomationRoutineState(ctx, st); err != nil {
+				return err
+			}
+			if err := s.Store.ActivateDraftAutomation(ctx, workspaceID, draft.ID, approver.ID, now); err != nil {
+				return err
+			}
+			payload := AutomationChanged{
+				AutomationID: draft.ID.String(), Title: draft.Title, State: AutoActive,
+				TriggerKind: draft.Trigger.Kind, ActionKind: draft.Action.Kind,
+			}
+			if next != nil {
+				payload.NextRunAt = next.Format(time.RFC3339)
+			}
+			var err error
+			seq, err = s.emit(ctx, approver, EventAutomationCreated, "automation", draft.ID, payload)
+			return err
+		})
+		if err != nil {
 			return err
 		}
-		payload := AutomationChanged{
-			AutomationID: draft.ID.String(), Title: draft.Title, State: AutoActive,
-			TriggerKind: draft.Trigger.Kind, ActionKind: draft.Action.Kind,
-		}
-		if next != nil {
-			payload.NextRunAt = next.Format(time.RFC3339)
-		}
-		seq, err := s.emit(ctx, approver, EventAutomationCreated, "automation", draft.ID, payload)
-		if err == nil {
-			s.notify(seq)
-		}
-		return err
+		s.notify(seq)
+		return nil
 
 	case DraftOpUpdate:
 		target, err := s.Store.GetAutomation(ctx, workspaceID, draft.TargetAutomationID)
@@ -460,31 +465,37 @@ func (s *Service) onApprovalDecided(ctx context.Context, workspaceID ids.ID, p a
 		target.Action = draft.Action
 		target.Output = draft.Output
 		target.UpdatedAt = now
-		if err := s.Store.UpdateAutomation(ctx, target); err != nil {
-			return err
-		}
 		stateNext := next
 		if target.State == AutoPaused {
 			stateNext = nil
 		}
-		st, stErr := s.Store.GetRoutineStateByAutomation(ctx, workspaceID, target.ID)
-		if stErr != nil {
-			st = RoutineState{ID: s.IDs.New(), WorkspaceID: workspaceID, AutomationID: target.ID, Routine: "automation"}
-		}
-		st.NextRunAt = stateNext
-		if err := s.Store.UpsertAutomationRoutineState(ctx, st); err != nil {
+		var seq int64
+		err = s.Tx.InTx(ctx, func(ctx context.Context) error {
+			st, stErr := s.Store.GetRoutineStateByAutomation(ctx, workspaceID, target.ID)
+			if stErr != nil {
+				st = RoutineState{ID: s.IDs.New(), WorkspaceID: workspaceID, AutomationID: target.ID, Routine: "automation"}
+			}
+			st.NextRunAt = stateNext
+			if err := s.Store.UpsertAutomationRoutineState(ctx, st); err != nil {
+				return err
+			}
+			if err := s.Store.UpdateAutomation(ctx, target); err != nil {
+				return err
+			}
+			if err := s.Store.DeleteAutomation(ctx, workspaceID, draft.ID, now); err != nil {
+				return err
+			}
+			var err error
+			seq, err = s.emit(ctx, approver, EventAutomationUpdated, "automation", target.ID, AutomationChanged{
+				AutomationID: target.ID.String(), Title: target.Title, State: target.State,
+			})
 			return err
-		}
-		if err := s.Store.DeleteAutomation(ctx, workspaceID, draft.ID, now); err != nil {
-			return err
-		}
-		seq, err := s.emit(ctx, approver, EventAutomationUpdated, "automation", target.ID, AutomationChanged{
-			AutomationID: target.ID.String(), Title: target.Title, State: target.State,
 		})
-		if err == nil {
-			s.notify(seq)
+		if err != nil {
+			return err
 		}
-		return err
+		s.notify(seq)
+		return nil
 
 	case DraftOpDelete:
 		target, err := s.Store.GetAutomation(ctx, workspaceID, draft.TargetAutomationID)
@@ -494,25 +505,35 @@ func (s *Service) onApprovalDecided(ctx context.Context, workspaceID ids.ID, p a
 		if target.CreatedBy != approver.ID && !approver.IsAdmin() {
 			return s.Store.DeleteAutomation(ctx, workspaceID, draft.ID, now)
 		}
-		if err := s.Store.DeleteAutomation(ctx, workspaceID, target.ID, now); err != nil {
-			return err
-		}
-		if st, err := s.Store.GetRoutineStateByAutomation(ctx, workspaceID, target.ID); err == nil {
-			_ = s.Store.SetRoutineNext(ctx, workspaceID, st.ID, nil, st.LastRunAt)
-			if len(st.WebhookTokenHash) > 0 {
-				_ = s.Store.SetRoutineWebhook(ctx, workspaceID, st.ID, nil)
+		var seq int64
+		err = s.Tx.InTx(ctx, func(ctx context.Context) error {
+			if st, err := s.Store.GetRoutineStateByAutomation(ctx, workspaceID, target.ID); err == nil {
+				if err := s.Store.SetRoutineNext(ctx, workspaceID, st.ID, nil, st.LastRunAt); err != nil {
+					return err
+				}
+				if len(st.WebhookTokenHash) > 0 {
+					if err := s.Store.SetRoutineWebhook(ctx, workspaceID, st.ID, nil); err != nil {
+						return err
+					}
+				}
 			}
-		}
-		if err := s.Store.DeleteAutomation(ctx, workspaceID, draft.ID, now); err != nil {
+			if err := s.Store.DeleteAutomation(ctx, workspaceID, target.ID, now); err != nil {
+				return err
+			}
+			if err := s.Store.DeleteAutomation(ctx, workspaceID, draft.ID, now); err != nil {
+				return err
+			}
+			var err error
+			seq, err = s.emit(ctx, approver, EventAutomationDeleted, "automation", target.ID, AutomationChanged{
+				AutomationID: target.ID.String(), Title: target.Title, State: AutoDeleted,
+			})
+			return err
+		})
+		if err != nil {
 			return err
 		}
-		seq, err := s.emit(ctx, approver, EventAutomationDeleted, "automation", target.ID, AutomationChanged{
-			AutomationID: target.ID.String(), Title: target.Title, State: AutoDeleted,
-		})
-		if err == nil {
-			s.notify(seq)
-		}
-		return err
+		s.notify(seq)
+		return nil
 	}
 	return nil
 }

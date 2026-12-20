@@ -249,7 +249,7 @@ A sablon csak `{{input.x}}` helyettesítést ismer (URL-ben kódolva, JSON-törz
 ### 13.6 Jóváhagyás
 
 - A `write` és `external` kockázatú kapcsolat- és bővítményhívás **alapból jóváhagyást kér**: a meglévő `approval` modul (`CreateRequest` + `WaitForDecision`, a jóváhagyási kártya a beszélgetésben, 10 perc). A kártyán: bővítmény, eszköz, kockázat, a bemenet (max 8000 karakter, ahogy ma).
-- Ki dönthet: a hívó agent tulajdonosa, vagy admin (a mai szabály).
+- Ki dönthet: a hívó agent tulajdonosa, vagy admin (a mai szabály). Felhasználói automatizálásnál, amely a létrehozója nevében fut (`run_tool`), a létrehozó ember (tulajdonos vagy admin) vagy egy másik admin a saját automatizálása író/külső hívását is jóváhagyhatja; agent továbbra sem hagyhat jóvá semmit, mert a `Decide` mindig embert követel meg.
 - **Agent nélküli rutin** `write`/`external` hívása: a jóváhagyási kártya a rutin kimeneti beszélgetésébe kerül, a futás addig vár (legfeljebb 10 perc, utána `timeout`).
 - **`approval_off`:** a tulajdonos bővítményenként vagy kapcsolatonként kikapcsolhatja; auditálva, a Műhelyben jól látható jelzéssel. A mag eszközei (`send` stb.) nem kérnek jóváhagyást (mint ma).
 

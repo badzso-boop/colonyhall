@@ -145,6 +145,7 @@
     "webhookReadyHint": "Copy this secret URL now — it is shown only once. Send a POST request to trigger the automation.",
     "copyUrl": "Copy",
     "copied": "Copied",
+    "createWebhook": "Create address",
     "rotateWebhook": "New webhook URL",
     "actions": {
       "post_message": "Post a message",

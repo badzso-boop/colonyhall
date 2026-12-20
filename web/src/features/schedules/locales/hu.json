@@ -145,6 +145,7 @@
     "webhookReadyHint": "Másold ki most ezt a titkos címet — csak egyszer jelenik meg. POST kéréssel indítja az automatizálást.",
     "copyUrl": "Másolás",
     "copied": "Másolva",
+    "createWebhook": "Cím létrehozása",
     "rotateWebhook": "Új webhook-cím",
     "actions": {
       "post_message": "Üzenet küldése",

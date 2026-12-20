@@ -96,8 +96,25 @@ function setupPage(actor: Actor = owner) {
               created_at: "",
               updated_at: "",
             },
+            {
+              id: "a-hook-draft",
+              created_by: actor.id,
+              drafted_by: "ag1",
+              title: "Drafted deploy hook",
+              state: "active",
+              trigger: { kind: "webhook" },
+              action: { kind: "post_message", body: "hooked" },
+              output: { channel_id: "c1" },
+              run_count: 0,
+              last_error: "",
+              has_webhook: false,
+              created_at: "",
+              updated_at: "",
+            },
           ],
         });
+      if (path.endsWith("/automations/a-hook-draft/webhook") && req.method === "POST")
+        return json({ path: "/api/v1/hooks/ext/w1/st-draft/created-token" });
       if (path.endsWith("/automations/a1/runs"))
         return json({ runs: [{ id: "ar1", due_at: "2026-11-01T08:00:00Z", started_at: "2026-11-01T08:00:01Z", state: "done", late: false, manual: false, error: "", message_id: "m9" }] });
       if (path.endsWith("/schedules")) return json({ schedules: [] });
@@ -139,10 +156,10 @@ test("buildInputTemplate and validateToolInput enforce JSON Schema", () => {
 test("3-step automation builder: run_tool creates automation with schema-validated input, and unified list shows drafted-by and runs", async () => {
   const calls = setupPage(owner);
   expect(await screen.findByText("Jira daily")).toBeTruthy();
-  expect(screen.getByText("Vázlat: @helper")).toBeTruthy();
+  expect(screen.getAllByText("Vázlat: @helper").length).toBeGreaterThanOrEqual(1);
 
   // Expand run history on automation row
-  fireEvent.click(screen.getByRole("button", { name: "Futási előzmények" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Futási előzmények" })[0]!);
   expect(await screen.findByRole("link", { name: "Üzenet megnyitása" })).toBeTruthy();
 
   // Open 3-step builder for a new run_tool automation
@@ -184,5 +201,19 @@ test("webhook automation shows its secret URL once after saving; member cannot p
 
   // Webhook URL shown once
   const urlInput = await screen.findByDisplayValue(/\/api\/v1\/hooks\/ext\/w1\/st1\/secret-token/);
+  expect(urlInput).toBeTruthy();
+});
+
+test("drafted webhook automation without token shows Create address and opens one-time URL dialog", async () => {
+  const calls = setupPage(owner);
+  expect(await screen.findByText("Drafted deploy hook")).toBeTruthy();
+
+  const createBtn = screen.getByRole("button", { name: "Cím létrehozása" });
+  fireEvent.click(createBtn);
+
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/automations/a-hook-draft/webhook"))).toBe(true),
+  );
+  const urlInput = await screen.findByDisplayValue(/\/api\/v1\/hooks\/ext\/w1\/st-draft\/created-token/);
   expect(urlInput).toBeTruthy();
 });

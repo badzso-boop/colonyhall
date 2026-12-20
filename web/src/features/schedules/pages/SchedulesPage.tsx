@@ -518,21 +518,40 @@ export default function SchedulesPage() {
                               onClick={() => runAutoNow.mutate(a.id, { onSuccess: () => toast(t("automation.queuedToast")), onError: onErr })}
                             />
                           ) : null}
-                          {a.trigger.kind === "webhook" && a.state !== "deleted" ? (
-                            <IconButton
-                              size="sm"
-                              label={t("automation.rotateWebhook")}
-                              icon={<Link2 className="size-3.5" />}
-                              onClick={() =>
-                                rotateHook.mutate(a.id, {
-                                  onSuccess: (res) => {
-                                    setCopiedHook(false);
-                                    setRotatedHook(res.path);
-                                  },
-                                  onError: onErr,
-                                })
-                              }
-                            />
+                          {a.trigger.kind === "webhook" && a.state !== "deleted" && a.state !== "draft" ? (
+                            a.has_webhook ? (
+                              <IconButton
+                                size="sm"
+                                label={t("automation.rotateWebhook")}
+                                icon={<Link2 className="size-3.5" />}
+                                onClick={() =>
+                                  rotateHook.mutate(a.id, {
+                                    onSuccess: (res) => {
+                                      setCopiedHook(false);
+                                      setRotatedHook(res.path);
+                                    },
+                                    onError: onErr,
+                                  })
+                                }
+                              />
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                icon={<Link2 className="size-3.5" />}
+                                onClick={() =>
+                                  rotateHook.mutate(a.id, {
+                                    onSuccess: (res) => {
+                                      setCopiedHook(false);
+                                      setRotatedHook(res.path);
+                                    },
+                                    onError: onErr,
+                                  })
+                                }
+                              >
+                                {t("automation.createWebhook")}
+                              </Button>
+                            )
                           ) : null}
                           {a.state !== "deleted" ? (
                             <IconButton size="sm" label={t("cancelSchedule")} icon={<XCircle className="size-3.5" />} onClick={() => setConfirmRow(row)} />
