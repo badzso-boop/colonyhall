@@ -160,6 +160,12 @@ func (g *HostGateway) PushHostDeploy(hostID ids.ID, deployID string) bool {
 	return g.push(hostID, HostFsRequestFrame{Type: "host.deploy.request", RequestID: deployID})
 }
 
+// PushHostMCPRequest sends an mcp.request frame to the host's connections only;
+// the guard fetches the request with its host token and posts the answer (#106).
+func (g *HostGateway) PushHostMCPRequest(hostID ids.ID, requestID string) bool {
+	return g.push(hostID, HostFsRequestFrame{Type: "mcp.request", RequestID: requestID})
+}
+
 func (g *HostGateway) push(hostID ids.ID, frame HostFsRequestFrame) bool {
 	g.mu.Lock()
 	var recipients []*hostConn

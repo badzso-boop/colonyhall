@@ -391,25 +391,39 @@ type CompactionUnit struct {
 }
 
 type Connector struct {
-	ID            uuid.UUID
-	WorkspaceID   uuid.UUID
-	Slug          string
-	Title         string
-	Kind          string
-	BaseUrl       string
-	Auth          string
-	HeaderName    string
-	SecretID      *uuid.UUID
-	ApprovalOff   bool
-	RiskOverrides []byte
-	ToolsCache    []byte
-	ToolsCachedAt *time.Time
-	State         string
-	LastError     string
-	CreatedBy     uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	DeletedAt     *time.Time
+	ID                  uuid.UUID
+	WorkspaceID         uuid.UUID
+	Slug                string
+	Title               string
+	Kind                string
+	BaseUrl             string
+	Auth                string
+	HeaderName          string
+	SecretID            *uuid.UUID
+	ApprovalOff         bool
+	RiskOverrides       []byte
+	ToolsCache          []byte
+	ToolsCachedAt       *time.Time
+	State               string
+	LastError           string
+	CreatedBy           uuid.UUID
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeletedAt           *time.Time
+	OauthClientID       string
+	OauthClientSecretID *uuid.UUID
+	OauthTokenSecretID  *uuid.UUID
+	OauthScopes         string
+	OauthIssuer         string
+	OauthTokenEndpoint  string
+	OauthNotified       bool
+	HostID              *uuid.UUID
+	Command             string
+	Args                []byte
+	Env                 []byte
+	SecretEnv           []byte
+	Sandbox             bool
+	Network             []byte
 }
 
 type ConsumerOffset struct {
@@ -1634,6 +1648,23 @@ type WorkWorkspaceBudget struct {
 	ChatterWindowMin         int32
 	QuestionTimeoutMin       int32
 	WorkerOfflineReassignMin int32
+}
+
+type WorkshopOauthPending struct {
+	ID                 uuid.UUID
+	WorkspaceID        uuid.UUID
+	ConnectorID        uuid.UUID
+	ActorID            uuid.UUID
+	StateHash          []byte
+	VerifierKeyID      string
+	VerifierNonce      []byte
+	VerifierCiphertext []byte
+	TokenEndpoint      string
+	Scopes             string
+	Issuer             string
+	RedirectUri        string
+	ExpiresAt          time.Time
+	CreatedAt          time.Time
 }
 
 type Workspace struct {

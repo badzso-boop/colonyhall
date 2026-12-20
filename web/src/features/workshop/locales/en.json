@@ -16,13 +16,19 @@
     "noKeys": "The server has no encryption key (COLONY_SECRET_KEYS), so connectors that need a secret cannot be added now. Ask the server's owner to set it.",
     "kind": {
       "mcp": "MCP server",
+      "stdio": "Local server",
       "http": "HTTP API"
     },
     "state": {
       "new": "new",
       "ok": "ok",
-      "error": "error"
+      "error": "error",
+      "needs_login": "sign in again"
     },
+    "signIn": "Sign in",
+    "signInAgain": "Sign in again",
+    "oauthOk": "Signed in. Tools have been refreshed.",
+    "oauthError": "OAuth sign-in failed. Try signing in again.",
     "secret": "Secret: …{{hint}}",
     "secretSet": "Secret set",
     "approvalOff": "Approval off",
@@ -62,6 +68,14 @@
     "authBearer": "Bearer token",
     "authHeader": "Custom header",
     "authBasic": "User name and password",
+    "authOAuth": "OAuth sign-in",
+    "oauthUnavailable": "OAuth requires COLONY_PUBLIC_URL and COLONY_SECRET_KEYS on the server.",
+    "oauthClientId": "Client ID (optional)",
+    "oauthClientSecret": "Client secret (optional)",
+    "oauthAutoPlaceholder": "Leave empty to register automatically",
+    "oauthSecretKeep": "Unchanged (stored encrypted)",
+    "oauthScopes": "Scopes (optional)",
+    "oauthScopesPlaceholder": "Leave empty to use server defaults",
     "header": "Header name",
     "secret": "Secret",
     "secretBasic": "user:password",
@@ -70,6 +84,74 @@
     "save": "Save",
     "create": "Create",
     "cancel": "Cancel"
+  },
+  "catalog": {
+    "entries": {
+      "github": "Issues, pull requests, repositories and code search on GitHub.",
+      "linear": "Issues, projects and cycles in Linear.",
+      "notion": "Search, read and update Notion pages and databases.",
+      "sentry": "Inspect errors, issues and stack traces in Sentry.",
+      "atlassian": "Jira issues and Confluence pages via Atlassian's remote MCP server.",
+      "context7": "Up-to-date library and framework documentation lookup."
+    }
+  },
+  "wizard": {
+    "steps": {
+      "choose": "Choose a server",
+      "details": "Connection details",
+      "signin": "Sign in",
+      "grants": "Choose agents",
+      "done": "Connector ready"
+    },
+    "chooseIntro": "Pick a well-known MCP server or connect a custom one.",
+    "customTitle": "Custom server",
+    "customBody": "Enter any remote MCP server or HTTP API URL.",
+    "docs": "Docs",
+    "back": "Back",
+    "testButton": "Test connection",
+    "saveAnyway": "Save anyway",
+    "testOk_one": "Connection succeeded: {{count}} tool found.",
+    "testOk_other": "Connection succeeded: {{count}} tools found.",
+    "testFailed": "Connection test failed.",
+    "oauthTestNote": "OAuth connectors are tested right after you sign in.",
+    "saveAndSignIn": "Save and sign in",
+    "saveAndContinue": "Save and continue",
+    "signInBody": "Connector {{name}} is saved. Sign in to authorize access and fetch its tool list.",
+    "continueToAgents": "Continue to agents",
+    "grantsIntro": "Select which agents may use this connector's tools.",
+    "skipGrants": "Skip",
+    "grantAndFinish": "Grant and finish",
+    "doneSummary": "{{name}} is connected.",
+    "doneButton": "Done"
+  },
+  "stdio": {
+    "host": "Machine",
+    "hostPlaceholder": "Choose one of your machines…",
+    "hostHint": "Only the owner of a machine can configure local MCP servers on it. Enable local_mcp in guard.yaml.",
+    "noOwnedHosts": "You do not own any approved machines yet.",
+    "command": "Command",
+    "commandBad": "Enter the command to run.",
+    "args": "Arguments (one per line)",
+    "argsHint": "Passed directly to the command without a shell.",
+    "env": "Environment variables",
+    "addEnv": "Add variable",
+    "envKey": "Variable name",
+    "envValue": "Value",
+    "envSecret": "Secret",
+    "removeEnv": "Remove variable",
+    "savedSecrets": "Saved secret variables:",
+    "sandbox": "Run in bubblewrap sandbox",
+    "sandboxHint": "Recommended on Linux. Turning it off requires allow_unsandboxed: true in guard.yaml. The sandbox only exposes system paths (/usr, /bin, /lib*, /opt, /etc) with a temporary $HOME, so commands installed under your home directory (such as nvm npx, uv tool, or ~/.local/bin) need a system-wide install or turning the sandbox off.",
+    "network": "Allowed network hosts (host:port, one per line)",
+    "networkHint": "Leave empty to block all network access from the sandbox.",
+    "logs": "Logs",
+    "noLogs": "No stderr output reported yet.",
+    "state": {
+      "starting": "starting",
+      "running": "running",
+      "crashed": "crashed",
+      "refused": "refused by the machine"
+    }
   },
   "grants": {
     "intro": "An agent sees only the connectors it has a grant for.",

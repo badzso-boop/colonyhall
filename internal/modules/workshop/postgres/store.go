@@ -17,6 +17,7 @@ import (
 	"colonyhall/internal/modules/workshop/postgres/sqlcgen"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/secretbox"
 )
 
 // Store implements workshop.Store on PostgreSQL.
@@ -34,8 +35,36 @@ func fromOpt(u *uuid.UUID) ids.ID {
 func connector(r sqlcgen.Connector) (workshop.Connector, error) {
 	c := workshop.Connector{ID: r.ID, WorkspaceID: r.WorkspaceID, Slug: r.Slug, Title: r.Title, Kind: r.Kind,
 		BaseURL: r.BaseUrl, Auth: r.Auth, HeaderName: r.HeaderName, SecretID: fromOpt(r.SecretID),
+		OAuthClientID: r.OauthClientID, OAuthClientSecretID: fromOpt(r.OauthClientSecretID),
+		OAuthTokenSecretID: fromOpt(r.OauthTokenSecretID), OAuthScopes: r.OauthScopes,
+		OAuthIssuer: r.OauthIssuer, OAuthTokenEndpoint: r.OauthTokenEndpoint, OAuthNotified: r.OauthNotified,
+		HostID: fromOpt(r.HostID), Command: r.Command, Sandbox: r.Sandbox,
 		ApprovalOff: r.ApprovalOff, ToolsCachedAt: r.ToolsCachedAt, State: r.State, LastError: r.LastError,
 		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt}
+	if err := json.Unmarshal(r.Args, &c.Args); err != nil {
+		return c, err
+	}
+	if c.Args == nil {
+		c.Args = []string{}
+	}
+	if err := json.Unmarshal(r.Env, &c.Env); err != nil {
+		return c, err
+	}
+	if c.Env == nil {
+		c.Env = map[string]string{}
+	}
+	if err := json.Unmarshal(r.SecretEnv, &c.SecretEnv); err != nil {
+		return c, err
+	}
+	if c.SecretEnv == nil {
+		c.SecretEnv = map[string]ids.ID{}
+	}
+	if err := json.Unmarshal(r.Network, &c.Network); err != nil {
+		return c, err
+	}
+	if c.Network == nil {
+		c.Network = []string{}
+	}
 	if err := json.Unmarshal(r.RiskOverrides, &c.RiskOverrides); err != nil {
 		return c, err
 	}
@@ -46,6 +75,22 @@ func connector(r sqlcgen.Connector) (workshop.Connector, error) {
 		return c, err
 	}
 	return c, nil
+}
+
+func jsonSlice(s []string) []byte {
+	if s == nil {
+		s = []string{}
+	}
+	b, _ := json.Marshal(s)
+	return b
+}
+
+func jsonSecretEnv(m map[string]ids.ID) []byte {
+	if m == nil {
+		m = map[string]ids.ID{}
+	}
+	b, _ := json.Marshal(m)
+	return b
 }
 
 func overrides(m map[string]string) []byte {
@@ -68,7 +113,12 @@ func tools(t []workshop.ToolInfo) []byte {
 func (s *Store) InsertConnector(ctx context.Context, c workshop.Connector) error {
 	err := s.q(ctx).InsertConnector(ctx, sqlcgen.InsertConnectorParams{ID: c.ID, WorkspaceID: c.WorkspaceID,
 		Slug: c.Slug, Title: c.Title, Kind: c.Kind, BaseUrl: c.BaseURL, Auth: c.Auth, HeaderName: c.HeaderName,
-		SecretID: ids.NilAsNull(c.SecretID), ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
+		SecretID: ids.NilAsNull(c.SecretID), OauthClientID: c.OAuthClientID,
+		OauthClientSecretID: ids.NilAsNull(c.OAuthClientSecretID), OauthTokenSecretID: ids.NilAsNull(c.OAuthTokenSecretID),
+		OauthScopes: c.OAuthScopes, OauthIssuer: c.OAuthIssuer, OauthTokenEndpoint: c.OAuthTokenEndpoint,
+		OauthNotified: c.OAuthNotified, HostID: ids.NilAsNull(c.HostID), Command: c.Command, Args: jsonSlice(c.Args),
+		Env: overrides(c.Env), SecretEnv: jsonSecretEnv(c.SecretEnv), Sandbox: c.Sandbox, Network: jsonSlice(c.Network),
+		ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
 		ToolsCache: tools(c.Tools), State: c.State, LastError: c.LastError, CreatedBy: c.CreatedBy,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt})
 	if db.IsUniqueViolation(err) {
@@ -81,7 +131,19 @@ func (s *Store) InsertConnector(ctx context.Context, c workshop.Connector) error
 func (s *Store) UpdateConnector(ctx context.Context, c workshop.Connector) error {
 	return db.Affected(s.q(ctx).UpdateConnector(ctx, sqlcgen.UpdateConnectorParams{WorkspaceID: c.WorkspaceID, ID: c.ID,
 		Title: c.Title, BaseUrl: c.BaseURL, Auth: c.Auth, HeaderName: c.HeaderName, SecretID: ids.NilAsNull(c.SecretID),
-		ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides), UpdatedAt: c.UpdatedAt}))
+		OauthClientID: c.OAuthClientID, OauthClientSecretID: ids.NilAsNull(c.OAuthClientSecretID),
+		OauthTokenSecretID: ids.NilAsNull(c.OAuthTokenSecretID), OauthScopes: c.OAuthScopes, OauthIssuer: c.OAuthIssuer,
+		OauthTokenEndpoint: c.OAuthTokenEndpoint, HostID: ids.NilAsNull(c.HostID), Command: c.Command,
+		Args: jsonSlice(c.Args), Env: overrides(c.Env), SecretEnv: jsonSecretEnv(c.SecretEnv), Sandbox: c.Sandbox,
+		Network: jsonSlice(c.Network), ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
+		UpdatedAt: c.UpdatedAt}))
+}
+
+// SetConnectorState implements workshop.Store.
+func (s *Store) SetConnectorState(ctx context.Context, workspaceID, id ids.ID, state, lastError string, oauthNotified bool, at time.Time) error {
+	return db.Affected(s.q(ctx).SetConnectorState(ctx, sqlcgen.SetConnectorStateParams{
+		WorkspaceID: workspaceID, ID: id, State: state, LastError: lastError, OauthNotified: oauthNotified, UpdatedAt: at,
+	}))
 }
 
 // SetConnectorTools implements workshop.Store.
@@ -100,6 +162,65 @@ func (s *Store) GetConnector(ctx context.Context, workspaceID, id ids.ID) (works
 		return workshop.Connector{}, err
 	}
 	return connector(r)
+}
+
+// WithConnectorLock implements workshop.Store using SELECT ... FOR UPDATE.
+func (s *Store) WithConnectorLock(ctx context.Context, workspaceID, id ids.ID, fn func(ctx context.Context, c workshop.Connector) error) error {
+	return s.DB.InTx(ctx, func(ctx context.Context) error {
+		r, err := s.q(ctx).GetConnectorForUpdate(ctx, sqlcgen.GetConnectorForUpdateParams{WorkspaceID: workspaceID, ID: id})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return db.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		c, err := connector(r)
+		if err != nil {
+			return err
+		}
+		return fn(ctx, c)
+	})
+}
+
+// InsertOAuthPending implements workshop.Store.
+func (s *Store) InsertOAuthPending(ctx context.Context, p workshop.OAuthPending) error {
+	err := s.q(ctx).InsertOAuthPending(ctx, sqlcgen.InsertOAuthPendingParams{
+		ID: p.ID, WorkspaceID: p.WorkspaceID, ConnectorID: p.ConnectorID, ActorID: p.ActorID,
+		StateHash: p.StateHash, VerifierKeyID: p.VerifierSealed.KeyID, VerifierNonce: p.VerifierSealed.Nonce,
+		VerifierCiphertext: p.VerifierSealed.Ciphertext, TokenEndpoint: p.TokenEndpoint, Scopes: p.Scopes,
+		Issuer: p.Issuer, RedirectUri: p.RedirectURI, ExpiresAt: p.ExpiresAt, CreatedAt: p.CreatedAt,
+	})
+	if db.IsUniqueViolation(err) {
+		return db.ErrConflict
+	}
+	return err
+}
+
+// GetOAuthPendingByHash implements workshop.Store.
+func (s *Store) GetOAuthPendingByHash(ctx context.Context, workspaceID ids.ID, stateHash []byte) (workshop.OAuthPending, error) {
+	r, err := s.q(ctx).GetOAuthPendingByHash(ctx, sqlcgen.GetOAuthPendingByHashParams{WorkspaceID: workspaceID, StateHash: stateHash})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return workshop.OAuthPending{}, db.ErrNotFound
+	}
+	if err != nil {
+		return workshop.OAuthPending{}, err
+	}
+	return workshop.OAuthPending{
+		ID: r.ID, WorkspaceID: r.WorkspaceID, ConnectorID: r.ConnectorID, ActorID: r.ActorID,
+		StateHash: r.StateHash, VerifierSealed: secretbox.Sealed{KeyID: r.VerifierKeyID, Nonce: r.VerifierNonce, Ciphertext: r.VerifierCiphertext},
+		TokenEndpoint: r.TokenEndpoint, Scopes: r.Scopes, Issuer: r.Issuer, RedirectURI: r.RedirectUri,
+		ExpiresAt: r.ExpiresAt, CreatedAt: r.CreatedAt,
+	}, nil
+}
+
+// DeleteOAuthPending implements workshop.Store.
+func (s *Store) DeleteOAuthPending(ctx context.Context, workspaceID, id ids.ID) error {
+	return db.Affected(s.q(ctx).DeleteOAuthPending(ctx, sqlcgen.DeleteOAuthPendingParams{WorkspaceID: workspaceID, ID: id}))
+}
+
+// DeleteExpiredOAuthPending implements workshop.Store.
+func (s *Store) DeleteExpiredOAuthPending(ctx context.Context, before time.Time) (int64, error) {
+	return s.q(ctx).DeleteExpiredOAuthPending(ctx, before)
 }
 
 // ListConnectors implements workshop.Store.

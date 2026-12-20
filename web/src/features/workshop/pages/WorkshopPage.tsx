@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { Hammer } from "lucide-react";
 import { useSession } from "@/features/identity";
 import { useLocalStorage } from "@/shared/hooks";
@@ -12,6 +14,7 @@ import {
   TabList,
   TabPanel,
   Tabs,
+  toast,
 } from "@/shared/ui";
 import { BuilderTab } from "../components/BuilderTab";
 import { CallsTab } from "../components/CallsTab";
@@ -25,6 +28,23 @@ export default function WorkshopPage() {
   const session = useSession();
   const role = session.data?.actor.role;
   const [tab, setTab] = useLocalStorage("workshop.tab", "extensions");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const oauthResult = searchParams.get("oauth");
+  const focusConnector = searchParams.get("connector");
+  useEffect(() => {
+    if (!oauthResult && !focusConnector) return;
+    setTab("connectors");
+    if (oauthResult === "ok") {
+      toast(t("connectors.oauthOk"));
+    } else if (oauthResult === "error") {
+      toast(t("connectors.oauthError"), { tone: "danger" });
+    }
+    if (oauthResult) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("oauth");
+      setSearchParams(next, { replace: true });
+    }
+  }, [oauthResult, focusConnector, searchParams, setSearchParams, setTab, t]);
   const icon = <Hammer className="size-5" />;
   if (!session.isSuccess) return <div className="flex-1" />;
   if (role !== "owner" && role !== "admin") {

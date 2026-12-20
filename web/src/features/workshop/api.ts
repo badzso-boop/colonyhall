@@ -5,15 +5,33 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Schemas } from "@/shared/api";
 
 export type Connector = Schemas["Connector"];
+export type CatalogEntry = Schemas["CatalogEntry"];
+export type TestConnectorResponse = Schemas["TestConnectorResponse"];
 export type ToolGrant = Schemas["ToolGrant"];
 export type ToolCall = Schemas["ToolCallEntry"];
 export type ToolRisk = Schemas["ToolRisk"];
 
 export const workshopKeys = {
+  catalog: ["workshop", "catalog"] as const,
   connectors: ["workshop", "connectors"] as const,
   grants: ["workshop", "grants"] as const,
   calls: (targetId: string) => ["workshop", "calls", targetId] as const,
 };
+
+export function useWorkshopCatalog(enabled = true) {
+  return useQuery({
+    queryKey: workshopKeys.catalog,
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/workshop/catalog")).entries,
+  });
+}
+
+export function useTestConnector() {
+  return useMutation({
+    mutationFn: async (body: Schemas["TestConnectorRequest"]) =>
+      unwrap(await api.POST("/workshop/connectors/test", { body })),
+  });
+}
 
 /** The workspace's connectors (owner and admins; round 56a). */
 export function useConnectors(enabled = true) {
@@ -75,6 +93,17 @@ export function useRefreshConnector() {
         }),
       ),
     onSuccess: done,
+  });
+}
+
+export function useStartConnectorOAuth() {
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.POST("/workshop/connectors/{connectorId}/oauth/start", {
+          params: { path: { connectorId: id } },
+        }),
+      ),
   });
 }
 

@@ -259,6 +259,12 @@ func (s *Service) HandleEvent(ctx context.Context, e eventlog.Event) error {
 		return s.add(ctx, e, KindScheduleFailed, parse(p.CreatedBy), false, Item{
 			RefID: parse(p.AutomationID),
 		})
+	case workshop.EventConnectorNeedsLogin:
+		var p workshop.ConnectorNeedsLogin
+		if json.Unmarshal(e.Payload, &p) != nil {
+			return nil
+		}
+		return s.add(ctx, e, KindConnectorLogin, parse(p.CreatedBy), false, Item{RefID: parse(p.ConnectorID)})
 	}
 	return nil
 }

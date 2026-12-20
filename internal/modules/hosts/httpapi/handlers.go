@@ -319,6 +319,21 @@ func Register(mux *http.ServeMux, svc *hosts.Service, auth identity.RequestAuthe
 		if st := cfg.Storage; st != nil {
 			out.Storage = &apispec.HostStorage{State: apispec.StorageState(st.State), UsedBytes: &st.UsedBytes, QuotaBytes: &st.QuotaBytes}
 		}
+		mcpServers := make([]apispec.HostMcpServer, 0, len(cfg.MCPServers))
+		for _, m := range cfg.MCPServers {
+			mcpServers = append(mcpServers, apispec.HostMcpServer{
+				ConnectorId:   m.ConnectorID,
+				Slug:          m.Slug,
+				Command:       m.Command,
+				Args:          m.Args,
+				Env:           m.Env,
+				SecretEnvKeys: m.SecretEnvKeys,
+				Sandbox:       m.Sandbox,
+				Network:       m.Network,
+				Revision:      m.Revision,
+			})
+		}
+		out.McpServers = &mcpServers
 		httpx.JSON(w, http.StatusOK, out)
 	}))
 

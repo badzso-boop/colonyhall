@@ -171,6 +171,8 @@ services:
       # a Gitea on the LAN); empty: public https only. Refused in
       # multi-tenant mode.
       COLONY_EGRESS_ALLOW: ${COLONY_EGRESS_ALLOW:-}
+      # Public origin of the server (for OAuth callbacks on remote MCP connectors).
+      COLONY_PUBLIC_URL: ${COLONY_PUBLIC_URL:-}
       # Round 56b (docs/25-onfejlesztes-terv.md 13.5): the Workshop's code
       # runner. The server sends jobs to COLONY_EXT_RUNNER_URL and answers
       # their host calls on COLONY_EXT_HOST_ADDR (internal network only);

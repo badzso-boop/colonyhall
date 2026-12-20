@@ -21,12 +21,15 @@ import (
 )
 
 func init() {
-	httpx.RegisterForbidden(workshop.ErrForbidden, workshop.ErrOwnerOnly, secrets.ErrForbidden)
+	httpx.RegisterForbidden(workshop.ErrForbidden, workshop.ErrOwnerOnly, workshop.ErrHostOwnerOnly, secrets.ErrForbidden)
 	httpx.RegisterValidation(workshop.ErrBadSlug, workshop.ErrBadTitle, workshop.ErrBadKind, workshop.ErrBadAuth,
 		workshop.ErrBadHeader, workshop.ErrSecretNeeded, workshop.ErrSecretAgain, workshop.ErrBadRisk, workshop.ErrNotAgent,
+		workshop.ErrOAuthUnavailable, workshop.ErrOAuthState, workshop.ErrNotOAuth, workshop.ErrSignInAgain,
+		workshop.ErrBadURL, workshop.ErrOAuthTestAfterLogin, workshop.ErrBadHost, workshop.ErrBadCommand,
+		workshop.ErrBadEnvKey, workshop.ErrBadNetwork,
 		secrets.ErrNoKeys, secrets.ErrBadValue, secrets.ErrBadName, secrets.ErrBadKind)
 	httpx.RegisterStatus(http.StatusNotFound, workshop.ErrNotFound, workshop.ErrUnknownTool, secrets.ErrNotFound)
-	httpx.RegisterStatus(http.StatusConflict, workshop.ErrSlugTaken)
+	httpx.RegisterStatus(http.StatusConflict, workshop.ErrSlugTaken, workshop.ErrHostOffline, workshop.ErrLocalMCPRefused)
 }
 
 // ToAPI converts a connector for the REST API.
@@ -40,6 +43,50 @@ func ToAPI(v workshop.ConnectorView) apispec.Connector {
 	}
 	if v.SecretHint != "" {
 		out.SecretHint = httpx.Ptr(v.SecretHint)
+	}
+	if v.OAuthClientID != "" {
+		out.OauthClientId = httpx.Ptr(v.OAuthClientID)
+	}
+	if v.HasOAuthClientSecret {
+		out.HasOauthClientSecret = httpx.Ptr(true)
+	}
+	if v.Auth == workshop.AuthOAuth {
+		out.OauthConnected = httpx.Ptr(v.OAuthConnected)
+	}
+	if v.OAuthScopes != "" {
+		out.OauthScopes = httpx.Ptr(v.OAuthScopes)
+	}
+	if v.Kind == workshop.KindStdio {
+		if v.HostID != ids.Nil {
+			out.HostId = httpx.Ptr(v.HostID)
+		}
+		if v.HostName != "" {
+			out.HostName = httpx.Ptr(v.HostName)
+		}
+		out.Command = httpx.Ptr(v.Command)
+		args := append([]string{}, v.Args...)
+		out.Args = &args
+		env := make(map[string]string, len(v.Env))
+		for k, val := range v.Env {
+			env[k] = val
+		}
+		out.Env = &env
+		secKeys := append([]string{}, v.SecretEnvKeys...)
+		out.SecretEnvKeys = &secKeys
+		out.Sandbox = httpx.Ptr(v.Sandbox)
+		netList := append([]string{}, v.Network...)
+		out.Network = &netList
+		if v.StdioState != "" {
+			st := apispec.ConnectorStdioState(v.StdioState)
+			out.StdioState = &st
+		}
+		if v.StdioError != "" {
+			out.StdioError = httpx.Ptr(v.StdioError)
+		}
+		if len(v.StdioStderr) > 0 {
+			logs := append([]string{}, v.StdioStderr...)
+			out.StdioStderr = &logs
+		}
 	}
 	if v.LastError != "" {
 		out.LastError = httpx.Ptr(v.LastError)
@@ -106,13 +153,77 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 	registerAutomations(mux, svc, wrap)
 	registerBundles(mux, svc, wrap)
 
+	mux.Handle("GET /api/v1/workshop/catalog", wrap(func(w http.ResponseWriter, r *http.Request) {
+		entries, err := svc.ListCatalog(httpx.Actor(r))
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		out := apispec.CatalogList{Entries: make([]apispec.CatalogEntry, len(entries))}
+		for i, e := range entries {
+			ce := apispec.CatalogEntry{
+				Id:             e.ID,
+				Title:          e.Title,
+				DescriptionKey: e.DescriptionKey,
+				Url:            e.URL,
+				Auth:           apispec.CatalogEntryAuth(e.Auth),
+				DocsUrl:        e.DocsURL,
+			}
+			if e.DefaultScopes != "" {
+				ce.DefaultScopes = httpx.Ptr(e.DefaultScopes)
+			}
+			out.Entries[i] = ce
+		}
+		httpx.JSON(w, http.StatusOK, out)
+	}))
+
+	mux.Handle("POST /api/v1/workshop/connectors/test", wrap(func(w http.ResponseWriter, r *http.Request) {
+		var req apispec.TestConnectorRequest
+		if err := httpx.Decode(r, &req); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		kind := workshop.KindMCP
+		if req.Kind != nil {
+			kind = string(*req.Kind)
+		}
+		res, err := svc.TestConnector(r.Context(), httpx.Actor(r), workshop.ConnectorInput{
+			Kind:       kind,
+			BaseURL:    &req.BaseUrl,
+			Auth:       strPtr(req.Auth),
+			HeaderName: req.HeaderName,
+			Secret:     req.Secret,
+		})
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		out := apispec.TestConnectorResponse{
+			Ok:    res.OK,
+			Tools: make([]apispec.ConnectorTool, 0, len(res.Tools)),
+		}
+		if res.Error != "" {
+			out.Error = httpx.Ptr(res.Error)
+		}
+		for _, t := range res.Tools {
+			out.Tools = append(out.Tools, apispec.ConnectorTool{
+				Name:          t.Name,
+				Description:   t.Description,
+				Risk:          apispec.ToolRisk(t.Risk),
+				EffectiveRisk: apispec.ToolRisk(t.Risk),
+			})
+		}
+		httpx.JSON(w, http.StatusOK, out)
+	}))
+
 	mux.Handle("GET /api/v1/workshop/connectors", wrap(func(w http.ResponseWriter, r *http.Request) {
 		vs, err := svc.ListConnectors(r.Context(), httpx.Actor(r))
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
 		}
-		out := apispec.ConnectorList{Connectors: make([]apispec.Connector, len(vs)), SecretsAvailable: svc.Secrets.Available()}
+		out := apispec.ConnectorList{Connectors: make([]apispec.Connector, len(vs)), SecretsAvailable: svc.Secrets.Available(),
+			OauthAvailable: svc.OAuthAvailable()}
 		for i, v := range vs {
 			out.Connectors[i] = ToAPI(v)
 		}
@@ -125,8 +236,11 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 			httpx.Error(w, r, err)
 			return
 		}
-		in := workshop.ConnectorInput{Slug: req.Slug, Title: &req.Title, Kind: string(req.Kind), BaseURL: &req.BaseUrl,
-			Auth: strPtr(req.Auth), HeaderName: req.HeaderName, Secret: req.Secret}
+		in := workshop.ConnectorInput{Slug: req.Slug, Title: &req.Title, Kind: string(req.Kind), BaseURL: req.BaseUrl,
+			Auth: strPtr(req.Auth), HeaderName: req.HeaderName, Secret: req.Secret,
+			OAuthClientID: req.OauthClientId, OAuthClientSecret: req.OauthClientSecret, OAuthScopes: req.OauthScopes,
+			HostID: req.HostId, Command: req.Command, Args: req.Args, Env: req.Env, SecretEnv: req.SecretEnv,
+			Sandbox: req.Sandbox, Network: req.Network}
 		c, err := svc.CreateConnector(r.Context(), httpx.Actor(r), in)
 		v, err := view(r, c, err)
 		one(w, r, v, err, http.StatusCreated)
@@ -152,7 +266,10 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 			return
 		}
 		c, err := svc.UpdateConnector(r.Context(), httpx.Actor(r), id, workshop.ConnectorInput{Title: req.Title,
-			BaseURL: req.BaseUrl, Auth: strPtr(req.Auth), HeaderName: req.HeaderName, Secret: req.Secret})
+			BaseURL: req.BaseUrl, Auth: strPtr(req.Auth), HeaderName: req.HeaderName, Secret: req.Secret,
+			OAuthClientID: req.OauthClientId, OAuthClientSecret: req.OauthClientSecret, OAuthScopes: req.OauthScopes,
+			HostID: req.HostId, Command: req.Command, Args: req.Args, Env: req.Env, SecretEnv: req.SecretEnv,
+			Sandbox: req.Sandbox, Network: req.Network})
 		v, err := view(r, c, err)
 		one(w, r, v, err, http.StatusOK)
 	}))
@@ -176,6 +293,33 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 		}
 		v, err := svc.RefreshTools(r.Context(), httpx.Actor(r), id)
 		one(w, r, v, err, http.StatusOK)
+	}))
+
+	mux.Handle("POST /api/v1/workshop/connectors/{connectorId}/oauth/start", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "connectorId")
+		if !ok {
+			return
+		}
+		authURL, err := svc.StartOAuth(r.Context(), httpx.Actor(r), id)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		httpx.JSON(w, http.StatusOK, apispec.OAuthStartResponse{AuthorizeUrl: authURL})
+	}))
+
+	mux.Handle("GET /api/v1/workshop/oauth/callback", wrap(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		connID, err := svc.CompleteOAuth(r.Context(), httpx.Actor(r), q.Get("state"), q.Get("code"), q.Get("error"))
+		if err != nil {
+			if connID == ids.Nil {
+				httpx.Error(w, r, err)
+				return
+			}
+			http.Redirect(w, r, "/agent/workshop?connector="+connID.String()+"&oauth=error", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, "/agent/workshop?connector="+connID.String()+"&oauth=ok", http.StatusFound)
 	}))
 
 	mux.Handle("PUT /api/v1/workshop/connectors/{connectorId}/approval", wrap(func(w http.ResponseWriter, r *http.Request) {

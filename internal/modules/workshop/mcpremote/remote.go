@@ -15,18 +15,22 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"colonyhall/internal/modules/workshop"
+	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/egress"
 )
 
-// Client implements workshop.Remote.
+// Client implements workshop.Remote and workshop.OAuthClient.
 type Client struct {
 	Policy egress.Policy
 	// HTTP replaces the egress client (tests only).
 	HTTP *http.Client
+	// Clock replaces time.Now for OAuth token expiry (tests).
+	Clock clock.Clock
 	// Version is sent as the client's version.
 	Version string
 }
@@ -35,9 +39,10 @@ type Client struct {
 // endpoint's own scheme and host only: a redirect elsewhere never carries
 // the secret.
 type withHeader struct {
-	header map[string]string
-	origin string // scheme://host of the endpoint
-	next   http.RoundTripper
+	header       map[string]string
+	origin       string // scheme://host of the endpoint
+	next         http.RoundTripper
+	unauthorized *atomic.Bool
 }
 
 func (w withHeader) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -47,10 +52,14 @@ func (w withHeader) RoundTrip(r *http.Request) (*http.Response, error) {
 			r.Header.Set(k, v)
 		}
 	}
-	return w.next.RoundTrip(r)
+	resp, err := w.next.RoundTrip(r)
+	if resp != nil && resp.StatusCode == http.StatusUnauthorized && w.unauthorized != nil {
+		w.unauthorized.Store(true)
+	}
+	return resp, err
 }
 
-func (c *Client) connect(ctx context.Context, ep workshop.Endpoint) (*mcp.ClientSession, error) {
+func (c *Client) connect(ctx context.Context, ep workshop.Endpoint) (*mcp.ClientSession, *atomic.Bool, error) {
 	base := c.HTTP
 	if base == nil {
 		base = c.Policy.Client(egress.Options{Timeout: workshop.CallTimeout})
@@ -61,12 +70,14 @@ func (c *Client) connect(ctx context.Context, ep workshop.Endpoint) (*mcp.Client
 	}
 	u, err := url.Parse(ep.URL)
 	if err != nil {
-		return nil, errors.New("invalid connector address")
+		return nil, nil, errors.New("invalid connector address")
 	}
-	hc := &http.Client{Transport: withHeader{header: ep.Header, origin: u.Scheme + "://" + u.Host, next: next}, Timeout: base.Timeout,
+	unauth := &atomic.Bool{}
+	hc := &http.Client{Transport: withHeader{header: ep.Header, origin: u.Scheme + "://" + u.Host, next: next, unauthorized: unauth}, Timeout: base.Timeout,
 		CheckRedirect: base.CheckRedirect}
 	client := mcp.NewClient(&mcp.Implementation{Name: "colonyhall-gateway", Version: c.Version}, nil)
-	return client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: ep.URL, HTTPClient: hc, MaxRetries: -1}, nil)
+	sess, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: ep.URL, HTTPClient: hc, MaxRetries: -1}, nil)
+	return sess, unauth, err
 }
 
 // RiskOf maps a tool's annotations to a risk: read-only → read; open
@@ -85,14 +96,20 @@ func RiskOf(a *mcp.ToolAnnotations) string {
 
 // ListTools implements workshop.Remote.
 func (c *Client) ListTools(ctx context.Context, ep workshop.Endpoint) ([]workshop.ToolInfo, error) {
-	s, err := c.connect(ctx, ep)
+	s, unauth, err := c.connect(ctx, ep)
 	if err != nil {
+		if unauth != nil && unauth.Load() {
+			return nil, workshop.ErrUnauthorized
+		}
 		return nil, clean(err)
 	}
 	defer func() { _ = s.Close() }()
 	var out []workshop.ToolInfo
 	for t, err := range s.Tools(ctx, nil) {
 		if err != nil {
+			if unauth != nil && unauth.Load() {
+				return nil, workshop.ErrUnauthorized
+			}
 			return nil, clean(err)
 		}
 		if len(out) >= workshop.MaxTools {
@@ -110,8 +127,11 @@ func (c *Client) ListTools(ctx context.Context, ep workshop.Endpoint) ([]worksho
 
 // CallTool implements workshop.Remote.
 func (c *Client) CallTool(ctx context.Context, ep workshop.Endpoint, name string, args json.RawMessage) (workshop.Result, error) {
-	s, err := c.connect(ctx, ep)
+	s, unauth, err := c.connect(ctx, ep)
 	if err != nil {
+		if unauth != nil && unauth.Load() {
+			return workshop.Result{}, workshop.ErrUnauthorized
+		}
 		return workshop.Result{}, clean(err)
 	}
 	defer func() { _ = s.Close() }()
@@ -123,6 +143,9 @@ func (c *Client) CallTool(ctx context.Context, ep workshop.Endpoint, name string
 	}
 	res, err := s.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: a})
 	if err != nil {
+		if unauth != nil && unauth.Load() {
+			return workshop.Result{}, workshop.ErrUnauthorized
+		}
 		return workshop.Result{}, clean(err)
 	}
 	var b strings.Builder

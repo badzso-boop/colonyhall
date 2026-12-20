@@ -261,6 +261,7 @@ func run(logger *slog.Logger) error {
 		GiteaWebhookSecret: cfg.GiteaWebhookSecret,
 		PreviewAddr:        cfg.PreviewAddr,
 		PreviewOrigin:      cfg.PreviewOrigin,
+		PublicURL:          cfg.PublicURL,
 		PreviewNets:        cfg.PreviewNets,
 		EmbedURL:           cfg.EmbedURL,
 		RerankURL:          cfg.RerankURL,

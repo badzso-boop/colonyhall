@@ -16,13 +16,19 @@
     "noKeys": "A szerveren nincs titkosítási kulcs (COLONY_SECRET_KEYS), ezért titkot igénylő kapcsolatot most nem lehet felvenni. Kérd meg a szerver tulajdonosát, hogy állítsa be.",
     "kind": {
       "mcp": "MCP-szerver",
+      "stdio": "Helyi szerver",
       "http": "HTTP API"
     },
     "state": {
       "new": "új",
       "ok": "rendben",
-      "error": "hiba"
+      "error": "hiba",
+      "needs_login": "bejelentkezés kell"
     },
+    "signIn": "Bejelentkezés",
+    "signInAgain": "Újra bejelentkezés",
+    "oauthOk": "Sikeres bejelentkezés. Az eszközlista frissült.",
+    "oauthError": "Az OAuth bejelentkezés nem sikerült. Próbáld újra.",
     "secret": "Titok: …{{hint}}",
     "secretSet": "Titok beállítva",
     "approvalOff": "Jóváhagyás kikapcsolva",
@@ -62,6 +68,14 @@
     "authBearer": "Bearer token",
     "authHeader": "Saját fejléc",
     "authBasic": "Felhasználónév és jelszó",
+    "authOAuth": "OAuth bejelentkezés",
+    "oauthUnavailable": "Az OAuth használatához a szerveren be kell állítani a COLONY_PUBLIC_URL és COLONY_SECRET_KEYS változókat.",
+    "oauthClientId": "Kliens azonosító (opcionális)",
+    "oauthClientSecret": "Kliens titok (opcionális)",
+    "oauthAutoPlaceholder": "Hagyd üresen automatikus regisztrációhoz",
+    "oauthSecretKeep": "Változatlan (titkosítva tárolva)",
+    "oauthScopes": "Jogosultságok / scope-ok (opcionális)",
+    "oauthScopesPlaceholder": "Hagyd üresen a szerver alapértelmezettjéhez",
     "header": "Fejléc neve",
     "secret": "Titok",
     "secretBasic": "felhasznalo:jelszo",
@@ -70,6 +84,74 @@
     "save": "Mentés",
     "create": "Létrehozás",
     "cancel": "Mégse"
+  },
+  "catalog": {
+    "entries": {
+      "github": "Issue-k, pull requestek, repók és kódkeresés a GitHubon.",
+      "linear": "Feladatok, projektek és ciklusok a Linearban.",
+      "notion": "Notion-oldalak és adatbázisok keresése, olvasása és szerkesztése.",
+      "sentry": "Hibák, események és stack trace-ek vizsgálata a Sentryben.",
+      "atlassian": "Jira-feladatok és Confluence-oldalak az Atlassian távoli MCP-szerverén.",
+      "context7": "Naprakész könyvtár- és keretrendszer-dokumentáció keresése."
+    }
+  },
+  "wizard": {
+    "steps": {
+      "choose": "Szerver kiválasztása",
+      "details": "Kapcsolat adatai",
+      "signin": "Bejelentkezés",
+      "grants": "Agentek kiválasztása",
+      "done": "Kapcsolat kész"
+    },
+    "chooseIntro": "Válassz egy ismert MCP-szervert, vagy adj meg egyéni címet.",
+    "customTitle": "Egyéni szerver",
+    "customBody": "Bármilyen távoli MCP-szerver vagy HTTP API címe.",
+    "docs": "Dokumentáció",
+    "back": "Vissza",
+    "testButton": "Kapcsolat tesztelése",
+    "saveAnyway": "Mentés mégis",
+    "testOk_one": "Sikeres kapcsolat: {{count}} eszköz található.",
+    "testOk_other": "Sikeres kapcsolat: {{count}} eszköz található.",
+    "testFailed": "A kapcsolat tesztelése nem sikerült.",
+    "oauthTestNote": "Az OAuth kapcsolatok tesztelése közvetlenül a bejelentkezés után történik.",
+    "saveAndSignIn": "Mentés és bejelentkezés",
+    "saveAndContinue": "Mentés és tovább",
+    "signInBody": "A(z) {{name}} kapcsolat elmentve. Jelentkezz be a jogosultság megadásához és az eszközlista lekéréséhez.",
+    "continueToAgents": "Tovább az agentekhez",
+    "grantsIntro": "Válaszd ki, mely agentek használhatják ennek a kapcsolatnak az eszközeit.",
+    "skipGrants": "Kihagyás",
+    "grantAndFinish": "Engedélyezés és befejezés",
+    "doneSummary": "A(z) {{name}} kapcsolat készen áll.",
+    "doneButton": "Kész"
+  },
+  "stdio": {
+    "host": "Gép",
+    "hostPlaceholder": "Válassz egy saját gépet…",
+    "hostHint": "Helyi MCP-szervert csak a gép tulajdonosa vehet fel rajta. A guard.yaml-ban a local_mcp engedélyezése kell.",
+    "noOwnedHosts": "Még nincs saját jóváhagyott géped.",
+    "command": "Parancs",
+    "commandBad": "Add meg a futtatandó parancsot.",
+    "args": "Argumentumok (soronként egy)",
+    "argsHint": "Közvetlenül a parancsnak átadva, shell nélkül.",
+    "env": "Környezeti változók",
+    "addEnv": "Változó hozzáadása",
+    "envKey": "Változó neve",
+    "envValue": "Érték",
+    "envSecret": "Titok",
+    "removeEnv": "Változó törlése",
+    "savedSecrets": "Mentett titkos változók:",
+    "sandbox": "Futtatás bubblewrap sandboxban",
+    "sandboxHint": "Linuxon ajánlott. Kikapcsolásához allow_unsandboxed: true kell a guard.yaml-ban. A sandbox csak a rendszermappákat (/usr, /bin, /lib*, /opt, /etc) látja, ideiglenes $HOME mellett, ezért a saját mappába telepített parancsokhoz (pl. nvm npx, uv tool, ~/.local/bin) rendszerszintű telepítés vagy a sandbox kikapcsolása kell.",
+    "network": "Engedélyezett hálózati címek (host:port, soronként egy)",
+    "networkHint": "Üresen hagyva a sandboxból minden hálózati forgalom tiltott.",
+    "logs": "Napló",
+    "noLogs": "Még nem érkezett hibakimenet (stderr).",
+    "state": {
+      "starting": "indul",
+      "running": "fut",
+      "crashed": "összeomlott",
+      "refused": "a gép elutasította"
+    }
   },
   "grants": {
     "intro": "Egy agent csak azokat a kapcsolatokat látja, amelyekre engedélyt kapott.",

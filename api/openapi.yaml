@@ -680,6 +680,32 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /workshop/catalog:
+    get:
+      operationId: listWorkshopCatalog
+      tags: [workshop]
+      description: Owner and admins. Built-in list of well-known remote MCP servers for the setup wizard.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CatalogList" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /workshop/connectors/test:
+    post:
+      operationId: testConnector
+      tags: [workshop]
+      description: |
+        Owner and admins. Tests connecting to an MCP server and listing its
+        tools before saving. Neither the connector nor its secret is stored.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TestConnectorRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TestConnectorResponse" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /workshop/connectors:
     get:
       operationId: listConnectors
@@ -761,6 +787,42 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Connector" } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+
+  /workshop/connectors/{connectorId}/oauth/start:
+    parameters:
+      - { name: connectorId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: startConnectorOAuth
+      tags: [workshop]
+      description: |
+        Owner and admins. Discovers the OAuth metadata of an OAuth connector,
+        registers a client dynamically when needed, saves a short-lived PKCE
+        state, and returns the authorization URL for the browser.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/OAuthStartResponse" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /workshop/oauth/callback:
+    get:
+      operationId: completeConnectorOAuth
+      tags: [workshop]
+      description: |
+        Browser redirect target after OAuth sign-in. Requires a logged-in
+        session belonging to the same actor who started the flow; exchanges
+        the code with the PKCE verifier, stores the token encrypted, refreshes
+        the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "302": { description: Redirect back to Workshop }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /workshop/connectors/{connectorId}/approval:
     parameters:
@@ -2512,6 +2574,50 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
+
+  /host/mcp/{requestId}:
+    parameters:
+      - { name: requestId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getHostMcpRequest
+      tags: [hosts]
+      description: Guard (host token). Fetches a pending local stdio MCP request for this host.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Pending MCP request, content: { application/json: { schema: { $ref: "#/components/schemas/HostMcpPendingRequest" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /host/mcp/{requestId}/result:
+    parameters:
+      - { name: requestId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: postHostMcpResult
+      tags: [hosts]
+      description: Guard (host token). Delivers the answer of a local stdio MCP request.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/HostMcpResult" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Delivered }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+
+  /host/mcp-servers/{connectorId}/secrets:
+    parameters:
+      - { name: connectorId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getHostMcpServerSecrets
+      tags: [hosts]
+      description: Guard (host token). Fetches the secret environment variables of a local stdio MCP connector belonging to this host.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Secret env map, content: { application/json: { schema: { $ref: "#/components/schemas/HostMcpSecrets" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 
   /host/projects:
     get:
@@ -6515,7 +6621,7 @@ components:
         deleted: { type: boolean }
     ActivityKind:
       type: string
-      enum: [mention, thread_reply, reaction, approval, question, important, reminder, operator_access, schedule_failed]
+      enum: [mention, thread_reply, reaction, approval, question, important, reminder, operator_access, schedule_failed, connector_login]
     ActivityItem:
       type: object
       required: [id, kind, created_at, read, available]
@@ -6639,6 +6745,10 @@ components:
         codegraph: { $ref: "#/components/schemas/CodegraphReport" }
         claude_login_configured: { type: boolean, description: "Round 38: guard.yaml names a claude_token_file, so the Claude login can be set from the PWA" }
         claude_login_set_at: { type: string, format: date-time, description: "Round 38: when the Claude login token (claude setup-token) was set; absent when there is none. The token itself never leaves the machine." }
+        local_mcp: { type: string, enum: [enabled, disabled], description: "Issue #106: whether local_mcp.enabled is true in guard.yaml" }
+        mcp_servers:
+          type: array
+          items: { $ref: "#/components/schemas/HostMcpServerReport" }
         rejected:
           type: array
           items:
@@ -6848,6 +6958,59 @@ components:
         storage:
           allOf: [{ $ref: "#/components/schemas/HostStorage" }]
           description: "Round 54: while state is full the guard starts no runs; absent from older servers"
+        mcp_servers:
+          type: array
+          items: { $ref: "#/components/schemas/HostMcpServer" }
+    HostMcpServer:
+      type: object
+      required: [connector_id, slug, command, args, env, secret_env_keys, sandbox, network, revision]
+      properties:
+        connector_id: { type: string, format: uuid }
+        slug: { type: string }
+        command: { type: string }
+        args: { type: array, items: { type: string } }
+        env: { type: object, additionalProperties: { type: string } }
+        secret_env_keys: { type: array, items: { type: string } }
+        sandbox: { type: boolean }
+        network: { type: array, items: { type: string } }
+        revision: { type: string }
+    HostMcpServerReport:
+      type: object
+      required: [connector_id, state]
+      properties:
+        connector_id: { type: string }
+        state: { type: string, enum: [starting, running, crashed, refused] }
+        error: { type: string }
+        stderr: { type: array, items: { type: string } }
+    HostMcpPendingRequest:
+      type: object
+      required: [request_id, connector_id, op]
+      properties:
+        request_id: { type: string }
+        connector_id: { type: string, format: uuid }
+        op: { type: string, enum: ["tools/list", "tools/call"] }
+        tool: { type: string }
+        args: { type: object, additionalProperties: true }
+    HostMcpResultTool:
+      type: object
+      required: [name, description, risk]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        input_schema: { type: object, additionalProperties: true }
+        risk: { $ref: "#/components/schemas/ToolRisk" }
+    HostMcpResult:
+      type: object
+      properties:
+        tools: { type: array, items: { $ref: "#/components/schemas/HostMcpResultTool" } }
+        text: { type: string }
+        is_error: { type: boolean }
+        error: { type: string }
+    HostMcpSecrets:
+      type: object
+      required: [env]
+      properties:
+        env: { type: object, additionalProperties: { type: string } }
     WorkspaceLanguage:
       type: string
       enum: [hu, en]
@@ -7662,14 +7825,29 @@ components:
         id: { type: string, format: uuid }
         slug: { type: string, description: "Short name; its tools are <slug>__<tool> in the gateway" }
         title: { type: string }
-        kind: { type: string, enum: [mcp, http] }
+        kind: { type: string, enum: [mcp, http, stdio] }
         base_url: { type: string }
-        auth: { type: string, enum: [none, bearer, header, basic] }
+        auth: { type: string, enum: [none, bearer, header, basic, oauth] }
         header_name: { type: string }
         has_secret: { type: boolean }
         secret_hint: { type: string, description: The last 4 characters of a long secret }
+        oauth_client_id: { type: string }
+        has_oauth_client_secret: { type: boolean }
+        oauth_connected: { type: boolean }
+        oauth_scopes: { type: string }
+        host_id: { type: string, format: uuid }
+        host_name: { type: string }
+        command: { type: string }
+        args: { type: array, items: { type: string } }
+        env: { type: object, additionalProperties: { type: string } }
+        secret_env_keys: { type: array, items: { type: string } }
+        sandbox: { type: boolean }
+        network: { type: array, items: { type: string } }
+        stdio_state: { type: string, enum: [starting, running, crashed, refused] }
+        stdio_error: { type: string }
+        stdio_stderr: { type: array, items: { type: string } }
         approval_off: { type: boolean, description: "Write and external calls run without a human's approval (owner's choice)" }
-        state: { type: string, enum: [new, ok, error] }
+        state: { type: string, enum: [new, ok, error, needs_login] }
         last_error: { type: string }
         tools: { type: array, items: { $ref: "#/components/schemas/ConnectorTool" } }
         tools_cached_at: { type: string, format: date-time }
@@ -7677,29 +7855,87 @@ components:
         updated_at: { type: string, format: date-time }
     ConnectorList:
       type: object
-      required: [connectors, secrets_available]
+      required: [connectors, secrets_available, oauth_available]
       properties:
         connectors: { type: array, items: { $ref: "#/components/schemas/Connector" } }
         secrets_available: { type: boolean, description: "The server has COLONY_SECRET_KEYS: connectors may carry a secret" }
+        oauth_available: { type: boolean, description: "The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in" }
+    OAuthStartResponse:
+      type: object
+      required: [authorize_url]
+      properties:
+        authorize_url: { type: string }
+    CatalogEntry:
+      type: object
+      required: [id, title, description_key, url, auth, docs_url]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description_key: { type: string }
+        url: { type: string }
+        auth: { type: string, enum: [none, bearer, header, basic, oauth] }
+        default_scopes: { type: string }
+        docs_url: { type: string }
+    CatalogList:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: "#/components/schemas/CatalogEntry" } }
+    TestConnectorRequest:
+      type: object
+      required: [base_url]
+      properties:
+        kind: { type: string, enum: [mcp, http], default: mcp }
+        base_url: { type: string, maxLength: 500 }
+        auth: { type: string, enum: [none, bearer, header, basic, oauth], default: none }
+        header_name: { type: string, maxLength: 64 }
+        secret: { type: string, maxLength: 8192, description: "Write-only; never stored" }
+    TestConnectorResponse:
+      type: object
+      required: [ok, tools]
+      properties:
+        ok: { type: boolean }
+        tools: { type: array, items: { $ref: "#/components/schemas/ConnectorTool" } }
+        error: { type: string }
     CreateConnectorRequest:
       type: object
-      required: [slug, title, kind, base_url]
+      required: [slug, title, kind]
       properties:
         slug: { type: string, pattern: "^[a-z][a-z0-9_]{1,15}$" }
         title: { type: string, minLength: 1, maxLength: 80 }
-        kind: { type: string, enum: [mcp, http] }
+        kind: { type: string, enum: [mcp, http, stdio] }
         base_url: { type: string, maxLength: 500 }
-        auth: { type: string, enum: [none, bearer, header, basic], default: none }
+        auth: { type: string, enum: [none, bearer, header, basic, oauth], default: none }
         header_name: { type: string, maxLength: 64 }
         secret: { type: string, maxLength: 8192, description: "Write-only; for basic: user:password" }
+        oauth_client_id: { type: string, maxLength: 500 }
+        oauth_client_secret: { type: string, maxLength: 8192, description: "Write-only; optional when dynamic client registration is supported" }
+        oauth_scopes: { type: string, maxLength: 500 }
+        host_id: { type: string, format: uuid }
+        command: { type: string, maxLength: 500 }
+        args: { type: array, items: { type: string, maxLength: 2000 } }
+        env: { type: object, additionalProperties: { type: string, maxLength: 8192 } }
+        secret_env: { type: object, additionalProperties: { type: string, maxLength: 8192 }, description: "Write-only secret env vars" }
+        sandbox: { type: boolean, description: "Default true" }
+        network: { type: array, items: { type: string, maxLength: 255 } }
     UpdateConnectorRequest:
       type: object
       properties:
         title: { type: string, minLength: 1, maxLength: 80 }
         base_url: { type: string, maxLength: 500 }
-        auth: { type: string, enum: [none, bearer, header, basic] }
+        auth: { type: string, enum: [none, bearer, header, basic, oauth] }
         header_name: { type: string, maxLength: 64 }
         secret: { type: string, maxLength: 8192, description: Write-only; a new value replaces the old }
+        oauth_client_id: { type: string, maxLength: 500 }
+        oauth_client_secret: { type: string, maxLength: 8192, description: Write-only; a new value replaces the old }
+        oauth_scopes: { type: string, maxLength: 500 }
+        host_id: { type: string, format: uuid }
+        command: { type: string, maxLength: 500 }
+        args: { type: array, items: { type: string, maxLength: 2000 } }
+        env: { type: object, additionalProperties: { type: string, maxLength: 8192 } }
+        secret_env: { type: object, additionalProperties: { type: string, maxLength: 8192 }, description: "Write-only; empty string deletes the key" }
+        sandbox: { type: boolean }
+        network: { type: array, items: { type: string, maxLength: 255 } }
     ConnectorApprovalRequest:
       type: object
       required: [approval_off]

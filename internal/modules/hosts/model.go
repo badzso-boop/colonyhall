@@ -96,6 +96,31 @@ type Report struct {
 	BudgetAccounts  []apispec.HostBudgetAccount `json:"budget_accounts,omitempty"`
 	// Round 54: the guard starts no runs, the workspace storage is full.
 	StoragePaused bool `json:"storage_paused,omitempty"`
+	// Issue #106: local stdio MCP servers on this machine.
+	LocalMCP   string            `json:"local_mcp,omitempty"` // "enabled" | "disabled"
+	MCPServers []MCPServerReport `json:"mcp_servers,omitempty"`
+}
+
+// MCPServerReport is the guard's latest status and redacted stderr tail for one
+// local stdio MCP connector (#106).
+type MCPServerReport struct {
+	ConnectorID string   `json:"connector_id"`
+	State       string   `json:"state"` // starting, running, crashed, refused
+	Error       string   `json:"error,omitempty"`
+	Stderr      []string `json:"stderr,omitempty"`
+}
+
+// HostMCPServer is the non-secret config of one stdio MCP server sent to its guard.
+type HostMCPServer struct {
+	ConnectorID   ids.ID            `json:"connector_id"`
+	Slug          string            `json:"slug"`
+	Command       string            `json:"command"`
+	Args          []string          `json:"args"`
+	Env           map[string]string `json:"env"`
+	SecretEnvKeys []string          `json:"secret_env_keys"`
+	Sandbox       bool              `json:"sandbox"`
+	Network       []string          `json:"network"`
+	Revision      string            `json:"revision"`
 }
 
 // Worktree describes a git worktree reported by the guard.

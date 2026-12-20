@@ -5,6 +5,7 @@
 package memory
 
 import (
+	"bytes"
 	"context"
 	"sort"
 	"sync"
@@ -17,24 +18,27 @@ import (
 
 // Store keeps the Workshop in memory.
 type Store struct {
-	mu          sync.Mutex
-	connectors  map[ids.ID]workshop.Connector
-	grants      map[ids.ID]workshop.Grant
-	calls       []workshop.ToolCall
-	exts        map[ids.ID]workshop.Extension
-	versions    map[ids.ID][]workshop.Version // by extension
-	approvals   []workshop.Approval
-	docs        map[string]workshop.StoreDoc // extension/collection/doc
-	states      []workshop.RoutineState
-	runs        []workshop.RoutineRun
-	automations map[ids.ID]workshop.Automation
+	mu           sync.Mutex
+	connectors   map[ids.ID]workshop.Connector
+	connLocks    map[ids.ID]*sync.Mutex
+	oauthPending map[ids.ID]workshop.OAuthPending
+	grants       map[ids.ID]workshop.Grant
+	calls        []workshop.ToolCall
+	exts         map[ids.ID]workshop.Extension
+	versions     map[ids.ID][]workshop.Version // by extension
+	approvals    []workshop.Approval
+	docs         map[string]workshop.StoreDoc // extension/collection/doc
+	states       []workshop.RoutineState
+	runs         []workshop.RoutineRun
+	automations  map[ids.ID]workshop.Automation
 }
 
 // New returns an empty store.
 func New() *Store {
-	return &Store{connectors: map[ids.ID]workshop.Connector{}, grants: map[ids.ID]workshop.Grant{},
-		exts: map[ids.ID]workshop.Extension{}, versions: map[ids.ID][]workshop.Version{},
-		docs: map[string]workshop.StoreDoc{}, automations: map[ids.ID]workshop.Automation{}}
+	return &Store{connectors: map[ids.ID]workshop.Connector{}, connLocks: map[ids.ID]*sync.Mutex{},
+		oauthPending: map[ids.ID]workshop.OAuthPending{}, grants: map[ids.ID]workshop.Grant{},
+		exts: map[ids.ID]workshop.Extension{}, versions: map[ids.ID][]workshop.Version{}, docs: map[string]workshop.StoreDoc{},
+		automations: map[ids.ID]workshop.Automation{}}
 }
 
 func copyConnector(c workshop.Connector) workshop.Connector {
@@ -44,6 +48,18 @@ func copyConnector(c workshop.Connector) workshop.Connector {
 	}
 	c.RiskOverrides = o
 	c.Tools = append([]workshop.ToolInfo(nil), c.Tools...)
+	c.Args = append([]string{}, c.Args...)
+	c.Network = append([]string{}, c.Network...)
+	env := make(map[string]string, len(c.Env))
+	for k, v := range c.Env {
+		env[k] = v
+	}
+	c.Env = env
+	secEnv := make(map[string]ids.ID, len(c.SecretEnv))
+	for k, v := range c.SecretEnv {
+		secEnv[k] = v
+	}
+	c.SecretEnv = secEnv
 	return c
 }
 
@@ -74,9 +90,101 @@ func (s *Store) UpdateConnector(_ context.Context, c workshop.Connector) error {
 		return db.ErrNotFound
 	}
 	cur.Title, cur.BaseURL, cur.Auth, cur.HeaderName, cur.SecretID = c.Title, c.BaseURL, c.Auth, c.HeaderName, c.SecretID
+	cur.OAuthClientID, cur.OAuthClientSecretID, cur.OAuthTokenSecretID = c.OAuthClientID, c.OAuthClientSecretID, c.OAuthTokenSecretID
+	cur.OAuthScopes, cur.OAuthIssuer, cur.OAuthTokenEndpoint = c.OAuthScopes, c.OAuthIssuer, c.OAuthTokenEndpoint
+	cur.HostID, cur.Command, cur.Args, cur.Env, cur.SecretEnv, cur.Sandbox, cur.Network = c.HostID, c.Command, c.Args, c.Env, c.SecretEnv, c.Sandbox, c.Network
 	cur.ApprovalOff, cur.RiskOverrides, cur.UpdatedAt = c.ApprovalOff, c.RiskOverrides, c.UpdatedAt
 	s.connectors[c.ID] = copyConnector(cur)
 	return nil
+}
+
+// SetConnectorState implements workshop.Store.
+func (s *Store) SetConnectorState(_ context.Context, workspaceID, id ids.ID, state, lastError string, oauthNotified bool, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur, ok := s.live(workspaceID, id)
+	if !ok {
+		return db.ErrNotFound
+	}
+	cur.State, cur.LastError, cur.OAuthNotified, cur.UpdatedAt = state, lastError, oauthNotified, at
+	s.connectors[id] = copyConnector(cur)
+	return nil
+}
+
+// WithConnectorLock implements workshop.Store using a per-connector mutex.
+func (s *Store) WithConnectorLock(ctx context.Context, workspaceID, id ids.ID, fn func(ctx context.Context, c workshop.Connector) error) error {
+	s.mu.Lock()
+	lk := s.connLocks[id]
+	if lk == nil {
+		lk = &sync.Mutex{}
+		s.connLocks[id] = lk
+	}
+	s.mu.Unlock()
+	lk.Lock()
+	defer lk.Unlock()
+	c, err := s.GetConnector(ctx, workspaceID, id)
+	if err != nil {
+		return err
+	}
+	return fn(ctx, c)
+}
+
+func copyOAuthPending(p workshop.OAuthPending) workshop.OAuthPending {
+	p.StateHash = append([]byte(nil), p.StateHash...)
+	p.VerifierSealed.Nonce = append([]byte(nil), p.VerifierSealed.Nonce...)
+	p.VerifierSealed.Ciphertext = append([]byte(nil), p.VerifierSealed.Ciphertext...)
+	return p
+}
+
+// InsertOAuthPending implements workshop.Store.
+func (s *Store) InsertOAuthPending(_ context.Context, p workshop.OAuthPending) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, x := range s.oauthPending {
+		if bytes.Equal(x.StateHash, p.StateHash) {
+			return db.ErrConflict
+		}
+	}
+	s.oauthPending[p.ID] = copyOAuthPending(p)
+	return nil
+}
+
+// GetOAuthPendingByHash implements workshop.Store.
+func (s *Store) GetOAuthPendingByHash(_ context.Context, workspaceID ids.ID, stateHash []byte) (workshop.OAuthPending, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.oauthPending {
+		if p.WorkspaceID == workspaceID && bytes.Equal(p.StateHash, stateHash) {
+			return copyOAuthPending(p), nil
+		}
+	}
+	return workshop.OAuthPending{}, db.ErrNotFound
+}
+
+// DeleteOAuthPending implements workshop.Store.
+func (s *Store) DeleteOAuthPending(_ context.Context, workspaceID, id ids.ID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.oauthPending[id]
+	if !ok || p.WorkspaceID != workspaceID {
+		return db.ErrNotFound
+	}
+	delete(s.oauthPending, id)
+	return nil
+}
+
+// DeleteExpiredOAuthPending implements workshop.Store.
+func (s *Store) DeleteExpiredOAuthPending(_ context.Context, before time.Time) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int64
+	for id, p := range s.oauthPending {
+		if p.ExpiresAt.Before(before) {
+			delete(s.oauthPending, id)
+			n++
+		}
+	}
+	return n, nil
 }
 
 // SetConnectorTools implements workshop.Store.

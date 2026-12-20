@@ -58,7 +58,7 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, kind, name, val
 	if err := checkValue(value); err != nil {
 		return Secret{}, err
 	}
-	sec := Secret{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, Kind: kind, Name: name, Hint: hint(value),
+	sec := Secret{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, Kind: kind, Name: name, Hint: hintFor(kind, value),
 		CreatedBy: by.ID, CreatedAt: s.Clock.Now()}
 	sealed, err := s.Keys.Seal([]byte(value), aad(sec.WorkspaceID, sec.ID, kind))
 	if err != nil {
@@ -92,12 +92,33 @@ func (s *Service) Replace(ctx context.Context, by identity.Actor, id ids.ID, val
 			return err
 		}
 		now := s.Clock.Now()
-		sec.Sealed, sec.Hint, sec.RotatedAt = sealed, hint(value), &now
+		sec.Sealed, sec.Hint, sec.RotatedAt = sealed, hintFor(sec.Kind, value), &now
 		return s.inTx(ctx, by, EventReplaced, sec, func(ctx context.Context) error {
 			return s.Store.Replace(ctx, sec.WorkspaceID, sec.ID, sealed, sec.Hint, now)
 		})
 	})
 	return sec, err
+}
+
+// ReplaceInternal updates an existing secret value on behalf of the server
+// itself (for example, OAuth token refresh during an agent call). Never
+// exposed on an external endpoint.
+func (s *Service) ReplaceInternal(ctx context.Context, workspaceID, id ids.ID, value string) error {
+	if !s.Available() {
+		return ErrNoKeys
+	}
+	if err := checkValue(value); err != nil {
+		return err
+	}
+	sec, err := s.get(ctx, workspaceID, id)
+	if err != nil {
+		return err
+	}
+	sealed, err := s.Keys.Seal([]byte(value), aad(sec.WorkspaceID, sec.ID, sec.Kind))
+	if err != nil {
+		return err
+	}
+	return s.Store.Replace(ctx, sec.WorkspaceID, sec.ID, sealed, hintFor(sec.Kind, value), s.Clock.Now())
 }
 
 // Delete removes a secret (soft delete; the row stays without use).

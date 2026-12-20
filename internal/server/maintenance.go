@@ -88,6 +88,13 @@ func (a *App) Maintain(ctx context.Context) {
 		} else if n > 0 {
 			a.logger.Info("expired draft automations", "rows", n)
 		}
+		if n, err := a.Workshop.SweepOAuthPending(ctx); err != nil {
+			if ctx.Err() == nil {
+				a.logger.Warn("oauth pending cleanup failed", "err", err)
+			}
+		} else if n > 0 {
+			a.logger.Info("deleted expired oauth pending rows", "rows", n)
+		}
 	}
 	res, err := a.Identity.CleanupCredentials(ctx)
 	if err != nil {
