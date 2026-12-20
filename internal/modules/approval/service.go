@@ -60,7 +60,7 @@ type CreateInput struct {
 
 // CreateRequest creates and stores an approval request, posting a notice in the thread as the requester.
 func (s *Service) CreateRequest(ctx context.Context, by identity.Actor, in CreateInput) (ApprovalRequest, error) {
-	if by.Kind != identity.KindAgent && !(in.AllowHuman && by.Kind == identity.KindHuman) {
+	if by.Kind != identity.KindAgent && (!in.AllowHuman || by.Kind != identity.KindHuman) {
 		return ApprovalRequest{}, ErrForbidden
 	}
 	toolName := textutil.Clip(strings.TrimSpace(in.ToolName), 120)
