@@ -18,6 +18,7 @@ const (
 	ActivityKindQuestion       ActivityKind = "question"
 	ActivityKindReaction       ActivityKind = "reaction"
 	ActivityKindReminder       ActivityKind = "reminder"
+	ActivityKindScheduleFailed ActivityKind = "schedule_failed"
 	ActivityKindThreadReply    ActivityKind = "thread_reply"
 )
 
@@ -37,6 +38,8 @@ func (e ActivityKind) Valid() bool {
 	case ActivityKindReaction:
 		return true
 	case ActivityKindReminder:
+		return true
+	case ActivityKindScheduleFailed:
 		return true
 	case ActivityKindThreadReply:
 		return true
@@ -2898,6 +2901,36 @@ func (e ScheduleState) Valid() bool {
 	case ScheduleStateDone:
 		return true
 	case ScheduleStatePaused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduleRunState.
+const (
+	ScheduleRunStateAwaitingApproval ScheduleRunState = "awaiting_approval"
+	ScheduleRunStateDone             ScheduleRunState = "done"
+	ScheduleRunStateFailed           ScheduleRunState = "failed"
+	ScheduleRunStatePending          ScheduleRunState = "pending"
+	ScheduleRunStateRunning          ScheduleRunState = "running"
+	ScheduleRunStateSkipped          ScheduleRunState = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ScheduleRunState enum.
+func (e ScheduleRunState) Valid() bool {
+	switch e {
+	case ScheduleRunStateAwaitingApproval:
+		return true
+	case ScheduleRunStateDone:
+		return true
+	case ScheduleRunStateFailed:
+		return true
+	case ScheduleRunStatePending:
+		return true
+	case ScheduleRunStateRunning:
+		return true
+	case ScheduleRunStateSkipped:
 		return true
 	default:
 		return false
@@ -8431,6 +8464,27 @@ type SchedulePreviewRequest struct {
 	Timezone *string `json:"timezone,omitempty"`
 }
 
+// ScheduleRun defines model for ScheduleRun.
+type ScheduleRun struct {
+	DueAt      time.Time           `json:"due_at"`
+	Error      string              `json:"error"`
+	FinishedAt *time.Time          `json:"finished_at,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	Late       bool                `json:"late"`
+	Manual     bool                `json:"manual"`
+	MessageId  *openapi_types.UUID `json:"message_id,omitempty"`
+	StartedAt  time.Time           `json:"started_at"`
+	State      ScheduleRunState    `json:"state"`
+}
+
+// ScheduleRunState defines model for ScheduleRun.State.
+type ScheduleRunState string
+
+// ScheduleRunList defines model for ScheduleRunList.
+type ScheduleRunList struct {
+	Runs []ScheduleRun `json:"runs"`
+}
+
 // ScribeCompactionTask defines model for ScribeCompactionTask.
 type ScribeCompactionTask struct {
 	ChannelId       openapi_types.UUID      `json:"channel_id"`
@@ -9794,6 +9848,11 @@ type ListRunsParams struct {
 
 // ListRunsParamsStatus defines parameters for ListRuns.
 type ListRunsParamsStatus string
+
+// ListScheduleRunsParams defines parameters for ListScheduleRuns.
+type ListScheduleRunsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {

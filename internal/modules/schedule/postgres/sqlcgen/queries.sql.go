@@ -77,8 +77,56 @@ func (q *Queries) CreateSchedule(ctx context.Context, arg CreateScheduleParams) 
 	return err
 }
 
+const createScheduleRun = `-- name: CreateScheduleRun :exec
+INSERT INTO schedule_run (id, workspace_id, schedule_id, due_at, started_at, finished_at, state, late, manual, error, message_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+`
+
+type CreateScheduleRunParams struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ScheduleID  uuid.UUID
+	DueAt       time.Time
+	StartedAt   time.Time
+	FinishedAt  *time.Time
+	State       string
+	Late        bool
+	Manual      bool
+	Error       string
+	MessageID   *uuid.UUID
+}
+
+func (q *Queries) CreateScheduleRun(ctx context.Context, arg CreateScheduleRunParams) error {
+	_, err := q.db.Exec(ctx, createScheduleRun,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.ScheduleID,
+		arg.DueAt,
+		arg.StartedAt,
+		arg.FinishedAt,
+		arg.State,
+		arg.Late,
+		arg.Manual,
+		arg.Error,
+		arg.MessageID,
+	)
+	return err
+}
+
+const deleteScheduleRunsBefore = `-- name: DeleteScheduleRunsBefore :execrows
+DELETE FROM schedule_run WHERE started_at < $1
+`
+
+func (q *Queries) DeleteScheduleRunsBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteScheduleRunsBefore, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const dueSchedules = `-- name: DueSchedules :many
-SELECT id, workspace_id, created_by, channel_id, thread_root_id, body, cron, timezone, catch_up, state, next_run_at, last_run_at, last_message_id, last_error, run_count, created_at FROM schedule WHERE state = 'active' AND next_run_at <= $1
+SELECT id, workspace_id, created_by, channel_id, thread_root_id, body, cron, timezone, catch_up, state, next_run_at, last_run_at, last_message_id, last_error, run_count, created_at, consecutive_failures, failure_notified FROM schedule WHERE state = 'active' AND next_run_at <= $1
     AND NOT (workspace_id = ANY($2::uuid[]))
 ORDER BY next_run_at, id LIMIT $3
 `
@@ -116,6 +164,77 @@ func (q *Queries) DueSchedules(ctx context.Context, arg DueSchedulesParams) ([]S
 			&i.LastError,
 			&i.RunCount,
 			&i.CreatedAt,
+			&i.ConsecutiveFailures,
+			&i.FailureNotified,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const finishScheduleRun = `-- name: FinishScheduleRun :exec
+UPDATE schedule_run
+SET state = $1, finished_at = $2, message_id = $3, error = $4
+WHERE id = $5
+`
+
+type FinishScheduleRunParams struct {
+	State      string
+	FinishedAt *time.Time
+	MessageID  *uuid.UUID
+	RunError   string
+	ID         uuid.UUID
+}
+
+func (q *Queries) FinishScheduleRun(ctx context.Context, arg FinishScheduleRunParams) error {
+	_, err := q.db.Exec(ctx, finishScheduleRun,
+		arg.State,
+		arg.FinishedAt,
+		arg.MessageID,
+		arg.RunError,
+		arg.ID,
+	)
+	return err
+}
+
+const listScheduleRuns = `-- name: ListScheduleRuns :many
+SELECT id, workspace_id, schedule_id, due_at, started_at, finished_at, state, late, manual, error, message_id FROM schedule_run
+WHERE schedule_id = $1
+ORDER BY started_at DESC, id DESC
+LIMIT $2
+`
+
+type ListScheduleRunsParams struct {
+	ScheduleID uuid.UUID
+	Lim        int32
+}
+
+func (q *Queries) ListScheduleRuns(ctx context.Context, arg ListScheduleRunsParams) ([]ScheduleRun, error) {
+	rows, err := q.db.Query(ctx, listScheduleRuns, arg.ScheduleID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScheduleRun
+	for rows.Next() {
+		var i ScheduleRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ScheduleID,
+			&i.DueAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.State,
+			&i.Late,
+			&i.Manual,
+			&i.Error,
+			&i.MessageID,
 		); err != nil {
 			return nil, err
 		}
@@ -128,7 +247,7 @@ func (q *Queries) DueSchedules(ctx context.Context, arg DueSchedulesParams) ([]S
 }
 
 const listSchedules = `-- name: ListSchedules :many
-SELECT id, workspace_id, created_by, channel_id, thread_root_id, body, cron, timezone, catch_up, state, next_run_at, last_run_at, last_message_id, last_error, run_count, created_at FROM schedule WHERE workspace_id = $1 ORDER BY next_run_at, id
+SELECT id, workspace_id, created_by, channel_id, thread_root_id, body, cron, timezone, catch_up, state, next_run_at, last_run_at, last_message_id, last_error, run_count, created_at, consecutive_failures, failure_notified FROM schedule WHERE workspace_id = $1 ORDER BY next_run_at, id
 `
 
 func (q *Queries) ListSchedules(ctx context.Context, workspaceID uuid.UUID) ([]Schedule, error) {
@@ -157,6 +276,8 @@ func (q *Queries) ListSchedules(ctx context.Context, workspaceID uuid.UUID) ([]S
 			&i.LastError,
 			&i.RunCount,
 			&i.CreatedAt,
+			&i.ConsecutiveFailures,
+			&i.FailureNotified,
 		); err != nil {
 			return nil, err
 		}
@@ -221,7 +342,7 @@ func (q *Queries) ResumeSchedule(ctx context.Context, arg ResumeScheduleParams) 
 }
 
 const scheduleByID = `-- name: ScheduleByID :one
-SELECT id, workspace_id, created_by, channel_id, thread_root_id, body, cron, timezone, catch_up, state, next_run_at, last_run_at, last_message_id, last_error, run_count, created_at FROM schedule WHERE id = $1
+SELECT id, workspace_id, created_by, channel_id, thread_root_id, body, cron, timezone, catch_up, state, next_run_at, last_run_at, last_message_id, last_error, run_count, created_at, consecutive_failures, failure_notified FROM schedule WHERE id = $1
 `
 
 func (q *Queries) ScheduleByID(ctx context.Context, id uuid.UUID) (Schedule, error) {
@@ -244,8 +365,25 @@ func (q *Queries) ScheduleByID(ctx context.Context, id uuid.UUID) (Schedule, err
 		&i.LastError,
 		&i.RunCount,
 		&i.CreatedAt,
+		&i.ConsecutiveFailures,
+		&i.FailureNotified,
 	)
 	return i, err
+}
+
+const setScheduleFailureState = `-- name: SetScheduleFailureState :exec
+UPDATE schedule SET consecutive_failures = $1, failure_notified = $2 WHERE id = $3
+`
+
+type SetScheduleFailureStateParams struct {
+	ConsecutiveFailures int32
+	FailureNotified     bool
+	ID                  uuid.UUID
+}
+
+func (q *Queries) SetScheduleFailureState(ctx context.Context, arg SetScheduleFailureStateParams) error {
+	_, err := q.db.Exec(ctx, setScheduleFailureState, arg.ConsecutiveFailures, arg.FailureNotified, arg.ID)
+	return err
 }
 
 const setScheduleState = `-- name: SetScheduleState :exec

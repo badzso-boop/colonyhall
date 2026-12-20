@@ -6,6 +6,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,6 +56,17 @@ func toAPI(sc schedule.Schedule) apispec.Schedule {
 	}
 	if sc.LastMessageID != ids.Nil {
 		out.LastMessageId = &sc.LastMessageID
+	}
+	return out
+}
+
+func toRunAPI(r schedule.Run) apispec.ScheduleRun {
+	out := apispec.ScheduleRun{
+		Id: r.ID, DueAt: r.DueAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
+		State: apispec.ScheduleRunState(r.State), Late: r.Late, Manual: r.Manual, Error: r.Error,
+	}
+	if r.MessageID != ids.Nil {
+		out.MessageId = &r.MessageID
 	}
 	return out
 }
@@ -195,6 +207,33 @@ func Register(mux *http.ServeMux, svc *schedule.Service, auth identity.RequestAu
 			return
 		}
 		httpx.JSON(w, http.StatusOK, toAPI(sc))
+	}))
+
+	mux.Handle("GET /api/v1/schedules/{scheduleId}/runs", wrap(func(w http.ResponseWriter, r *http.Request) {
+		id, err := ids.Parse(r.PathValue("scheduleId"))
+		if err != nil {
+			httpx.Error(w, r, &httpx.BadRequest{Detail: "scheduleId must be a UUID"})
+			return
+		}
+		limit := schedule.DefaultRunLimit
+		if raw := r.URL.Query().Get("limit"); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 1 {
+				httpx.Error(w, r, &httpx.BadRequest{Detail: "limit must be a positive integer"})
+				return
+			}
+			limit = n
+		}
+		runs, err := svc.ListRuns(r.Context(), httpx.Actor(r), id, limit)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		out := apispec.ScheduleRunList{Runs: make([]apispec.ScheduleRun, 0, len(runs))}
+		for _, run := range runs {
+			out.Runs = append(out.Runs, toRunAPI(run))
+		}
+		httpx.JSON(w, http.StatusOK, out)
 	}))
 
 	mux.Handle("DELETE /api/v1/schedules/{scheduleId}", wrap(func(w http.ResponseWriter, r *http.Request) {

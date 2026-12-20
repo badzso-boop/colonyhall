@@ -36,5 +36,26 @@ WHERE id = sqlc.arg(id);
 -- name: ResumeSchedule :exec
 UPDATE schedule SET state = 'active', next_run_at = sqlc.arg(next_run_at) WHERE id = sqlc.arg(id);
 
+-- name: SetScheduleFailureState :exec
+UPDATE schedule SET consecutive_failures = sqlc.arg(consecutive_failures), failure_notified = sqlc.arg(failure_notified) WHERE id = sqlc.arg(id);
+
 -- name: SetScheduleState :exec
 UPDATE schedule SET state = $2 WHERE id = $1;
+
+-- name: CreateScheduleRun :exec
+INSERT INTO schedule_run (id, workspace_id, schedule_id, due_at, started_at, finished_at, state, late, manual, error, message_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, sqlc.narg(message_id));
+
+-- name: FinishScheduleRun :exec
+UPDATE schedule_run
+SET state = sqlc.arg(state), finished_at = sqlc.arg(finished_at), message_id = sqlc.narg(message_id), error = sqlc.arg(run_error)
+WHERE id = sqlc.arg(id);
+
+-- name: ListScheduleRuns :many
+SELECT * FROM schedule_run
+WHERE schedule_id = sqlc.arg(schedule_id)
+ORDER BY started_at DESC, id DESC
+LIMIT sqlc.arg(lim);
+
+-- name: DeleteScheduleRunsBefore :execrows
+DELETE FROM schedule_run WHERE started_at < sqlc.arg(cutoff);

@@ -5,14 +5,25 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, onResync, onUntypedEvent, unwrap, type Schemas } from "@/shared/api";
 
 export type Schedule = Schemas["Schedule"];
+export type ScheduleRun = Schemas["ScheduleRun"];
 
 export const scheduleKeys = {
   list: ["schedules"] as const,
+  runsRoot: ["schedules", "runs"] as const,
+  runs: (id: string, limit: number) => ["schedules", "runs", id, limit] as const,
   preview: (body: Schemas["SchedulePreviewRequest"]) => ["schedules", "preview", body] as const,
 };
 
 export function useSchedules() {
   return useQuery({ queryKey: scheduleKeys.list, queryFn: async () => unwrap(await api.GET("/schedules")).schedules });
+}
+
+export function useScheduleRuns(id: string | null, limit = 10) {
+  return useQuery({
+    queryKey: scheduleKeys.runs(id ?? "", limit),
+    enabled: Boolean(id),
+    queryFn: async () => unwrap(await api.GET("/schedules/{scheduleId}/runs", { params: { path: { scheduleId: id! }, query: { limit } } })).runs,
+  });
 }
 
 /** The server's next runs for the builder's current choice; null body = nothing to ask yet. */
@@ -64,7 +75,10 @@ export function useRunScheduleNow() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => unwrap(await api.POST("/schedules/{scheduleId}/run-now", { params: { path: { scheduleId: id } } })),
-    onSettled: () => void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true });
+      void qc.invalidateQueries({ queryKey: scheduleKeys.runsRoot });
+    },
   });
 }
 
@@ -79,7 +93,10 @@ export function useCancelSchedule() {
 }
 
 export function registerScheduleEvents(qc: QueryClient): () => void {
-  const refetch = () => void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true });
+  const refetch = () => {
+    void qc.invalidateQueries({ queryKey: scheduleKeys.list, exact: true });
+    void qc.invalidateQueries({ queryKey: scheduleKeys.runsRoot });
+  };
   const offs = [
     ...["schedule.created", "schedule.updated", "schedule.paused", "schedule.resumed", "schedule.run_now", "schedule.canceled", "schedule.fired"].map((t) =>
       onUntypedEvent(t, refetch),

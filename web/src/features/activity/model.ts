@@ -3,7 +3,7 @@
 
 import type { ActivityItem } from "./api";
 
-export const activityKinds = ["mention", "thread_reply", "reaction", "approval", "question", "important", "reminder", "operator_access"] as const;
+export const activityKinds = ["mention", "thread_reply", "reaction", "approval", "question", "important", "reminder", "operator_access", "schedule_failed"] as const;
 
 /**
  * Where an item leads (round 55, part H): the message (in its thread for a
@@ -12,6 +12,7 @@ export const activityKinds = ["mention", "thread_reply", "reaction", "approval",
 export function activityTarget(it: ActivityItem): string | null {
   // Round 51b: the operator's access leads to where the owner sees and closes it.
   if (it.kind === "operator_access") return "/admin/settings?section=uzemelteto";
+  if (it.kind === "schedule_failed") return "/schedules";
   if (!it.available || !it.channel_id) return null;
   const params = new URLSearchParams();
   if (it.thread_root_id) params.set("thread", it.thread_root_id);

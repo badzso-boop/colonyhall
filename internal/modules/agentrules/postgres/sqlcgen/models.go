@@ -1106,6 +1106,10 @@ type RoutineRun struct {
 	CreatedAt   time.Time
 	StartedAt   *time.Time
 	FinishedAt  *time.Time
+	DueAt       *time.Time
+	MessageID   *uuid.UUID
+	Skipped     bool
+	Manual      bool
 }
 
 type RoutineState struct {
@@ -1143,22 +1147,38 @@ type SavedItem struct {
 }
 
 type Schedule struct {
-	ID            uuid.UUID
-	WorkspaceID   uuid.UUID
-	CreatedBy     uuid.UUID
-	ChannelID     uuid.UUID
-	ThreadRootID  *uuid.UUID
-	Body          string
-	Cron          string
-	Timezone      string
-	CatchUp       string
-	State         string
-	NextRunAt     time.Time
-	LastRunAt     *time.Time
-	LastMessageID *uuid.UUID
-	LastError     string
-	RunCount      int32
-	CreatedAt     time.Time
+	ID                  uuid.UUID
+	WorkspaceID         uuid.UUID
+	CreatedBy           uuid.UUID
+	ChannelID           uuid.UUID
+	ThreadRootID        *uuid.UUID
+	Body                string
+	Cron                string
+	Timezone            string
+	CatchUp             string
+	State               string
+	NextRunAt           time.Time
+	LastRunAt           *time.Time
+	LastMessageID       *uuid.UUID
+	LastError           string
+	RunCount            int32
+	CreatedAt           time.Time
+	ConsecutiveFailures int32
+	FailureNotified     bool
+}
+
+type ScheduleRun struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ScheduleID  uuid.UUID
+	DueAt       time.Time
+	StartedAt   time.Time
+	FinishedAt  *time.Time
+	State       string
+	Late        bool
+	Manual      bool
+	Error       string
+	MessageID   *uuid.UUID
 }
 
 type SearchChunkText struct {

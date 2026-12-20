@@ -64,6 +64,15 @@ func (a *App) Maintain(ctx context.Context) {
 			a.logger.Info("deleted ended operator sessions", "rows", n)
 		}
 	}
+	if a.Schedule != nil {
+		if n, err := a.Schedule.CleanupRuns(ctx); err != nil {
+			if ctx.Err() == nil {
+				a.logger.Warn("schedule run cleanup failed", "err", err)
+			}
+		} else if n > 0 {
+			a.logger.Info("deleted old schedule runs", "rows", n)
+		}
+	}
 	res, err := a.Identity.CleanupCredentials(ctx)
 	if err != nil {
 		if ctx.Err() == nil {

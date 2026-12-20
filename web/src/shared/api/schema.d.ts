@@ -3332,6 +3332,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/schedules/{scheduleId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /** @description The creator or an admin. Recent runs of a schedule, newest first. */
+        get: operations["listScheduleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/test-runs": {
         parameters: {
             query?: never;
@@ -7095,7 +7114,7 @@ export interface components {
             deleted?: boolean;
         };
         /** @enum {string} */
-        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access";
+        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access" | "schedule_failed";
         ActivityItem: {
             /** Format: uuid */
             id: string;
@@ -7898,6 +7917,26 @@ export interface components {
         };
         ScheduleList: {
             schedules: components["schemas"]["Schedule"][];
+        };
+        ScheduleRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            due_at: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+            /** @enum {string} */
+            state: "pending" | "running" | "awaiting_approval" | "done" | "failed" | "skipped";
+            late: boolean;
+            manual: boolean;
+            error: string;
+            /** Format: uuid */
+            message_id?: string;
+        };
+        ScheduleRunList: {
+            runs: components["schemas"]["ScheduleRun"][];
         };
         /** @enum {string} */
         TestRunStatus: "queued" | "running" | "passed" | "failed" | "error" | "cancelled";
@@ -16634,6 +16673,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listScheduleRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleRunList"];
                 };
             };
             default: components["responses"]["Problem"];

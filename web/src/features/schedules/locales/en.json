@@ -97,5 +97,18 @@
   "emptyBody": "Create one here or from the composer's “+” menu; /schedule, /daily and /cron work too.",
   "by": "Created by {{name}}",
   "openLast": "Open the last message",
+  "history": "Run history",
+  "runsEmpty": "No runs recorded yet.",
+  "runState": {
+    "pending": "pending",
+    "running": "running",
+    "awaiting_approval": "awaiting approval",
+    "done": "done",
+    "failed": "failed",
+    "skipped": "skipped"
+  },
+  "runManual": "manual",
+  "runLate": "late",
+  "openMessage": "Open message",
   "never": "–"
 }

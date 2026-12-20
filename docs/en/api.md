@@ -39,7 +39,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [question](#question) (3)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
-- [schedule](#schedule) (8)
+- [schedule](#schedule) (9)
 - [search](#search) (1)
 - [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
@@ -4215,6 +4215,21 @@ The creator or an admin. Posts the scheduled message immediately without changin
 | --- | --- |
 | 200 | Ran: [Schedule](#schedule) (`application/json`) |
 
+### `GET /schedules/{scheduleId}/runs`
+
+`listScheduleRuns` · Auth: signed in
+
+The creator or an admin. Recent runs of a schedule, newest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [ScheduleRunList](#schedulerunlist) (`application/json`) |
+
 ## search
 
 ### `GET /search`
@@ -5985,7 +6000,7 @@ Owner and admins. Audited.
 | `emoji` | string |  |  |
 | `excerpt` | string |  | The message's text, cut to 200 characters (only while readable) |
 | `id` | string (uuid) | yes |  |
-| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`. |
+| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `schedule_failed`. |
 | `message_id` | string (uuid) |  |  |
 | `read` | boolean | yes |  |
 | `ref_id` | string (uuid) |  | The approval, question or saved item |
@@ -5993,7 +6008,7 @@ Owner and admins. Audited.
 
 ### ActivityKind
 
-One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`
+One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `schedule_failed`
 
 Type: string
 
@@ -7234,7 +7249,7 @@ The recipient's feed changed (activity.created, activity.read); sent to them alo
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `item_id` | string (uuid) |  |  |
-| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`. |
+| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `schedule_failed`. |
 | `marked` | integer |  |  |
 
 ### EventActorCreated
@@ -10245,6 +10260,26 @@ What the caller may see of a saved message; body is cut to 300 characters.
 | `at` | string |  | One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM |
 | `cron` | string |  | Repeating: 5-field cron expression in `timezone` |
 | `timezone` | string |  | IANA zone, default Europe/Budapest |
+
+### ScheduleRun
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `due_at` | string (date-time) | yes |  |
+| `error` | string | yes |  |
+| `finished_at` | string (date-time) |  |  |
+| `id` | string (uuid) | yes |  |
+| `late` | boolean | yes |  |
+| `manual` | boolean | yes |  |
+| `message_id` | string (uuid) |  |  |
+| `started_at` | string (date-time) | yes |  |
+| `state` | string | yes | One of: `pending`, `running`, `awaiting_approval`, `done`, `failed`, `skipped`. |
+
+### ScheduleRunList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `runs` | [ScheduleRun](#schedulerun)[] | yes |  |
 
 ### ScribeCompactionTask
 

@@ -1257,6 +1257,31 @@ func testSchedule(t *testing.T, b Backend) {
 	if err != nil || got.RunCount != 2 || !got.NextRunAt.Equal(updatedNext) || got.LastMessageID != manualMsg || got.State != schedule.StateActive {
 		t.Fatalf("after RecordManualRun: %+v %v", got, err)
 	}
+	// Run history: CreateRun, FinishRun, ListRuns (newest first + limit), DeleteRunsBefore, SetFailureState.
+	must(t, st.SetFailureState(ctx, sc.ID, 3, true))
+	got, err = st.ByID(ctx, sc.ID)
+	if err != nil || got.ConsecutiveFailures != 3 || !got.FailureNotified {
+		t.Fatalf("after SetFailureState: %+v %v", got, err)
+	}
+	oldRun := schedule.Run{ID: gen.New(), WorkspaceID: f.ws.ID, ScheduleID: sc.ID, DueAt: t0.Add(-100 * 24 * time.Hour), StartedAt: t0.Add(-100 * 24 * time.Hour), State: schedule.RunStateRunning}
+	must(t, st.CreateRun(ctx, oldRun))
+	must(t, st.FinishRun(ctx, oldRun.ID, schedule.RunStateFailed, t0.Add(-100*24*time.Hour+time.Second), ids.Nil, "boom"))
+	newRun := schedule.Run{ID: gen.New(), WorkspaceID: f.ws.ID, ScheduleID: sc.ID, DueAt: t0, StartedAt: t0, State: schedule.RunStateDone, Manual: true, MessageID: manualMsg}
+	must(t, st.CreateRun(ctx, newRun))
+	runs, err := st.ListRuns(ctx, sc.ID, 10)
+	if err != nil || len(runs) != 2 || runs[0].ID != newRun.ID || runs[1].ID != oldRun.ID || runs[1].Error != "boom" || !runs[0].Manual {
+		t.Fatalf("ListRuns: %+v %v", runs, err)
+	}
+	if limited, err := st.ListRuns(ctx, sc.ID, 1); err != nil || len(limited) != 1 || limited[0].ID != newRun.ID {
+		t.Fatalf("ListRuns limit=1: %+v %v", limited, err)
+	}
+	deleted, err := st.DeleteRunsBefore(ctx, t0.Add(-90*24*time.Hour))
+	if err != nil || deleted != 1 {
+		t.Fatalf("DeleteRunsBefore: %d %v", deleted, err)
+	}
+	if remaining, err := st.ListRuns(ctx, sc.ID, 10); err != nil || len(remaining) != 1 || remaining[0].ID != newRun.ID {
+		t.Fatalf("after DeleteRunsBefore: %+v %v", remaining, err)
+	}
 	list, err := st.List(ctx, f.ws.ID)
 	if err != nil || len(list) != 2 || list[0].ThreadRootID != other.ThreadRootID { // by next run
 		t.Fatalf("List: %+v %v", list, err)

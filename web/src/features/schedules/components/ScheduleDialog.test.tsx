@@ -37,6 +37,13 @@ function setup(ui: React.ReactNode) {
       if (path.endsWith("/pause") && req.method === "POST") return json(schedule("a", "0 9 * * 1-5", "paused"));
       if (path.endsWith("/resume") && req.method === "POST") return json(schedule("p", "0 9 * * 1-5", "active"));
       if (path.endsWith("/run-now") && req.method === "POST") return json({ ...schedule("a", "0 9 * * 1-5"), run_count: 4 });
+      if (path.endsWith("/runs") && req.method === "GET")
+        return json({
+          runs: [
+            { id: "r1", due_at: "2026-11-02T08:00:00Z", started_at: "2026-11-02T08:00:01Z", state: "done", late: false, manual: true, error: "", message_id: "m1" },
+            { id: "r2", due_at: "2026-11-01T08:00:00Z", started_at: "2026-11-01T08:00:01Z", state: "failed", late: false, manual: false, error: "channel archived" },
+          ],
+        });
       if (path.endsWith("/schedules"))
         return json({
           schedules: [
@@ -133,4 +140,10 @@ test("row actions: edit sends PATCH, pause/resume/run-now call their endpoints",
   fireEvent.click(screen.getByRole("radio", { name: "Szüneteltetve" }));
   fireEvent.click(await screen.findByRole("button", { name: "Folytatás" }));
   await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/schedules/p/resume"))).toBe(true));
+
+  // Expanding history fetches and shows runs with error and message link
+  fireEvent.click(screen.getByRole("radio", { name: "Aktív" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Futási előzmények" })[0]!);
+  expect(await screen.findByText("channel archived")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Üzenet megnyitása" }).getAttribute("href")).toBe("/c/c1?msg=m1");
 });

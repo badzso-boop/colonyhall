@@ -2936,6 +2936,19 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { description: Ran, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
 
+  /schedules/{scheduleId}/runs:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listScheduleRuns
+      tags: [schedule]
+      description: The creator or an admin. Recent runs of a schedule, newest first.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Newest first, content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleRunList" } } } }
+
   /test-runs:
     get:
       operationId: listTestRuns
@@ -6398,7 +6411,7 @@ components:
         deleted: { type: boolean }
     ActivityKind:
       type: string
-      enum: [mention, thread_reply, reaction, approval, question, important, reminder, operator_access]
+      enum: [mention, thread_reply, reaction, approval, question, important, reminder, operator_access, schedule_failed]
     ActivityItem:
       type: object
       required: [id, kind, created_at, read, available]
@@ -7097,6 +7110,24 @@ components:
       required: [schedules]
       properties:
         schedules: { type: array, items: { $ref: "#/components/schemas/Schedule" } }
+    ScheduleRun:
+      type: object
+      required: [id, due_at, started_at, state, late, manual, error]
+      properties:
+        id: { type: string, format: uuid }
+        due_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        state: { type: string, enum: [pending, running, awaiting_approval, done, failed, skipped] }
+        late: { type: boolean }
+        manual: { type: boolean }
+        error: { type: string }
+        message_id: { type: string, format: uuid }
+    ScheduleRunList:
+      type: object
+      required: [runs]
+      properties:
+        runs: { type: array, items: { $ref: "#/components/schemas/ScheduleRun" } }
     TestRunStatus:
       type: string
       enum: [queued, running, passed, failed, error, cancelled]

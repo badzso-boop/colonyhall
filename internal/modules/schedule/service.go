@@ -338,8 +338,28 @@ func (s *Service) Resume(ctx context.Context, by identity.Actor, id ids.ID) (Sch
 	return sc, err
 }
 
+// ListRuns returns up to limit recent runs for a schedule (creator or admin).
+func (s *Service) ListRuns(ctx context.Context, by identity.Actor, id ids.ID, limit int) ([]Run, error) {
+	sc, err := s.loadManageable(ctx, by, id)
+	if err != nil {
+		return nil, err
+	}
+	if limit <= 0 {
+		limit = DefaultRunLimit
+	}
+	if limit > MaxRunLimit {
+		limit = MaxRunLimit
+	}
+	return s.Store.ListRuns(ctx, sc.ID, limit)
+}
+
+// CleanupRuns deletes schedule run history older than RunRetention.
+func (s *Service) CleanupRuns(ctx context.Context) (int64, error) {
+	return s.Store.DeleteRunsBefore(ctx, s.Clock.Now().Add(-RunRetention))
+}
+
 // RunNow posts the scheduled message immediately without altering next_run_at
-// or catch_up, increments run_count, and records the outcome.
+// or catch_up, increments run_count, and records a manual run history row.
 func (s *Service) RunNow(ctx context.Context, by identity.Actor, id ids.ID) (Schedule, error) {
 	sc, err := s.loadManageable(ctx, by, id)
 	if err != nil {
@@ -367,13 +387,47 @@ func (s *Service) RunNow(ctx context.Context, by identity.Actor, id ids.ID) (Sch
 			msgID = res.Message.ID
 		}
 	}
+	finishedAt := s.Clock.Now()
+	runState := RunStateDone
+	if runErr != "" {
+		runState = RunStateFailed
+	}
+	run := Run{
+		ID: s.IDs.New(), WorkspaceID: sc.WorkspaceID, ScheduleID: sc.ID,
+		DueAt: now, StartedAt: now, FinishedAt: &finishedAt,
+		State: runState, Manual: true, Error: runErr, MessageID: msgID,
+	}
 	ev := Event{ScheduleID: sc.ID.String(), ChannelID: sc.ChannelID.String(), Error: runErr}
 	if msgID != ids.Nil {
 		ev.MessageID = msgID.String()
 	}
-	if err := s.record(ctx, by.WorkspaceID, by.ID, EventRunNow, sc.ID, ev,
-		func(ctx context.Context) error { return s.Store.RecordManualRun(ctx, sc.ID, now, msgID, runErr) }); err != nil {
+	var seqs []int64
+	err = s.Tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.CreateRun(ctx, run); err != nil {
+			return err
+		}
+		if err := s.Store.RecordManualRun(ctx, sc.ID, now, msgID, runErr); err != nil {
+			return err
+		}
+		seq, err := s.appendEvent(ctx, by.WorkspaceID, by.ID, EventRunNow, sc.ID, ev)
+		if err != nil {
+			return err
+		}
+		seqs = append(seqs, seq)
+		failSeq, err := s.updateFailureTracking(ctx, sc, runState, runErr)
+		if err != nil {
+			return err
+		}
+		if failSeq > 0 {
+			seqs = append(seqs, failSeq)
+		}
+		return nil
+	})
+	if err != nil {
 		return Schedule{}, err
+	}
+	for _, seq := range seqs {
+		s.Bus.Notify(seq)
 	}
 	sc.LastRunAt = &now
 	sc.LastMessageID = msgID
@@ -430,20 +484,36 @@ func (s *Service) fire(ctx context.Context, sc Schedule, now time.Time) (bool, e
 		}
 		state, next = StateActive, n
 	}
-	claimed, err := s.Store.Claim(ctx, sc.ID, sc.NextRunAt, next, state, now)
+	late := now.Sub(sc.NextRunAt)
+	isLate := late > 2*time.Minute
+	skipped := late > MaxLate || (sc.CatchUp == CatchUpSkip && isLate)
+	runID := s.IDs.New()
+	var claimed bool
+	err := s.Tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		claimed, err = s.Store.Claim(ctx, sc.ID, sc.NextRunAt, next, state, now)
+		if err != nil || !claimed {
+			return err
+		}
+		// Insert the run row in the same transaction as the claim so one due time
+		// produces exactly one history row even across multiple instances.
+		return s.Store.CreateRun(ctx, Run{
+			ID: runID, WorkspaceID: sc.WorkspaceID, ScheduleID: sc.ID,
+			DueAt: sc.NextRunAt, StartedAt: now, State: RunStateRunning, Late: isLate,
+		})
+	})
 	if err != nil || !claimed {
 		return false, err
 	}
-	late := now.Sub(sc.NextRunAt)
-	if late > MaxLate || (sc.CatchUp == CatchUpSkip && late > 2*time.Minute) {
-		return false, s.outcome(ctx, sc, ids.Nil, fmt.Sprintf("missed: due %s, the server was not running", sc.NextRunAt.Format(time.RFC3339)), late)
+	if skipped {
+		return false, s.outcome(ctx, sc, runID, RunStateSkipped, ids.Nil, fmt.Sprintf("missed: due %s, the server was not running", sc.NextRunAt.Format(time.RFC3339)), late)
 	}
 	creator, err := s.Actors.Current(ctx, sc.CreatedBy)
 	if err != nil {
-		return false, s.outcome(ctx, sc, ids.Nil, "the creator cannot post: "+err.Error(), late)
+		return false, s.outcome(ctx, sc, runID, RunStateFailed, ids.Nil, "the creator cannot post: "+err.Error(), late)
 	}
 	body := "⏰ " + sc.Body
-	if late > 2*time.Minute {
+	if isLate {
 		body = "⏰ (delayed) " + sc.Body
 	}
 	res, err := s.Conversation.SendMessage(ctx, creator, conversation.SendInput{
@@ -451,22 +521,91 @@ func (s *Service) fire(ctx context.Context, sc Schedule, now time.Time) (bool, e
 		ClientMsgID: fmt.Sprintf("s-%s-%d", sc.ID, sc.NextRunAt.Unix()), // a retried run does not post twice
 	})
 	if err != nil {
-		return false, s.outcome(ctx, sc, ids.Nil, err.Error(), late)
+		return false, s.outcome(ctx, sc, runID, RunStateFailed, ids.Nil, err.Error(), late)
 	}
 	msgID := ids.Nil
 	if res.Message != nil {
 		msgID = res.Message.ID
 	}
-	return true, s.outcome(ctx, sc, msgID, "", late)
+	return true, s.outcome(ctx, sc, runID, RunStateDone, msgID, "", late)
 }
 
-func (s *Service) outcome(ctx context.Context, sc Schedule, msgID ids.ID, runErr string, late time.Duration) error {
+func (s *Service) outcome(ctx context.Context, sc Schedule, runID ids.ID, runState string, msgID ids.ID, runErr string, late time.Duration) error {
 	ev := Event{ScheduleID: sc.ID.String(), Late: late > 2*time.Minute, Error: runErr}
 	if msgID != ids.Nil {
 		ev.MessageID = msgID.String()
 	}
-	return s.record(ctx, sc.WorkspaceID, sc.CreatedBy, EventFired, sc.ID, ev,
-		func(ctx context.Context) error { return s.Store.Record(ctx, sc.ID, msgID, runErr) })
+	finishedAt := s.Clock.Now()
+	var seqs []int64
+	err := s.Tx.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.FinishRun(ctx, runID, runState, finishedAt, msgID, runErr); err != nil {
+			return err
+		}
+		if err := s.Store.Record(ctx, sc.ID, msgID, runErr); err != nil {
+			return err
+		}
+		seq, err := s.appendEvent(ctx, sc.WorkspaceID, sc.CreatedBy, EventFired, sc.ID, ev)
+		if err != nil {
+			return err
+		}
+		seqs = append(seqs, seq)
+		failSeq, err := s.updateFailureTracking(ctx, sc, runState, runErr)
+		if err != nil {
+			return err
+		}
+		if failSeq > 0 {
+			seqs = append(seqs, failSeq)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, seq := range seqs {
+		s.Bus.Notify(seq)
+	}
+	return nil
+}
+
+// updateFailureTracking resets consecutive failure counters on success, or
+// increments them on failure and emits EventFailing once at FailureNotifyThreshold.
+func (s *Service) updateFailureTracking(ctx context.Context, sc Schedule, runState, runErr string) (int64, error) {
+	switch runState {
+	case RunStateDone:
+		if sc.ConsecutiveFailures == 0 && !sc.FailureNotified {
+			return 0, nil
+		}
+		return 0, s.Store.SetFailureState(ctx, sc.ID, 0, false)
+	case RunStateFailed:
+		consecutive := sc.ConsecutiveFailures + 1
+		notified := sc.FailureNotified
+		var seq int64
+		if consecutive >= FailureNotifyThreshold && !notified {
+			notified = true
+			var err error
+			seq, err = s.appendEvent(ctx, sc.WorkspaceID, sc.CreatedBy, EventFailing, sc.ID, FailingEvent{
+				ScheduleID: sc.ID.String(), CreatedBy: sc.CreatedBy.String(),
+				ChannelID: sc.ChannelID.String(), ConsecutiveFailures: consecutive, Error: runErr,
+			})
+			if err != nil {
+				return 0, err
+			}
+		}
+		return seq, s.Store.SetFailureState(ctx, sc.ID, consecutive, notified)
+	default:
+		return 0, nil
+	}
+}
+
+func (s *Service) appendEvent(ctx context.Context, workspaceID, actorID ids.ID, typ string, aggID ids.ID, payload any) (int64, error) {
+	ev, err := eventlog.NewEvent(s.IDs.New(), workspaceID, typ, actorID, ids.Nil, "schedule", aggID, payload, s.Clock.Now())
+	if err != nil {
+		return 0, err
+	}
+	if err := s.Events.Append(ctx, &ev); err != nil {
+		return 0, err
+	}
+	return ev.Seq, nil
 }
 
 func (s *Service) record(ctx context.Context, workspaceID, actorID ids.ID, typ string, aggID ids.ID, payload any, change func(ctx context.Context) error) error {
@@ -475,15 +614,9 @@ func (s *Service) record(ctx context.Context, workspaceID, actorID ids.ID, typ s
 		if err := change(ctx); err != nil {
 			return err
 		}
-		ev, err := eventlog.NewEvent(s.IDs.New(), workspaceID, typ, actorID, ids.Nil, "schedule", aggID, payload, s.Clock.Now())
-		if err != nil {
-			return err
-		}
-		if err := s.Events.Append(ctx, &ev); err != nil {
-			return err
-		}
-		seq = ev.Seq
-		return nil
+		var err error
+		seq, err = s.appendEvent(ctx, workspaceID, actorID, typ, aggID, payload)
+		return err
 	})
 	if err == nil {
 		s.Bus.Notify(seq)

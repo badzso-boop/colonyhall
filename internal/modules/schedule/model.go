@@ -34,27 +34,65 @@ const (
 // MaxLate is how late a missed run may still be made up.
 const MaxLate = 12 * time.Hour
 
+// Run states.
+const (
+	RunStateRunning = "running"
+	RunStateDone    = "done"
+	RunStateFailed  = "failed"
+	RunStateSkipped = "skipped"
+)
+
+// FailureNotifyThreshold is how many consecutive failures trigger a single
+// activity notification to the creator (resets once a run succeeds).
+const FailureNotifyThreshold = 3
+
+// RunRetention is how long schedule and automation run history rows are kept.
+const RunRetention = 90 * 24 * time.Hour
+
+// Run listing bounds.
+const (
+	DefaultRunLimit = 10
+	MaxRunLimit     = 50
+)
+
 // DefaultTimezone is used when none is given.
 const DefaultTimezone = "Europe/Budapest"
 
 // Schedule is one scheduled message.
 type Schedule struct {
-	ID            ids.ID
-	WorkspaceID   ids.ID
-	CreatedBy     ids.ID
-	ChannelID     ids.ID
-	ThreadRootID  ids.ID
-	Body          string
-	Cron          string // empty: one-off
-	Timezone      string
-	CatchUp       string
-	State         string
-	NextRunAt     time.Time
-	LastRunAt     *time.Time
-	LastMessageID ids.ID
-	LastError     string
-	RunCount      int
-	CreatedAt     time.Time
+	ID                  ids.ID
+	WorkspaceID         ids.ID
+	CreatedBy           ids.ID
+	ChannelID           ids.ID
+	ThreadRootID        ids.ID
+	Body                string
+	Cron                string // empty: one-off
+	Timezone            string
+	CatchUp             string
+	State               string
+	NextRunAt           time.Time
+	LastRunAt           *time.Time
+	LastMessageID       ids.ID
+	LastError           string
+	RunCount            int
+	ConsecutiveFailures int
+	FailureNotified     bool
+	CreatedAt           time.Time
+}
+
+// Run is one historical execution of a schedule.
+type Run struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
+	ScheduleID  ids.ID
+	DueAt       time.Time
+	StartedAt   time.Time
+	FinishedAt  *time.Time
+	State       string
+	Late        bool
+	Manual      bool
+	Error       string
+	MessageID   ids.ID
 }
 
 // Errors.

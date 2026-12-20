@@ -21,7 +21,8 @@
     "question": "Questions",
     "important": "Important",
     "reminder": "Reminders",
-    "operator_access": "Operator"
+    "operator_access": "Operator",
+    "schedule_failed": "Schedules"
   },
   "kinds": {
     "mention": "{{who}} mentioned you",
@@ -31,6 +32,7 @@
     "question": "{{who}} asks",
     "important": "{{who}} marked a message important",
     "reminder": "Reminder",
-    "operator_access": "The operator opened read-only access to the workspace"
+    "operator_access": "The operator opened read-only access to the workspace",
+    "schedule_failed": "A schedule failed 3 times in a row"
   }
 }

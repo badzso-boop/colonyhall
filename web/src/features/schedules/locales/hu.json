@@ -97,5 +97,18 @@
   "emptyBody": "Ütemezést itt vagy a szerkesztő „+” menüjéből hozhatsz létre; a /schedule, /daily és /cron parancs is működik.",
   "by": "Létrehozta: {{name}}",
   "openLast": "Az utolsó üzenet megnyitása",
+  "history": "Futási előzmények",
+  "runsEmpty": "Még nincs rögzített futás.",
+  "runState": {
+    "pending": "várakozik",
+    "running": "fut",
+    "awaiting_approval": "jóváhagyásra vár",
+    "done": "kész",
+    "failed": "hiba",
+    "skipped": "kihagyva"
+  },
+  "runManual": "kézi",
+  "runLate": "késett",
+  "openMessage": "Üzenet megnyitása",
   "never": "–"
 }

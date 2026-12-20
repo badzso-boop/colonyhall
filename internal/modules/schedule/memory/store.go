@@ -19,12 +19,15 @@ import (
 
 // Store implements schedule.Store in memory.
 type Store struct {
-	mu  sync.Mutex
-	all map[ids.ID]schedule.Schedule
+	mu   sync.Mutex
+	all  map[ids.ID]schedule.Schedule
+	runs map[ids.ID]schedule.Run
 }
 
 // New returns an empty store.
-func New() *Store { return &Store{all: map[ids.ID]schedule.Schedule{}} }
+func New() *Store {
+	return &Store{all: map[ids.ID]schedule.Schedule{}, runs: map[ids.ID]schedule.Run{}}
+}
 
 // Create stores a schedule.
 func (s *Store) Create(_ context.Context, sc schedule.Schedule) error {
@@ -161,6 +164,20 @@ func (s *Store) Resume(_ context.Context, id ids.ID, next time.Time) error {
 	return nil
 }
 
+// SetFailureState updates consecutive failure tracking.
+func (s *Store) SetFailureState(_ context.Context, id ids.ID, consecutive int, notified bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sc, ok := s.all[id]
+	if !ok {
+		return db.ErrNotFound
+	}
+	sc.ConsecutiveFailures = consecutive
+	sc.FailureNotified = notified
+	s.all[id] = sc
+	return nil
+}
+
 // SetState changes a schedule's state.
 func (s *Store) SetState(_ context.Context, id ids.ID, state string) error {
 	s.mu.Lock()
@@ -172,4 +189,64 @@ func (s *Store) SetState(_ context.Context, id ids.ID, state string) error {
 	sc.State = state
 	s.all[id] = sc
 	return nil
+}
+
+// CreateRun stores a run history row.
+func (s *Store) CreateRun(_ context.Context, r schedule.Run) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runs[r.ID] = r
+	return nil
+}
+
+// FinishRun marks a run finished with its state, message, and error.
+func (s *Store) FinishRun(_ context.Context, id ids.ID, state string, finishedAt time.Time, messageID ids.ID, runErr string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok {
+		return db.ErrNotFound
+	}
+	r.State = state
+	r.FinishedAt = &finishedAt
+	r.MessageID = messageID
+	r.Error = runErr
+	s.runs[id] = r
+	return nil
+}
+
+// ListRuns returns up to limit runs for a schedule, newest first.
+func (s *Store) ListRuns(_ context.Context, scheduleID ids.ID, limit int) ([]schedule.Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []schedule.Run
+	for _, r := range s.runs {
+		if r.ScheduleID == scheduleID {
+			out = append(out, r)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].StartedAt.Equal(out[j].StartedAt) {
+			return out[i].StartedAt.After(out[j].StartedAt)
+		}
+		return bytes.Compare(out[i].ID[:], out[j].ID[:]) > 0
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// DeleteRunsBefore deletes runs started before cutoff.
+func (s *Store) DeleteRunsBefore(_ context.Context, cutoff time.Time) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int64
+	for id, r := range s.runs {
+		if r.StartedAt.Before(cutoff) {
+			delete(s.runs, id)
+			n++
+		}
+	}
+	return n, nil
 }

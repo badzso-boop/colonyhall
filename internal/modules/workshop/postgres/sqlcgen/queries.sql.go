@@ -15,7 +15,7 @@ import (
 const claimRoutineRuns = `-- name: ClaimRoutineRuns :many
 UPDATE routine_run SET state = 'running', started_at = $1
 WHERE id IN (SELECT id FROM routine_run WHERE state = 'pending' ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED)
-RETURNING id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at
+RETURNING id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at, due_at, message_id, skipped, manual
 `
 
 type ClaimRoutineRunsParams struct {
@@ -44,6 +44,10 @@ func (q *Queries) ClaimRoutineRuns(ctx context.Context, arg ClaimRoutineRunsPara
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.DueAt,
+			&i.MessageID,
+			&i.Skipped,
+			&i.Manual,
 		); err != nil {
 			return nil, err
 		}
@@ -832,7 +836,7 @@ func (q *Queries) ListGrants(ctx context.Context, workspaceID uuid.UUID) ([]Agen
 }
 
 const listRoutineRuns = `-- name: ListRoutineRuns :many
-SELECT id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at FROM routine_run WHERE workspace_id = $1 AND extension_id = $2 ORDER BY created_at DESC LIMIT $3
+SELECT id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at, due_at, message_id, skipped, manual FROM routine_run WHERE workspace_id = $1 AND extension_id = $2 ORDER BY created_at DESC LIMIT $3
 `
 
 type ListRoutineRunsParams struct {
@@ -862,6 +866,10 @@ func (q *Queries) ListRoutineRuns(ctx context.Context, arg ListRoutineRunsParams
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.DueAt,
+			&i.MessageID,
+			&i.Skipped,
+			&i.Manual,
 		); err != nil {
 			return nil, err
 		}

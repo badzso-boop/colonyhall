@@ -14,6 +14,7 @@ import (
 	"colonyhall/internal/modules/identity"
 	"colonyhall/internal/modules/question"
 	"colonyhall/internal/modules/saved"
+	"colonyhall/internal/modules/schedule"
 	"colonyhall/internal/platform/bus"
 	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
@@ -239,6 +240,16 @@ func (s *Service) HandleEvent(ctx context.Context, e eventlog.Event) error {
 		}
 		return s.add(ctx, e, KindReminder, e.ActorID, false, Item{ChannelID: parse(p.ReminderChannel),
 			MessageID: parse(p.ReminderMessage), RefID: parse(p.ItemID)})
+	case schedule.EventFailing:
+		var p schedule.FailingEvent
+		if json.Unmarshal(e.Payload, &p) != nil {
+			return nil
+		}
+		// Leave ChannelID empty so the creator still gets the alert even when
+		// the schedule is failing because they lost access to its channel.
+		return s.add(ctx, e, KindScheduleFailed, parse(p.CreatedBy), false, Item{
+			RefID: parse(p.ScheduleID),
+		})
 	}
 	return nil
 }
