@@ -61,13 +61,19 @@ func DocPatterns(body string) []string {
 	return out
 }
 
-// DocPath reports whether file is one of the documentation paths.
+// DocPath reports whether file matches one of the path patterns: a trailing
+// "/" or "/**" matches everything below that folder, a pattern with * ? [ is
+// a glob (matched against the whole path, the file name when it has no slash,
+// or any depth below "**/"), and anything else is an exact file path.
 func DocPath(patterns []string, file string) bool {
 	file = strings.TrimPrefix(strings.TrimSpace(file), "./")
 	if file == "" || strings.Contains(file, "..") {
 		return false
 	}
 	for _, p := range patterns {
+		if dir, ok := strings.CutSuffix(p, "/**"); ok && dir != "" && !strings.ContainsAny(dir, "*?[") {
+			p = dir + "/"
+		}
 		switch {
 		case strings.HasSuffix(p, "/"):
 			if strings.HasPrefix(file, p) {
