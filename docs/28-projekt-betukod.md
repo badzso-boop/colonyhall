@@ -1,6 +1,6 @@
 # Projektenkénti betűkód a tervek azonosítójában (feladatleírás)
 
-**Állapot:** megírandó (döntés: Norbi, 2026-12-16). Ez a fájl a megvalósítás feladatleírása; a kész munka után a lényege a `docs/27` megfelelő pontjaiba kerül (5.1, 9.2, új 13.x pont), ez a fájl pedig törölhető vagy rövid döntési jegyzetté szűkíthető.
+**Állapot:** megírandó (döntés: Norbi, 2026-12-16). Ez a fájl a megvalósítás feladatleírása; a kész munka után a lényege a `docs/27` megfelelő pontjaiba kerül (5.1, 9.2, 19.3, új 13.x pont), ez a fájl pedig törölhető vagy rövid döntési jegyzetté szűkíthető.
 
 ## Cél
 
@@ -14,7 +14,7 @@ A Fókusz-tervek azonosítója ma `P-<szám>` (pl. `P-2`), a tételeké `P-<szá
    - Ajánlott: kis tiltólista a nem kívánt szavakra (pl. trágár hárombetűsek), és ne legyen `AAA`-szerű ismétlés. Nem kötelező.
 3. **A szám nem változik:** a tervszám továbbra is a munkaterület sorszáma (`focus_plan.number`, egyedi a munkaterületen). Az előtag csak megjelenítés: `KRV-2` és `P-2` ugyanazt a tervet jelenti.
 4. **A régi hivatkozások örökre működnek:** a felismerés elfogad `P-2`-t, `KRV-2`-t, `2`-t és UUID-t is (a `KRV-2` csak akkor, ha a terv projektjének tényleg ez a kódja; eltérő kódnál nem található).
-5. **Az ágnevek nem változnak:** `plan/p<szám>-<slug>`, `docs/plan-p<szám>-<slug>`, `colony/<handle>/p<szám>-<tétel>`, `docs/plans/p<szám>-<slug>.md`. A meglévő ágak és fájlok így nem törnek el; az ágnév nem azonosító, csak cím.
+5. **Az ágnevek és a munkamenet-név technikai utótagja nem változnak:** `plan/p<szám>-<slug>`, `docs/plan-p<szám>-<slug>`, `colony/<handle>/p<szám>-<tétel>`, `docs/plans/p<szám>-<slug>.md`, valamint a feladat-munkamenet ütközés-feloldó utótagja (`…-p<szám>-task<tétel>`, `internal/modules/work/items.go` `ThreadSessionName`, amelyet a #118 óta a szál többi agentje is örökölhet a saját nevével kiegészítve, lásd `docs/27` 19.3). A meglévő ágak, fájlok és munkamenet-nevek így nem törnek el, és a 19.3-as 60 karakteres / szószámos szabály sem sérül; ezek nem tervazonosítók, csak technikai nevek. A felhasználónak mutatott szál- és PR-címekben (`KRV-12/3 · <munkamenet-név>`) viszont az új kód jelenik meg.
 6. **A kód nem szerkeszthető** az első változatban (egyszerűség; később admin-szerkesztés jöhet, ha kell).
 
 ## Megvalósítás lépései
@@ -47,7 +47,7 @@ A Fókusz-tervek azonosítója ma `P-<szám>` (pl. `P-2`), a tételeké `P-<szá
 
 ### Dokumentáció
 
-- `docs/27`: 5.1 (terv létrehozása, azonosító), 9.2 (commit- és PR-cím), új 13.x pont ezzel a döntéssel; `docs/en/api.md` a `go run ./scripts/apidoc`-kal.
+- `docs/27`: 5.1 (terv létrehozása, azonosító), 9.2 (commit- és PR-cím), 19.3 (szál-cím példa: `KRV-12/3 · add-quiz-result-api-dto`; a `…-p12-task3` utótag és a szálbeli névöröklés változatlan marad), új 13.x pont ezzel a döntéssel; `docs/en/api.md` a `go run ./scripts/apidoc`-kal.
 
 ## Tesztek (kötelezők)
 
