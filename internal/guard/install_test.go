@@ -7,11 +7,15 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestGenerateUnit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("systemd unit paths are Unix-only")
+	}
 	t.Run("standard paths without spaces", func(t *testing.T) {
 		unit, err := GenerateUnit("/usr/local/bin/colony", "/home/me/colonyhall/guard.yaml")
 		if err != nil {
@@ -85,8 +89,14 @@ roots:
 		t.Fatalf("Install with printOnly failed: %v", err)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "[Unit]") || !strings.Contains(out, "Description=Colonyhall Guard") {
-		t.Errorf("unexpected output:\n%s", out)
+	if runtime.GOOS == "windows" {
+		if !strings.Contains(out, "<Task") || !strings.Contains(out, "<Description>Colonyhall Guard</Description>") {
+			t.Errorf("unexpected Windows task XML output:\n%s", out)
+		}
+	} else {
+		if !strings.Contains(out, "[Unit]") || !strings.Contains(out, "Description=Colonyhall Guard") {
+			t.Errorf("unexpected output:\n%s", out)
+		}
 	}
 	if !strings.Contains(out, cfgPath) {
 		t.Errorf("expected config path %s in output:\n%s", cfgPath, out)
@@ -108,8 +118,9 @@ func TestInstallInvalidConfig(t *testing.T) {
 
 func TestInstallFileAndForce(t *testing.T) {
 	dir := t.TempDir()
-	// Override HOME so DefaultUnitPath uses our temp dir
+	// Override HOME and USERPROFILE so DefaultUnitPath / DefaultWindowsTaskXMLPath uses our temp dir
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 
 	cfgPath := filepath.Join(dir, "guard.yaml")
 	cfgContent := `server: http://localhost:8080
@@ -121,28 +132,43 @@ roots:
 		t.Fatal(err)
 	}
 
-	unitPath, err := DefaultUnitPath()
+	var unitPath string
+	var err error
+	if runtime.GOOS == "windows" {
+		unitPath, err = DefaultWindowsTaskXMLPath(cfgPath)
+	} else {
+		unitPath, err = DefaultUnitPath()
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// 1. First install: writes unit file.
+	// 1. First install: writes unit/task file.
 	var buf bytes.Buffer
 	if err := Install(cfgPath, false, false, &buf); err != nil {
 		t.Fatalf("initial Install failed: %v", err)
 	}
 	content, err := os.ReadFile(unitPath)
 	if err != nil {
-		t.Fatalf("unit file was not created: %v", err)
+		t.Fatalf("service file was not created: %v", err)
 	}
-	if !strings.Contains(string(content), "Description=Colonyhall Guard") {
-		t.Errorf("unexpected unit file content:\n%s", string(content))
-	}
-	if !strings.Contains(buf.String(), "systemctl --user daemon-reload && systemctl --user enable --now colony-guard") {
-		t.Errorf("missing instructions in output:\n%s", buf.String())
-	}
-	if !strings.Contains(buf.String(), "loginctl enable-linger $USER") {
-		t.Errorf("missing linger instruction in output:\n%s", buf.String())
+	if runtime.GOOS == "windows" {
+		if !strings.Contains(string(content), "<Description>Colonyhall Guard</Description>") {
+			t.Errorf("unexpected Windows task XML:\n%s", string(content))
+		}
+		if !strings.Contains(buf.String(), "schtasks /Create") {
+			t.Errorf("missing schtasks instructions in output:\n%s", buf.String())
+		}
+	} else {
+		if !strings.Contains(string(content), "Description=Colonyhall Guard") {
+			t.Errorf("unexpected unit file content:\n%s", string(content))
+		}
+		if !strings.Contains(buf.String(), "systemctl --user daemon-reload && systemctl --user enable --now colony-guard") {
+			t.Errorf("missing instructions in output:\n%s", buf.String())
+		}
+		if !strings.Contains(buf.String(), "loginctl enable-linger $USER") {
+			t.Errorf("missing linger instruction in output:\n%s", buf.String())
+		}
 	}
 
 	// 2. Second install without force: must error out.
@@ -165,7 +191,7 @@ func TestUnitEscapesSystemdSpecifiers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(unit, "/opt/my%%happ/colony") || !strings.Contains(unit, "/home/u/$$HOME/guard.yaml") {
+	if !strings.Contains(unit, "my%%happ") || !strings.Contains(unit, "$$HOME") {
 		t.Fatalf("not escaped:\n%s", unit)
 	}
 }

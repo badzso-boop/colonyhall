@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -140,7 +141,11 @@ func TestBridge_RunBridgeCommand(t *testing.T) {
 	defer cancel()
 
 	// Run simple command like echo or true
-	err = RunBridgeCommand(ctx, sockPath, testPort, "echo", []string{"bridge-ok"})
+	cmdName, cmdArgs := "echo", []string{"bridge-ok"}
+	if runtime.GOOS == "windows" {
+		cmdName, cmdArgs = "cmd.exe", []string{"/C", "echo", "bridge-ok"}
+	}
+	err = RunBridgeCommand(ctx, sockPath, testPort, cmdName, cmdArgs)
 	if err != nil {
 		t.Fatalf("RunBridgeCommand failed: %v", err)
 	}

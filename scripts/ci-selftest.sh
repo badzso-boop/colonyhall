@@ -57,7 +57,7 @@ needs() { # results-for-filtered-jobs outputs-value [jq-overrides]
   jq -n --arg r "$1" --arg v "$2" '
     {changes: {result: "success", outputs: ({go:$v, web:$v, devpage:$v, shell:$v, install:$v,
       actions:$v, gen:$v, build:$v, docker:$v, race:$v, vuln:$v, browser:"false"})}} +
-    ([ "go-test","go-e2e","go-race","go-pg","go-lint","gen-check","web-typecheck","web-lint",
+    ([ "go-test","go-windows","go-e2e","go-race","go-pg","go-lint","gen-check","web-typecheck","web-lint",
        "web-test","devpage-test","shellcheck","actionlint","vuln","build","install-test",
        "docker-image" ] | map({key: ., value: {result: $r}}) | from_entries) +
     {"e2e-browser": {result: "skipped"}, privacy: {result: "success"}}' | jq -c "${3:-.}"

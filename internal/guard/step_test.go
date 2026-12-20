@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -451,6 +452,9 @@ func TestStreamLiveStepsBeforeReturn(t *testing.T) {
 }
 
 func TestExecStreamRunnerHangingChild(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("os.fork() hanging child test is Unix-only")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

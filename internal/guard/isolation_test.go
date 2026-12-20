@@ -20,6 +20,7 @@ import (
 func twoGuardHome(t *testing.T, ctx context.Context, home string, extra func(*Config)) *Supervisor {
 	t.Helper()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	if err := os.MkdirAll(filepath.Join(home, ".config", "colonyhall"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestTwoGuardsOnOneMachineShareNothing(t *testing.T) {
 	fa, fb := footprint(a), footprint(b)
 	for k, pa := range fa {
 		pb := fb[k]
-		if !strings.HasPrefix(pa, homeA+"/") || !strings.HasPrefix(pb, homeB+"/") {
+		if !within(pa, homeA) || !within(pb, homeB) {
 			t.Errorf("%s is not under its guard's HOME: %s / %s", k, pa, pb)
 		}
 	}

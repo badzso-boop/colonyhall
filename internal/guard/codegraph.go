@@ -13,10 +13,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"colonyhall/internal/apispec"
@@ -122,12 +122,24 @@ func DetectCodeGraph(ctx context.Context, cfg CodeGraphConfig, home string, run 
 	}
 	bin := cfg.Bin
 	if bin == "" {
-		bin = filepath.Join(home, ".local", "bin", "codegraph")
-		if !exists(bin) {
+		candidates := []string{filepath.Join(home, ".local", "bin", "codegraph")}
+		if runtime.GOOS == "windows" {
+			candidates = append(candidates,
+				filepath.Join(home, ".local", "bin", "codegraph.exe"),
+				filepath.Join(home, ".local", "bin", "codegraph.cmd"),
+			)
+		}
+		for _, c := range candidates {
+			if exists(c) {
+				bin = c
+				break
+			}
+		}
+		if bin == "" {
 			return nil
 		}
-	} else if strings.HasPrefix(bin, "~/") {
-		bin = filepath.Join(home, bin[2:])
+	} else {
+		bin = expandHome(bin, home)
 	}
 	real, err := filepath.EvalSymlinks(bin)
 	if err != nil {
@@ -424,12 +436,12 @@ func (cg *CodeGraph) sandboxedGit(ctx context.Context, repo string, wrap IndexWr
 	if err != nil {
 		return nil, err
 	}
-	args = append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)
+	args = append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false"}, args...)
 	name, argv, env, err := wrap(repo, bin, args)
 	if err != nil {
 		return nil, fmt.Errorf("sandbox: %w", err)
 	}
-	env = append(env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0")
+	env = append(env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TERMINAL_PROMPT=0")
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	run := cg.Run
@@ -543,7 +555,7 @@ func excludeCodeGraph(ctx context.Context, repo, gitDir string) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY|syscall.O_NOFOLLOW, 0o644)
+	f, err := openNoFollowAppend(p)
 	if err != nil {
 		return err
 	}
@@ -643,7 +655,7 @@ func (s *Sandbox) IndexCommand(cg *CodeGraph, repo, bin string, args []string) (
 	if fi, err := os.Lstat(index); err != nil || !fi.IsDir() {
 		return "", nil, nil, fmt.Errorf("%s is not a folder", index)
 	}
-	if real, err := filepath.EvalSymlinks(repo); err != nil || real != repo {
+	if real, err := filepath.EvalSymlinks(repo); err != nil || !samePath(real, repo) {
 		return "", nil, nil, fmt.Errorf("%s is not a real path", repo)
 	}
 	a := []string{"--die-with-parent", "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts"}

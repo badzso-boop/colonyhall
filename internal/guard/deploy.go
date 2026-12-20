@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -185,7 +186,21 @@ func (s *Supervisor) executeDeploy(ctx context.Context, d apispec.DeployRequest)
 	var exitCode int
 	switch string(d.Kind) {
 	case "script":
-		exitCode, err = s.runDeployCommand(runCtx, workDir, env, scrub, logLine, "sh", relPath)
+		if runtime.GOOS == "windows" {
+			lower := strings.ToLower(relPath)
+			switch {
+			case strings.HasSuffix(lower, ".cmd") || strings.HasSuffix(lower, ".bat"):
+				exitCode, err = s.runDeployCommand(runCtx, workDir, env, scrub, logLine, "cmd.exe", "/C", filepath.FromSlash(relPath))
+			default:
+				if sh := findPOSIXShell(); sh != "" {
+					exitCode, err = s.runDeployCommand(runCtx, workDir, env, scrub, logLine, sh, relPath)
+				} else {
+					exitCode, err = s.runDeployCommand(runCtx, workDir, env, scrub, logLine, "cmd.exe", "/C", filepath.FromSlash(relPath))
+				}
+			}
+		} else {
+			exitCode, err = s.runDeployCommand(runCtx, workDir, env, scrub, logLine, "sh", relPath)
+		}
 	case "compose-remote", "preview":
 		proj := composeDeployProject(d.ProjectId.String(), d.EnvironmentName)
 		exitCode, err = s.runDeployCommand(runCtx, workDir, env, scrub, logLine, "docker", "compose", "-f", relPath, "-p", proj, "up", "-d", "--wait")
@@ -392,7 +407,7 @@ func cleanCommandPath(root, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if fullReal != rootReal && !strings.HasPrefix(fullReal, rootReal+string(filepath.Separator)) {
+	if !within(fullReal, rootReal) {
 		return "", errors.New("symlink escapes repository")
 	}
 	return cleaned, nil
@@ -423,7 +438,7 @@ func loadDeploySecrets(path string, names []string) ([]string, []string, error) 
 	if info.Mode()&os.ModeSymlink != 0 {
 		return nil, nil, errors.New("deploy secrets file must not be a symlink")
 	}
-	if info.Mode().Perm()&0o077 != 0 {
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 		return nil, nil, fmt.Errorf("deploy secrets file must have mode 0600 (got %04o)", info.Mode().Perm())
 	}
 	f, err := os.Open(path) // #nosec G304 -- host-configured secret file verified 0600 non-symlink

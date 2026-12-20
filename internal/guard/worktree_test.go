@@ -14,15 +14,34 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
+// cleanupWritable clears read-only bits before t.TempDir() cleanup on Windows
+// (git marks .git/objects/* files read-only, which makes os.RemoveAll fail).
+func cleanupWritable(t *testing.T, dir string) {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		return
+	}
+	t.Cleanup(func() {
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				_ = os.Chmod(p, 0o644)
+			}
+			return nil
+		})
+	})
+}
+
 func initTestRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
+	cleanupWritable(t, dir)
 	repoDir := filepath.Join(dir, "myrepo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -249,6 +268,7 @@ func TestSupervisor_WorktreeOutsideRootsRefused(t *testing.T) {
 func TestSupervisor_WorktreeReconcileAndReport(t *testing.T) {
 	ctx := context.Background()
 	rootsDir := t.TempDir()
+	cleanupWritable(t, rootsDir)
 	repoDir := filepath.Join(rootsDir, "local-repo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -323,7 +343,7 @@ func TestSupervisor_WorktreeReconcileAndReport(t *testing.T) {
 		t.Errorf("branch mismatch: %s", wt.Branch)
 	}
 	expectedWTPath := filepath.Join(repoDir+"-worktrees", "coder")
-	if wt.Path != expectedWTPath {
+	if !samePath(wt.Path, expectedWTPath) {
 		t.Errorf("path mismatch: got %s, want %s", wt.Path, expectedWTPath)
 	}
 
@@ -332,7 +352,7 @@ func TestSupervisor_WorktreeReconcileAndReport(t *testing.T) {
 	if m == nil {
 		t.Fatal("agent not started")
 	}
-	if m.agent.RootDir != expectedWTPath {
+	if !samePath(m.agent.RootDir, expectedWTPath) {
 		t.Errorf("agent root dir should be worktree path: got %s, want %s", m.agent.RootDir, expectedWTPath)
 	}
 	if m.agent.WorktreeBranch != "colony/coder/work" {
@@ -365,6 +385,7 @@ func TestDirectPrompt_WithWorktreeBranch(t *testing.T) {
 func TestSandboxedWorktree_ReconcileAndPolicy(t *testing.T) {
 	ctx := context.Background()
 	rootsDir := t.TempDir()
+	cleanupWritable(t, rootsDir)
 	repoDir := filepath.Join(rootsDir, "sandboxed-repo")
 	if err := os.MkdirAll(repoDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -442,7 +463,7 @@ func TestSandboxedWorktree_ReconcileAndPolicy(t *testing.T) {
 		t.Errorf("branch mismatch: %s", wt.Branch)
 	}
 	expectedWTPath := filepath.Join(repoDir+"-worktrees", "sandbox-agent")
-	if wt.Path != expectedWTPath {
+	if !samePath(wt.Path, expectedWTPath) {
 		t.Errorf("path mismatch: got %s, want %s", wt.Path, expectedWTPath)
 	}
 
@@ -457,12 +478,12 @@ func TestSandboxedWorktree_ReconcileAndPolicy(t *testing.T) {
 	if !pol.NoExec {
 		t.Error("sandboxed agent policy must have NoExec: true")
 	}
-	if pol.Dir != expectedWTPath {
+	if !samePath(pol.Dir, expectedWTPath) {
 		t.Errorf("policy dir should be worktree: got %s, want %s", pol.Dir, expectedWTPath)
 	}
 	foundWTGrant := false
 	for _, g := range pol.Grants {
-		if g.Path == expectedWTPath && g.Write {
+		if samePath(g.Path, expectedWTPath) && g.Write {
 			foundWTGrant = true
 			break
 		}
@@ -746,10 +767,10 @@ func TestGitMetadata(t *testing.T) {
 	}
 	got := gitMetadata([]string{wtPath})
 	want := []string{filepath.Join(wtPath, ".git"), filepath.Join(repoDir, ".git")}
-	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+	if len(got) != 2 || !samePath(got[0], want[0]) || !samePath(got[1], want[1]) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
-	if got := gitMetadata([]string{repoDir, repoDir}); len(got) != 1 || got[0] != filepath.Join(repoDir, ".git") {
+	if got := gitMetadata([]string{repoDir, repoDir}); len(got) != 1 || !samePath(got[0], filepath.Join(repoDir, ".git")) {
 		t.Fatalf("a repository folder: got %v", got)
 	}
 }

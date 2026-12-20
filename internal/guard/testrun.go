@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -224,8 +225,38 @@ func localStatus(status string, exitCode int, s testreport.Summary) string {
 // as it arrives and prints one line per finished case instead of the raw
 // JSON. It returns the exit code, the kept stdout and an error when the
 // command could not run at all.
+// findPOSIXShell locates sh (or Git for Windows's sh.exe) on the host.
+func findPOSIXShell() string {
+	if runtime.GOOS != "windows" {
+		return "sh"
+	}
+	if sh, err := exec.LookPath("sh"); err == nil {
+		return sh
+	}
+	// Git for Windows ships sh.exe alongside git.exe (../bin/sh.exe or ../usr/bin/sh.exe).
+	if gitPath, err := exec.LookPath("git"); err == nil {
+		gitRoot := filepath.Dir(filepath.Dir(gitPath))
+		for _, cand := range []string{
+			filepath.Join(gitRoot, "bin", "sh.exe"),
+			filepath.Join(gitRoot, "usr", "bin", "sh.exe"),
+		} {
+			if _, err := os.Stat(cand); err == nil {
+				return cand
+			}
+		}
+	}
+	return ""
+}
+
+func shellCommand(ctx context.Context, command string) *exec.Cmd {
+	if sh := findPOSIXShell(); sh != "" {
+		return exec.CommandContext(ctx, sh, "-c", command)
+	}
+	return exec.CommandContext(ctx, "cmd.exe", "/C", command)
+}
+
 func runTestCommand(ctx context.Context, opt TestRunOptions, rep *caseReporter) (int, []byte, error) {
-	cmd := exec.CommandContext(ctx, "sh", "-c", opt.Command)
+	cmd := shellCommand(ctx, opt.Command)
 	cmd.Dir = opt.Dir
 	if len(opt.Env) > 0 {
 		cmd.Env = append(os.Environ(), opt.Env...)

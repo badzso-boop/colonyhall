@@ -23,12 +23,12 @@ func gitExecRaw(ctx context.Context, dir string, args ...string) ([]byte, error)
 	tctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
 
-	cmdArgs := append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)
+	cmdArgs := append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false"}, args...)
 	cmd := exec.CommandContext(tctx, "git", cmdArgs...)
 	if dir != "" {
 		cmd.Dir = dir
 	}
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TERMINAL_PROMPT=0")
 	return cmd.CombinedOutput()
 }
 
@@ -71,7 +71,7 @@ func SandboxedGitExec(ctx context.Context, repoPath, worktreePath, handle string
 	// of defence behind the read-only .git in the sandbox.
 	fullArgs := append([]string{
 		"-c", "core.quotepath=false",
-		"-c", "core.attributesFile=/dev/null",
+		"-c", "core.attributesFile=" + os.DevNull,
 		"--attr-source=" + emptyTree,
 		"--git-dir=" + gitDir,
 		"--work-tree=" + worktreePath,

@@ -199,7 +199,14 @@ func (s *Supervisor) start(ctx context.Context) error {
 		s.sandbox.TokenSource = s.login.Token
 	}
 	if s.sandbox == nil && s.Cfg.requireSandbox() {
-		s.Log.Warn("guard: no working bwrap; work runs are disabled (install bubblewrap or set require_sandbox: false)")
+		if runtime.GOOS == "windows" {
+			s.Log.Warn("guard: bubblewrap sandbox is Linux-only; on Windows use allow_unsandboxed: true and require_sandbox: false for unsandboxed agents")
+		} else {
+			s.Log.Warn("guard: no working bwrap; work runs are disabled (install bubblewrap or set require_sandbox: false)")
+		}
+	}
+	if runtime.GOOS == "windows" && !s.Cfg.AllowUnsandboxed {
+		s.Log.Warn("guard: allow_unsandboxed is false on Windows; no agents can run without a Linux sandbox (set allow_unsandboxed: true in guard.yaml)")
 	}
 	run := s.Run
 	if run == nil {
@@ -439,6 +446,16 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 			r := Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason}
 			rejected = append(rejected, r)
 			logRejected(r, "guard: unsandboxed agent refused", "agent", "@"+ha.Handle, "reason", reason)
+			if m != nil {
+				s.stop(ha.AgentID, "halt")
+			}
+			continue
+		}
+		if runtime.GOOS == "windows" && ha.Sandbox && ha.Mode != "direct" && s.Cfg.requireSandbox() {
+			reason := "sandboxed agents require Linux (bubblewrap); on Windows configure sandbox: false with allow_unsandboxed: true"
+			r := Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason}
+			rejected = append(rejected, r)
+			logRejected(r, "guard: sandboxed agent refused on Windows", "agent", "@"+ha.Handle, "reason", reason)
 			if m != nil {
 				s.stop(ha.AgentID, "halt")
 			}
@@ -842,6 +859,9 @@ func (s *Supervisor) policy(m *managed, agentDir string) WorkPolicy {
 	case !fresh:
 		return WorkPolicy{Reason: "I cannot confirm my folder access with the server right now; try again later."}
 	case conf.Sandbox && s.sandbox == nil && s.Cfg.requireSandbox():
+		if runtime.GOOS == "windows" {
+			return WorkPolicy{Reason: "Work is disabled on my machine: sandbox (bwrap) is Linux-only; use an unsandboxed agent on Windows."}
+		}
 		return WorkPolicy{Reason: "Work is disabled on my machine: no sandbox (bwrap) is available there."}
 	case conf.Sandbox && s.sandbox != nil && !s.sandbox.HasUnshareNet && s.Cfg.SandboxNetwork != "open":
 		return WorkPolicy{Reason: "Work is disabled on my machine: sandbox network isolation (--unshare-net) is not available (update bubblewrap or set sandbox_network: open)."}
@@ -850,7 +870,7 @@ func (s *Supervisor) policy(m *managed, agentDir string) WorkPolicy {
 	// granted subfolder for a symlink since the config arrived.
 	var ok []Grant
 	for _, g := range grants {
-		if real, reason := CheckGrant(g.Path, s.roots, s.home); reason == "" && real == g.Path {
+		if real, reason := CheckGrant(g.Path, s.roots, s.home); reason == "" && samePath(real, g.Path) {
 			ok = append(ok, g)
 		} else {
 			s.Log.Warn("guard: grant dropped for this run", "agent", "@"+conf.Handle, "path", g.Path, "reason", reason)

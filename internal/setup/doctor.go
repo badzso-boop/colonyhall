@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"colonyhall/internal/apispec"
@@ -199,6 +198,13 @@ func (e *Env) tokenCheck(ctx context.Context, cfg guard.Config) Check {
 }
 
 func (e *Env) serviceCheck(ctx context.Context) Check {
+	if e.P.OS == "windows" {
+		out, err := e.Run.Run(ctx, Cmd{Name: "schtasks", Args: []string{"/Query", "/TN", "Colonyhall Guard"}})
+		if err != nil {
+			return Check{ID: "service", Status: StatusFail, Detail: strings.TrimSpace(out), Fix: "fix.service", fixArgs: []any{"colony guard install -config guard.yaml"}}
+		}
+		return Check{ID: "service", Status: StatusOK, Detail: "task-scheduler"}
+	}
 	if e.P.OS == "darwin" {
 		_, err := e.Run.Run(ctx, Cmd{Name: "launchctl", Args: []string{"print", fmt.Sprintf("gui/%d/hu.colonyhall.guard", os.Getuid())}})
 		if err != nil {
@@ -214,11 +220,10 @@ func (e *Env) serviceCheck(ctx context.Context) Check {
 }
 
 func diskCheck(home string) Check {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(home, &st); err != nil {
+	free, err := freeDiskBytes(home)
+	if err != nil {
 		return Check{ID: "disk", Status: StatusWarn, Detail: err.Error()}
 	}
-	free := st.Bavail * uint64(st.Bsize)
 	gb := float64(free) / (1 << 30)
 	c := Check{ID: "disk", Status: StatusOK, Detail: fmt.Sprintf("%.1f GB", gb)}
 	if gb < 2 {
