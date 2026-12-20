@@ -160,6 +160,13 @@ func (s *ctSuite) seed() {
 	must(a.do("POST", "/api/v1/schedules", owner, map[string]any{"channel_id": s.obj["channel"], "body": acmeData + " schedule",
 		"at": a.clock.Now().Add(48 * time.Hour).Format(time.RFC3339)}, &created), http.StatusCreated, "schedule")
 	s.obj["schedule"] = created.ID
+	must(a.do("POST", "/api/v1/automations", owner, map[string]any{
+		"title":   acmeData + " automation",
+		"trigger": map[string]any{"kind": "cron", "cron": "0 9 * * *", "timezone": "Europe/Budapest"},
+		"action":  map[string]any{"kind": "post_message", "body": acmeData + " auto body"},
+		"output":  map[string]any{"channel_id": s.obj["channel"]},
+	}, &created), http.StatusCreated, "automation")
+	s.obj["automation"] = created.ID
 	must(a.do("POST", "/api/v1/sidebar/sections", owner, map[string]any{"name": acmeData + " section"}, &created), http.StatusCreated, "section")
 	s.obj["section"] = created.ID
 	must(a.do("PUT", "/api/v1/sidebar/preferences", owner, map[string]any{"hidden_pages": []string{acmeData}}, nil), http.StatusOK, "sidebar preferences")
@@ -518,6 +525,8 @@ func (s *ctSuite) pathParam(path, name string) (string, bool) {
 		return s.obj["section"], true
 	case "scheduleId":
 		return s.obj["schedule"], true
+	case "automationId":
+		return s.obj["automation"], true
 	case "testRunId":
 		return s.obj["testRun"], true
 	case "errorId":

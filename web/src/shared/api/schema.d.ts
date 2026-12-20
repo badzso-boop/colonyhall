@@ -3410,6 +3410,217 @@ export interface paths {
         delete: operations["cancelSchedule"];
         options?: never;
         head?: never;
+        /** @description The creator or an admin. Edits an active or paused schedule and recalculates `next_run_at` from now. */
+        patch: operations["updateSchedule"];
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Pauses an active schedule so it skips due times until resumed. */
+        post: operations["pauseSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Resumes a paused schedule, calculating `next_run_at` from now (missed runs are not made up). Refuses expired one-offs. */
+        post: operations["resumeSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Posts the scheduled message immediately without changing `next_run_at` or `catch_up`. */
+        post: operations["runScheduleNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /** @description The creator or an admin. Recent runs of a schedule, newest first. */
+        get: operations["listScheduleRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Humans. Your automations (admins see all). */
+        get: operations["listAutomations"];
+        put?: never;
+        /** @description Humans. Creates an automation backed by the Workshop routine engine. `run_tool` requires owner or admin. */
+        post: operations["createAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        /** @description The creator or an admin. */
+        get: operations["getAutomation"];
+        put?: never;
+        post?: never;
+        /** @description The creator or an admin. Soft-deletes the automation and revokes its schedule and webhook. */
+        delete: operations["deleteAutomation"];
+        options?: never;
+        head?: never;
+        /** @description The creator or an admin. Edits an active or paused automation and recalculates `next_run_at`. */
+        patch: operations["updateAutomation"];
+        trace?: never;
+    };
+    "/automations/{automationId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Pauses an active automation. */
+        post: operations["pauseAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Resumes a paused automation, calculating `next_run_at` from now. */
+        post: operations["resumeAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Queues an immediate manual run without altering `next_run_at` or `catch_up`. */
+        post: operations["runAutomationNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The creator or an admin. Rotates a webhook automation's secret URL (shown once). */
+        post: operations["rotateAutomationWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        /** @description The creator or an admin. Recent runs of an automation, newest first. */
+        get: operations["listAutomationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -7176,7 +7387,7 @@ export interface components {
             deleted?: boolean;
         };
         /** @enum {string} */
-        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access" | "connector_login";
+        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access" | "schedule_failed" | "connector_login";
         ActivityItem: {
             /** Format: uuid */
             id: string;
@@ -7991,6 +8202,23 @@ export interface components {
              */
             catch_up?: "once" | "skip";
         };
+        UpdateScheduleRequest: {
+            /** Format: uuid */
+            channel_id?: string;
+            /** Format: uuid */
+            thread_root_id?: string;
+            /** @description Remove thread_root_id so the schedule posts to the channel */
+            clear_thread?: boolean;
+            body?: string;
+            /** @description One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM */
+            at?: string;
+            /** @description Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * * */
+            cron?: string;
+            /** @description IANA zone, default Europe/Budapest */
+            timezone?: string;
+            /** @enum {string} */
+            catch_up?: "once" | "skip";
+        };
         Schedule: {
             /** Format: uuid */
             id: string;
@@ -8006,7 +8234,7 @@ export interface components {
             /** @enum {string} */
             catch_up: "once" | "skip";
             /** @enum {string} */
-            state: "active" | "done" | "canceled";
+            state: "active" | "paused" | "done" | "canceled";
             /** Format: date-time */
             next_run_at: string;
             /** Format: date-time */
@@ -8020,6 +8248,26 @@ export interface components {
         };
         ScheduleList: {
             schedules: components["schemas"]["Schedule"][];
+        };
+        ScheduleRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            due_at: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+            /** @enum {string} */
+            state: "pending" | "running" | "awaiting_approval" | "done" | "failed" | "skipped";
+            late: boolean;
+            manual: boolean;
+            error: string;
+            /** Format: uuid */
+            message_id?: string;
+        };
+        ScheduleRunList: {
+            runs: components["schemas"]["ScheduleRun"][];
         };
         /** @enum {string} */
         TestRunStatus: "queued" | "running" | "passed" | "failed" | "error" | "cancelled";
@@ -8460,6 +8708,81 @@ export interface components {
             risk: components["schemas"]["ToolRisk"];
             effective_risk: components["schemas"]["ToolRisk"];
             overridden?: boolean;
+            input_schema?: {
+                [key: string]: unknown;
+            };
+        };
+        AutomationMessageTrigger: {
+            /** Format: uuid */
+            channel_id: string;
+            contains?: string;
+        };
+        AutomationTrigger: {
+            /** @enum {string} */
+            kind: "cron" | "at" | "message" | "webhook";
+            cron?: string;
+            timezone?: string;
+            /** @enum {string} */
+            catch_up?: "once" | "skip";
+            /** @description One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM */
+            at?: string;
+            message?: components["schemas"]["AutomationMessageTrigger"];
+        };
+        AutomationAction: {
+            /** @enum {string} */
+            kind: "post_message" | "ask_agent" | "run_tool";
+            body?: string;
+            agent?: string;
+            prompt?: string;
+            connector_slug?: string;
+            tool?: string;
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        AutomationOutput: {
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            thread_root_id?: string;
+        };
+        AutomationRequest: {
+            title: string;
+            trigger: components["schemas"]["AutomationTrigger"];
+            action: components["schemas"]["AutomationAction"];
+            output: components["schemas"]["AutomationOutput"];
+        };
+        Automation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: uuid */
+            drafted_by?: string;
+            title: string;
+            /** @enum {string} */
+            state: "draft" | "active" | "paused" | "done" | "deleted";
+            trigger: components["schemas"]["AutomationTrigger"];
+            action: components["schemas"]["AutomationAction"];
+            output: components["schemas"]["AutomationOutput"];
+            /** Format: date-time */
+            next_run_at?: string;
+            /** Format: date-time */
+            last_run_at?: string;
+            /** Format: uuid */
+            last_message_id?: string;
+            last_error: string;
+            run_count: number;
+            has_webhook: boolean;
+            /** @description Shown once on creation for webhook triggers */
+            webhook_path?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AutomationList: {
+            automations: components["schemas"]["Automation"][];
         };
         Connector: {
             /** Format: uuid */
@@ -16933,6 +17256,361 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    pauseSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resumeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runScheduleNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ran */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listScheduleRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleRunList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAutomations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Automation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    pauseAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resumeAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runAutomationNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    rotateAutomationWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Path */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineWebhook"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAutomationRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleRunList"];
+                };
             };
             default: components["responses"]["Problem"];
         };

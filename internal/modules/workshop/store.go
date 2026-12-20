@@ -87,18 +87,42 @@ type Store interface {
 	// StoreUsage returns the number of documents and their bytes.
 	StoreUsage(ctx context.Context, workspaceID, extensionID ids.ID) (int, int, error)
 
-	// Routines (round 56c).
+	// Routines & automations (round 56c + #108).
 	UpsertRoutineState(ctx context.Context, st RoutineState) error
+	UpsertAutomationRoutineState(ctx context.Context, st RoutineState) error
 	ListRoutineStates(ctx context.Context, workspaceID, extensionID ids.ID) ([]RoutineState, error)
 	GetRoutineState(ctx context.Context, workspaceID, id ids.ID) (RoutineState, error)
+	GetRoutineStateByAutomation(ctx context.Context, workspaceID, automationID ids.ID) (RoutineState, error)
 	SetRoutineNext(ctx context.Context, workspaceID, id ids.ID, next, last *time.Time) error
+	// ClaimRoutineState advances next_run_at conditionally so concurrent tickers
+	// only enqueue one run per due time.
+	ClaimRoutineState(ctx context.Context, workspaceID, id ids.ID, dueAt time.Time, next *time.Time, last time.Time) (bool, error)
 	SetRoutineWebhook(ctx context.Context, workspaceID, id ids.ID, hash []byte) error
-	// DueRoutines lists the routines due across workspaces (system scope).
+	// DueRoutines lists the routines and automations due across workspaces (system scope).
 	DueRoutines(ctx context.Context, now time.Time, limit int) ([]RoutineState, error)
 	InsertRoutineRun(ctx context.Context, r RoutineRun) error
 	// ClaimRoutineRuns marks pending runs running and returns them
 	// (system scope; each once).
 	ClaimRoutineRuns(ctx context.Context, now time.Time, limit int) ([]RoutineRun, error)
-	FinishRoutineRun(ctx context.Context, workspaceID, id ids.ID, state, errText string, at time.Time) error
+	SetRoutineRunState(ctx context.Context, workspaceID, id ids.ID, state string) error
+	FinishRoutineRun(ctx context.Context, workspaceID, id ids.ID, state, errText string, messageID ids.ID, at time.Time) error
 	ListRoutineRuns(ctx context.Context, workspaceID, extensionID ids.ID, limit int) ([]RoutineRun, error)
+	ListAutomationRuns(ctx context.Context, workspaceID, automationID ids.ID, limit int) ([]RoutineRun, error)
+	DeleteRoutineRunsBefore(ctx context.Context, cutoff time.Time) (int64, error)
+
+	// Automations (#108).
+	InsertAutomation(ctx context.Context, a Automation) error
+	UpdateAutomation(ctx context.Context, a Automation) error
+	GetAutomation(ctx context.Context, workspaceID, id ids.ID) (Automation, error)
+	ListAutomations(ctx context.Context, workspaceID ids.ID) ([]Automation, error)
+	SetAutomationState(ctx context.Context, workspaceID, id ids.ID, state string, updatedAt time.Time) error
+	RecordAutomationRun(ctx context.Context, workspaceID, id ids.ID, at time.Time, messageID ids.ID, runErr string) error
+	SetAutomationFailureState(ctx context.Context, workspaceID, id ids.ID, consecutive int, notified bool) error
+	DeleteAutomation(ctx context.Context, workspaceID, id ids.ID, at time.Time) error
+	// Agent automation drafts (#111).
+	GetAutomationByApproval(ctx context.Context, workspaceID, approvalID ids.ID) (Automation, error)
+	CountOpenDraftsByAgent(ctx context.Context, workspaceID, agentID ids.ID, now time.Time) (int, error)
+	ListAutomationsByDrafter(ctx context.Context, workspaceID, agentID ids.ID) ([]Automation, error)
+	ActivateDraftAutomation(ctx context.Context, workspaceID, id, createdBy ids.ID, updatedAt time.Time) error
+	ExpireDraftAutomations(ctx context.Context, now time.Time) (int64, error)
 }

@@ -28,6 +28,8 @@ const (
 	// KindOperatorAccess: the platform operator opened a break-glass
 	// access to the workspace (round 51b); for its owners.
 	KindOperatorAccess Kind = "operator_access"
+	// KindScheduleFailed: a schedule or automation failed 3 times in a row.
+	KindScheduleFailed Kind = "schedule_failed"
 	// KindConnectorLogin: an OAuth connector's token can no longer be
 	// refreshed and its creator needs to sign in again (issue #104).
 	KindConnectorLogin Kind = "connector_login"
@@ -36,7 +38,7 @@ const (
 // ValidKind reports whether k is a known kind.
 func ValidKind(k Kind) bool {
 	switch k {
-	case KindMention, KindThreadReply, KindReaction, KindApproval, KindQuestion, KindImportant, KindReminder, KindOperatorAccess, KindConnectorLogin:
+	case KindMention, KindThreadReply, KindReaction, KindApproval, KindQuestion, KindImportant, KindReminder, KindOperatorAccess, KindScheduleFailed, KindConnectorLogin:
 		return true
 	}
 	return false

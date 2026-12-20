@@ -22,6 +22,7 @@
     "important": "Important",
     "reminder": "Reminders",
     "operator_access": "Operator",
+    "schedule_failed": "Schedules",
     "connector_login": "Connectors"
   },
   "kinds": {
@@ -33,6 +34,7 @@
     "important": "{{who}} marked a message important",
     "reminder": "Reminder",
     "operator_access": "The operator opened read-only access to the workspace",
+    "schedule_failed": "A schedule failed 3 times in a row",
     "connector_login": "A connector needs you to sign in again"
   }
 }

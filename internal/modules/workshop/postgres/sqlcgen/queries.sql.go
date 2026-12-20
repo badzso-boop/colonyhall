@@ -12,10 +12,35 @@ import (
 	"github.com/google/uuid"
 )
 
+const activateDraftAutomation = `-- name: ActivateDraftAutomation :execrows
+UPDATE automation SET created_by = $3, state = 'active', draft_op = '', expires_at = NULL, updated_at = $4
+WHERE workspace_id = $1 AND id = $2 AND state = 'draft' AND deleted_at IS NULL
+`
+
+type ActivateDraftAutomationParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+	CreatedBy   uuid.UUID
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) ActivateDraftAutomation(ctx context.Context, arg ActivateDraftAutomationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, activateDraftAutomation,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.CreatedBy,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimRoutineRuns = `-- name: ClaimRoutineRuns :many
 UPDATE routine_run SET state = 'running', started_at = $1
 WHERE id IN (SELECT id FROM routine_run WHERE state = 'pending' ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED)
-RETURNING id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at
+RETURNING id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at, due_at, message_id, skipped, manual, automation_id
 `
 
 type ClaimRoutineRunsParams struct {
@@ -44,6 +69,11 @@ func (q *Queries) ClaimRoutineRuns(ctx context.Context, arg ClaimRoutineRunsPara
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.DueAt,
+			&i.MessageID,
+			&i.Skipped,
+			&i.Manual,
+			&i.AutomationID,
 		); err != nil {
 			return nil, err
 		}
@@ -53,6 +83,33 @@ func (q *Queries) ClaimRoutineRuns(ctx context.Context, arg ClaimRoutineRunsPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const claimRoutineState = `-- name: ClaimRoutineState :execrows
+UPDATE routine_state SET next_run_at = $1, last_run_at = $2
+WHERE workspace_id = $3 AND id = $4 AND next_run_at = $5
+`
+
+type ClaimRoutineStateParams struct {
+	NextRunAt   *time.Time
+	LastRunAt   *time.Time
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+	DueAt       *time.Time
+}
+
+func (q *Queries) ClaimRoutineState(ctx context.Context, arg ClaimRoutineStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimRoutineState,
+		arg.NextRunAt,
+		arg.LastRunAt,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.DueAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const countCallsSince = `-- name: CountCallsSince :one
@@ -69,6 +126,44 @@ func (q *Queries) CountCallsSince(ctx context.Context, arg CountCallsSinceParams
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countOpenDraftsByAgent = `-- name: CountOpenDraftsByAgent :one
+SELECT count(*)::integer FROM automation
+WHERE workspace_id = $1 AND drafted_by = $2 AND state = 'draft' AND deleted_at IS NULL
+  AND (expires_at IS NULL OR expires_at > $3)
+`
+
+type CountOpenDraftsByAgentParams struct {
+	WorkspaceID uuid.UUID
+	DraftedBy   *uuid.UUID
+	ExpiresAt   *time.Time
+}
+
+func (q *Queries) CountOpenDraftsByAgent(ctx context.Context, arg CountOpenDraftsByAgentParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countOpenDraftsByAgent, arg.WorkspaceID, arg.DraftedBy, arg.ExpiresAt)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const deleteAutomation = `-- name: DeleteAutomation :execrows
+UPDATE automation SET state = 'deleted', deleted_at = $3, updated_at = $3
+WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+`
+
+type DeleteAutomationParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+	DeletedAt   *time.Time
+}
+
+func (q *Queries) DeleteAutomation(ctx context.Context, arg DeleteAutomationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAutomation, arg.WorkspaceID, arg.ID, arg.DeletedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteConnector = `-- name: DeleteConnector :execrows
@@ -157,8 +252,20 @@ func (q *Queries) DeleteOAuthPending(ctx context.Context, arg DeleteOAuthPending
 	return result.RowsAffected(), nil
 }
 
+const deleteRoutineRunsBefore = `-- name: DeleteRoutineRunsBefore :execrows
+DELETE FROM routine_run WHERE created_at < $1
+`
+
+func (q *Queries) DeleteRoutineRunsBefore(ctx context.Context, createdAt time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRoutineRunsBefore, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const dueRoutines = `-- name: DueRoutines :many
-SELECT id, workspace_id, extension_id, routine, next_run_at, last_run_at, webhook_token_hash FROM routine_state WHERE next_run_at IS NOT NULL AND next_run_at <= $1 ORDER BY next_run_at LIMIT $2
+SELECT id, workspace_id, extension_id, routine, next_run_at, last_run_at, webhook_token_hash, automation_id FROM routine_state WHERE next_run_at IS NOT NULL AND next_run_at <= $1 ORDER BY next_run_at LIMIT $2
 `
 
 type DueRoutinesParams struct {
@@ -183,6 +290,7 @@ func (q *Queries) DueRoutines(ctx context.Context, arg DueRoutinesParams) ([]Rou
 			&i.NextRunAt,
 			&i.LastRunAt,
 			&i.WebhookTokenHash,
+			&i.AutomationID,
 		); err != nil {
 			return nil, err
 		}
@@ -194,8 +302,21 @@ func (q *Queries) DueRoutines(ctx context.Context, arg DueRoutinesParams) ([]Rou
 	return items, nil
 }
 
+const expireDraftAutomations = `-- name: ExpireDraftAutomations :execrows
+UPDATE automation SET state = 'deleted', deleted_at = $1, updated_at = $1
+WHERE state = 'draft' AND deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= $1
+`
+
+func (q *Queries) ExpireDraftAutomations(ctx context.Context, deletedAt *time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, expireDraftAutomations, deletedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const finishRoutineRun = `-- name: FinishRoutineRun :exec
-UPDATE routine_run SET state = $3, error = $4, finished_at = $5 WHERE workspace_id = $1 AND id = $2
+UPDATE routine_run SET state = $3, error = $4, message_id = $6, finished_at = $5 WHERE workspace_id = $1 AND id = $2
 `
 
 type FinishRoutineRunParams struct {
@@ -204,6 +325,7 @@ type FinishRoutineRunParams struct {
 	State       string
 	Error       string
 	FinishedAt  *time.Time
+	MessageID   *uuid.UUID
 }
 
 func (q *Queries) FinishRoutineRun(ctx context.Context, arg FinishRoutineRunParams) error {
@@ -213,8 +335,87 @@ func (q *Queries) FinishRoutineRun(ctx context.Context, arg FinishRoutineRunPara
 		arg.State,
 		arg.Error,
 		arg.FinishedAt,
+		arg.MessageID,
 	)
 	return err
+}
+
+const getAutomation = `-- name: GetAutomation :one
+SELECT id, workspace_id, created_by, drafted_by, title, state, trigger, action, output, run_count, last_run_at, last_message_id, last_error, consecutive_failures, failure_notified, created_at, updated_at, deleted_at, draft_op, target_automation_id, approval_id, expires_at FROM automation WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+`
+
+type GetAutomationParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) GetAutomation(ctx context.Context, arg GetAutomationParams) (Automation, error) {
+	row := q.db.QueryRow(ctx, getAutomation, arg.WorkspaceID, arg.ID)
+	var i Automation
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.CreatedBy,
+		&i.DraftedBy,
+		&i.Title,
+		&i.State,
+		&i.Trigger,
+		&i.Action,
+		&i.Output,
+		&i.RunCount,
+		&i.LastRunAt,
+		&i.LastMessageID,
+		&i.LastError,
+		&i.ConsecutiveFailures,
+		&i.FailureNotified,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.DraftOp,
+		&i.TargetAutomationID,
+		&i.ApprovalID,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const getAutomationByApproval = `-- name: GetAutomationByApproval :one
+SELECT id, workspace_id, created_by, drafted_by, title, state, trigger, action, output, run_count, last_run_at, last_message_id, last_error, consecutive_failures, failure_notified, created_at, updated_at, deleted_at, draft_op, target_automation_id, approval_id, expires_at FROM automation WHERE workspace_id = $1 AND approval_id = $2 AND deleted_at IS NULL
+`
+
+type GetAutomationByApprovalParams struct {
+	WorkspaceID uuid.UUID
+	ApprovalID  *uuid.UUID
+}
+
+func (q *Queries) GetAutomationByApproval(ctx context.Context, arg GetAutomationByApprovalParams) (Automation, error) {
+	row := q.db.QueryRow(ctx, getAutomationByApproval, arg.WorkspaceID, arg.ApprovalID)
+	var i Automation
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.CreatedBy,
+		&i.DraftedBy,
+		&i.Title,
+		&i.State,
+		&i.Trigger,
+		&i.Action,
+		&i.Output,
+		&i.RunCount,
+		&i.LastRunAt,
+		&i.LastMessageID,
+		&i.LastError,
+		&i.ConsecutiveFailures,
+		&i.FailureNotified,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.DraftOp,
+		&i.TargetAutomationID,
+		&i.ApprovalID,
+		&i.ExpiresAt,
+	)
+	return i, err
 }
 
 const getConnector = `-- name: GetConnector :one
@@ -413,7 +614,7 @@ func (q *Queries) GetOAuthPendingByHash(ctx context.Context, arg GetOAuthPending
 }
 
 const getRoutineState = `-- name: GetRoutineState :one
-SELECT id, workspace_id, extension_id, routine, next_run_at, last_run_at, webhook_token_hash FROM routine_state WHERE workspace_id = $1 AND id = $2
+SELECT id, workspace_id, extension_id, routine, next_run_at, last_run_at, webhook_token_hash, automation_id FROM routine_state WHERE workspace_id = $1 AND id = $2
 `
 
 type GetRoutineStateParams struct {
@@ -432,6 +633,32 @@ func (q *Queries) GetRoutineState(ctx context.Context, arg GetRoutineStateParams
 		&i.NextRunAt,
 		&i.LastRunAt,
 		&i.WebhookTokenHash,
+		&i.AutomationID,
+	)
+	return i, err
+}
+
+const getRoutineStateByAutomation = `-- name: GetRoutineStateByAutomation :one
+SELECT id, workspace_id, extension_id, routine, next_run_at, last_run_at, webhook_token_hash, automation_id FROM routine_state WHERE workspace_id = $1 AND automation_id = $2
+`
+
+type GetRoutineStateByAutomationParams struct {
+	WorkspaceID  uuid.UUID
+	AutomationID *uuid.UUID
+}
+
+func (q *Queries) GetRoutineStateByAutomation(ctx context.Context, arg GetRoutineStateByAutomationParams) (RoutineState, error) {
+	row := q.db.QueryRow(ctx, getRoutineStateByAutomation, arg.WorkspaceID, arg.AutomationID)
+	var i RoutineState
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ExtensionID,
+		&i.Routine,
+		&i.NextRunAt,
+		&i.LastRunAt,
+		&i.WebhookTokenHash,
+		&i.AutomationID,
 	)
 	return i, err
 }
@@ -526,6 +753,50 @@ func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) 
 		arg.DecidedBy,
 		arg.Diff,
 		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertAutomation = `-- name: InsertAutomation :exec
+INSERT INTO automation (id, workspace_id, created_by, drafted_by, title, state, trigger, action, output, draft_op, target_automation_id, approval_id, expires_at, created_at, updated_at)
+VALUES ($1, $2, $3, $13, $4, $5, $6, $7, $8, $9, $14, $15, $10, $11, $12)
+`
+
+type InsertAutomationParams struct {
+	ID                 uuid.UUID
+	WorkspaceID        uuid.UUID
+	CreatedBy          uuid.UUID
+	Title              string
+	State              string
+	Trigger            []byte
+	Action             []byte
+	Output             []byte
+	DraftOp            string
+	ExpiresAt          *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	DraftedBy          *uuid.UUID
+	TargetAutomationID *uuid.UUID
+	ApprovalID         *uuid.UUID
+}
+
+func (q *Queries) InsertAutomation(ctx context.Context, arg InsertAutomationParams) error {
+	_, err := q.db.Exec(ctx, insertAutomation,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.CreatedBy,
+		arg.Title,
+		arg.State,
+		arg.Trigger,
+		arg.Action,
+		arg.Output,
+		arg.DraftOp,
+		arg.ExpiresAt,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.DraftedBy,
+		arg.TargetAutomationID,
+		arg.ApprovalID,
 	)
 	return err
 }
@@ -725,29 +996,47 @@ func (q *Queries) InsertOAuthPending(ctx context.Context, arg InsertOAuthPending
 }
 
 const insertRoutineRun = `-- name: InsertRoutineRun :exec
-INSERT INTO routine_run (id, workspace_id, extension_id, routine, trigger, input, state, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7)
+INSERT INTO routine_run (id, workspace_id, extension_id, automation_id, routine, trigger, input, state, error, due_at, message_id, skipped, manual, created_at, started_at, finished_at)
+VALUES ($1, $2, $14, $15, $3, $4, $5, $6, $7, $8, $16, $9, $10, $11, $12, $13)
 `
 
 type InsertRoutineRunParams struct {
-	ID          uuid.UUID
-	WorkspaceID uuid.UUID
-	ExtensionID uuid.UUID
-	Routine     string
-	Trigger     string
-	Input       []byte
-	CreatedAt   time.Time
+	ID           uuid.UUID
+	WorkspaceID  uuid.UUID
+	Routine      string
+	Trigger      string
+	Input        []byte
+	State        string
+	Error        string
+	DueAt        *time.Time
+	Skipped      bool
+	Manual       bool
+	CreatedAt    time.Time
+	StartedAt    *time.Time
+	FinishedAt   *time.Time
+	ExtensionID  *uuid.UUID
+	AutomationID *uuid.UUID
+	MessageID    *uuid.UUID
 }
 
 func (q *Queries) InsertRoutineRun(ctx context.Context, arg InsertRoutineRunParams) error {
 	_, err := q.db.Exec(ctx, insertRoutineRun,
 		arg.ID,
 		arg.WorkspaceID,
-		arg.ExtensionID,
 		arg.Routine,
 		arg.Trigger,
 		arg.Input,
+		arg.State,
+		arg.Error,
+		arg.DueAt,
+		arg.Skipped,
+		arg.Manual,
 		arg.CreatedAt,
+		arg.StartedAt,
+		arg.FinishedAt,
+		arg.ExtensionID,
+		arg.AutomationID,
+		arg.MessageID,
 	)
 	return err
 }
@@ -855,6 +1144,152 @@ func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([
 			&i.DecidedBy,
 			&i.Diff,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAutomationRuns = `-- name: ListAutomationRuns :many
+SELECT id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at, due_at, message_id, skipped, manual, automation_id FROM routine_run WHERE workspace_id = $1 AND automation_id = $2 ORDER BY created_at DESC, id DESC LIMIT $3
+`
+
+type ListAutomationRunsParams struct {
+	WorkspaceID  uuid.UUID
+	AutomationID *uuid.UUID
+	Limit        int32
+}
+
+func (q *Queries) ListAutomationRuns(ctx context.Context, arg ListAutomationRunsParams) ([]RoutineRun, error) {
+	rows, err := q.db.Query(ctx, listAutomationRuns, arg.WorkspaceID, arg.AutomationID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RoutineRun
+	for rows.Next() {
+		var i RoutineRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ExtensionID,
+			&i.Routine,
+			&i.Trigger,
+			&i.Input,
+			&i.State,
+			&i.Error,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.DueAt,
+			&i.MessageID,
+			&i.Skipped,
+			&i.Manual,
+			&i.AutomationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAutomations = `-- name: ListAutomations :many
+SELECT id, workspace_id, created_by, drafted_by, title, state, trigger, action, output, run_count, last_run_at, last_message_id, last_error, consecutive_failures, failure_notified, created_at, updated_at, deleted_at, draft_op, target_automation_id, approval_id, expires_at FROM automation WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC, id DESC
+`
+
+func (q *Queries) ListAutomations(ctx context.Context, workspaceID uuid.UUID) ([]Automation, error) {
+	rows, err := q.db.Query(ctx, listAutomations, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Automation
+	for rows.Next() {
+		var i Automation
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.CreatedBy,
+			&i.DraftedBy,
+			&i.Title,
+			&i.State,
+			&i.Trigger,
+			&i.Action,
+			&i.Output,
+			&i.RunCount,
+			&i.LastRunAt,
+			&i.LastMessageID,
+			&i.LastError,
+			&i.ConsecutiveFailures,
+			&i.FailureNotified,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.DraftOp,
+			&i.TargetAutomationID,
+			&i.ApprovalID,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAutomationsByDrafter = `-- name: ListAutomationsByDrafter :many
+SELECT id, workspace_id, created_by, drafted_by, title, state, trigger, action, output, run_count, last_run_at, last_message_id, last_error, consecutive_failures, failure_notified, created_at, updated_at, deleted_at, draft_op, target_automation_id, approval_id, expires_at FROM automation WHERE workspace_id = $1 AND drafted_by = $2 AND deleted_at IS NULL ORDER BY created_at DESC, id DESC
+`
+
+type ListAutomationsByDrafterParams struct {
+	WorkspaceID uuid.UUID
+	DraftedBy   *uuid.UUID
+}
+
+func (q *Queries) ListAutomationsByDrafter(ctx context.Context, arg ListAutomationsByDrafterParams) ([]Automation, error) {
+	rows, err := q.db.Query(ctx, listAutomationsByDrafter, arg.WorkspaceID, arg.DraftedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Automation
+	for rows.Next() {
+		var i Automation
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.CreatedBy,
+			&i.DraftedBy,
+			&i.Title,
+			&i.State,
+			&i.Trigger,
+			&i.Action,
+			&i.Output,
+			&i.RunCount,
+			&i.LastRunAt,
+			&i.LastMessageID,
+			&i.LastError,
+			&i.ConsecutiveFailures,
+			&i.FailureNotified,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.DraftOp,
+			&i.TargetAutomationID,
+			&i.ApprovalID,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1046,12 +1481,12 @@ func (q *Queries) ListGrants(ctx context.Context, workspaceID uuid.UUID) ([]Agen
 }
 
 const listRoutineRuns = `-- name: ListRoutineRuns :many
-SELECT id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at FROM routine_run WHERE workspace_id = $1 AND extension_id = $2 ORDER BY created_at DESC LIMIT $3
+SELECT id, workspace_id, extension_id, routine, trigger, input, state, error, created_at, started_at, finished_at, due_at, message_id, skipped, manual, automation_id FROM routine_run WHERE workspace_id = $1 AND extension_id = $2 ORDER BY created_at DESC LIMIT $3
 `
 
 type ListRoutineRunsParams struct {
 	WorkspaceID uuid.UUID
-	ExtensionID uuid.UUID
+	ExtensionID *uuid.UUID
 	Limit       int32
 }
 
@@ -1076,6 +1511,11 @@ func (q *Queries) ListRoutineRuns(ctx context.Context, arg ListRoutineRunsParams
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.DueAt,
+			&i.MessageID,
+			&i.Skipped,
+			&i.Manual,
+			&i.AutomationID,
 		); err != nil {
 			return nil, err
 		}
@@ -1088,12 +1528,12 @@ func (q *Queries) ListRoutineRuns(ctx context.Context, arg ListRoutineRunsParams
 }
 
 const listRoutineStates = `-- name: ListRoutineStates :many
-SELECT id, workspace_id, extension_id, routine, next_run_at, last_run_at, webhook_token_hash FROM routine_state WHERE workspace_id = $1 AND extension_id = $2 ORDER BY routine
+SELECT id, workspace_id, extension_id, routine, next_run_at, last_run_at, webhook_token_hash, automation_id FROM routine_state WHERE workspace_id = $1 AND extension_id = $2 ORDER BY routine
 `
 
 type ListRoutineStatesParams struct {
 	WorkspaceID uuid.UUID
-	ExtensionID uuid.UUID
+	ExtensionID *uuid.UUID
 }
 
 func (q *Queries) ListRoutineStates(ctx context.Context, arg ListRoutineStatesParams) ([]RoutineState, error) {
@@ -1113,6 +1553,7 @@ func (q *Queries) ListRoutineStates(ctx context.Context, arg ListRoutineStatesPa
 			&i.NextRunAt,
 			&i.LastRunAt,
 			&i.WebhookTokenHash,
+			&i.AutomationID,
 		); err != nil {
 			return nil, err
 		}
@@ -1260,6 +1701,34 @@ func (q *Queries) PutDoc(ctx context.Context, arg PutDocParams) error {
 	return err
 }
 
+const recordAutomationRun = `-- name: RecordAutomationRun :execrows
+UPDATE automation
+SET last_run_at = $3, last_message_id = $5, last_error = $4, run_count = run_count + 1
+WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+`
+
+type RecordAutomationRunParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+	LastRunAt   *time.Time
+	LastError   string
+	MessageID   *uuid.UUID
+}
+
+func (q *Queries) RecordAutomationRun(ctx context.Context, arg RecordAutomationRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordAutomationRun,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.LastRunAt,
+		arg.LastError,
+		arg.MessageID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeGrant = `-- name: RevokeGrant :execrows
 UPDATE agent_tool_grant SET revoked_at = $3 WHERE workspace_id = $1 AND id = $2 AND revoked_at IS NULL
 `
@@ -1298,6 +1767,55 @@ func (q *Queries) RevokeGrantsForTarget(ctx context.Context, arg RevokeGrantsFor
 		arg.RevokedAt,
 	)
 	return err
+}
+
+const setAutomationFailureState = `-- name: SetAutomationFailureState :execrows
+UPDATE automation SET consecutive_failures = $3, failure_notified = $4
+WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+`
+
+type SetAutomationFailureStateParams struct {
+	WorkspaceID         uuid.UUID
+	ID                  uuid.UUID
+	ConsecutiveFailures int32
+	FailureNotified     bool
+}
+
+func (q *Queries) SetAutomationFailureState(ctx context.Context, arg SetAutomationFailureStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setAutomationFailureState,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.ConsecutiveFailures,
+		arg.FailureNotified,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setAutomationState = `-- name: SetAutomationState :execrows
+UPDATE automation SET state = $3, updated_at = $4 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+`
+
+type SetAutomationStateParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+	State       string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) SetAutomationState(ctx context.Context, arg SetAutomationStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setAutomationState,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.State,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setConnectorState = `-- name: SetConnectorState :execrows
@@ -1404,6 +1922,21 @@ func (q *Queries) SetRoutineNext(ctx context.Context, arg SetRoutineNextParams) 
 	return err
 }
 
+const setRoutineRunState = `-- name: SetRoutineRunState :exec
+UPDATE routine_run SET state = $3 WHERE workspace_id = $1 AND id = $2
+`
+
+type SetRoutineRunStateParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+	State       string
+}
+
+func (q *Queries) SetRoutineRunState(ctx context.Context, arg SetRoutineRunStateParams) error {
+	_, err := q.db.Exec(ctx, setRoutineRunState, arg.WorkspaceID, arg.ID, arg.State)
+	return err
+}
+
 const setRoutineWebhook = `-- name: SetRoutineWebhook :exec
 UPDATE routine_state SET webhook_token_hash = $3 WHERE workspace_id = $1 AND id = $2
 `
@@ -1439,6 +1972,37 @@ func (q *Queries) StoreUsage(ctx context.Context, arg StoreUsageParams) (StoreUs
 	var i StoreUsageRow
 	err := row.Scan(&i.Docs, &i.Bytes)
 	return i, err
+}
+
+const updateAutomation = `-- name: UpdateAutomation :execrows
+UPDATE automation SET title = $3, trigger = $4, action = $5, output = $6, updated_at = $7
+WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+`
+
+type UpdateAutomationParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+	Title       string
+	Trigger     []byte
+	Action      []byte
+	Output      []byte
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) UpdateAutomation(ctx context.Context, arg UpdateAutomationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAutomation,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.Title,
+		arg.Trigger,
+		arg.Action,
+		arg.Output,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateConnector = `-- name: UpdateConnector :execrows
@@ -1546,27 +2110,56 @@ func (q *Queries) UpdateExtension(ctx context.Context, arg UpdateExtensionParams
 	return result.RowsAffected(), nil
 }
 
+const upsertAutomationRoutineState = `-- name: UpsertAutomationRoutineState :exec
+INSERT INTO routine_state (id, workspace_id, automation_id, routine, next_run_at, webhook_token_hash)
+VALUES ($1, $2, $6, $3, $4, $5)
+ON CONFLICT (automation_id) WHERE automation_id IS NOT NULL
+DO UPDATE SET next_run_at = EXCLUDED.next_run_at,
+    webhook_token_hash = COALESCE(EXCLUDED.webhook_token_hash, routine_state.webhook_token_hash)
+`
+
+type UpsertAutomationRoutineStateParams struct {
+	ID               uuid.UUID
+	WorkspaceID      uuid.UUID
+	Routine          string
+	NextRunAt        *time.Time
+	WebhookTokenHash []byte
+	AutomationID     *uuid.UUID
+}
+
+func (q *Queries) UpsertAutomationRoutineState(ctx context.Context, arg UpsertAutomationRoutineStateParams) error {
+	_, err := q.db.Exec(ctx, upsertAutomationRoutineState,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.Routine,
+		arg.NextRunAt,
+		arg.WebhookTokenHash,
+		arg.AutomationID,
+	)
+	return err
+}
+
 const upsertRoutineState = `-- name: UpsertRoutineState :exec
 INSERT INTO routine_state (id, workspace_id, extension_id, routine, next_run_at)
-VALUES ($1, $2, $3, $4, $5)
+VALUES ($1, $2, $5, $3, $4)
 ON CONFLICT (extension_id, routine) DO UPDATE SET next_run_at = EXCLUDED.next_run_at
 `
 
 type UpsertRoutineStateParams struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
-	ExtensionID uuid.UUID
 	Routine     string
 	NextRunAt   *time.Time
+	ExtensionID *uuid.UUID
 }
 
 func (q *Queries) UpsertRoutineState(ctx context.Context, arg UpsertRoutineStateParams) error {
 	_, err := q.db.Exec(ctx, upsertRoutineState,
 		arg.ID,
 		arg.WorkspaceID,
-		arg.ExtensionID,
 		arg.Routine,
 		arg.NextRunAt,
+		arg.ExtensionID,
 	)
 	return err
 }

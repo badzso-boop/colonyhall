@@ -6,8 +6,13 @@ package schedule
 // Event types (audit log; admins see them live).
 const (
 	EventCreated  = "schedule.created"
+	EventUpdated  = "schedule.updated"
+	EventPaused   = "schedule.paused"
+	EventResumed  = "schedule.resumed"
+	EventRunNow   = "schedule.run_now"
 	EventCanceled = "schedule.canceled"
 	EventFired    = "schedule.fired"
+	EventFailing  = "schedule.failing"
 )
 
 // Event is the payload of schedule events.
@@ -19,4 +24,14 @@ type Event struct {
 	MessageID  string `json:"message_id,omitempty"`
 	Late       bool   `json:"late,omitempty"`
 	Error      string `json:"error,omitempty"`
+}
+
+// FailingEvent is emitted once when a schedule hits FailureNotifyThreshold
+// consecutive failures; the activity module turns it into an item for CreatedBy.
+type FailingEvent struct {
+	ScheduleID          string `json:"schedule_id"`
+	CreatedBy           string `json:"created_by"`
+	ChannelID           string `json:"channel_id,omitempty"`
+	ConsecutiveFailures int    `json:"consecutive_failures"`
+	Error               string `json:"error,omitempty"`
 }

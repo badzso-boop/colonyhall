@@ -22,6 +22,7 @@
     "important": "Fontos",
     "reminder": "Emlékeztető",
     "operator_access": "Üzemeltető",
+    "schedule_failed": "Ütemezések",
     "connector_login": "Kapcsolatok"
   },
   "kinds": {
@@ -33,6 +34,7 @@
     "important": "{{who}} fontosnak jelölt egy üzenetet",
     "reminder": "Emlékeztető",
     "operator_access": "Az üzemeltető csak olvasható hozzáférést nyitott a munkaterülethez",
+    "schedule_failed": "Egy ütemezés 3 egymást követő alkalommal elbukott",
     "connector_login": "Egy kapcsolathoz újra be kell jelentkezned"
   }
 }

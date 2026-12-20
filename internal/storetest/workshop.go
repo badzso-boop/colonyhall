@@ -12,9 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"colonyhall/internal/eventlog"
+	"colonyhall/internal/modules/approval"
 	"colonyhall/internal/modules/hosts"
 	"colonyhall/internal/modules/secrets"
 	"colonyhall/internal/modules/workshop"
+	"colonyhall/internal/platform/clock"
 	"colonyhall/internal/platform/db"
 	"colonyhall/internal/platform/ids"
 	"colonyhall/internal/platform/secretbox"
@@ -365,10 +368,234 @@ func testRoutines(t *testing.T, b Backend) {
 	if again, _ := st.ClaimRoutineRuns(sys, t0, 10); len(again) != 0 {
 		t.Fatalf("claimed twice: %+v", again)
 	}
-	must(t, st.FinishRoutineRun(ctx, f.ws.ID, run.ID, workshop.RunFailed, "boom", t0.Add(time.Minute)))
+	must(t, st.FinishRoutineRun(ctx, f.ws.ID, run.ID, workshop.RunFailed, "boom", ids.Nil, t0.Add(time.Minute)))
 	runs, err := st.ListRoutineRuns(ctx, f.ws.ID, e.ID, 10)
 	must(t, err)
 	if len(runs) != 1 || runs[0].State != workshop.RunFailed || runs[0].Error != "boom" || runs[0].FinishedAt == nil {
 		t.Fatalf("runs: %+v", runs)
+	}
+
+	// Automations (#108): CRUD, conditional ClaimRoutineState, runs, retention.
+	auto := workshop.Automation{
+		ID: gen.New(), WorkspaceID: f.ws.ID, CreatedBy: f.human.ID, Title: "Daily report",
+		State:     workshop.AutoActive,
+		Trigger:   workshop.AutomationTrigger{Kind: workshop.TriggerCron, Cron: "0 9 * * *", Timezone: "Europe/Budapest", CatchUp: "once"},
+		Action:    workshop.AutomationAction{Kind: workshop.ActionPostMessage, Body: "hello"},
+		Output:    workshop.AutomationOutput{ChannelID: f.channel.ID},
+		CreatedAt: t0, UpdatedAt: t0,
+	}
+	must(t, st.InsertAutomation(ctx, auto))
+	gotAuto, err := st.GetAutomation(ctx, f.ws.ID, auto.ID)
+	must(t, err)
+	if gotAuto.Title != "Daily report" || gotAuto.Action.Body != "hello" {
+		t.Fatalf("GetAutomation: %+v", gotAuto)
+	}
+	auto.Title = "Daily report v2"
+	auto.UpdatedAt = t0.Add(time.Minute)
+	must(t, st.UpdateAutomation(ctx, auto))
+	autos, err := st.ListAutomations(ctx, f.ws.ID)
+	must(t, err)
+	if len(autos) != 1 || autos[0].Title != "Daily report v2" {
+		t.Fatalf("ListAutomations: %+v", autos)
+	}
+	dueAt := t0.Add(time.Hour)
+	ast := workshop.RoutineState{ID: gen.New(), WorkspaceID: f.ws.ID, AutomationID: auto.ID, Routine: "automation", NextRunAt: &dueAt}
+	must(t, st.UpsertAutomationRoutineState(ctx, ast))
+	gotAST, err := st.GetRoutineStateByAutomation(ctx, f.ws.ID, auto.ID)
+	must(t, err)
+	if gotAST.AutomationID != auto.ID || gotAST.NextRunAt == nil || !gotAST.NextRunAt.Equal(dueAt) {
+		t.Fatalf("GetRoutineStateByAutomation: %+v", gotAST)
+	}
+	nextDue := dueAt.Add(24 * time.Hour)
+	ok, err := st.ClaimRoutineState(ctx, f.ws.ID, ast.ID, dueAt, &nextDue, dueAt)
+	must(t, err)
+	if !ok {
+		t.Fatal("first ClaimRoutineState should succeed")
+	}
+	ok2, err := st.ClaimRoutineState(ctx, f.ws.ID, ast.ID, dueAt, &nextDue, dueAt)
+	must(t, err)
+	if ok2 {
+		t.Fatal("second ClaimRoutineState for same dueAt must fail")
+	}
+	msgID := gen.New()
+	arun := workshop.RoutineRun{ID: gen.New(), WorkspaceID: f.ws.ID, AutomationID: auto.ID, Routine: auto.Title,
+		Trigger: workshop.TriggerCron, Input: json.RawMessage(`{"kind":"cron"}`), DueAt: &dueAt, Manual: true, CreatedAt: t0.Add(-100 * 24 * time.Hour)}
+	must(t, st.InsertRoutineRun(ctx, arun))
+	must(t, st.SetRoutineRunState(ctx, f.ws.ID, arun.ID, workshop.RunAwaitingApproval))
+	must(t, st.FinishRoutineRun(ctx, f.ws.ID, arun.ID, workshop.RunDone, "", msgID, t0))
+	must(t, st.RecordAutomationRun(ctx, f.ws.ID, auto.ID, t0, msgID, ""))
+	must(t, st.SetAutomationFailureState(ctx, f.ws.ID, auto.ID, 3, true))
+	aruns, err := st.ListAutomationRuns(ctx, f.ws.ID, auto.ID, 10)
+	must(t, err)
+	if len(aruns) != 1 || aruns[0].MessageID != msgID || !aruns[0].Manual || aruns[0].State != workshop.RunDone {
+		t.Fatalf("ListAutomationRuns: %+v", aruns)
+	}
+	deleted, err := st.DeleteRoutineRunsBefore(sys, t0.Add(-90*24*time.Hour))
+	must(t, err)
+	if deleted != 1 {
+		t.Fatalf("DeleteRoutineRunsBefore: got %d, want 1", deleted)
+	}
+	must(t, st.DeleteAutomation(ctx, f.ws.ID, auto.ID, t0.Add(2*time.Minute)))
+	if _, err := st.GetAutomation(ctx, f.ws.ID, auto.ID); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("deleted automation should not be found: %v", err)
+	}
+
+	// Agent drafts (#111): CountOpenDraftsByAgent, ListAutomationsByDrafter, GetAutomationByApproval, ActivateDraftAutomation, ExpireDraftAutomations.
+	appReq := approval.ApprovalRequest{ID: gen.New(), WorkspaceID: f.ws.ID, AgentID: f.agent.ID, ChannelID: f.channel.ID,
+		ToolName: "automation_draft", Input: "{}", State: approval.StatePending, CreatedAt: t0, ExpiresAt: t0.Add(7 * 24 * time.Hour)}
+	must(t, b.Approval.Create(ctx, appReq))
+	expFuture := t0.Add(7 * 24 * time.Hour)
+	expPast := t0.Add(-time.Hour)
+	draft1 := workshop.Automation{
+		ID: gen.New(), WorkspaceID: f.ws.ID, CreatedBy: f.agent.ID, DraftedBy: f.agent.ID,
+		Title: "Draft 1", State: workshop.AutoDraft, DraftOp: workshop.DraftOpCreate,
+		Trigger: auto.Trigger, Action: auto.Action, Output: auto.Output,
+		ApprovalID: appReq.ID, ExpiresAt: &expFuture, CreatedAt: t0, UpdatedAt: t0,
+	}
+	draftOld := draft1
+	draftOld.ID, draftOld.Title, draftOld.ApprovalID, draftOld.ExpiresAt = gen.New(), "Expired Draft", ids.Nil, &expPast
+	must(t, st.InsertAutomation(ctx, draft1))
+	must(t, st.InsertAutomation(ctx, draftOld))
+	cnt, err := st.CountOpenDraftsByAgent(ctx, f.ws.ID, f.agent.ID, t0)
+	must(t, err)
+	if cnt != 1 {
+		t.Fatalf("CountOpenDraftsByAgent: got %d, want 1", cnt)
+	}
+	byApp, err := st.GetAutomationByApproval(ctx, f.ws.ID, appReq.ID)
+	must(t, err)
+	if byApp.ID != draft1.ID {
+		t.Fatalf("GetAutomationByApproval: %+v", byApp)
+	}
+	must(t, st.ActivateDraftAutomation(ctx, f.ws.ID, draft1.ID, f.human.ID, t0.Add(time.Minute)))
+	actAuto, err := st.GetAutomation(ctx, f.ws.ID, draft1.ID)
+	must(t, err)
+	if actAuto.State != workshop.AutoActive || actAuto.CreatedBy != f.human.ID || actAuto.DraftedBy != f.agent.ID {
+		t.Fatalf("after ActivateDraftAutomation: %+v", actAuto)
+	}
+	byDrafter, err := st.ListAutomationsByDrafter(ctx, f.ws.ID, f.agent.ID)
+	must(t, err)
+	if len(byDrafter) != 2 {
+		t.Fatalf("ListAutomationsByDrafter: %+v", byDrafter)
+	}
+	expired, err := st.ExpireDraftAutomations(sys, t0)
+	must(t, err)
+	if expired != 1 {
+		t.Fatalf("ExpireDraftAutomations: got %d, want 1", expired)
+	}
+
+	// Atomic draft activation: if UpsertAutomationRoutineState fails once,
+	// the draft stays untouched (rolled back on Postgres) and retrying the
+	// approval event produces an active, runnable automation with RoutineState.
+	testDraftActivationAtomicRetry(t, b, f, ctx, sys)
+}
+
+type failOnceRoutineStateStore struct {
+	workshop.Store
+	t               *testing.T
+	failNextUpsert  bool
+	sawUpsertInTx   bool
+	sawActivateInTx bool
+}
+
+func (s *failOnceRoutineStateStore) UpsertAutomationRoutineState(ctx context.Context, st workshop.RoutineState) error {
+	if !db.InTransaction(ctx) {
+		s.t.Errorf("UpsertAutomationRoutineState must run inside Tx.InTx")
+	}
+	s.sawUpsertInTx = true
+	if s.failNextUpsert {
+		s.failNextUpsert = false
+		return errors.New("injected routine_state failure")
+	}
+	return s.Store.UpsertAutomationRoutineState(ctx, st)
+}
+
+func (s *failOnceRoutineStateStore) ActivateDraftAutomation(ctx context.Context, workspaceID, id, approverID ids.ID, now time.Time) error {
+	if !db.InTransaction(ctx) {
+		s.t.Errorf("ActivateDraftAutomation must run inside Tx.InTx")
+	}
+	s.sawActivateInTx = true
+	return s.Store.ActivateDraftAutomation(ctx, workspaceID, id, approverID, now)
+}
+
+func testDraftActivationAtomicRetry(t *testing.T, b Backend, f fixture, ctx, sys context.Context) {
+	t.Helper()
+	appReq := approval.ApprovalRequest{
+		ID: gen.New(), WorkspaceID: f.ws.ID, AgentID: f.agent.ID, ChannelID: f.channel.ID,
+		ToolName: "automation_draft", Input: "{}", State: approval.StateAllowed,
+		CreatedAt: t0, ExpiresAt: t0.Add(7 * 24 * time.Hour),
+	}
+	must(t, b.Approval.Create(ctx, appReq))
+	expFuture := t0.Add(7 * 24 * time.Hour)
+	draft := workshop.Automation{
+		ID: gen.New(), WorkspaceID: f.ws.ID, CreatedBy: f.agent.ID, DraftedBy: f.agent.ID,
+		Title: "Atomic retry draft", State: workshop.AutoDraft, DraftOp: workshop.DraftOpCreate,
+		Trigger:    workshop.AutomationTrigger{Kind: workshop.TriggerCron, Cron: "0 9 * * *", Timezone: "UTC", CatchUp: "once"},
+		Action:     workshop.AutomationAction{Kind: workshop.ActionPostMessage, Body: "hello"},
+		Output:     workshop.AutomationOutput{ChannelID: f.channel.ID},
+		ApprovalID: appReq.ID, ExpiresAt: &expFuture, CreatedAt: t0, UpdatedAt: t0,
+	}
+	must(t, b.Workshop.InsertAutomation(ctx, draft))
+
+	wrapped := &failOnceRoutineStateStore{Store: b.Workshop, t: t, failNextUpsert: true}
+	fc := clock.NewManual(t0)
+	svc := &workshop.Service{
+		Store:     wrapped,
+		Directory: b.Identity,
+		Events:    b.Events,
+		Tx:        b.Tx,
+		IDs:       gen,
+		Clock:     fc,
+	}
+	payload, err := json.Marshal(approval.ApprovalDecided{
+		ApprovalID: appReq.ID.String(),
+		State:      approval.StateAllowed,
+		DecidedBy:  f.human.ID.String(),
+	})
+	must(t, err)
+	ev := eventlog.Event{
+		WorkspaceID: f.ws.ID,
+		Type:        approval.EventApprovalDecided,
+		Payload:     payload,
+	}
+
+	// First delivery fails on UpsertAutomationRoutineState; draft must remain draft.
+	if err := svc.HandleEvent(ctx, ev); err == nil {
+		t.Fatal("expected first HandleEvent to fail on injected routine_state error")
+	}
+	stillDraft, err := b.Workshop.GetAutomation(ctx, f.ws.ID, draft.ID)
+	must(t, err)
+	if stillDraft.State != workshop.AutoDraft {
+		t.Fatalf("after failed activation, state=%q, want %q", stillDraft.State, workshop.AutoDraft)
+	}
+	if _, err := b.Workshop.GetRoutineStateByAutomation(ctx, f.ws.ID, draft.ID); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("expected no routine_state after failed activation, got %v", err)
+	}
+
+	// Retry succeeds atomically and leaves a runnable automation.
+	must(t, svc.HandleEvent(ctx, ev))
+	if !wrapped.sawUpsertInTx || !wrapped.sawActivateInTx {
+		t.Fatalf("expected both store writes inside Tx.InTx: upsert=%v activate=%v", wrapped.sawUpsertInTx, wrapped.sawActivateInTx)
+	}
+	active, err := b.Workshop.GetAutomation(ctx, f.ws.ID, draft.ID)
+	must(t, err)
+	if active.State != workshop.AutoActive || active.CreatedBy != f.human.ID {
+		t.Fatalf("after retry activation: %+v", active)
+	}
+	rst, err := b.Workshop.GetRoutineStateByAutomation(ctx, f.ws.ID, draft.ID)
+	must(t, err)
+	if rst.NextRunAt == nil {
+		t.Fatal("expected NextRunAt to be populated after retry activation")
+	}
+	// Advance clock past NextRunAt and verify TickRoutines claims a run.
+	fc.Advance(rst.NextRunAt.Sub(fc.Now()) + time.Minute)
+	claimed, err := svc.TickRoutines(sys)
+	must(t, err)
+	if claimed != 1 {
+		t.Fatalf("expected TickRoutines to claim 1 run, got %d", claimed)
+	}
+	runs, err := b.Workshop.ListAutomationRuns(ctx, f.ws.ID, draft.ID, 10)
+	must(t, err)
+	if len(runs) != 1 {
+		t.Fatalf("expected 1 claimed run after retry activation, got %d", len(runs))
 	}
 }

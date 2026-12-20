@@ -39,14 +39,14 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [question](#question) (3)
 - [runs](#runs) (10)
 - [saved](#saved) (4)
-- [schedule](#schedule) (4)
+- [schedule](#schedule) (9)
 - [search](#search) (1)
 - [sessions](#sessions) (14)
 - [sidebar](#sidebar) (10)
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (31)
-- [workshop](#workshop) (33)
+- [workshop](#workshop) (43)
 - [Schemas](#schemas)
 
 ## activity
@@ -4209,6 +4209,79 @@ The creator or an admin.
 | --- | --- |
 | 204 | Canceled |
 
+### `PATCH /schedules/{scheduleId}`
+
+`updateSchedule` · Auth: signed in
+
+The creator or an admin. Edits an active or paused schedule and recalculates `next_run_at` from now.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [UpdateScheduleRequest](#updateschedulerequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Updated: [Schedule](#schedule) (`application/json`) |
+
+### `POST /schedules/{scheduleId}/pause`
+
+`pauseSchedule` · Auth: signed in
+
+The creator or an admin. Pauses an active schedule so it skips due times until resumed.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Paused: [Schedule](#schedule) (`application/json`) |
+
+### `POST /schedules/{scheduleId}/resume`
+
+`resumeSchedule` · Auth: signed in
+
+The creator or an admin. Resumes a paused schedule, calculating `next_run_at` from now (missed runs are not made up). Refuses expired one-offs.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Resumed: [Schedule](#schedule) (`application/json`) |
+
+### `POST /schedules/{scheduleId}/run-now`
+
+`runScheduleNow` · Auth: signed in
+
+The creator or an admin. Posts the scheduled message immediately without changing `next_run_at` or `catch_up`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Ran: [Schedule](#schedule) (`application/json`) |
+
+### `GET /schedules/{scheduleId}/runs`
+
+`listScheduleRuns` · Auth: signed in
+
+The creator or an admin. Recent runs of a schedule, newest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `scheduleId` | path | string (uuid) | yes |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [ScheduleRunList](#schedulerunlist) (`application/json`) |
+
 ## search
 
 ### `GET /search`
@@ -5414,6 +5487,143 @@ Request body (`application/json`, required): [FocusWorkVerdict](#focusworkverdic
 
 ## workshop
 
+### `GET /automations`
+
+`listAutomations` · Auth: signed in
+
+Humans. Your automations (admins see all).
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [AutomationList](#automationlist) (`application/json`) |
+
+### `POST /automations`
+
+`createAutomation` · Auth: signed in
+
+Humans. Creates an automation backed by the Workshop routine engine. `run_tool` requires owner or admin.
+
+Request body (`application/json`, required): [AutomationRequest](#automationrequest)
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [Automation](#automation) (`application/json`) |
+
+### `DELETE /automations/{automationId}`
+
+`deleteAutomation` · Auth: signed in
+
+The creator or an admin. Soft-deletes the automation and revokes its schedule and webhook.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Deleted |
+
+### `GET /automations/{automationId}`
+
+`getAutomation` · Auth: signed in
+
+The creator or an admin.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Automation: [Automation](#automation) (`application/json`) |
+
+### `PATCH /automations/{automationId}`
+
+`updateAutomation` · Auth: signed in
+
+The creator or an admin. Edits an active or paused automation and recalculates `next_run_at`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [AutomationRequest](#automationrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | Updated: [Automation](#automation) (`application/json`) |
+
+### `POST /automations/{automationId}/pause`
+
+`pauseAutomation` · Auth: signed in
+
+The creator or an admin. Pauses an active automation.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Paused: [Automation](#automation) (`application/json`) |
+
+### `POST /automations/{automationId}/resume`
+
+`resumeAutomation` · Auth: signed in
+
+The creator or an admin. Resumes a paused automation, calculating `next_run_at` from now.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Resumed: [Automation](#automation) (`application/json`) |
+
+### `POST /automations/{automationId}/run-now`
+
+`runAutomationNow` · Auth: signed in
+
+The creator or an admin. Queues an immediate manual run without altering `next_run_at` or `catch_up`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Queued: [Automation](#automation) (`application/json`) |
+
+### `GET /automations/{automationId}/runs`
+
+`listAutomationRuns` · Auth: signed in
+
+The creator or an admin. Recent runs of an automation, newest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+| `limit` | query | integer |  |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Newest first: [ScheduleRunList](#schedulerunlist) (`application/json`) |
+
+### `POST /automations/{automationId}/webhook`
+
+`rotateAutomationWebhook` · Auth: signed in
+
+The creator or an admin. Rotates a webhook automation's secret URL (shown once).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `automationId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Path: [RoutineWebhook](#routinewebhook) (`application/json`) |
+
 ### `POST /hooks/ext/{workspaceId}/{routineId}/{token}`
 
 `receiveRoutineWebhook` · Auth: public
@@ -6045,7 +6255,7 @@ the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
 | `emoji` | string |  |  |
 | `excerpt` | string |  | The message's text, cut to 200 characters (only while readable) |
 | `id` | string (uuid) | yes |  |
-| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`. |
+| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `schedule_failed`, `connector_login`. |
 | `message_id` | string (uuid) |  |  |
 | `read` | boolean | yes |  |
 | `ref_id` | string (uuid) |  | The approval, question or saved item |
@@ -6053,7 +6263,7 @@ the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
 
 ### ActivityKind
 
-One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`
+One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `schedule_failed`, `connector_login`
 
 Type: string
 
@@ -6499,6 +6709,80 @@ Type: string
 | `checked` | integer | yes |  |
 | `ok` | boolean | yes |  |
 
+### Automation
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | [AutomationAction](#automationaction) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `drafted_by` | string (uuid) |  |  |
+| `has_webhook` | boolean | yes |  |
+| `id` | string (uuid) | yes |  |
+| `last_error` | string | yes |  |
+| `last_message_id` | string (uuid) |  |  |
+| `last_run_at` | string (date-time) |  |  |
+| `next_run_at` | string (date-time) |  |  |
+| `output` | [AutomationOutput](#automationoutput) | yes |  |
+| `run_count` | integer | yes |  |
+| `state` | string | yes | One of: `draft`, `active`, `paused`, `done`, `deleted`. |
+| `title` | string | yes |  |
+| `trigger` | [AutomationTrigger](#automationtrigger) | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `webhook_path` | string |  | Shown once on creation for webhook triggers |
+
+### AutomationAction
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agent` | string |  |  |
+| `body` | string |  |  |
+| `connector_slug` | string |  |  |
+| `input` | object |  |  |
+| `kind` | string | yes | One of: `post_message`, `ask_agent`, `run_tool`. |
+| `prompt` | string |  |  |
+| `tool` | string |  |  |
+
+### AutomationList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `automations` | [Automation](#automation)[] | yes |  |
+
+### AutomationMessageTrigger
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid) | yes |  |
+| `contains` | string |  |  |
+
+### AutomationOutput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid) | yes |  |
+| `thread_root_id` | string (uuid) |  |  |
+
+### AutomationRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | [AutomationAction](#automationaction) | yes |  |
+| `output` | [AutomationOutput](#automationoutput) | yes |  |
+| `title` | string | yes |  |
+| `trigger` | [AutomationTrigger](#automationtrigger) | yes |  |
+
+### AutomationTrigger
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | string |  | One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM |
+| `catch_up` | string |  | One of: `once`, `skip`. |
+| `cron` | string |  |  |
+| `kind` | string | yes | One of: `cron`, `at`, `message`, `webhook`. |
+| `message` | [AutomationMessageTrigger](#automationmessagetrigger) |  |  |
+| `timezone` | string |  |  |
+
 ### BreakGlass
 
 | Field | Type | Required | Description |
@@ -6782,6 +7066,7 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | --- | --- | --- | --- |
 | `description` | string | yes |  |
 | `effective_risk` | [ToolRisk](#toolrisk) | yes | One of: `read`, `write`, `external`. |
+| `input_schema` | object |  |  |
 | `name` | string | yes |  |
 | `overridden` | boolean |  |  |
 | `risk` | [ToolRisk](#toolrisk) | yes | One of: `read`, `write`, `external`. |
@@ -7338,7 +7623,7 @@ The recipient's feed changed (activity.created, activity.read); sent to them alo
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `item_id` | string (uuid) |  |  |
-| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`. |
+| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `schedule_failed`, `connector_login`. |
 | `marked` | integer |  |  |
 
 ### EventActorCreated
@@ -10390,7 +10675,7 @@ What the caller may see of a saved message; body is cut to 300 characters.
 | `last_run_at` | string (date-time) |  |  |
 | `next_run_at` | string (date-time) | yes |  |
 | `run_count` | integer | yes |  |
-| `state` | string | yes | One of: `active`, `done`, `canceled`. |
+| `state` | string | yes | One of: `active`, `paused`, `done`, `canceled`. |
 | `thread_root_id` | string (uuid) |  |  |
 | `timezone` | string | yes |  |
 
@@ -10415,6 +10700,26 @@ What the caller may see of a saved message; body is cut to 300 characters.
 | `at` | string |  | One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM |
 | `cron` | string |  | Repeating: 5-field cron expression in `timezone` |
 | `timezone` | string |  | IANA zone, default Europe/Budapest |
+
+### ScheduleRun
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `due_at` | string (date-time) | yes |  |
+| `error` | string | yes |  |
+| `finished_at` | string (date-time) |  |  |
+| `id` | string (uuid) | yes |  |
+| `late` | boolean | yes |  |
+| `manual` | boolean | yes |  |
+| `message_id` | string (uuid) |  |  |
+| `started_at` | string (date-time) | yes |  |
+| `state` | string | yes | One of: `pending`, `running`, `awaiting_approval`, `done`, `failed`, `skipped`. |
+
+### ScheduleRunList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `runs` | [ScheduleRun](#schedulerun)[] | yes |  |
 
 ### ScribeCompactionTask
 
@@ -11216,6 +11521,19 @@ Fields left out stay; channel_id null removes the channel.
 | `clear_reminder` | boolean |  |  |
 | `done` | boolean |  |  |
 | `remind_at` | string (date-time) |  |  |
+
+### UpdateScheduleRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | string |  | One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM |
+| `body` | string |  |  |
+| `catch_up` | string |  | One of: `once`, `skip`. |
+| `channel_id` | string (uuid) |  |  |
+| `clear_thread` | boolean |  | Remove thread_root_id so the schedule posts to the channel |
+| `cron` | string |  | Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * * |
+| `thread_root_id` | string (uuid) |  |  |
+| `timezone` | string |  | IANA zone, default Europe/Budapest |
 
 ### UpdateSidebarSectionRequest
 

@@ -2991,6 +2991,16 @@ paths:
   /schedules/{scheduleId}:
     parameters:
       - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateSchedule
+      tags: [schedule]
+      description: The creator or an admin. Edits an active or paused schedule and recalculates `next_run_at` from now.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateScheduleRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
     delete:
       operationId: cancelSchedule
       tags: [schedule]
@@ -2998,6 +3008,156 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Canceled }
+
+  /schedules/{scheduleId}/pause:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: pauseSchedule
+      tags: [schedule]
+      description: The creator or an admin. Pauses an active schedule so it skips due times until resumed.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+
+  /schedules/{scheduleId}/resume:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumeSchedule
+      tags: [schedule]
+      description: The creator or an admin. Resumes a paused schedule, calculating `next_run_at` from now (missed runs are not made up). Refuses expired one-offs.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Resumed, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+
+  /schedules/{scheduleId}/run-now:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runScheduleNow
+      tags: [schedule]
+      description: The creator or an admin. Posts the scheduled message immediately without changing `next_run_at` or `catch_up`.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Ran, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+
+  /schedules/{scheduleId}/runs:
+    parameters:
+      - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listScheduleRuns
+      tags: [schedule]
+      description: The creator or an admin. Recent runs of a schedule, newest first.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Newest first, content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleRunList" } } } }
+
+  /automations:
+    get:
+      operationId: listAutomations
+      tags: [workshop]
+      description: Humans. Your automations (admins see all).
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Newest first, content: { application/json: { schema: { $ref: "#/components/schemas/AutomationList" } } } }
+    post:
+      operationId: createAutomation
+      tags: [workshop]
+      description: Humans. Creates an automation backed by the Workshop routine engine. `run_tool` requires owner or admin.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AutomationRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Automation" } } } }
+
+  /automations/{automationId}:
+    parameters:
+      - { name: automationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAutomation
+      tags: [workshop]
+      description: The creator or an admin.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Automation, content: { application/json: { schema: { $ref: "#/components/schemas/Automation" } } } }
+    patch:
+      operationId: updateAutomation
+      tags: [workshop]
+      description: The creator or an admin. Edits an active or paused automation and recalculates `next_run_at`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AutomationRequest" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Automation" } } } }
+    delete:
+      operationId: deleteAutomation
+      tags: [workshop]
+      description: The creator or an admin. Soft-deletes the automation and revokes its schedule and webhook.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Deleted }
+
+  /automations/{automationId}/pause:
+    parameters:
+      - { name: automationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: pauseAutomation
+      tags: [workshop]
+      description: The creator or an admin. Pauses an active automation.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/Automation" } } } }
+
+  /automations/{automationId}/resume:
+    parameters:
+      - { name: automationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resumeAutomation
+      tags: [workshop]
+      description: The creator or an admin. Resumes a paused automation, calculating `next_run_at` from now.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Resumed, content: { application/json: { schema: { $ref: "#/components/schemas/Automation" } } } }
+
+  /automations/{automationId}/run-now:
+    parameters:
+      - { name: automationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runAutomationNow
+      tags: [workshop]
+      description: The creator or an admin. Queues an immediate manual run without altering `next_run_at` or `catch_up`.
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Automation" } } } }
+
+  /automations/{automationId}/webhook:
+    parameters:
+      - { name: automationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rotateAutomationWebhook
+      tags: [workshop]
+      description: The creator or an admin. Rotates a webhook automation's secret URL (shown once).
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Path, content: { application/json: { schema: { $ref: "#/components/schemas/RoutineWebhook" } } } }
+
+  /automations/{automationId}/runs:
+    parameters:
+      - { name: automationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listAutomationRuns
+      tags: [workshop]
+      description: The creator or an admin. Recent runs of an automation, newest first.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200": { description: Newest first, content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleRunList" } } } }
 
   /test-runs:
     get:
@@ -6461,7 +6621,7 @@ components:
         deleted: { type: boolean }
     ActivityKind:
       type: string
-      enum: [mention, thread_reply, reaction, approval, question, important, reminder, operator_access, connector_login]
+      enum: [mention, thread_reply, reaction, approval, question, important, reminder, operator_access, schedule_failed, connector_login]
     ActivityItem:
       type: object
       required: [id, kind, created_at, read, available]
@@ -7182,6 +7342,17 @@ components:
         cron: { type: string, description: "Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * *" }
         timezone: { type: string, description: "IANA zone, default Europe/Budapest" }
         catch_up: { type: string, enum: [once, skip], description: "Missed while the server was down: run once (within 12 h) or skip" }
+    UpdateScheduleRequest:
+      type: object
+      properties:
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
+        clear_thread: { type: boolean, description: "Remove thread_root_id so the schedule posts to the channel" }
+        body: { type: string, maxLength: 20000 }
+        at: { type: string, description: "One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM" }
+        cron: { type: string, description: "Repeating: 5-field cron expression in `timezone`, e.g. 0 1 * * *" }
+        timezone: { type: string, description: "IANA zone, default Europe/Budapest" }
+        catch_up: { type: string, enum: [once, skip] }
     Schedule:
       type: object
       required: [id, created_by, channel_id, body, cron, timezone, catch_up, state, next_run_at, last_error, run_count, created_at]
@@ -7194,7 +7365,7 @@ components:
         cron: { type: string }
         timezone: { type: string }
         catch_up: { type: string, enum: [once, skip] }
-        state: { type: string, enum: [active, done, canceled] }
+        state: { type: string, enum: [active, paused, done, canceled] }
         next_run_at: { type: string, format: date-time }
         last_run_at: { type: string, format: date-time }
         last_message_id: { type: string, format: uuid }
@@ -7206,6 +7377,24 @@ components:
       required: [schedules]
       properties:
         schedules: { type: array, items: { $ref: "#/components/schemas/Schedule" } }
+    ScheduleRun:
+      type: object
+      required: [id, due_at, started_at, state, late, manual, error]
+      properties:
+        id: { type: string, format: uuid }
+        due_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        state: { type: string, enum: [pending, running, awaiting_approval, done, failed, skipped] }
+        late: { type: boolean }
+        manual: { type: boolean }
+        error: { type: string }
+        message_id: { type: string, format: uuid }
+    ScheduleRunList:
+      type: object
+      required: [runs]
+      properties:
+        runs: { type: array, items: { $ref: "#/components/schemas/ScheduleRun" } }
     TestRunStatus:
       type: string
       enum: [queued, running, passed, failed, error, cancelled]
@@ -7561,6 +7750,74 @@ components:
         risk: { $ref: "#/components/schemas/ToolRisk" }
         effective_risk: { $ref: "#/components/schemas/ToolRisk" }
         overridden: { type: boolean }
+        input_schema: { type: object, additionalProperties: true }
+    AutomationMessageTrigger:
+      type: object
+      required: [channel_id]
+      properties:
+        channel_id: { type: string, format: uuid }
+        contains: { type: string, maxLength: 200 }
+    AutomationTrigger:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [cron, at, message, webhook] }
+        cron: { type: string }
+        timezone: { type: string }
+        catch_up: { type: string, enum: [once, skip] }
+        at: { type: string, description: "One-off: RFC 3339, or local time in `timezone` as YYYY-MM-DD HH:MM" }
+        message: { $ref: "#/components/schemas/AutomationMessageTrigger" }
+    AutomationAction:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [post_message, ask_agent, run_tool] }
+        body: { type: string, maxLength: 20000 }
+        agent: { type: string, maxLength: 64 }
+        prompt: { type: string, maxLength: 4000 }
+        connector_slug: { type: string, maxLength: 64 }
+        tool: { type: string, maxLength: 120 }
+        input: { type: object, additionalProperties: true }
+    AutomationOutput:
+      type: object
+      required: [channel_id]
+      properties:
+        channel_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid }
+    AutomationRequest:
+      type: object
+      required: [title, trigger, action, output]
+      properties:
+        title: { type: string, maxLength: 120 }
+        trigger: { $ref: "#/components/schemas/AutomationTrigger" }
+        action: { $ref: "#/components/schemas/AutomationAction" }
+        output: { $ref: "#/components/schemas/AutomationOutput" }
+    Automation:
+      type: object
+      required: [id, created_by, title, state, trigger, action, output, run_count, last_error, has_webhook, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        created_by: { type: string, format: uuid }
+        drafted_by: { type: string, format: uuid }
+        title: { type: string }
+        state: { type: string, enum: [draft, active, paused, done, deleted] }
+        trigger: { $ref: "#/components/schemas/AutomationTrigger" }
+        action: { $ref: "#/components/schemas/AutomationAction" }
+        output: { $ref: "#/components/schemas/AutomationOutput" }
+        next_run_at: { type: string, format: date-time }
+        last_run_at: { type: string, format: date-time }
+        last_message_id: { type: string, format: uuid }
+        last_error: { type: string }
+        run_count: { type: integer }
+        has_webhook: { type: boolean }
+        webhook_path: { type: string, description: "Shown once on creation for webhook triggers" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AutomationList:
+      type: object
+      required: [automations]
+      properties:
+        automations: { type: array, items: { $ref: "#/components/schemas/Automation" } }
     Connector:
       type: object
       required: [id, slug, title, kind, base_url, auth, approval_off, state, tools, has_secret, created_at, updated_at]

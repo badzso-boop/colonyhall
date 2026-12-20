@@ -17,17 +17,21 @@ import (
 // Routine triggers (docs/25 13.8).
 const (
 	TriggerCron    = "cron"
+	TriggerAt      = "at"
 	TriggerMessage = "message"
 	TriggerWebhook = "webhook"
 	TriggerAction  = "action"
+	TriggerManual  = "manual"
 )
 
 // Run states.
 const (
-	RunPending = "pending"
-	RunRunning = "running"
-	RunDone    = "done"
-	RunFailed  = "failed"
+	RunPending          = "pending"
+	RunRunning          = "running"
+	RunAwaitingApproval = "awaiting_approval"
+	RunDone             = "done"
+	RunFailed           = "failed"
+	RunSkipped          = "skipped"
 )
 
 // MaxWebhookBody bounds a webhook's payload.
@@ -171,28 +175,34 @@ func (m Manifest) Routine(name string) (Routine, bool) {
 	return Routine{}, false
 }
 
-// RoutineState is a routine's schedule and webhook.
+// RoutineState is a routine's or automation's schedule and webhook.
 type RoutineState struct {
 	ID               ids.ID
 	WorkspaceID      ids.ID
 	ExtensionID      ids.ID
+	AutomationID     ids.ID
 	Routine          string
 	NextRunAt        *time.Time
 	LastRunAt        *time.Time
 	WebhookTokenHash []byte
 }
 
-// RoutineRun is one queued or finished run.
+// RoutineRun is one queued or finished run of a routine or automation.
 type RoutineRun struct {
-	ID          ids.ID
-	WorkspaceID ids.ID
-	ExtensionID ids.ID
-	Routine     string
-	Trigger     string
-	Input       json.RawMessage
-	State       string
-	Error       string
-	CreatedAt   time.Time
-	StartedAt   *time.Time
-	FinishedAt  *time.Time
+	ID           ids.ID
+	WorkspaceID  ids.ID
+	ExtensionID  ids.ID
+	AutomationID ids.ID
+	Routine      string
+	Trigger      string
+	Input        json.RawMessage
+	State        string
+	Error        string
+	DueAt        *time.Time
+	MessageID    ids.ID
+	Skipped      bool
+	Manual       bool
+	CreatedAt    time.Time
+	StartedAt    *time.Time
+	FinishedAt   *time.Time
 }

@@ -240,3 +240,272 @@ func TestSchedulePreview(t *testing.T) {
 		t.Fatalf("preview stored a schedule: %+v", list.Schedules)
 	}
 }
+
+// TestScheduleEditPauseResumeRunNow covers edit, pause, resume, run-now,
+// rights rules, expired one-offs, and audit events.
+func TestScheduleEditPauseResumeRunNow(t *testing.T) {
+	e := newEnv(t) // clock: 2026-10-15 09:00 UTC (11:00 Budapest)
+	general := e.generalID()
+
+	// Create a repeating daily schedule as anna (member).
+	_, annaTok := e.createActor("human", "anna", "member")
+	var annaMe struct{ ID string }
+	e.do("GET", "/api/v1/me", annaTok, nil, &annaMe)
+	e.do("POST", "/api/v1/channels/"+general+"/members", server.DevAdminToken, map[string]any{"actor_id": annaMe.ID}, nil)
+
+	_, bobTok := e.createActor("human", "bob", "member")
+	var bobMe struct{ ID string }
+	e.do("GET", "/api/v1/me", bobTok, nil, &bobMe)
+	e.do("POST", "/api/v1/channels/"+general+"/members", server.DevAdminToken, map[string]any{"actor_id": bobMe.ID}, nil)
+
+	var sc schedOut
+	if s := e.do("POST", "/api/v1/schedules", annaTok,
+		map[string]any{"channel_id": general, "body": "morning standup", "cron": "0 8 * * *"}, &sc); s != http.StatusCreated {
+		t.Fatalf("create: %d", s)
+	}
+	origNext := sc.NextRunAt // 2026-10-16T06:00:00Z (08:00 Budapest)
+
+	// Rights: another member and an agent cannot edit, pause, resume, or run-now.
+	for _, tok := range []string{bobTok, server.DevAgentToken} {
+		if s := e.do("PATCH", "/api/v1/schedules/"+sc.ID, tok, map[string]any{"body": "hacked"}, nil); s != http.StatusForbidden {
+			t.Fatalf("unauthorized PATCH: %d", s)
+		}
+		if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/pause", tok, nil, nil); s != http.StatusForbidden {
+			t.Fatalf("unauthorized pause: %d", s)
+		}
+		if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/run-now", tok, nil, nil); s != http.StatusForbidden {
+			t.Fatalf("unauthorized run-now: %d", s)
+		}
+	}
+
+	// Edit recalculates next_run_at from now (09:00 UTC = 11:00 Budapest -> 13:00 Budapest = 11:00 UTC).
+	var edited schedOut
+	if s := e.do("PATCH", "/api/v1/schedules/"+sc.ID, annaTok,
+		map[string]any{"body": "updated standup", "cron": "0 13 * * *", "catch_up": "skip"}, &edited); s != http.StatusOK {
+		t.Fatalf("edit: %d", s)
+	}
+	if edited.NextRunAt == origNext || edited.NextRunAt != "2026-10-15T11:00:00Z" || edited.Cron != "0 13 * * *" {
+		t.Fatalf("edited next_run_at: got %+v", edited)
+	}
+
+	// Run-now posts immediately, increments run_count, leaves next_run_at unchanged.
+	var ran schedOut
+	if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/run-now", annaTok, nil, &ran); s != http.StatusOK {
+		t.Fatalf("run-now: %d", s)
+	}
+	if ran.RunCount != 1 || ran.NextRunAt != edited.NextRunAt {
+		t.Fatalf("after run-now: got %+v, want run_count=1 and next_run_at=%s", ran, edited.NextRunAt)
+	}
+	msgs := e.messages(general)
+	if len(msgs) == 0 || msgs[len(msgs)-1].Body != "⏰ updated standup" {
+		t.Fatalf("run-now did not post: %+v", msgs)
+	}
+
+	// Pause: admin can pause anna's schedule; due runs are skipped while paused.
+	var paused schedOut
+	if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/pause", server.DevAdminToken, nil, &paused); s != http.StatusOK || paused.State != "paused" {
+		t.Fatalf("pause: %d %+v", s, paused)
+	}
+	e.clock.Advance(50 * time.Hour) // skips 2 days of 13:00 Budapest runs (now 2026-10-17 11:00 UTC = 13:00 Budapest)
+	if n := e.runDue(); n != 0 {
+		t.Fatalf("paused schedule ran %d times", n)
+	}
+	// Editing a paused schedule is allowed.
+	if s := e.do("PATCH", "/api/v1/schedules/"+sc.ID, annaTok, map[string]any{"body": "still paused"}, &edited); s != http.StatusOK || edited.State != "paused" {
+		t.Fatalf("edit while paused: %d %+v", s, edited)
+	}
+
+	// Resume recalculates next_run_at from NOW so missed runs while paused are not made up.
+	var resumed schedOut
+	if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/resume", annaTok, nil, &resumed); s != http.StatusOK || resumed.State != "active" {
+		t.Fatalf("resume: %d %+v", s, resumed)
+	}
+	if resumed.NextRunAt != "2026-10-18T11:00:00Z" {
+		t.Fatalf("resume must calculate from now (next day 11:00Z), got %s", resumed.NextRunAt)
+	}
+	if n := e.runDue(); n != 0 {
+		t.Fatalf("resume must not make up missed runs, ran %d", n)
+	}
+
+	// One-off whose time passed while paused cannot be resumed.
+	var oneOff schedOut
+	if s := e.do("POST", "/api/v1/schedules", annaTok,
+		map[string]any{"channel_id": general, "body": "one shot", "at": e.clock.Now().Add(time.Hour).Format(time.RFC3339)}, &oneOff); s != http.StatusCreated {
+		t.Fatalf("create one-off: %d", s)
+	}
+	if s := e.do("POST", "/api/v1/schedules/"+oneOff.ID+"/pause", annaTok, nil, nil); s != http.StatusOK {
+		t.Fatalf("pause one-off: %d", s)
+	}
+	e.clock.Advance(2 * time.Hour)
+	if s := e.do("POST", "/api/v1/schedules/"+oneOff.ID+"/resume", annaTok, nil, nil); s != http.StatusConflict {
+		t.Fatalf("resuming expired one-off: got %d, want 409", s)
+	}
+
+	// Canceled schedule cannot be edited or run-now.
+	if s := e.do("DELETE", "/api/v1/schedules/"+sc.ID, annaTok, nil, nil); s != http.StatusNoContent {
+		t.Fatalf("cancel: %d", s)
+	}
+	if s := e.do("PATCH", "/api/v1/schedules/"+sc.ID, annaTok, map[string]any{"body": "nope"}, nil); s != http.StatusConflict {
+		t.Fatalf("edit canceled: got %d, want 409", s)
+	}
+	if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/run-now", annaTok, nil, nil); s != http.StatusConflict {
+		t.Fatalf("run-now canceled: got %d, want 409", s)
+	}
+
+	// Verify audit events were recorded for all 4 actions.
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var auditResp struct {
+		Entries []struct {
+			Action string `json:"action"`
+		} `json:"entries"`
+	}
+	if s := e.do("GET", "/api/v1/admin/audit?limit=100", server.DevAdminToken, nil, &auditResp); s != http.StatusOK {
+		t.Fatalf("audit: %d", s)
+	}
+	seen := map[string]bool{}
+	for _, entry := range auditResp.Entries {
+		seen[entry.Action] = true
+	}
+	for _, want := range []string{"schedule.updated", "schedule.paused", "schedule.resumed", "schedule.run_now"} {
+		if !seen[want] {
+			t.Errorf("missing audit event %q", want)
+		}
+	}
+}
+
+type schedRunOut struct {
+	ID         string  `json:"id"`
+	DueAt      string  `json:"due_at"`
+	StartedAt  string  `json:"started_at"`
+	FinishedAt *string `json:"finished_at"`
+	State      string  `json:"state"`
+	Late       bool    `json:"late"`
+	Manual     bool    `json:"manual"`
+	Error      string  `json:"error"`
+	MessageID  string  `json:"message_id"`
+}
+
+// TestScheduleRunHistoryAndFailureAlerts covers:
+// - failed runs stay in history after later successful runs;
+// - skipped/late and manual runs are marked accordingly;
+// - 3 consecutive failures send ONE schedule_failed activity alert until a success resets the streak;
+// - 90-day retention deletes old runs only.
+func TestScheduleRunHistoryAndFailureAlerts(t *testing.T) {
+	e := newEnv(t) // clock: 2026-10-15 09:00 UTC (11:00 Budapest)
+	general := e.generalID()
+
+	// Create a private channel owned by anna so we can archive/unarchive it to trigger clean failures.
+	_, annaTok := e.createActor("human", "anna", "member")
+	var annaMe struct{ ID string }
+	e.do("GET", "/api/v1/me", annaTok, nil, &annaMe)
+	e.do("POST", "/api/v1/channels/"+general+"/members", server.DevAdminToken, map[string]any{"actor_id": annaMe.ID}, nil)
+
+	var privCh struct{ ID string }
+	if s := e.do("POST", "/api/v1/channels", server.DevAdminToken, map[string]any{
+		"name": "sched-hist-ch", "kind": "private", "member_ids": []string{annaMe.ID},
+	}, &privCh); s != http.StatusCreated {
+		t.Fatalf("create channel: %d", s)
+	}
+
+	var sc schedOut
+	if s := e.do("POST", "/api/v1/schedules", annaTok,
+		map[string]any{"channel_id": privCh.ID, "body": "daily ping", "cron": "0 12 * * *"}, &sc); s != http.StatusCreated {
+		t.Fatalf("create: %d", s)
+	}
+
+	// 1. Archive channel -> 4 consecutive failures; creator should get ONE schedule_failed activity item.
+	if s := e.do("POST", "/api/v1/channels/"+privCh.ID+"/archive", server.DevAdminToken, nil, nil); s != http.StatusOK {
+		t.Fatalf("archive: %d", s)
+	}
+	countAlerts := func() int {
+		var feed struct {
+			Items []struct {
+				Kind string `json:"kind"`
+			} `json:"items"`
+		}
+		if s := e.do("GET", "/api/v1/me/activity?kind=schedule_failed", annaTok, nil, &feed); s != http.StatusOK {
+			t.Fatalf("activity: %d", s)
+		}
+		return len(feed.Items)
+	}
+
+	// Failure 1 (first due at 10:00 UTC; advance 2h -> 11:00 UTC) and 2 (+24h): no alert yet.
+	e.clock.Advance(2 * time.Hour)
+	e.runDue()
+	if got := countAlerts(); got != 0 {
+		t.Fatalf("after 1 failure: got %d alerts, want 0", got)
+	}
+	e.clock.Advance(24 * time.Hour)
+	e.runDue()
+	if got := countAlerts(); got != 0 {
+		t.Fatalf("after 2 failures: got %d alerts, want 0", got)
+	}
+	// Failure 3: ONE alert sent.
+	e.clock.Advance(24 * time.Hour)
+	e.runDue()
+	if got := countAlerts(); got != 1 {
+		t.Fatalf("after 3 failures: got %d alerts, want 1", got)
+	}
+	// Failure 4: STILL only ONE alert (no duplicate while still failing).
+	e.clock.Advance(24 * time.Hour)
+	e.runDue()
+	if got := countAlerts(); got != 1 {
+		t.Fatalf("after 4 failures: got %d alerts, want 1 (no duplicate)", got)
+	}
+
+	// 2. Unarchive channel -> manual run-now succeeds, and later scheduled run succeeds.
+	if s := e.do("POST", "/api/v1/channels/"+privCh.ID+"/unarchive", server.DevAdminToken, nil, nil); s != http.StatusOK {
+		t.Fatalf("unarchive: %d", s)
+	}
+	if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/run-now", annaTok, nil, nil); s != http.StatusOK {
+		t.Fatalf("run-now: %d", s)
+	}
+	// Next scheduled run is skipped (jump 3 days -> > MaxLate).
+	e.clock.Advance(3 * 24 * time.Hour)
+	e.runDue()
+	// Next day succeeds on time.
+	e.clock.Advance(24 * time.Hour)
+	e.runDue()
+
+	var runsResp struct {
+		Runs []schedRunOut `json:"runs"`
+	}
+	if s := e.do("GET", "/api/v1/schedules/"+sc.ID+"/runs?limit=10", annaTok, nil, &runsResp); s != http.StatusOK {
+		t.Fatalf("list runs: %d", s)
+	}
+	// Expect 7 runs: 4 failed + 1 manual done + 1 skipped/late + 1 done (newest first).
+	if len(runsResp.Runs) != 7 {
+		t.Fatalf("want 7 runs, got %d: %+v", len(runsResp.Runs), runsResp.Runs)
+	}
+	if runsResp.Runs[0].State != "done" || runsResp.Runs[0].MessageID == "" {
+		t.Fatalf("newest run should be done with message_id: %+v", runsResp.Runs[0])
+	}
+	if runsResp.Runs[1].State != "skipped" || !runsResp.Runs[1].Late {
+		t.Fatalf("second newest should be skipped+late: %+v", runsResp.Runs[1])
+	}
+	if runsResp.Runs[2].State != "done" || !runsResp.Runs[2].Manual || runsResp.Runs[2].MessageID == "" {
+		t.Fatalf("third newest should be manual done: %+v", runsResp.Runs[2])
+	}
+	if runsResp.Runs[3].State != "failed" || runsResp.Runs[3].Error == "" {
+		t.Fatalf("earlier failed run must still be visible after successes: %+v", runsResp.Runs[3])
+	}
+
+	// 3. Retention: advance >90 days, record one fresh manual run, run Maintain -> old 7 deleted, fresh 1 kept!
+	e.clock.Advance(91 * 24 * time.Hour)
+	if s := e.do("POST", "/api/v1/schedules/"+sc.ID+"/run-now", annaTok, nil, nil); s != http.StatusOK {
+		t.Fatalf("fresh run-now: %d", s)
+	}
+	e.app.Maintain(context.Background())
+
+	var afterRet struct {
+		Runs []schedRunOut `json:"runs"`
+	}
+	if s := e.do("GET", "/api/v1/schedules/"+sc.ID+"/runs?limit=10", annaTok, nil, &afterRet); s != http.StatusOK {
+		t.Fatalf("list runs after retention: %d", s)
+	}
+	if len(afterRet.Runs) != 1 || !afterRet.Runs[0].Manual {
+		t.Fatalf("retention should delete old runs only, got %+v", afterRet.Runs)
+	}
+}

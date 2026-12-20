@@ -175,6 +175,11 @@ type Service struct {
 	Directory interface {
 		ActorByID(ctx context.Context, id ids.ID) (identity.Actor, error)
 	}
+	// Actors loads an actor with its live state (including workspace emergency
+	// stop and suspension), used when automations run as their creator.
+	Actors interface {
+		Current(ctx context.Context, actorID ids.ID) (identity.Actor, error)
+	}
 	Events eventlog.Store
 	Bus    bus.Bus
 	Tx     db.TxRunner
@@ -1257,6 +1262,10 @@ type CallInput struct {
 	ThreadRootID ids.ID
 	// Current returns the caller's up-to-date state (emergency stop, pause).
 	Current func(ctx context.Context) (identity.Actor, error)
+	// OnApprovalPending is called once an approval request is created and the
+	// call begins waiting for a human decision (used by automations to mark the
+	// run awaiting_approval).
+	OnApprovalPending func(approvalID ids.ID)
 }
 
 // Call runs one connector tool for an agent: grant, risk, approval, the
@@ -1288,7 +1297,13 @@ func (s *Service) Call(ctx context.Context, in CallInput) (Result, error) {
 	if err != nil {
 		return Result{}, ErrUnknownTool
 	}
-	if !s.granted(ctx, caller, TargetConnector, c.ID) {
+	if caller.Kind == identity.KindHuman {
+		// Workspace owners and admins manage connectors and may call them from
+		// their automations; regular members cannot use run_tool (docs/25 13.8).
+		if !caller.IsAdmin() {
+			return Result{}, ErrForbidden
+		}
+	} else if !s.granted(ctx, caller, TargetConnector, c.ID) {
 		return Result{}, ErrNoGrant
 	}
 	info, ok := c.Tool(tool)
@@ -1316,12 +1331,16 @@ func (s *Service) Call(ctx context.Context, in CallInput) (Result, error) {
 			return Result{}, ErrNoChannel
 		}
 		req, err := s.Approvals.CreateRequest(ctx, caller, approval.CreateInput{ChannelID: in.ChannelID,
-			ThreadRootID: in.ThreadRootID, ToolName: in.Name, Input: string(in.Args)})
+			ThreadRootID: in.ThreadRootID, ToolName: in.Name, Input: string(in.Args),
+			AllowHuman: caller.Kind == identity.KindHuman})
 		if err != nil {
 			logCall(OutcomeDenied, errText(err), 0)
 			return Result{}, err
 		}
 		call.ApprovalID = req.ID
+		if in.OnApprovalPending != nil {
+			in.OnApprovalPending(req.ID)
+		}
 		decided, err := s.Approvals.WaitForDecision(ctx, req, in.Current)
 		if err != nil {
 			logCall(OutcomeDenied, errText(err), 0)
@@ -1329,17 +1348,34 @@ func (s *Service) Call(ctx context.Context, in CallInput) (Result, error) {
 		}
 		if decided.State != approval.StateAllowed {
 			logCall(OutcomeDenied, decided.State, 0)
+			if caller.Kind == identity.KindHuman {
+				reason := decided.State
+				if strings.TrimSpace(decided.DecisionMessage) != "" {
+					reason += ": " + strings.TrimSpace(decided.DecisionMessage)
+				}
+				return Result{}, fmt.Errorf("%w (%s)", ErrCallNotApproved, reason)
+			}
 			return Result{Text: "The call was not approved (" + decided.State + "). Do not retry it unless a person asks you to.", IsError: true}, nil
 		}
-		// Re-check after the wait: the grant and the connector may have
-		// gone, the agent may have been stopped (security review).
-		if _, err := s.Store.GetConnector(ctx, caller.WorkspaceID, c.ID); err != nil || !s.granted(ctx, caller, TargetConnector, c.ID) {
+		// Re-check after the wait: the grant/role and the connector may have
+		// gone, the caller may have been stopped (security review).
+		if _, err := s.Store.GetConnector(ctx, caller.WorkspaceID, c.ID); err != nil {
 			logCall(OutcomeDenied, "changed while waiting for the approval", 0)
 			return Result{}, ErrNoGrant
 		}
-		if fresh, err := in.Current(ctx); err != nil || fresh.Halted || fresh.State != identity.StateActive {
+		fresh, err := in.Current(ctx)
+		if err != nil || fresh.Halted || fresh.State != identity.StateActive {
 			logCall(OutcomeDenied, "halted while waiting for the approval", 0)
 			return Result{}, identity.ErrHalted
+		}
+		if fresh.Kind == identity.KindHuman {
+			if !fresh.IsAdmin() {
+				logCall(OutcomeDenied, "changed while waiting for the approval", 0)
+				return Result{}, ErrForbidden
+			}
+		} else if !s.granted(ctx, fresh, TargetConnector, c.ID) {
+			logCall(OutcomeDenied, "changed while waiting for the approval", 0)
+			return Result{}, ErrNoGrant
 		}
 	}
 

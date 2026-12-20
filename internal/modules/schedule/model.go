@@ -20,6 +20,7 @@ import (
 // States.
 const (
 	StateActive   = "active"
+	StatePaused   = "paused"
 	StateDone     = "done"
 	StateCanceled = "canceled"
 )
@@ -33,37 +34,80 @@ const (
 // MaxLate is how late a missed run may still be made up.
 const MaxLate = 12 * time.Hour
 
+// Run states.
+const (
+	RunStateRunning = "running"
+	RunStateDone    = "done"
+	RunStateFailed  = "failed"
+	RunStateSkipped = "skipped"
+)
+
+// FailureNotifyThreshold is how many consecutive failures trigger a single
+// activity notification to the creator (resets once a run succeeds).
+const FailureNotifyThreshold = 3
+
+// RunRetention is how long schedule and automation run history rows are kept.
+const RunRetention = 90 * 24 * time.Hour
+
+// Run listing bounds.
+const (
+	DefaultRunLimit = 10
+	MaxRunLimit     = 50
+)
+
 // DefaultTimezone is used when none is given.
 const DefaultTimezone = "Europe/Budapest"
 
 // Schedule is one scheduled message.
 type Schedule struct {
-	ID            ids.ID
-	WorkspaceID   ids.ID
-	CreatedBy     ids.ID
-	ChannelID     ids.ID
-	ThreadRootID  ids.ID
-	Body          string
-	Cron          string // empty: one-off
-	Timezone      string
-	CatchUp       string
-	State         string
-	NextRunAt     time.Time
-	LastRunAt     *time.Time
-	LastMessageID ids.ID
-	LastError     string
-	RunCount      int
-	CreatedAt     time.Time
+	ID                  ids.ID
+	WorkspaceID         ids.ID
+	CreatedBy           ids.ID
+	ChannelID           ids.ID
+	ThreadRootID        ids.ID
+	Body                string
+	Cron                string // empty: one-off
+	Timezone            string
+	CatchUp             string
+	State               string
+	NextRunAt           time.Time
+	LastRunAt           *time.Time
+	LastMessageID       ids.ID
+	LastError           string
+	RunCount            int
+	ConsecutiveFailures int
+	FailureNotified     bool
+	CreatedAt           time.Time
+}
+
+// Run is one historical execution of a schedule.
+type Run struct {
+	ID          ids.ID
+	WorkspaceID ids.ID
+	ScheduleID  ids.ID
+	DueAt       time.Time
+	StartedAt   time.Time
+	FinishedAt  *time.Time
+	State       string
+	Late        bool
+	Manual      bool
+	Error       string
+	MessageID   ids.ID
 }
 
 // Errors.
 var (
-	ErrForbidden  = errors.New("not allowed")
-	ErrBadTime    = errors.New("give either a time in the future (at) or a cron expression, not both")
-	ErrBadCron    = errors.New("invalid cron expression (5 fields: minute hour day-of-month month day-of-week)")
-	ErrBadZone    = errors.New("unknown time zone")
-	ErrBadCatchUp = errors.New("catch_up must be once or skip")
-	ErrEmptyBody  = errors.New("message is empty")
+	ErrForbidden     = errors.New("not allowed")
+	ErrBadTime       = errors.New("give either a time in the future (at) or a cron expression, not both")
+	ErrBadCron       = errors.New("invalid cron expression (5 fields: minute hour day-of-month month day-of-week)")
+	ErrBadZone       = errors.New("unknown time zone")
+	ErrBadCatchUp    = errors.New("catch_up must be once or skip")
+	ErrEmptyBody     = errors.New("message is empty")
+	ErrNotEditable   = errors.New("only active or paused schedules can be edited")
+	ErrNotActive     = errors.New("schedule is not active")
+	ErrNotPaused     = errors.New("schedule is not paused")
+	ErrOneOffExpired = errors.New("this one-off schedule's time has already passed")
+	ErrCannotRun     = errors.New("canceled schedules cannot be run")
 )
 
 var parser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)

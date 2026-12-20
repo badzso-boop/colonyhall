@@ -26,7 +26,8 @@ func (s *Store) q(ctx context.Context) *sqlcgen.Queries { return sqlcgen.New(s.D
 func toSchedule(r sqlcgen.Schedule) schedule.Schedule {
 	sc := schedule.Schedule{ID: r.ID, WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, ChannelID: r.ChannelID, Body: r.Body,
 		Cron: r.Cron, Timezone: r.Timezone, CatchUp: r.CatchUp, State: r.State, NextRunAt: r.NextRunAt, LastRunAt: r.LastRunAt,
-		LastError: r.LastError, RunCount: int(r.RunCount), CreatedAt: r.CreatedAt}
+		LastError: r.LastError, RunCount: int(r.RunCount), ConsecutiveFailures: int(r.ConsecutiveFailures),
+		FailureNotified: r.FailureNotified, CreatedAt: r.CreatedAt}
 	if r.ThreadRootID != nil {
 		sc.ThreadRootID = *r.ThreadRootID
 	}
@@ -34,6 +35,18 @@ func toSchedule(r sqlcgen.Schedule) schedule.Schedule {
 		sc.LastMessageID = *r.LastMessageID
 	}
 	return sc
+}
+
+func toRun(r sqlcgen.ScheduleRun) schedule.Run {
+	out := schedule.Run{
+		ID: r.ID, WorkspaceID: r.WorkspaceID, ScheduleID: r.ScheduleID,
+		DueAt: r.DueAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
+		State: r.State, Late: r.Late, Manual: r.Manual, Error: r.Error,
+	}
+	if r.MessageID != nil {
+		out.MessageID = *r.MessageID
+	}
+	return out
 }
 
 func list(rows []sqlcgen.Schedule, err error) ([]schedule.Schedule, error) {
@@ -90,7 +103,70 @@ func (s *Store) Record(ctx context.Context, id, messageID ids.ID, runErr string)
 	return s.q(ctx).RecordRun(ctx, sqlcgen.RecordRunParams{MessageID: ids.NilAsNull(messageID), RunError: runErr, ID: id})
 }
 
+// RecordManualRun stores a manual run's outcome without changing next_run_at or state.
+func (s *Store) RecordManualRun(ctx context.Context, id ids.ID, at time.Time, messageID ids.ID, runErr string) error {
+	return s.q(ctx).RecordManualScheduleRun(ctx, sqlcgen.RecordManualScheduleRunParams{
+		At: &at, MessageID: ids.NilAsNull(messageID), RunError: runErr, ID: id,
+	})
+}
+
+// Update updates a schedule's editable fields and next_run_at.
+func (s *Store) Update(ctx context.Context, sc schedule.Schedule) error {
+	return s.q(ctx).UpdateSchedule(ctx, sqlcgen.UpdateScheduleParams{
+		ChannelID: sc.ChannelID, ThreadRootID: ids.NilAsNull(sc.ThreadRootID),
+		Body: sc.Body, Cron: sc.Cron, Timezone: sc.Timezone, CatchUp: sc.CatchUp,
+		NextRunAt: sc.NextRunAt, ID: sc.ID,
+	})
+}
+
+// Resume activates a paused schedule with a newly calculated next_run_at.
+func (s *Store) Resume(ctx context.Context, id ids.ID, next time.Time) error {
+	return s.q(ctx).ResumeSchedule(ctx, sqlcgen.ResumeScheduleParams{NextRunAt: next, ID: id})
+}
+
+// SetFailureState updates consecutive failure tracking.
+func (s *Store) SetFailureState(ctx context.Context, id ids.ID, consecutive int, notified bool) error {
+	return s.q(ctx).SetScheduleFailureState(ctx, sqlcgen.SetScheduleFailureStateParams{
+		ConsecutiveFailures: int32(consecutive), FailureNotified: notified, ID: id,
+	})
+}
+
 // SetState changes a schedule's state.
 func (s *Store) SetState(ctx context.Context, id ids.ID, state string) error {
 	return s.q(ctx).SetScheduleState(ctx, sqlcgen.SetScheduleStateParams{ID: id, State: state})
+}
+
+// CreateRun stores a run history row.
+func (s *Store) CreateRun(ctx context.Context, r schedule.Run) error {
+	return s.q(ctx).CreateScheduleRun(ctx, sqlcgen.CreateScheduleRunParams{
+		ID: r.ID, WorkspaceID: r.WorkspaceID, ScheduleID: r.ScheduleID,
+		DueAt: r.DueAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
+		State: r.State, Late: r.Late, Manual: r.Manual, Error: r.Error,
+		MessageID: ids.NilAsNull(r.MessageID),
+	})
+}
+
+// FinishRun marks a run finished with its state, message, and error.
+func (s *Store) FinishRun(ctx context.Context, id ids.ID, state string, finishedAt time.Time, messageID ids.ID, runErr string) error {
+	return s.q(ctx).FinishScheduleRun(ctx, sqlcgen.FinishScheduleRunParams{
+		State: state, FinishedAt: &finishedAt, MessageID: ids.NilAsNull(messageID), RunError: runErr, ID: id,
+	})
+}
+
+// ListRuns returns up to limit runs for a schedule, newest first.
+func (s *Store) ListRuns(ctx context.Context, scheduleID ids.ID, limit int) ([]schedule.Run, error) {
+	rows, err := s.q(ctx).ListScheduleRuns(ctx, sqlcgen.ListScheduleRunsParams{ScheduleID: scheduleID, Lim: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]schedule.Run, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toRun(r))
+	}
+	return out, nil
+}
+
+// DeleteRunsBefore deletes runs started before cutoff.
+func (s *Store) DeleteRunsBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	return s.q(ctx).DeleteScheduleRunsBefore(ctx, cutoff)
 }

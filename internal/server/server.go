@@ -914,6 +914,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		}}
 	wsSvc.Channels = cvSvc
 	wsSvc.Wiki = wiSvc
+	wsSvc.Actors = idSvc
 	wsSvc.Hosts = workshopHostLookup{hoSvc}
 	wsSvc.Stdio = workshopStdioRelay{hostMCP}
 	hoSvc.MCPServers = hostMCPServerAdapter{wsSvc}
@@ -947,6 +948,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		}
 		searchmcp.Register(s, seSvc, current)
 		hostsmcp.Register(s, hoSvc, idSvc, current)
+		workshopmcp.RegisterAutomations(s, wsSvc, actor, current, r)
 	}
 	// ctx.colony in an extension's code: Colonyhall's own tools as the
 	// calling actor, through an in-memory MCP session, so every check of a
