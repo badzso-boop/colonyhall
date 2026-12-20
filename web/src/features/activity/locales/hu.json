@@ -21,7 +21,8 @@
     "question": "Kérdés",
     "important": "Fontos",
     "reminder": "Emlékeztető",
-    "operator_access": "Üzemeltető"
+    "operator_access": "Üzemeltető",
+    "connector_login": "Kapcsolatok"
   },
   "kinds": {
     "mention": "{{who}} megemlített",
@@ -31,6 +32,7 @@
     "question": "{{who}} kérdez",
     "important": "{{who}} fontosnak jelölt egy üzenetet",
     "reminder": "Emlékeztető",
-    "operator_access": "Az üzemeltető csak olvasható hozzáférést nyitott a munkaterülethez"
+    "operator_access": "Az üzemeltető csak olvasható hozzáférést nyitott a munkaterülethez",
+    "connector_login": "Egy kapcsolathoz újra be kell jelentkezned"
   }
 }

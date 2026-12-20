@@ -167,6 +167,8 @@ type Service struct {
 	Store     Store
 	Secrets   *secrets.Service
 	Remote    Remote
+	OAuth     OAuthClient
+	PublicURL string
 	Approvals Approvals
 	Directory interface {
 		ActorByID(ctx context.Context, id ids.ID) (identity.Actor, error)
@@ -239,6 +241,10 @@ type ConnectorInput struct {
 	HeaderName *string
 	// Secret: a new value (stored encrypted); never returned.
 	Secret *string
+	// OAuth settings (AuthOAuth only; client ID and secret are optional when DCR is supported).
+	OAuthClientID     *string
+	OAuthClientSecret *string
+	OAuthScopes       *string
 }
 
 func secretKind(auth string) string {
@@ -263,6 +269,12 @@ func (c *Connector) apply(in ConnectorInput) error {
 	}
 	if in.HeaderName != nil {
 		c.HeaderName = strings.TrimSpace(*in.HeaderName)
+	}
+	if in.OAuthClientID != nil {
+		c.OAuthClientID = strings.TrimSpace(*in.OAuthClientID)
+	}
+	if in.OAuthScopes != nil {
+		c.OAuthScopes = strings.Join(strings.Fields(*in.OAuthScopes), " ")
 	}
 	if c.Title == "" || utf8.RuneCountInString(c.Title) > 80 {
 		return ErrBadTitle
@@ -298,17 +310,31 @@ func (s *Service) CreateConnector(ctx context.Context, by identity.Actor, in Con
 	}
 	now := s.Clock.Now()
 	c := Connector{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, Slug: in.Slug, Kind: in.Kind, Auth: AuthNone,
-		RiskOverrides: map[string]string{}, State: "new", CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
+		RiskOverrides: map[string]string{}, State: StateNew, CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
 	if err := c.apply(in); err != nil {
 		return Connector{}, err
 	}
 	hasSecret := in.Secret != nil && *in.Secret != ""
-	if c.Auth != AuthNone && !hasSecret {
+	hasOAuthClientSecret := in.OAuthClientSecret != nil && *in.OAuthClientSecret != ""
+	if c.Auth == AuthOAuth {
+		if !s.OAuthAvailable() {
+			return Connector{}, ErrOAuthUnavailable
+		}
+		c.State = StateNeedsLogin
+	} else if c.Auth != AuthNone && !hasSecret {
 		return Connector{}, ErrSecretNeeded
 	}
 	var seq int64
 	err := s.Tx.InTx(ctx, func(ctx context.Context) error {
-		if hasSecret && c.Auth != AuthNone {
+		if c.Auth == AuthOAuth {
+			if hasOAuthClientSecret {
+				sec, err := s.Secrets.Create(ctx, by, secrets.KindConnectorOAuthClient, "connector "+c.Slug+" oauth client", *in.OAuthClientSecret)
+				if err != nil {
+					return err
+				}
+				c.OAuthClientSecretID = sec.ID
+			}
+		} else if hasSecret && c.Auth != AuthNone {
 			sec, err := s.Secrets.Create(ctx, by, secretKind(c.Auth), "connector "+c.Slug, *in.Secret)
 			if err != nil {
 				return err
@@ -329,7 +355,7 @@ func (s *Service) CreateConnector(ctx context.Context, by identity.Actor, in Con
 		return Connector{}, err
 	}
 	s.notify(seq)
-	if c.Kind == KindMCP {
+	if c.Kind == KindMCP && c.Auth != AuthOAuth {
 		if fresh, err := s.refresh(ctx, c); err == nil {
 			c = fresh
 		}
@@ -356,13 +382,72 @@ func (s *Service) UpdateConnector(ctx context.Context, by identity.Actor, id ids
 			return err
 		}
 		newSecret := in.Secret != nil && *in.Secret != ""
+		newOAuthSecret := in.OAuthClientSecret != nil && *in.OAuthClientSecret != ""
+		originChanged := origin(oldURL) != origin(c.BaseURL)
 		// The stored secret was given for one server: a new origin
 		// (scheme and host) needs it again, so an address change never
 		// sends it somewhere else.
-		if c.SecretID != ids.Nil && c.Auth != AuthNone && !newSecret && origin(oldURL) != origin(c.BaseURL) {
+		if c.Auth != AuthOAuth && c.SecretID != ids.Nil && c.Auth != AuthNone && !newSecret && originChanged {
 			return ErrSecretAgain
 		}
+		if c.Auth != AuthOAuth {
+			if c.OAuthTokenSecretID != ids.Nil {
+				if err := s.Secrets.Delete(ctx, by, c.OAuthTokenSecretID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+					return err
+				}
+				c.OAuthTokenSecretID = ids.Nil
+			}
+			if c.OAuthClientSecretID != ids.Nil {
+				if err := s.Secrets.Delete(ctx, by, c.OAuthClientSecretID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+					return err
+				}
+				c.OAuthClientSecretID = ids.Nil
+			}
+			c.OAuthClientID, c.OAuthScopes, c.OAuthIssuer, c.OAuthTokenEndpoint, c.OAuthNotified = "", "", "", "", false
+		}
 		switch {
+		case c.Auth == AuthOAuth:
+			if !s.OAuthAvailable() {
+				return ErrOAuthUnavailable
+			}
+			if c.SecretID != ids.Nil {
+				if err := s.Secrets.Delete(ctx, by, c.SecretID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+					return err
+				}
+				c.SecretID = ids.Nil
+			}
+			if oldAuth != AuthOAuth || originChanged {
+				if c.OAuthTokenSecretID != ids.Nil {
+					if err := s.Secrets.Delete(ctx, by, c.OAuthTokenSecretID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+						return err
+					}
+					c.OAuthTokenSecretID = ids.Nil
+				}
+				c.OAuthIssuer, c.OAuthTokenEndpoint, c.OAuthNotified = "", "", false
+				c.State, c.LastError = StateNeedsLogin, ""
+				if originChanged && in.OAuthClientID == nil {
+					c.OAuthClientID = ""
+				}
+				if originChanged && !newOAuthSecret && c.OAuthClientSecretID != ids.Nil {
+					if err := s.Secrets.Delete(ctx, by, c.OAuthClientSecretID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+						return err
+					}
+					c.OAuthClientSecretID = ids.Nil
+				}
+			}
+			if newOAuthSecret {
+				if c.OAuthClientSecretID != ids.Nil {
+					if _, err := s.Secrets.Replace(ctx, by, c.OAuthClientSecretID, *in.OAuthClientSecret); err != nil {
+						return err
+					}
+				} else {
+					sec, err := s.Secrets.Create(ctx, by, secrets.KindConnectorOAuthClient, "connector "+c.Slug+" oauth client", *in.OAuthClientSecret)
+					if err != nil {
+						return err
+					}
+					c.OAuthClientSecretID = sec.ID
+				}
+			}
 		case c.Auth == AuthNone:
 			if c.SecretID != ids.Nil {
 				if err := s.Secrets.Delete(ctx, by, c.SecretID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
@@ -392,6 +477,11 @@ func (s *Service) UpdateConnector(ctx context.Context, by identity.Actor, id ids
 		if err := s.Store.UpdateConnector(ctx, c); err != nil {
 			return notFound(err)
 		}
+		if c.Auth == AuthOAuth && (oldAuth != AuthOAuth || originChanged) {
+			if err := s.Store.SetConnectorState(ctx, c.WorkspaceID, c.ID, StateNeedsLogin, "", false, c.UpdatedAt); err != nil {
+				return notFound(err)
+			}
+		}
 		seq, err = s.emit(ctx, by, EventConnectorUpdated, "connector", c.ID, ConnectorChanged{ConnectorID: c.ID.String(), Slug: c.Slug})
 		return err
 	})
@@ -399,7 +489,7 @@ func (s *Service) UpdateConnector(ctx context.Context, by identity.Actor, id ids
 		return Connector{}, err
 	}
 	s.notify(seq)
-	if c.Kind == KindMCP && (in.BaseURL != nil || in.Secret != nil || in.Auth != nil) {
+	if c.Kind == KindMCP && (in.BaseURL != nil || in.Secret != nil || in.Auth != nil) && (c.Auth != AuthOAuth || c.OAuthTokenSecretID != ids.Nil) {
 		if fresh, err := s.refresh(ctx, c); err == nil {
 			c = fresh
 		}
@@ -508,9 +598,11 @@ func (s *Service) DeleteConnector(ctx context.Context, by identity.Actor, id ids
 			return notFound(err)
 		}
 		now := s.Clock.Now()
-		if c.SecretID != ids.Nil {
-			if err := s.Secrets.Delete(ctx, by, c.SecretID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
-				return err
+		for _, sid := range []ids.ID{c.SecretID, c.OAuthClientSecretID, c.OAuthTokenSecretID} {
+			if sid != ids.Nil {
+				if err := s.Secrets.Delete(ctx, by, sid); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+					return err
+				}
 			}
 		}
 		if err := s.Store.RevokeGrantsForTarget(ctx, by.WorkspaceID, TargetConnector, c.ID, now); err != nil {
@@ -532,8 +624,10 @@ func (s *Service) DeleteConnector(ctx context.Context, by identity.Actor, id ids
 // by its hint.
 type ConnectorView struct {
 	Connector
-	SecretHint string
-	HasSecret  bool
+	SecretHint           string
+	HasSecret            bool
+	HasOAuthClientSecret bool
+	OAuthConnected       bool
 }
 
 // ListConnectors returns the workspace's connectors (owner and admins).
@@ -565,7 +659,11 @@ func (s *Service) GetConnector(ctx context.Context, by identity.Actor, id ids.ID
 }
 
 func (s *Service) view(ctx context.Context, c Connector) ConnectorView {
-	v := ConnectorView{Connector: c}
+	v := ConnectorView{
+		Connector:            c,
+		HasOAuthClientSecret: c.OAuthClientSecretID != ids.Nil,
+		OAuthConnected:       c.OAuthTokenSecretID != ids.Nil && c.State != StateNeedsLogin,
+	}
 	if c.SecretID != ids.Nil {
 		v.HasSecret = true
 		if info, err := s.Secrets.Info(ctx, c.WorkspaceID, c.SecretID); err == nil {
@@ -597,7 +695,7 @@ func (s *Service) RefreshTools(ctx context.Context, by identity.Actor, id ids.ID
 // refresh fetches the tools and stores them with the state. Tools whose
 // names do not fit the gateway are left out.
 func (s *Service) refresh(ctx context.Context, c Connector) (Connector, error) {
-	ep, err := s.endpoint(ctx, c)
+	ep, usedTok, err := s.endpointWithToken(ctx, c)
 	if err != nil {
 		return c, err
 	}
@@ -605,9 +703,17 @@ func (s *Service) refresh(ctx context.Context, c Connector) (Connector, error) {
 	defer cancel()
 	now := s.Clock.Now()
 	tools, rerr := s.Remote.ListTools(cctx, ep)
-	state, lastErr := "ok", ""
+	if rerr != nil && c.Auth == AuthOAuth && errors.Is(rerr, ErrUnauthorized) {
+		if ep2, _, err := s.oauthEndpoint(ctx, c, true, usedTok); err == nil {
+			ep = ep2
+			tools, rerr = s.Remote.ListTools(cctx, ep)
+		} else {
+			return c, err
+		}
+	}
+	state, lastErr := StateOK, ""
 	if rerr != nil {
-		state, lastErr, tools = "error", errText(rerr), c.Tools
+		state, lastErr, tools = StateError, errText(errors.New(ep.Redact(rerr.Error()))), c.Tools
 	} else {
 		kept := tools[:0]
 		for _, t := range tools {
@@ -634,16 +740,24 @@ func errText(err error) string {
 
 // endpoint builds the request target with the authentication header.
 func (s *Service) endpoint(ctx context.Context, c Connector) (Endpoint, error) {
+	ep, _, err := s.endpointWithToken(ctx, c)
+	return ep, err
+}
+
+func (s *Service) endpointWithToken(ctx context.Context, c Connector) (Endpoint, string, error) {
 	ep := Endpoint{URL: c.BaseURL, Header: map[string]string{}}
 	if c.Auth == AuthNone {
-		return ep, nil
+		return ep, "", nil
+	}
+	if c.Auth == AuthOAuth {
+		return s.oauthEndpoint(ctx, c, false, "")
 	}
 	if c.SecretID == ids.Nil {
-		return ep, ErrSecretNeeded
+		return ep, "", ErrSecretNeeded
 	}
 	v, err := s.Secrets.Reveal(ctx, c.WorkspaceID, c.SecretID)
 	if err != nil {
-		return ep, err
+		return ep, "", err
 	}
 	switch c.Auth {
 	case AuthBearer:
@@ -658,16 +772,10 @@ func (s *Service) endpoint(ctx context.Context, c Connector) (Endpoint, error) {
 			ep.secrets = append(ep.secrets, pw)
 		}
 	}
-	if len(v) >= minRedact {
-		ep.secrets = append(ep.secrets, v)
-		// As it appears inside a JSON string.
-		if q, err := json.Marshal(v); err == nil && string(q[1:len(q)-1]) != v {
-			ep.secrets = append(ep.secrets, string(q[1:len(q)-1]))
-		}
-	}
+	addRedact(&ep, v)
 	// Longest first: a value inside another is not left half-hidden.
 	sort.Slice(ep.secrets, func(i, j int) bool { return len(ep.secrets[i]) > len(ep.secrets[j]) })
-	return ep, nil
+	return ep, "", nil
 }
 
 // GrantView is a grant with the names the Workshop shows.
@@ -972,7 +1080,7 @@ func (s *Service) Call(ctx context.Context, in CallInput) (Result, error) {
 		}
 	}
 
-	ep, err := s.endpoint(ctx, c)
+	ep, usedTok, err := s.endpointWithToken(ctx, c)
 	if err != nil {
 		logCall(OutcomeError, errText(err), 0)
 		return Result{}, err
@@ -980,6 +1088,15 @@ func (s *Service) Call(ctx context.Context, in CallInput) (Result, error) {
 	cctx, cancel := context.WithTimeout(ctx, CallTimeout)
 	defer cancel()
 	res, err := s.Remote.CallTool(cctx, ep, tool, in.Args)
+	if err != nil && c.Auth == AuthOAuth && errors.Is(err, ErrUnauthorized) {
+		ep2, _, rerr := s.oauthEndpoint(ctx, c, true, usedTok)
+		if rerr != nil {
+			logCall(OutcomeError, errText(rerr), 0)
+			return Result{}, rerr
+		}
+		ep = ep2
+		res, err = s.Remote.CallTool(cctx, ep, tool, in.Args)
+	}
 	if err != nil {
 		outcome := OutcomeError
 		if errors.Is(err, context.DeadlineExceeded) {

@@ -45,6 +45,7 @@ function show(
   owner: boolean,
   connectors: Schemas["Connector"][] = [jira],
   keys = true,
+  oauthAvailable = true,
 ) {
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   vi.stubGlobal(
@@ -56,13 +57,20 @@ function show(
           ? await req.json().catch(() => null)
           : null;
         calls.push({ method: req.method, path, body });
+        if (path.endsWith("/oauth/start")) {
+          return json({ authorize_url: "https://idp.example.com/authorize?state=abc" });
+        }
         return json(
           jira,
           req.method === "POST" && path.endsWith("/connectors") ? 201 : 200,
         );
       }
       if (path.endsWith("/workshop/connectors"))
-        return json({ connectors, secrets_available: keys });
+        return json({
+          connectors,
+          secrets_available: keys,
+          oauth_available: oauthAvailable,
+        });
       return json({});
     }),
   );
@@ -145,11 +153,42 @@ test("a new connector gets a short name from its title, needs an address and a s
 });
 
 test("without the server's key only connectors without a secret can be added", async () => {
-  show(true, [], false);
+  show(true, [], false, false);
   expect(await screen.findByText(/COLONY_SECRET_KEYS/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Új kapcsolat" }));
+  expect(screen.getByText(/COLONY_PUBLIC_URL/)).toBeTruthy();
   const bearer = screen.getByRole("option", {
     name: "Bearer token",
   }) as HTMLOptionElement;
   expect(bearer.disabled).toBe(true);
+  const oauth = screen.getByRole("option", {
+    name: "OAuth bejelentkezés",
+  }) as HTMLOptionElement;
+  expect(oauth.disabled).toBe(true);
+});
+
+test("an OAuth connector shows sign-in button and needs_login badge", async () => {
+  const oauthConn: Schemas["Connector"] = {
+    ...jira,
+    id: "c2",
+    slug: "linear",
+    title: "Linear",
+    auth: "oauth",
+    has_secret: false,
+    secret_hint: undefined,
+    state: "needs_login",
+    last_error: "sign in again",
+    tools: [],
+  };
+  const calls = show(true, [oauthConn], true, true);
+  expect(await screen.findByText("bejelentkezés kell")).toBeTruthy();
+  const btn = screen.getByRole("button", { name: "Újra bejelentkezés" });
+  fireEvent.click(btn);
+  await waitFor(() =>
+    expect(calls).toContainEqual({
+      method: "POST",
+      path: "/api/v1/workshop/connectors/c2/oauth/start",
+      body: null,
+    }),
+  );
 });

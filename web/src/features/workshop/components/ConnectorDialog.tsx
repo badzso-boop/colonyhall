@@ -14,10 +14,12 @@ type Auth = Schemas["Connector"]["auth"];
 export function ConnectorDialog({
   connector,
   secretsAvailable,
+  oauthAvailable,
   onClose,
 }: {
   connector: Connector | null;
   secretsAvailable: boolean;
+  oauthAvailable: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation("workshop");
@@ -32,6 +34,11 @@ export function ConnectorDialog({
   const [auth, setAuth] = useState<Auth>(connector?.auth ?? "none");
   const [header, setHeader] = useState(connector?.header_name ?? "");
   const [secret, setSecret] = useState("");
+  const [oauthClientId, setOauthClientId] = useState(
+    connector?.oauth_client_id ?? "",
+  );
+  const [oauthClientSecret, setOauthClientSecret] = useState("");
+  const [oauthScopes, setOauthScopes] = useState(connector?.oauth_scopes ?? "");
   const [tried, setTried] = useState(false);
   const shownSlug = slugTouched ? slug : slugFrom(title);
   const pending = create.isPending || update.isPending;
@@ -41,6 +48,7 @@ export function ConnectorDialog({
   const titleOK = title.trim().length > 0 && title.length <= 80;
   const needsSecret =
     auth !== "none" &&
+    auth !== "oauth" &&
     !(editing && connector?.has_secret && connector.auth === auth);
   const secretOK = !needsSecret || secret.length > 0;
 
@@ -52,7 +60,16 @@ export function ConnectorDialog({
       base_url: url.trim(),
       auth,
       ...(auth === "header" ? { header_name: header.trim() } : {}),
-      ...(secret ? { secret } : {}),
+      ...(auth !== "oauth" && secret ? { secret } : {}),
+      ...(auth === "oauth" && oauthClientId.trim()
+        ? { oauth_client_id: oauthClientId.trim() }
+        : {}),
+      ...(auth === "oauth" && oauthClientSecret
+        ? { oauth_client_secret: oauthClientSecret }
+        : {}),
+      ...(auth === "oauth" && oauthScopes.trim()
+        ? { oauth_scopes: oauthScopes.trim() }
+        : {}),
     };
     if (editing) update.mutate(common, { onSuccess: onClose });
     else
@@ -171,8 +188,57 @@ export function ConnectorDialog({
             <option value="basic" disabled={!secretsAvailable}>
               {t("dialog.authBasic")}
             </option>
+            <option value="oauth" disabled={!oauthAvailable}>
+              {t("dialog.authOAuth")}
+            </option>
           </Select>
+          {!oauthAvailable ? (
+            <span className="text-meta text-fg-muted">
+              {t("dialog.oauthUnavailable")}
+            </span>
+          ) : null}
         </label>
+        {auth === "oauth" ? (
+          <>
+            <label className="flex flex-col gap-1 text-ui">
+              <span className="font-medium">{t("dialog.oauthClientId")}</span>
+              <Input
+                value={oauthClientId}
+                maxLength={500}
+                placeholder={t("dialog.oauthAutoPlaceholder")}
+                className="font-mono"
+                onChange={(e) => setOauthClientId(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-ui">
+              <span className="font-medium">
+                {t("dialog.oauthClientSecret")}
+              </span>
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={oauthClientSecret}
+                maxLength={8192}
+                placeholder={
+                  editing && connector?.has_oauth_client_secret
+                    ? t("dialog.oauthSecretKeep")
+                    : t("dialog.oauthAutoPlaceholder")
+                }
+                onChange={(e) => setOauthClientSecret(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-ui">
+              <span className="font-medium">{t("dialog.oauthScopes")}</span>
+              <Input
+                value={oauthScopes}
+                maxLength={500}
+                placeholder={t("dialog.oauthScopesPlaceholder")}
+                className="font-mono"
+                onChange={(e) => setOauthScopes(e.target.value)}
+              />
+            </label>
+          </>
+        ) : null}
         {auth === "header" ? (
           <label className="flex flex-col gap-1 text-ui">
             <span className="font-medium">{t("dialog.header")}</span>
@@ -185,7 +251,7 @@ export function ConnectorDialog({
             />
           </label>
         ) : null}
-        {auth !== "none" ? (
+        {auth !== "none" && auth !== "oauth" ? (
           <label className="flex flex-col gap-1 text-ui">
             <span className="font-medium">{t("dialog.secret")}</span>
             <Input

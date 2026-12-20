@@ -22,9 +22,11 @@ import (
 
 // Kinds.
 const (
-	KindConnectorToken  = "connector_token"
-	KindConnectorHeader = "connector_header"
-	KindConnectorBasic  = "connector_basic"
+	KindConnectorToken       = "connector_token"
+	KindConnectorHeader      = "connector_header"
+	KindConnectorBasic       = "connector_basic"
+	KindConnectorOAuthClient = "connector_oauth_client"
+	KindConnectorOAuthToken  = "connector_oauth_token"
 )
 
 // MaxValue bounds a secret's length.
@@ -58,10 +60,19 @@ type Secret struct {
 
 func validKind(k string) bool {
 	switch k {
-	case KindConnectorToken, KindConnectorHeader, KindConnectorBasic:
+	case KindConnectorToken, KindConnectorHeader, KindConnectorBasic, KindConnectorOAuthClient, KindConnectorOAuthToken:
 		return true
 	}
 	return false
+}
+
+// hintFor returns the last 4 characters of a value long enough to keep the
+// rest secret; OAuth token JSON and short values get no hint.
+func hintFor(kind, v string) string {
+	if kind == KindConnectorOAuthToken {
+		return ""
+	}
+	return hint(v)
 }
 
 // hint returns the last 4 characters of a value long enough to keep the

@@ -101,6 +101,53 @@ func testWorkshop(t *testing.T, b Backend) {
 	}
 	must(t, st.InsertConnector(ctx, dup)) // the slug is free again
 
+	// Issue #104: OAuth fields, per-connector lock, and pending PKCE rows.
+	oauthConn := workshop.Connector{ID: gen.New(), WorkspaceID: f.ws.ID, Slug: "oauthsrv", Title: "OAuth MCP", Kind: workshop.KindMCP,
+		BaseURL: "https://mcp.example.com/oauth", Auth: workshop.AuthOAuth, OAuthClientID: "cid-1", OAuthScopes: "read write",
+		OAuthIssuer: "https://auth.example.com", OAuthTokenEndpoint: "https://auth.example.com/token",
+		RiskOverrides: map[string]string{}, State: workshop.StateNeedsLogin, CreatedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0}
+	must(t, st.InsertConnector(ctx, oauthConn))
+	must(t, st.WithConnectorLock(ctx, f.ws.ID, oauthConn.ID, func(ctx context.Context, locked workshop.Connector) error {
+		if locked.OAuthClientID != "cid-1" || locked.State != workshop.StateNeedsLogin {
+			t.Fatalf("locked connector: %+v", locked)
+		}
+		return st.SetConnectorState(ctx, f.ws.ID, locked.ID, workshop.StateOK, "", true, t0.Add(3*time.Minute))
+	}))
+	gotOAuth, err := st.GetConnector(ctx, f.ws.ID, oauthConn.ID)
+	must(t, err)
+	if gotOAuth.State != workshop.StateOK || !gotOAuth.OAuthNotified || gotOAuth.OAuthIssuer != "https://auth.example.com" ||
+		gotOAuth.OAuthTokenEndpoint != "https://auth.example.com/token" {
+		t.Fatalf("oauth connector after update: %+v", gotOAuth)
+	}
+	pending := workshop.OAuthPending{
+		ID: gen.New(), WorkspaceID: f.ws.ID, ConnectorID: oauthConn.ID, ActorID: f.human.ID,
+		StateHash:      []byte{1, 2, 3, 4, 5, 6, 7, 8},
+		VerifierSealed: secretbox.Sealed{KeyID: "k1", Nonce: []byte{9, 10}, Ciphertext: []byte{11, 12}},
+		TokenEndpoint:  "https://auth.example.com/token", Scopes: "read", Issuer: "https://auth.example.com",
+		RedirectURI: "https://colony.example.com/api/v1/workshop/oauth/callback",
+		ExpiresAt:   t0.Add(10 * time.Minute), CreatedAt: t0,
+	}
+	must(t, st.InsertOAuthPending(ctx, pending))
+	gotP, err := st.GetOAuthPendingByHash(ctx, f.ws.ID, pending.StateHash)
+	must(t, err)
+	if gotP.ID != pending.ID || gotP.TokenEndpoint != pending.TokenEndpoint || !bytes.Equal(gotP.VerifierSealed.Ciphertext, []byte{11, 12}) {
+		t.Fatalf("pending get: %+v", gotP)
+	}
+	must(t, st.DeleteOAuthPending(ctx, f.ws.ID, pending.ID))
+	if _, err := st.GetOAuthPendingByHash(ctx, f.ws.ID, pending.StateHash); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("deleted pending still found: %v", err)
+	}
+	expiredP := pending
+	expiredP.ID = gen.New()
+	expiredP.StateHash = []byte{9, 9, 9, 9}
+	expiredP.ExpiresAt = t0.Add(-time.Minute)
+	must(t, st.InsertOAuthPending(ctx, expiredP))
+	swept, err := st.DeleteExpiredOAuthPending(b.System(ctx), t0)
+	must(t, err)
+	if swept != 1 {
+		t.Fatalf("swept=%d, want 1", swept)
+	}
+
 	g := workshop.Grant{ID: gen.New(), WorkspaceID: f.ws.ID, AgentID: f.agent.ID, TargetKind: workshop.TargetConnector,
 		TargetID: dup.ID, GrantedBy: f.human.ID, CreatedAt: t0}
 	must(t, st.InsertGrant(ctx, g))

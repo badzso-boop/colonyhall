@@ -76,6 +76,10 @@ type Config struct {
 	// address as browsers see it (scheme://host:port), when it is not the
 	// app's host name with PreviewAddr's port (behind a reverse proxy).
 	PreviewOrigin string
+	// PublicURL (COLONY_PUBLIC_URL) is the server's public base URL
+	// (e.g. https://colony.example.com), used to build OAuth callback URLs.
+	// Never derived from the request Host header; OAuth is unavailable when unset.
+	PublicURL string
 	// PreviewNets (COLONY_PREVIEW_NETS, comma-separated prefixes) are the
 	// networks the proxy may reach previews on; empty: Tailscale's. A guard
 	// cannot point the server at anything else (its own services, the
@@ -306,6 +310,7 @@ func FromEnv() (Config, error) {
 		GiteaPublicURL:     os.Getenv("COLONY_GITEA_PUBLIC_URL"),
 		PreviewAddr:        os.Getenv("COLONY_PREVIEW_ADDR"),
 		PreviewOrigin:      os.Getenv("COLONY_PREVIEW_ORIGIN"),
+		PublicURL:          strings.TrimRight(strings.TrimSpace(os.Getenv("COLONY_PUBLIC_URL")), "/"),
 		SourceURL:          getenv("COLONY_SOURCE_URL", DefaultSourceURL),
 		FeatureFocus:       os.Getenv("COLONY_FEATURE_FOCUS") == "1",
 		GiteaWebhookSecret: os.Getenv("COLONY_GITEA_WEBHOOK_SECRET"),
@@ -331,6 +336,11 @@ func FromEnv() (Config, error) {
 	}
 	if u, err := url.Parse(c.SourceURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return c, fmt.Errorf("config: COLONY_SOURCE_URL must be an http(s) address, got %q", c.SourceURL)
+	}
+	if c.PublicURL != "" {
+		if u, err := url.Parse(c.PublicURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+			return c, fmt.Errorf("config: COLONY_PUBLIC_URL must be an http(s) base URL, got %q", c.PublicURL)
+		}
 	}
 	switch c.Role {
 	case "all":

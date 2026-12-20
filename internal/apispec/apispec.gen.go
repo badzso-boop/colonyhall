@@ -12,6 +12,7 @@ import (
 // Defines values for ActivityKind.
 const (
 	ActivityKindApproval       ActivityKind = "approval"
+	ActivityKindConnectorLogin ActivityKind = "connector_login"
 	ActivityKindImportant      ActivityKind = "important"
 	ActivityKindMention        ActivityKind = "mention"
 	ActivityKindOperatorAccess ActivityKind = "operator_access"
@@ -25,6 +26,8 @@ const (
 func (e ActivityKind) Valid() bool {
 	switch e {
 	case ActivityKindApproval:
+		return true
+	case ActivityKindConnectorLogin:
 		return true
 	case ActivityKindImportant:
 		return true
@@ -492,6 +495,7 @@ const (
 	ConnectorAuthBearer ConnectorAuth = "bearer"
 	ConnectorAuthHeader ConnectorAuth = "header"
 	ConnectorAuthNone   ConnectorAuth = "none"
+	ConnectorAuthOauth  ConnectorAuth = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the ConnectorAuth enum.
@@ -504,6 +508,8 @@ func (e ConnectorAuth) Valid() bool {
 	case ConnectorAuthHeader:
 		return true
 	case ConnectorAuthNone:
+		return true
+	case ConnectorAuthOauth:
 		return true
 	default:
 		return false
@@ -530,15 +536,18 @@ func (e ConnectorKind) Valid() bool {
 
 // Defines values for ConnectorState.
 const (
-	ConnectorStateError ConnectorState = "error"
-	ConnectorStateNew   ConnectorState = "new"
-	ConnectorStateOk    ConnectorState = "ok"
+	ConnectorStateError      ConnectorState = "error"
+	ConnectorStateNeedsLogin ConnectorState = "needs_login"
+	ConnectorStateNew        ConnectorState = "new"
+	ConnectorStateOk         ConnectorState = "ok"
 )
 
 // Valid indicates whether the value is a known member of the ConnectorState enum.
 func (e ConnectorState) Valid() bool {
 	switch e {
 	case ConnectorStateError:
+		return true
+	case ConnectorStateNeedsLogin:
 		return true
 	case ConnectorStateNew:
 		return true
@@ -555,6 +564,7 @@ const (
 	CreateConnectorRequestAuthBearer CreateConnectorRequestAuth = "bearer"
 	CreateConnectorRequestAuthHeader CreateConnectorRequestAuth = "header"
 	CreateConnectorRequestAuthNone   CreateConnectorRequestAuth = "none"
+	CreateConnectorRequestAuthOauth  CreateConnectorRequestAuth = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the CreateConnectorRequestAuth enum.
@@ -567,6 +577,8 @@ func (e CreateConnectorRequestAuth) Valid() bool {
 	case CreateConnectorRequestAuthHeader:
 		return true
 	case CreateConnectorRequestAuthNone:
+		return true
+	case CreateConnectorRequestAuthOauth:
 		return true
 	default:
 		return false
@@ -3453,6 +3465,7 @@ const (
 	UpdateConnectorRequestAuthBearer UpdateConnectorRequestAuth = "bearer"
 	UpdateConnectorRequestAuthHeader UpdateConnectorRequestAuth = "header"
 	UpdateConnectorRequestAuthNone   UpdateConnectorRequestAuth = "none"
+	UpdateConnectorRequestAuthOauth  UpdateConnectorRequestAuth = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the UpdateConnectorRequestAuth enum.
@@ -3465,6 +3478,8 @@ func (e UpdateConnectorRequestAuth) Valid() bool {
 	case UpdateConnectorRequestAuthHeader:
 		return true
 	case UpdateConnectorRequestAuthNone:
+		return true
+	case UpdateConnectorRequestAuthOauth:
 		return true
 	default:
 		return false
@@ -4545,15 +4560,19 @@ type CompactionUnitStatus struct {
 // Connector defines model for Connector.
 type Connector struct {
 	// ApprovalOff Write and external calls run without a human's approval (owner's choice)
-	ApprovalOff bool               `json:"approval_off"`
-	Auth        ConnectorAuth      `json:"auth"`
-	BaseUrl     string             `json:"base_url"`
-	CreatedAt   time.Time          `json:"created_at"`
-	HasSecret   bool               `json:"has_secret"`
-	HeaderName  *string            `json:"header_name,omitempty"`
-	Id          openapi_types.UUID `json:"id"`
-	Kind        ConnectorKind      `json:"kind"`
-	LastError   *string            `json:"last_error,omitempty"`
+	ApprovalOff          bool               `json:"approval_off"`
+	Auth                 ConnectorAuth      `json:"auth"`
+	BaseUrl              string             `json:"base_url"`
+	CreatedAt            time.Time          `json:"created_at"`
+	HasOauthClientSecret *bool              `json:"has_oauth_client_secret,omitempty"`
+	HasSecret            bool               `json:"has_secret"`
+	HeaderName           *string            `json:"header_name,omitempty"`
+	Id                   openapi_types.UUID `json:"id"`
+	Kind                 ConnectorKind      `json:"kind"`
+	LastError            *string            `json:"last_error,omitempty"`
+	OauthClientId        *string            `json:"oauth_client_id,omitempty"`
+	OauthConnected       *bool              `json:"oauth_connected,omitempty"`
+	OauthScopes          *string            `json:"oauth_scopes,omitempty"`
 
 	// SecretHint The last 4 characters of a long secret
 	SecretHint *string `json:"secret_hint,omitempty"`
@@ -4584,6 +4603,9 @@ type ConnectorApprovalRequest struct {
 // ConnectorList defines model for ConnectorList.
 type ConnectorList struct {
 	Connectors []Connector `json:"connectors"`
+
+	// OauthAvailable The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in
+	OauthAvailable bool `json:"oauth_available"`
 
 	// SecretsAvailable The server has COLONY_SECRET_KEYS: connectors may carry a secret
 	SecretsAvailable bool `json:"secrets_available"`
@@ -4674,10 +4696,15 @@ type CreateChannelRequest struct {
 
 // CreateConnectorRequest defines model for CreateConnectorRequest.
 type CreateConnectorRequest struct {
-	Auth       *CreateConnectorRequestAuth `json:"auth,omitempty"`
-	BaseUrl    string                      `json:"base_url"`
-	HeaderName *string                     `json:"header_name,omitempty"`
-	Kind       CreateConnectorRequestKind  `json:"kind"`
+	Auth          *CreateConnectorRequestAuth `json:"auth,omitempty"`
+	BaseUrl       string                      `json:"base_url"`
+	HeaderName    *string                     `json:"header_name,omitempty"`
+	Kind          CreateConnectorRequestKind  `json:"kind"`
+	OauthClientId *string                     `json:"oauth_client_id,omitempty"`
+
+	// OauthClientSecret Write-only; optional when dynamic client registration is supported
+	OauthClientSecret *string `json:"oauth_client_secret,omitempty"`
+	OauthScopes       *string `json:"oauth_scopes,omitempty"`
 
 	// Secret Write-only; for basic: user:password
 	Secret *string `json:"secret,omitempty"`
@@ -7313,6 +7340,11 @@ type NotifyLevelRequest struct {
 	Level NotifyLevel `json:"level"`
 }
 
+// OAuthStartResponse defines model for OAuthStartResponse.
+type OAuthStartResponse struct {
+	AuthorizeUrl string `json:"authorize_url"`
+}
+
 // OpenDMRequest defines model for OpenDMRequest.
 type OpenDMRequest struct {
 	ActorIds []openapi_types.UUID `json:"actor_ids"`
@@ -9199,9 +9231,14 @@ type UpdateCompactionSummaryRequest struct {
 
 // UpdateConnectorRequest defines model for UpdateConnectorRequest.
 type UpdateConnectorRequest struct {
-	Auth       *UpdateConnectorRequestAuth `json:"auth,omitempty"`
-	BaseUrl    *string                     `json:"base_url,omitempty"`
-	HeaderName *string                     `json:"header_name,omitempty"`
+	Auth          *UpdateConnectorRequestAuth `json:"auth,omitempty"`
+	BaseUrl       *string                     `json:"base_url,omitempty"`
+	HeaderName    *string                     `json:"header_name,omitempty"`
+	OauthClientId *string                     `json:"oauth_client_id,omitempty"`
+
+	// OauthClientSecret Write-only; a new value replaces the old
+	OauthClientSecret *string `json:"oauth_client_secret,omitempty"`
+	OauthScopes       *string `json:"oauth_scopes,omitempty"`
 
 	// Secret Write-only; a new value replaces the old
 	Secret *string `json:"secret,omitempty"`
@@ -9859,6 +9896,13 @@ type ListToolCallsParams struct {
 // ExportExtensionParams defines parameters for ExportExtension.
 type ExportExtensionParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// CompleteConnectorOAuthParams defines parameters for CompleteConnectorOAuth.
+type CompleteConnectorOAuthParams struct {
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
 }
 
 // CreateActorJSONRequestBody defines body for CreateActor for application/json ContentType.

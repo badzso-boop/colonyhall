@@ -301,9 +301,12 @@ type Options struct {
 	OperatorAllowlist []netip.Prefix
 	// Round 56a: the Workshop. EgressPolicy is COLONY_EGRESS_ALLOW (internal
 	// addresses connectors may reach; empty: public https only).
-	// WorkshopRemote replaces the MCP client of the connectors (tests).
+	// PublicURL is COLONY_PUBLIC_URL (OAuth callback base URL).
+	// WorkshopRemote and WorkshopOAuth replace the MCP/OAuth clients (tests).
 	EgressPolicy   egress.Policy
+	PublicURL      string
 	WorkshopRemote workshop.Remote
+	WorkshopOAuth  workshop.OAuthClient
 	// Round 56b: ExtEngine runs the extensions' code tools (the ext-runner
 	// client; nil: no code tools); ExtLimits are COLONY_EXT_*.
 	// WorkshopFetcher replaces the extensions' outbound HTTP (tests).
@@ -882,15 +885,21 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	delegationhttp.Register(mux, dgSvc, idSvc)
 	searchhttp.Register(mux, seSvc, idSvc)
 	secSvc := &secrets.Service{Store: secStore, Keys: opt.SecretKeys, Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock}
+	mcpClient := &mcpremote.Client{Policy: opt.EgressPolicy, Clock: opt.Clock, Version: Version}
 	remote := opt.WorkshopRemote
 	if remote == nil {
-		remote = &mcpremote.Client{Policy: opt.EgressPolicy, Version: Version}
+		remote = mcpClient
+	}
+	oauthClient := opt.WorkshopOAuth
+	if oauthClient == nil {
+		oauthClient = mcpClient
 	}
 	fetcher := opt.WorkshopFetcher
 	if fetcher == nil {
 		fetcher = &mcpremote.Fetcher{Policy: opt.EgressPolicy}
 	}
-	wsSvc := &workshop.Service{Store: wsStore, Secrets: secSvc, Remote: remote, Approvals: apSvc, Directory: idSvc,
+	wsSvc := &workshop.Service{Store: wsStore, Secrets: secSvc, Remote: remote, OAuth: oauthClient, PublicURL: opt.PublicURL,
+		Approvals: apSvc, Directory: idSvc,
 		Events: events, Bus: b, Tx: tx, IDs: opt.IDs, Clock: opt.Clock, Logger: opt.Logger,
 		Engine: opt.ExtEngine, Compiler: compile.Esbuild{}, Fetcher: fetcher, Bots: idSvc, Limits: opt.ExtLimits,
 		Budget: func(ctx context.Context, workspaceID ids.ID) (*int, error) {

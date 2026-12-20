@@ -841,6 +841,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workshop/connectors/{connectorId}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Owner and admins. Discovers the OAuth metadata of an OAuth connector,
+         *     registers a client dynamically when needed, saves a short-lived PKCE
+         *     state, and returns the authorization URL for the browser.
+         */
+        post: operations["startConnectorOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workshop/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Browser redirect target after OAuth sign-in. Requires a logged-in
+         *     session belonging to the same actor who started the flow; exchanges
+         *     the code with the PKCE verifier, stores the token encrypted, refreshes
+         *     the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
+         */
+        get: operations["completeConnectorOAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workshop/connectors/{connectorId}/approval": {
         parameters: {
             query?: never;
@@ -7037,7 +7082,7 @@ export interface components {
             deleted?: boolean;
         };
         /** @enum {string} */
-        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access";
+        ActivityKind: "mention" | "thread_reply" | "reaction" | "approval" | "question" | "important" | "reminder" | "operator_access" | "connector_login";
         ActivityItem: {
             /** Format: uuid */
             id: string;
@@ -8274,15 +8319,19 @@ export interface components {
             kind: "mcp" | "http";
             base_url: string;
             /** @enum {string} */
-            auth: "none" | "bearer" | "header" | "basic";
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
             header_name?: string;
             has_secret: boolean;
             /** @description The last 4 characters of a long secret */
             secret_hint?: string;
+            oauth_client_id?: string;
+            has_oauth_client_secret?: boolean;
+            oauth_connected?: boolean;
+            oauth_scopes?: string;
             /** @description Write and external calls run without a human's approval (owner's choice) */
             approval_off: boolean;
             /** @enum {string} */
-            state: "new" | "ok" | "error";
+            state: "new" | "ok" | "error" | "needs_login";
             last_error?: string;
             tools: components["schemas"]["ConnectorTool"][];
             /** Format: date-time */
@@ -8296,6 +8345,11 @@ export interface components {
             connectors: components["schemas"]["Connector"][];
             /** @description The server has COLONY_SECRET_KEYS: connectors may carry a secret */
             secrets_available: boolean;
+            /** @description The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in */
+            oauth_available: boolean;
+        };
+        OAuthStartResponse: {
+            authorize_url: string;
         };
         CreateConnectorRequest: {
             slug: string;
@@ -8307,19 +8361,27 @@ export interface components {
              * @default none
              * @enum {string}
              */
-            auth: "none" | "bearer" | "header" | "basic";
+            auth: "none" | "bearer" | "header" | "basic" | "oauth";
             header_name?: string;
             /** @description Write-only; for basic: user:password */
             secret?: string;
+            oauth_client_id?: string;
+            /** @description Write-only; optional when dynamic client registration is supported */
+            oauth_client_secret?: string;
+            oauth_scopes?: string;
         };
         UpdateConnectorRequest: {
             title?: string;
             base_url?: string;
             /** @enum {string} */
-            auth?: "none" | "bearer" | "header" | "basic";
+            auth?: "none" | "bearer" | "header" | "basic" | "oauth";
             header_name?: string;
             /** @description Write-only; a new value replaces the old */
             secret?: string;
+            oauth_client_id?: string;
+            /** @description Write-only; a new value replaces the old */
+            oauth_client_secret?: string;
+            oauth_scopes?: string;
         };
         ConnectorApprovalRequest: {
             approval_off: boolean;
@@ -12752,6 +12814,57 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    startConnectorOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeConnectorOAuth: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect back to Workshop */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

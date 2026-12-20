@@ -110,6 +110,18 @@ func (q *Queries) DeleteDoc(ctx context.Context, arg DeleteDocParams) error {
 	return err
 }
 
+const deleteExpiredOAuthPending = `-- name: DeleteExpiredOAuthPending :execrows
+DELETE FROM workshop_oauth_pending WHERE expires_at < $1
+`
+
+func (q *Queries) DeleteExpiredOAuthPending(ctx context.Context, expiresAt time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredOAuthPending, expiresAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteExtension = `-- name: DeleteExtension :execrows
 UPDATE extension SET deleted_at = $3, updated_at = $3, state = 'disabled' WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
 `
@@ -122,6 +134,23 @@ type DeleteExtensionParams struct {
 
 func (q *Queries) DeleteExtension(ctx context.Context, arg DeleteExtensionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExtension, arg.WorkspaceID, arg.ID, arg.DeletedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOAuthPending = `-- name: DeleteOAuthPending :execrows
+DELETE FROM workshop_oauth_pending WHERE workspace_id = $1 AND id = $2
+`
+
+type DeleteOAuthPendingParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) DeleteOAuthPending(ctx context.Context, arg DeleteOAuthPendingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOAuthPending, arg.WorkspaceID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -189,7 +218,7 @@ func (q *Queries) FinishRoutineRun(ctx context.Context, arg FinishRoutineRunPara
 }
 
 const getConnector = `-- name: GetConnector :one
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetConnectorParams struct {
@@ -220,6 +249,56 @@ func (q *Queries) GetConnector(ctx context.Context, arg GetConnectorParams) (Con
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.OauthClientID,
+		&i.OauthClientSecretID,
+		&i.OauthTokenSecretID,
+		&i.OauthScopes,
+		&i.OauthIssuer,
+		&i.OauthTokenEndpoint,
+		&i.OauthNotified,
+	)
+	return i, err
+}
+
+const getConnectorForUpdate = `-- name: GetConnectorForUpdate :one
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
+`
+
+type GetConnectorForUpdateParams struct {
+	WorkspaceID uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) GetConnectorForUpdate(ctx context.Context, arg GetConnectorForUpdateParams) (Connector, error) {
+	row := q.db.QueryRow(ctx, getConnectorForUpdate, arg.WorkspaceID, arg.ID)
+	var i Connector
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Slug,
+		&i.Title,
+		&i.Kind,
+		&i.BaseUrl,
+		&i.Auth,
+		&i.HeaderName,
+		&i.SecretID,
+		&i.ApprovalOff,
+		&i.RiskOverrides,
+		&i.ToolsCache,
+		&i.ToolsCachedAt,
+		&i.State,
+		&i.LastError,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.OauthClientID,
+		&i.OauthClientSecretID,
+		&i.OauthTokenSecretID,
+		&i.OauthScopes,
+		&i.OauthIssuer,
+		&i.OauthTokenEndpoint,
+		&i.OauthNotified,
 	)
 	return i, err
 }
@@ -284,6 +363,37 @@ func (q *Queries) GetExtension(ctx context.Context, arg GetExtensionParams) (Ext
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getOAuthPendingByHash = `-- name: GetOAuthPendingByHash :one
+SELECT id, workspace_id, connector_id, actor_id, state_hash, verifier_key_id, verifier_nonce, verifier_ciphertext, token_endpoint, scopes, issuer, redirect_uri, expires_at, created_at FROM workshop_oauth_pending WHERE workspace_id = $1 AND state_hash = $2
+`
+
+type GetOAuthPendingByHashParams struct {
+	WorkspaceID uuid.UUID
+	StateHash   []byte
+}
+
+func (q *Queries) GetOAuthPendingByHash(ctx context.Context, arg GetOAuthPendingByHashParams) (WorkshopOauthPending, error) {
+	row := q.db.QueryRow(ctx, getOAuthPendingByHash, arg.WorkspaceID, arg.StateHash)
+	var i WorkshopOauthPending
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ConnectorID,
+		&i.ActorID,
+		&i.StateHash,
+		&i.VerifierKeyID,
+		&i.VerifierNonce,
+		&i.VerifierCiphertext,
+		&i.TokenEndpoint,
+		&i.Scopes,
+		&i.Issuer,
+		&i.RedirectUri,
+		&i.ExpiresAt,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -407,29 +517,38 @@ func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) 
 }
 
 const insertConnector = `-- name: InsertConnector :exec
-INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off,
-                       risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id,
+                       oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes,
+                       oauth_issuer, oauth_token_endpoint, oauth_notified,
+                       approval_off, risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
 `
 
 type InsertConnectorParams struct {
-	ID            uuid.UUID
-	WorkspaceID   uuid.UUID
-	Slug          string
-	Title         string
-	Kind          string
-	BaseUrl       string
-	Auth          string
-	HeaderName    string
-	SecretID      *uuid.UUID
-	ApprovalOff   bool
-	RiskOverrides []byte
-	ToolsCache    []byte
-	State         string
-	LastError     string
-	CreatedBy     uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                  uuid.UUID
+	WorkspaceID         uuid.UUID
+	Slug                string
+	Title               string
+	Kind                string
+	BaseUrl             string
+	Auth                string
+	HeaderName          string
+	SecretID            *uuid.UUID
+	OauthClientID       string
+	OauthClientSecretID *uuid.UUID
+	OauthTokenSecretID  *uuid.UUID
+	OauthScopes         string
+	OauthIssuer         string
+	OauthTokenEndpoint  string
+	OauthNotified       bool
+	ApprovalOff         bool
+	RiskOverrides       []byte
+	ToolsCache          []byte
+	State               string
+	LastError           string
+	CreatedBy           uuid.UUID
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func (q *Queries) InsertConnector(ctx context.Context, arg InsertConnectorParams) error {
@@ -443,6 +562,13 @@ func (q *Queries) InsertConnector(ctx context.Context, arg InsertConnectorParams
 		arg.Auth,
 		arg.HeaderName,
 		arg.SecretID,
+		arg.OauthClientID,
+		arg.OauthClientSecretID,
+		arg.OauthTokenSecretID,
+		arg.OauthScopes,
+		arg.OauthIssuer,
+		arg.OauthTokenEndpoint,
+		arg.OauthNotified,
 		arg.ApprovalOff,
 		arg.RiskOverrides,
 		arg.ToolsCache,
@@ -519,6 +645,50 @@ func (q *Queries) InsertGrant(ctx context.Context, arg InsertGrantParams) error 
 		arg.TargetKind,
 		arg.TargetID,
 		arg.GrantedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertOAuthPending = `-- name: InsertOAuthPending :exec
+INSERT INTO workshop_oauth_pending (id, workspace_id, connector_id, actor_id, state_hash,
+                                    verifier_key_id, verifier_nonce, verifier_ciphertext,
+                                    token_endpoint, scopes, issuer, redirect_uri, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+`
+
+type InsertOAuthPendingParams struct {
+	ID                 uuid.UUID
+	WorkspaceID        uuid.UUID
+	ConnectorID        uuid.UUID
+	ActorID            uuid.UUID
+	StateHash          []byte
+	VerifierKeyID      string
+	VerifierNonce      []byte
+	VerifierCiphertext []byte
+	TokenEndpoint      string
+	Scopes             string
+	Issuer             string
+	RedirectUri        string
+	ExpiresAt          time.Time
+	CreatedAt          time.Time
+}
+
+func (q *Queries) InsertOAuthPending(ctx context.Context, arg InsertOAuthPendingParams) error {
+	_, err := q.db.Exec(ctx, insertOAuthPending,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.ConnectorID,
+		arg.ActorID,
+		arg.StateHash,
+		arg.VerifierKeyID,
+		arg.VerifierNonce,
+		arg.VerifierCiphertext,
+		arg.TokenEndpoint,
+		arg.Scopes,
+		arg.Issuer,
+		arg.RedirectUri,
+		arg.ExpiresAt,
 		arg.CreatedAt,
 	)
 	return err
@@ -667,7 +837,7 @@ func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([
 }
 
 const listConnectors = `-- name: ListConnectors :many
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY slug
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY slug
 `
 
 func (q *Queries) ListConnectors(ctx context.Context, workspaceID uuid.UUID) ([]Connector, error) {
@@ -699,6 +869,13 @@ func (q *Queries) ListConnectors(ctx context.Context, workspaceID uuid.UUID) ([]
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.OauthClientID,
+			&i.OauthClientSecretID,
+			&i.OauthTokenSecretID,
+			&i.OauthScopes,
+			&i.OauthIssuer,
+			&i.OauthTokenEndpoint,
+			&i.OauthNotified,
 		); err != nil {
 			return nil, err
 		}
@@ -1086,6 +1263,35 @@ func (q *Queries) RevokeGrantsForTarget(ctx context.Context, arg RevokeGrantsFor
 	return err
 }
 
+const setConnectorState = `-- name: SetConnectorState :execrows
+UPDATE connector SET state = $3, last_error = $4, oauth_notified = $5, updated_at = $6
+WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+`
+
+type SetConnectorStateParams struct {
+	WorkspaceID   uuid.UUID
+	ID            uuid.UUID
+	State         string
+	LastError     string
+	OauthNotified bool
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) SetConnectorState(ctx context.Context, arg SetConnectorStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setConnectorState,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.State,
+		arg.LastError,
+		arg.OauthNotified,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setConnectorTools = `-- name: SetConnectorTools :execrows
 UPDATE connector SET tools_cache = $3, tools_cached_at = $4, state = $5, last_error = $6, updated_at = $4
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
@@ -1199,22 +1405,30 @@ func (q *Queries) StoreUsage(ctx context.Context, arg StoreUsageParams) (StoreUs
 }
 
 const updateConnector = `-- name: UpdateConnector :execrows
-UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, secret_id = $7, approval_off = $8,
-                     risk_overrides = $9, updated_at = $10
+UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, secret_id = $7,
+                     oauth_client_id = $8, oauth_client_secret_id = $9, oauth_token_secret_id = $10,
+                     oauth_scopes = $11, oauth_issuer = $12, oauth_token_endpoint = $13,
+                     approval_off = $14, risk_overrides = $15, updated_at = $16
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type UpdateConnectorParams struct {
-	WorkspaceID   uuid.UUID
-	ID            uuid.UUID
-	Title         string
-	BaseUrl       string
-	Auth          string
-	HeaderName    string
-	SecretID      *uuid.UUID
-	ApprovalOff   bool
-	RiskOverrides []byte
-	UpdatedAt     time.Time
+	WorkspaceID         uuid.UUID
+	ID                  uuid.UUID
+	Title               string
+	BaseUrl             string
+	Auth                string
+	HeaderName          string
+	SecretID            *uuid.UUID
+	OauthClientID       string
+	OauthClientSecretID *uuid.UUID
+	OauthTokenSecretID  *uuid.UUID
+	OauthScopes         string
+	OauthIssuer         string
+	OauthTokenEndpoint  string
+	ApprovalOff         bool
+	RiskOverrides       []byte
+	UpdatedAt           time.Time
 }
 
 func (q *Queries) UpdateConnector(ctx context.Context, arg UpdateConnectorParams) (int64, error) {
@@ -1226,6 +1440,12 @@ func (q *Queries) UpdateConnector(ctx context.Context, arg UpdateConnectorParams
 		arg.Auth,
 		arg.HeaderName,
 		arg.SecretID,
+		arg.OauthClientID,
+		arg.OauthClientSecretID,
+		arg.OauthTokenSecretID,
+		arg.OauthScopes,
+		arg.OauthIssuer,
+		arg.OauthTokenEndpoint,
 		arg.ApprovalOff,
 		arg.RiskOverrides,
 		arg.UpdatedAt,

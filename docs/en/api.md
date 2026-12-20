@@ -46,7 +46,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (31)
-- [workshop](#workshop) (29)
+- [workshop](#workshop) (31)
 - [Schemas](#schemas)
 
 ## activity
@@ -5511,6 +5511,25 @@ Request body (`application/json`, required): [ConnectorApprovalRequest](#connect
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
 
+### `POST /workshop/connectors/{connectorId}/oauth/start`
+
+`startConnectorOAuth` · Auth: signed in
+
+Owner and admins. Discovers the OAuth metadata of an OAuth connector,
+registers a client dynamically when needed, saves a short-lived PKCE
+state, and returns the authorization URL for the browser.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `connectorId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [OAuthStartResponse](#oauthstartresponse) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
 ### `POST /workshop/connectors/{connectorId}/refresh`
 
 `refreshConnector` · Auth: signed in
@@ -5873,6 +5892,27 @@ Owner and admins. Audited.
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
 
+### `GET /workshop/oauth/callback`
+
+`completeConnectorOAuth` · Auth: signed in
+
+Browser redirect target after OAuth sign-in. Requires a logged-in
+session belonging to the same actor who started the flow; exchanges
+the code with the PKCE verifier, stores the token encrypted, refreshes
+the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `code` | query | string |  |  |
+| `state` | query | string |  |  |
+| `error` | query | string |  |  |
+
+| Response | Body |
+| --- | --- |
+| 302 | Redirect back to Workshop |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
 ## Schemas
 
 ### AcceptInviteRequest
@@ -5927,7 +5967,7 @@ Owner and admins. Audited.
 | `emoji` | string |  |  |
 | `excerpt` | string |  | The message's text, cut to 200 characters (only while readable) |
 | `id` | string (uuid) | yes |  |
-| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`. |
+| `kind` | [ActivityKind](#activitykind) | yes | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`. |
 | `message_id` | string (uuid) |  |  |
 | `read` | boolean | yes |  |
 | `ref_id` | string (uuid) |  | The approval, question or saved item |
@@ -5935,7 +5975,7 @@ Owner and admins. Audited.
 
 ### ActivityKind
 
-One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`
+One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`
 
 Type: string
 
@@ -6595,17 +6635,21 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `approval_off` | boolean | yes | Write and external calls run without a human's approval (owner's choice) |
-| `auth` | string | yes | One of: `none`, `bearer`, `header`, `basic`. |
+| `auth` | string | yes | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
 | `base_url` | string | yes |  |
 | `created_at` | string (date-time) | yes |  |
+| `has_oauth_client_secret` | boolean |  |  |
 | `has_secret` | boolean | yes |  |
 | `header_name` | string |  |  |
 | `id` | string (uuid) | yes |  |
 | `kind` | string | yes | One of: `mcp`, `http`. |
 | `last_error` | string |  |  |
+| `oauth_client_id` | string |  |  |
+| `oauth_connected` | boolean |  |  |
+| `oauth_scopes` | string |  |  |
 | `secret_hint` | string |  | The last 4 characters of a long secret |
 | `slug` | string | yes | Short name; its tools are <slug>__<tool> in the gateway |
-| `state` | string | yes | One of: `new`, `ok`, `error`. |
+| `state` | string | yes | One of: `new`, `ok`, `error`, `needs_login`. |
 | `title` | string | yes |  |
 | `tools` | [ConnectorTool](#connectortool)[] | yes |  |
 | `tools_cached_at` | string (date-time) |  |  |
@@ -6622,6 +6666,7 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `connectors` | [Connector](#connector)[] | yes |  |
+| `oauth_available` | boolean | yes | The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in |
 | `secrets_available` | boolean | yes | The server has COLONY_SECRET_KEYS: connectors may carry a secret |
 
 ### ConnectorTool
@@ -6702,10 +6747,13 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`. |
+| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
 | `base_url` | string | yes |  |
 | `header_name` | string |  |  |
 | `kind` | string | yes | One of: `mcp`, `http`. |
+| `oauth_client_id` | string |  |  |
+| `oauth_client_secret` | string |  | Write-only; optional when dynamic client registration is supported |
+| `oauth_scopes` | string |  |  |
 | `secret` | string |  | Write-only; for basic: user:password |
 | `slug` | string | yes |  |
 | `title` | string | yes |  |
@@ -7176,7 +7224,7 @@ The recipient's feed changed (activity.created, activity.read); sent to them alo
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `item_id` | string (uuid) |  |  |
-| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`. |
+| `kind` | [ActivityKind](#activitykind) |  | One of: `mention`, `thread_reply`, `reaction`, `approval`, `question`, `important`, `reminder`, `operator_access`, `connector_login`. |
 | `marked` | integer |  |  |
 
 ### EventActorCreated
@@ -9200,6 +9248,12 @@ Type: string
 | --- | --- | --- | --- |
 | `level` | [NotifyLevel](#notifylevel) | yes | The caller's notification level: their choice, none while muted, else all for DMs and mentions for channels One of: `all`, `mentions`, `none`. |
 
+### OAuthStartResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `authorize_url` | string | yes |  |
+
 ### OpenDMRequest
 
 | Field | Type | Required | Description |
@@ -10895,9 +10949,12 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`. |
+| `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
 | `base_url` | string |  |  |
 | `header_name` | string |  |  |
+| `oauth_client_id` | string |  |  |
+| `oauth_client_secret` | string |  | Write-only; a new value replaces the old |
+| `oauth_scopes` | string |  |  |
 | `secret` | string |  | Write-only; a new value replaces the old |
 | `title` | string |  |  |
 

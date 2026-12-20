@@ -8,19 +8,47 @@ import (
 	"time"
 
 	"colonyhall/internal/platform/ids"
+	"colonyhall/internal/platform/secretbox"
 )
+
+// OAuthPending is a short-lived PKCE authorization request in progress.
+type OAuthPending struct {
+	ID             ids.ID
+	WorkspaceID    ids.ID
+	ConnectorID    ids.ID
+	ActorID        ids.ID
+	StateHash      []byte
+	VerifierSealed secretbox.Sealed
+	TokenEndpoint  string
+	Scopes         string
+	Issuer         string
+	RedirectURI    string
+	ExpiresAt      time.Time
+	CreatedAt      time.Time
+}
 
 // Store persists the Workshop. Every call runs in the workspace's scope;
 // "not found" is db.ErrNotFound.
 type Store interface {
 	InsertConnector(ctx context.Context, c Connector) error
-	// UpdateConnector writes title, base URL, auth, header, secret,
-	// approval_off and the risk overrides.
+	// UpdateConnector writes title, base URL, auth, header, secret, OAuth
+	// metadata, approval_off and the risk overrides.
 	UpdateConnector(ctx context.Context, c Connector) error
+	SetConnectorState(ctx context.Context, workspaceID, id ids.ID, state, lastError string, oauthNotified bool, at time.Time) error
 	SetConnectorTools(ctx context.Context, workspaceID, id ids.ID, tools []ToolInfo, at time.Time, state, lastError string) error
 	GetConnector(ctx context.Context, workspaceID, id ids.ID) (Connector, error)
+	// WithConnectorLock runs fn while holding a per-connector lock
+	// (SELECT ... FOR UPDATE in Postgres, a per-connector mutex in memory)
+	// and passes the latest connector row.
+	WithConnectorLock(ctx context.Context, workspaceID, id ids.ID, fn func(ctx context.Context, c Connector) error) error
 	ListConnectors(ctx context.Context, workspaceID ids.ID) ([]Connector, error)
 	DeleteConnector(ctx context.Context, workspaceID, id ids.ID, at time.Time) error
+
+	InsertOAuthPending(ctx context.Context, p OAuthPending) error
+	GetOAuthPendingByHash(ctx context.Context, workspaceID ids.ID, stateHash []byte) (OAuthPending, error)
+	DeleteOAuthPending(ctx context.Context, workspaceID, id ids.ID) error
+	// DeleteExpiredOAuthPending sweeps expired rows across workspaces (system scope).
+	DeleteExpiredOAuthPending(ctx context.Context, before time.Time) (int64, error)
 
 	InsertGrant(ctx context.Context, g Grant) error
 	RevokeGrant(ctx context.Context, workspaceID, id ids.ID, at time.Time) error

@@ -1,11 +1,19 @@
 -- name: InsertConnector :exec
-INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off,
-                       risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
+INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id,
+                       oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes,
+                       oauth_issuer, oauth_token_endpoint, oauth_notified,
+                       approval_off, risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24);
 
 -- name: UpdateConnector :execrows
-UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, secret_id = $7, approval_off = $8,
-                     risk_overrides = $9, updated_at = $10
+UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, secret_id = $7,
+                     oauth_client_id = $8, oauth_client_secret_id = $9, oauth_token_secret_id = $10,
+                     oauth_scopes = $11, oauth_issuer = $12, oauth_token_endpoint = $13,
+                     approval_off = $14, risk_overrides = $15, updated_at = $16
+WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
+
+-- name: SetConnectorState :execrows
+UPDATE connector SET state = $3, last_error = $4, oauth_notified = $5, updated_at = $6
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
 
 -- name: SetConnectorTools :execrows
@@ -15,11 +23,29 @@ WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
 -- name: GetConnector :one
 SELECT * FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
 
+-- name: GetConnectorForUpdate :one
+SELECT * FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE;
+
 -- name: ListConnectors :many
 SELECT * FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY slug;
 
 -- name: DeleteConnector :execrows
 UPDATE connector SET deleted_at = $3, updated_at = $3 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
+
+-- name: InsertOAuthPending :exec
+INSERT INTO workshop_oauth_pending (id, workspace_id, connector_id, actor_id, state_hash,
+                                    verifier_key_id, verifier_nonce, verifier_ciphertext,
+                                    token_endpoint, scopes, issuer, redirect_uri, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+
+-- name: GetOAuthPendingByHash :one
+SELECT * FROM workshop_oauth_pending WHERE workspace_id = $1 AND state_hash = $2;
+
+-- name: DeleteOAuthPending :execrows
+DELETE FROM workshop_oauth_pending WHERE workspace_id = $1 AND id = $2;
+
+-- name: DeleteExpiredOAuthPending :execrows
+DELETE FROM workshop_oauth_pending WHERE expires_at < $1;
 
 -- name: InsertGrant :exec
 INSERT INTO agent_tool_grant (id, workspace_id, agent_id, target_kind, target_id, granted_by, created_at)

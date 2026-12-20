@@ -78,6 +78,17 @@ export function useRefreshConnector() {
   });
 }
 
+export function useStartConnectorOAuth() {
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.POST("/workshop/connectors/{connectorId}/oauth/start", {
+          params: { path: { connectorId: id } },
+        }),
+      ),
+  });
+}
+
 export function useSetApprovalOff() {
   const done = useInvalidate();
   return useMutation({
