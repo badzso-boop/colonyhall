@@ -236,6 +236,60 @@ func (s *Service) inheritedName(ctx context.Context, workspaceID, rootID, agentI
 	return ""
 }
 
+// threadFallbackName is the name a new session takes when the thread gives
+// none (19.3), so a later run in a named conversation is not "untitled": the
+// agent's own latest named session in the thread (the architect's next turn
+// in the plan thread keeps the plan's session name), else the thread's first
+// named session told apart by the agent's handle (a tester in the plan
+// thread, a reviewer in a coder's item thread). "" when the thread has no
+// named session or no candidate is valid and free.
+func (s *Service) threadFallbackName(ctx context.Context, workspaceID, rootID ids.ID, agent identity.Actor) string {
+	list, err := s.Store.ListByThread(ctx, workspaceID, rootID) // latest first
+	if err != nil {
+		return ""
+	}
+	taken := func(cand string) bool {
+		_, err := s.Store.GetOpenByName(ctx, workspaceID, cand)
+		return err == nil
+	}
+	valid := func(cand string) bool { return !taken(cand) && s.CheckName(ctx, workspaceID, cand) == nil }
+	var other *Session // the thread's first named session: its own name, not one already told apart
+	for i, x := range list {
+		if x.Unnamed || x.Name == "" {
+			continue
+		}
+		if x.OwnerAgentID == agent.ID {
+			if valid(x.Name) {
+				return x.Name
+			}
+			continue
+		}
+		if other == nil || x.CreatedAt.Before(other.CreatedAt) {
+			other = &list[i]
+		}
+	}
+	if other == nil {
+		return ""
+	}
+	for _, cand := range SuggestUniqueNames(other.Name, handleWord(agent.Handle), taken) {
+		if s.CheckName(ctx, workspaceID, cand) == nil {
+			return cand
+		}
+	}
+	return ""
+}
+
+// handleWord is a handle as one name word: lower case letters and digits.
+func handleWord(handle string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(handle) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 // CheckName validates a session name with the workspace's verbs and project
 // names (19.3).
 func (s *Service) CheckName(ctx context.Context, workspaceID ids.ID, name string) error {
@@ -255,7 +309,8 @@ func (s *Service) SuggestName(ctx context.Context, workspaceID ids.ID, raw strin
 
 // EnsureForThread returns the caller's open session for the thread, or creates an
 // active session when none exists yet: with the name the thread gives
-// (ThreadName), else unnamed (untitled-YYYY-MM-DD).
+// (ThreadName), else one from the thread's named sessions
+// (threadFallbackName), else unnamed (untitled-YYYY-MM-DD).
 func (s *Service) EnsureForThread(ctx context.Context, actor identity.Actor, threadMsgID ids.ID, goal string) (Session, bool, error) {
 	if actor.Halted {
 		return Session{}, false, identity.ErrHalted
@@ -283,6 +338,9 @@ func (s *Service) EnsureForThread(ctx context.Context, actor identity.Actor, thr
 		goal = "Thread session"
 	}
 	name, unnamed := s.inheritedName(ctx, actor.WorkspaceID, rootID, actor.ID), false
+	if name == "" {
+		name = s.threadFallbackName(ctx, actor.WorkspaceID, rootID, actor)
+	}
 	if name == "" {
 		name, unnamed = s.uniqueUntitled(ctx, actor.WorkspaceID, now, sessID), true
 	}

@@ -232,6 +232,8 @@ A terv blokkokból áll; minden blokknak stabil azonosítója (UUID), megjelení
 | 10 | Kiegészítések | A „Kész” utáni pótlások | mindenki |
 | 11 | Átvételi jegyzőkönyv | Az átvétel eredménye, megjegyzések | ember |
 
+A fejezetcímek a munkaterület nyelvén kerülnek a sablonba (`systext.PlanChapter`; angolul: Goal and background, Project(s) and affected parts, Requirements, Solution, Out of scope, Acceptance criteria, Risks and open points, Breakdown proposal, Questions and answers, Additions, Acceptance record). A fejezetet a blokk `n=` száma azonosítja, nem a címe, ezért a cím szabad szöveg (13.25).
+
 A követelmények (`K1…`) és az elfogadási feltételek (`E1…`) azonosítóval szerepelnek, hogy a feladatok, a review és a teszt hivatkozni tudjon rájuk („E3 nem teljesül”).
 
 **Követelmény (`K`) formája:** egy állítás, „A rendszer … [ha / amikor …]” alakban, ellenőrizhetően („A rendszer elmenti a kvíz eredményét, amikor a bejelentkezett diák befejezi a kvízt”). Minden `K`-hoz legalább egy `E` tartozik.
@@ -957,6 +959,14 @@ Norbi döntése az élő próba után (a for-humanity terv feladatai az integrá
 - **Utólagos beállítás.** `PUT /api/v1/plans/{planId}/project` (`{"project_id": …}`), csak ember; a szabályok az 5.1-ben. A tár új művelete a `SetProject`, amely csak a `project_id`-t és az `updated_at`-et írja, így egy párhuzamos állapotváltás nem írja vissza a régit.
 - **Jelzés.** Az integrálási kör a kihagyás okát most megnevezi (`no_project`, `no_repo`, `no_writer`), és `integration_blocked` jelzést tesz az ember összesített értesítésébe (9.2, 11; migráció: `00112`). Ha a projektet nem sikerül beolvasni (átmeneti hiba), nincs jelzés, a következő kör újrapróbálja.
 
+### 13.25 Élő teszt (2026-12-16): közös checkout, versengő ágak, magyar szöveg angol munkaterületen
+
+A videó 2 helyi próbája (csak agy agentek, angol munkaterület), a 13.23 után:
+
+- **Saját worktree a még worktree nélküli agentnek.** A kódreviewer és a tesztelő első futásakor a repónak még nem volt `<repo>-worktrees/<agent>` mappája, ezért a gyökeréből, a repó közös checkoutjából futott, és ott kicsekkolta a kódoló munkaágát. A kódoló következő futásakor a git elutasította a saját ágát („already used by worktree”). Most a `CheckoutItemCommit` ilyenkor létrehozza az agent worktree-jét, leválasztva a beküldött commitra (`git worktree add --detach`); a közös checkout érintetlen marad.
+- **Egyszerre induló kódolók.** Két kódoló egyszerre indult egy új terven, mindkettő létrehozta volna a gyűjtőágat, és az egyik „reference already exists” hibával kapott worktree helyett gyökeret. Az őr egy repó ágait és worktree-it most egyszerre csak egy futás állítja (repónkénti zár), és ha az ágat közben más (például egy másik gépen futó őr) hozta létre, azt sikernek veszi.
+- **Fordítási kulcsok.** A terv sablonjának fejezetcímei (5.2) és a karmesternek szóló „… is ready (»Mehet« by @…)” üzenetben az ember jóváhagyásának neve a munkaterület nyelvét követi (`systext.PlanChapter`, `systext.PlanGo`: magyarul „Mehet”, angolul „Go”, mint a PWA gombja). Az API hibaüzenetei és az MCP-leírások angolok, bennük is „Go” áll. A többi Fókusz-rendszerüzenet szövege továbbra is angol, mert elsősorban az agenteknek szól.
+
 ## 14. Biztonság, keretek, hibák
 
 - **Jogok:** a szerep csak szűkít (3.1). A tervhez kötött engedély nem ad jogot terven kívüli feladatra, és a terv lezárásakor, megszakításakor vagy szüneteltetésekor felfüggesztődik.
@@ -1128,6 +1138,7 @@ Egy szálban több agent is dolgozhat (pl. a kódoló és a kódreviewer ugyanaz
 1. Feladatnál a karmester a bontáskor (a feladat címéből), a kódoló ezt örökli.
 2. Tervnél a tervező, amint a cél egy mondatban megvan (`plan-quiz-results-legymernok`).
 3. Önálló kérésnél (ember ír egy agentnek egy csatornában) az agent az első futásában `session_name`-mel javasol egyet; ha nem tesz így, az őr a futás végén a szál első üzenetéből egy ideiglenes nevet ad (`untitled-<dátum>`), és a felület sárgán jelzi, hogy nincs elnevezve.
+   - **Egy már elnevezett szálban (2026-12-18):** ha a szál nem ad nevet (nem a feladat felelőse a feladat szálában), az új munkamenet az agent saját korábbi, már lezárt munkamenetének nevét kapja a szálban (a tervező következő köre a terv szálában `plan-…` marad), ennek híján a szál első elnevezett munkamenetének nevét (nem egy már kiegészítettét) az agent nevével kiegészítve (a tesztelő a terv szálában: `plan-quiz-results-legymernok-tess`, a reviewer a kódoló szálában: `add-quiz-result-api-dto-rex`). Csak elnevezett munkamenet nélküli szálban marad `untitled-<dátum>`.
 4. Az ember bármikor átnevezheti (a felületen a név mellett ceruza). A régi név a névelőzményben megmarad, a keresés megtalálja.
 
 **Hol jelenik meg a név:** a szál címe (a szám mellett: `P-12/3 · add-quiz-result-api-dto`), az ág neve (`colony/<agent>/p12-3-add-quiz-result-api-dto`), a futásnapló, a PR címe előtagként, a munkamenet-tábla, az értesítések. Így egy értesítésből is látszik, miről szól, megnyitás nélkül.

@@ -79,6 +79,7 @@ const (
 	SentForApproval    Key = "direct.sentForApproval" // approver handle ("@norbi")
 	StepThinking       Key = "step.thinking"          // -
 	StepAnswering      Key = "step.answering"         // -
+	PlanGo             Key = "plan.go"                // - (the human's go-ahead for a Focus plan, as the PWA's button says)
 )
 
 var catalog = map[string]map[Key]string{
@@ -127,6 +128,7 @@ var catalog = map[string]map[Key]string{
 		SentForApproval:    "Ezt a feladatot jóváhagyásra küldtem (%s).",
 		StepThinking:       "Gondolkodik…",
 		StepAnswering:      "Válaszol…",
+		PlanGo:             "Mehet",
 	},
 	EN: {
 		MembersAdded:       "➕ @%s added %s",
@@ -173,7 +175,30 @@ var catalog = map[string]map[Key]string{
 		SentForApproval:    "I sent this task for approval (%s).",
 		StepThinking:       "Thinking…",
 		StepAnswering:      "Answering…",
+		PlanGo:             "Go",
 	},
+}
+
+// planChapters are the titles of a Focus plan's fixed chapters 1-11
+// (planfile.Template, whose own titles are the Hungarian ones), by language.
+// A chapter is identified by its n= number, so its title is free text.
+var planChapters = map[string][]string{
+	HU: {"Cél és háttér", "Projekt(ek) és érintett részek", "Követelmények", "Megoldás", "Nem cél",
+		"Elfogadási feltételek", "Kockázatok és nyitott pontok", "Bontási javaslat", "Kérdések és válaszok",
+		"Kiegészítések", "Átvételi jegyzőkönyv"},
+	EN: {"Goal and background", "Project(s) and affected parts", "Requirements", "Solution", "Out of scope",
+		"Acceptance criteria", "Risks and open points", "Breakdown proposal", "Questions and answers",
+		"Additions", "Acceptance record"},
+}
+
+// PlanChapter is the title of a plan's fixed chapter n (1-11) in lang;
+// "" for another n.
+func PlanChapter(lang string, n int) string {
+	titles := planChapters[Normalize(lang)]
+	if n < 1 || n > len(titles) {
+		return ""
+	}
+	return titles[n-1]
 }
 
 // T returns the text for key in lang (Default for an unknown language),

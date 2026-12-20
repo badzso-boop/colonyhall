@@ -87,6 +87,9 @@ type Supervisor struct {
 	DockerRunner DockerRunner
 	// Now overrides time.Now (tests).
 	Now func() time.Time
+	// RejectedRetryInterval overrides how often rejected agents are retried
+	// even when the server config version has not changed (tests).
+	RejectedRetryInterval time.Duration
 
 	host          *Client
 	claudeLimiter *ClaudeLimiter
@@ -113,23 +116,41 @@ type Supervisor struct {
 	testRunWake chan struct{}
 	deployWake  chan struct{}
 
-	mu               sync.Mutex
-	lastOK           time.Time
-	version          string
-	agents           map[string]*managed
-	rejected         []Rejected
-	reported         time.Time
-	exchangeOK       bool
-	worktrees        []Worktree
-	projectLocs      []ProjectLocation // the last matched checkouts
-	projectsScanned  bool              // projectLocs is set
-	fileFetchLimiter chan struct{}
-	agyUsage         []apispec.AgyUsageGroup
-	usageCheckedAt   time.Time
+	mu                   sync.Mutex
+	lastOK               time.Time
+	version              string
+	lastCfg              HostConfig
+	hasCfg               bool
+	lastReconcile        time.Time
+	agents               map[string]*managed
+	rejected             []Rejected
+	reported             time.Time
+	exchangeOK           bool
+	worktrees            []Worktree
+	projectLocs          []ProjectLocation // the last matched checkouts
+	projectsScanned      bool              // projectLocs is set
+	fileFetchLimiter     chan struct{}
+	agyUsage             []apispec.AgyUsageGroup
+	usageCheckedAt       time.Time
+	terminalFinishWarned map[string]terminalFinishWarn
+}
+
+type terminalFinishWarn struct {
+	startedAt time.Time
+	reason    string
 }
 
 // stateDir is the guard's own state folder.
 func (s *Supervisor) stateDir() string { return filepath.Dir(s.Cfg.SandboxDir) }
+
+const defaultRejectedRetryInterval = time.Minute
+
+func (s *Supervisor) rejectedRetryInterval() time.Duration {
+	if s.RejectedRetryInterval > 0 {
+		return s.RejectedRetryInterval
+	}
+	return defaultRejectedRetryInterval
+}
 
 func (s *Supervisor) now() time.Time {
 	if s.Now != nil {
@@ -218,7 +239,7 @@ func (s *Supervisor) start(ctx context.Context) error {
 		s.terminals.SetSocketName(s.Cfg.TmuxSocket)
 	}
 	s.terminals.SetOnStart(s.handleTerminalStart)
-	s.terminals.SetOnFinish(s.handleTerminalFinish)
+	s.terminals.SetOnFinishErr(s.handleTerminalFinish)
 	_ = s.terminals.AdoptExisting()
 	s.terminals.StartWatcher(ctx, 5*time.Second)
 
@@ -350,10 +371,15 @@ func (s *Supervisor) sync(ctx context.Context) {
 		return
 	}
 	s.mu.Lock()
-	s.lastOK = time.Now()
+	now := s.now()
+	s.lastOK = now
+	retryRejected := !changed && s.hasCfg && len(s.rejected) > 0 && now.Sub(s.lastReconcile) >= s.rejectedRetryInterval()
+	retryCfg := s.lastCfg
 	s.mu.Unlock()
 	if changed {
 		s.reconcile(ctx, cfg)
+	} else if retryRejected {
+		s.reconcile(ctx, retryCfg)
 	} else {
 		if s.previews != nil {
 			s.previews.CheckExpired(ctx)
@@ -385,11 +411,21 @@ func (s *Supervisor) sync(ctx context.Context) {
 func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 	s.storage.Set(cfg.Storage)
 	s.lang.Set(cfg.Language)
+	s.mu.Lock()
+	prevRejected := slices.Clone(s.rejected)
+	s.mu.Unlock()
+	logRejected := func(r Rejected, msg string, args ...any) {
+		if slices.Contains(prevRejected, r) {
+			s.Log.Debug(msg, args...)
+			return
+		}
+		s.Log.Warn(msg, args...)
+	}
 	var rejected []Rejected
 	want := map[string]bool{}
 	for _, ha := range cfg.Agents {
 		want[ha.AgentID] = true
-		grants := s.checkGrants(ha, &rejected)
+		grants := s.checkGrants(ha, prevRejected, &rejected)
 		s.mu.Lock()
 		m := s.agents[ha.AgentID]
 		s.mu.Unlock()
@@ -400,8 +436,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 			if ha.Sandbox {
 				reason = "direct mode runs without the sandbox; not allowed on this machine (guard.yaml allow_unsandboxed)"
 			}
-			rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason})
-			s.Log.Warn("guard: unsandboxed agent refused", "agent", "@"+ha.Handle, "reason", reason)
+			r := Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason}
+			rejected = append(rejected, r)
+			logRejected(r, "guard: unsandboxed agent refused", "agent", "@"+ha.Handle, "reason", reason)
 			if m != nil {
 				s.stop(ha.AgentID, "halt")
 			}
@@ -411,18 +448,20 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		if ha.WorktreeRepo != "" {
 			realRepo, reason := CheckGrant(ha.WorktreeRepo, s.roots, s.home)
 			if reason != "" {
-				rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: reason})
-				s.Log.Warn("guard: worktree_repo refused", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "reason", reason)
+				r := Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: reason}
+				rejected = append(rejected, r)
+				logRejected(r, "guard: worktree_repo refused", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "reason", reason)
 				if m != nil {
 					s.stop(ha.AgentID, "halt")
 				}
 				continue
 			}
 			ha.WorktreeRepo = realRepo
-			wtPath, branch, err := EnsureWorktree(ctx, ha.WorktreeRepo, ha.Handle)
+			wtPath, branch, err := ensureWorktree(ctx, ha.WorktreeRepo, ha.Handle, s.Log)
 			if err != nil {
-				rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: err.Error()})
-				s.Log.Warn("guard: worktree setup failed", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "err", err)
+				r := Rejected{AgentID: ha.AgentID, Path: ha.WorktreeRepo, Reason: err.Error()}
+				rejected = append(rejected, r)
+				logRejected(r, "guard: worktree setup failed", "agent", "@"+ha.Handle, "path", ha.WorktreeRepo, "err", err)
 				if m != nil {
 					s.stop(ha.AgentID, "halt")
 				}
@@ -433,8 +472,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		} else if !ha.Sandbox || ha.Mode == "direct" || ha.RootDir != "" {
 			realRoot, reason := CheckGrant(ha.RootDir, s.roots, s.home)
 			if reason != "" {
-				rejected = append(rejected, Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason})
-				s.Log.Warn("guard: root_dir refused", "agent", "@"+ha.Handle, "path", ha.RootDir, "reason", reason)
+				r := Rejected{AgentID: ha.AgentID, Path: ha.RootDir, Reason: reason}
+				rejected = append(rejected, r)
+				logRejected(r, "guard: root_dir refused", "agent", "@"+ha.Handle, "path", ha.RootDir, "reason", reason)
 				if m != nil {
 					s.stop(ha.AgentID, "halt")
 				}
@@ -475,6 +515,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 		}
 	}
 	s.version = cfg.Version
+	s.lastCfg = cfg
+	s.hasCfg = true
+	s.lastReconcile = s.now()
 	var curWT []Worktree
 	for _, m := range s.agents {
 		if m.worktree != nil {
@@ -515,17 +558,25 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 	}
 	if s.terminals != nil {
 		s.terminals.CheckHalted(halted)
+		if len(accepted) > 0 {
+			go s.terminals.DeliverPending()
+		}
 	}
 }
 
 // checkGrants keeps the grants that are valid on this machine.
-func (s *Supervisor) checkGrants(ha HostAgent, rejected *[]Rejected) []Grant {
+func (s *Supervisor) checkGrants(ha HostAgent, prevRejected []Rejected, rejected *[]Rejected) []Grant {
 	var out []Grant
 	for _, g := range ha.Grants {
 		real, reason := CheckGrant(g.Path, s.roots, s.home)
 		if reason != "" {
-			*rejected = append(*rejected, Rejected{AgentID: ha.AgentID, Path: g.Path, Reason: reason})
-			s.Log.Warn("guard: grant refused", "agent", "@"+ha.Handle, "path", g.Path, "reason", reason)
+			r := Rejected{AgentID: ha.AgentID, Path: g.Path, Reason: reason}
+			*rejected = append(*rejected, r)
+			if slices.Contains(prevRejected, r) {
+				s.Log.Debug("guard: grant refused", "agent", "@"+ha.Handle, "path", g.Path, "reason", reason)
+			} else {
+				s.Log.Warn("guard: grant refused", "agent", "@"+ha.Handle, "path", g.Path, "reason", reason)
+			}
 			continue
 		}
 		out = append(out, Grant{Path: real, Mode: g.Mode, Write: g.Mode == "write"})
@@ -968,11 +1019,59 @@ func (s *Supervisor) handleTerminalStart(meta *TerminalMeta) {
 	}
 }
 
-func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) {
-	if meta == nil {
+func (s *Supervisor) logTerminalFinishFailure(meta *TerminalMeta, reason, msg string, args ...any) {
+	key := meta.Handle + "/" + meta.Name
+	warn := terminalFinishWarn{startedAt: meta.StartedAt, reason: reason}
+	s.mu.Lock()
+	if s.terminalFinishWarned == nil {
+		s.terminalFinishWarned = make(map[string]terminalFinishWarn)
+	}
+	prev, seen := s.terminalFinishWarned[key]
+	repeat := seen && prev.startedAt.Equal(warn.startedAt) && prev.reason == warn.reason
+	if !repeat {
+		s.terminalFinishWarned[key] = warn
+	}
+	s.mu.Unlock()
+	if s.Log == nil {
 		return
 	}
-	dur := meta.Duration(time.Now())
+	if repeat {
+		s.Log.Debug(msg, args...)
+	} else {
+		s.Log.Warn(msg, args...)
+	}
+}
+
+func (s *Supervisor) clearTerminalFinishWarning(meta *TerminalMeta) {
+	key := meta.Handle + "/" + meta.Name
+	s.mu.Lock()
+	delete(s.terminalFinishWarned, key)
+	s.mu.Unlock()
+}
+
+func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) error {
+	if meta == nil {
+		return nil
+	}
+
+	s.mu.Lock()
+	var client *Client
+	for _, m := range s.agents {
+		if (meta.AgentID != "" && m.conf.AgentID == meta.AgentID) || cleanHandle(m.conf.Handle) == meta.Handle {
+			if m.agent != nil {
+				client = m.agent.Client
+			}
+			break
+		}
+	}
+	s.mu.Unlock()
+
+	if client == nil {
+		s.logTerminalFinishFailure(meta, "no_client", "guard: terminal finished but agent client not found; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name)
+		return errors.New("agent client not found")
+	}
+
+	dur := meta.Duration(s.now())
 	if meta.KilledBy != "" {
 		s.Log.Info("guard: terminal killed", "agent", "@"+meta.Handle, "name", meta.Name, "killed_by", meta.KilledBy, "duration", dur)
 	} else {
@@ -983,29 +1082,15 @@ func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) {
 		s.Log.Info("guard: terminal finished", "agent", "@"+meta.Handle, "name", meta.Name, "exit_code", exitCode, "duration", dur)
 	}
 
-	s.mu.Lock()
-	var client *Client
-	for _, m := range s.agents {
-		if m.conf.AgentID == meta.AgentID || cleanHandle(m.conf.Handle) == meta.Handle {
-			if m.agent != nil {
-				client = m.agent.Client
-			}
-			break
-		}
-	}
-	s.mu.Unlock()
-
-	if client == nil {
-		s.Log.Warn("guard: terminal finished but agent client not found", "agent_id", meta.AgentID, "name", meta.Name)
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := HandleTerminalFinish(ctx, s.lang.Get(), client, s.terminals, meta); err != nil {
-		s.Log.Warn("guard: handle terminal finish failed", "agent_id", meta.AgentID, "name", meta.Name, "err", err)
+		s.logTerminalFinishFailure(meta, err.Error(), "guard: handle terminal finish failed; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name, "err", err)
+		return err
 	}
+	s.clearTerminalFinishWarning(meta)
+	return nil
 }
 
 // report tells the server what this machine has.
@@ -1224,16 +1309,16 @@ func (t *hostTokens) Invalidate() {
 	t.mu.Unlock()
 }
 
-// bindable reports whether a preview port is still free on host: a port
-// another program holds (another guard on this machine, a developer's
-// server) is skipped instead of failing in docker compose.
-func bindable(host string) func(port int) bool {
-	return func(port int) bool {
+// bindable tries a preview port on host (nil: free): a port another program
+// holds (another guard on this machine, a developer's server) is skipped
+// instead of failing in docker compose; a host that is not this machine's
+// fails the allocation with its own error (PortPool.Allocate).
+func bindable(host string) func(port int) error {
+	return func(port int) error {
 		l, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 		if err != nil {
-			return false
+			return err
 		}
-		_ = l.Close()
-		return true
+		return l.Close()
 	}
 }

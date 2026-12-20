@@ -57,3 +57,20 @@ func TestT(t *testing.T) {
 		t.Errorf("weekday: %q", got)
 	}
 }
+
+// Every fixed chapter of a Focus plan has a title in every language.
+func TestPlanChapter(t *testing.T) {
+	for _, lang := range Languages {
+		for n := 1; n <= 11; n++ {
+			if PlanChapter(lang, n) == "" {
+				t.Errorf("%s: chapter %d has no title", lang, n)
+			}
+		}
+		if PlanChapter(lang, 0) != "" || PlanChapter(lang, 12) != "" {
+			t.Errorf("%s: a title outside 1-11", lang)
+		}
+	}
+	if PlanChapter(EN, 3) != "Requirements" || PlanChapter(HU, 3) != "Követelmények" {
+		t.Errorf("chapter 3: %q / %q", PlanChapter(EN, 3), PlanChapter(HU, 3))
+	}
+}
