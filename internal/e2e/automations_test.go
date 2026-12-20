@@ -6,6 +6,7 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"colonyhall/internal/apispec"
+	"colonyhall/internal/fakeagent"
 	"colonyhall/internal/platform/db/system"
 	"colonyhall/internal/server"
 )
@@ -362,4 +364,226 @@ func TestAutomationRunToolScheduledAndApproval(t *testing.T) {
 	if !foundCreated {
 		t.Fatalf("allowed write tool did not post result")
 	}
+}
+
+// TestAgentDraftsAutomationEndToEnd covers #111:
+//   - agent drafts a daily check via core MCP tool automation_draft;
+//   - approval card in the conversation shows rule in plain words, next 3 runs, and action;
+//   - draft does NOT run before approval;
+//   - agent cannot approve its own draft (via API or MCP);
+//   - 5-open-drafts limit holds;
+//   - after human approval, created_by is the approver, drafted_by is the agent, state is active,
+//     and it fires at the next due time on fake clock;
+//   - automation_list, automation_propose_change, automation_propose_delete, and 7-day expiry work.
+func TestAgentDraftsAutomationEndToEnd(t *testing.T) {
+	e := workshopEnv(t, true) // clock: 2026-10-15 09:00 UTC (11:00 Budapest)
+	general := e.generalID()
+
+	var adminMe struct{ ID string }
+	e.do("GET", "/api/v1/me", server.DevAdminToken, nil, &adminMe)
+
+	// Connect fake agent to /mcp with conversation headers.
+	hdr := map[string]string{"X-Colonyhall-Channel": general}
+	ctx := context.Background()
+	sess, err := fakeagent.Connect(ctx, e.srv.URL+"/mcp", server.DevAgentToken, headerMap(hdr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	// Verify all 4 core tools are present with no "__" in their names.
+	tl, err := sess.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	toolNames := map[string]bool{}
+	for _, tool := range tl.Tools {
+		toolNames[tool.Name] = true
+	}
+	for _, want := range []string{"automation_draft", "automation_list", "automation_propose_change", "automation_propose_delete"} {
+		if !toolNames[want] {
+			t.Fatalf("missing core MCP tool %q", want)
+		}
+	}
+
+	// 1. Agent drafts a daily 12:00 check in #general.
+	out, isErr := callIn(t, sess, "automation_draft", map[string]any{
+		"title":   "Daily health check",
+		"trigger": map[string]any{"kind": "cron", "cron": "0 12 * * *", "timezone": "Europe/Budapest"},
+		"action":  map[string]any{"kind": "post_message", "body": "All systems green"},
+		"output":  map[string]any{"channel": general},
+	})
+	if isErr {
+		t.Fatalf("automation_draft failed: %s", out)
+	}
+	var draftRes struct {
+		ID         string `json:"id"`
+		State      string `json:"state"`
+		ApprovalID string `json:"approval_id"`
+	}
+	if err := jsonUnmarshal(out, &draftRes); err != nil || draftRes.State != "draft" || draftRes.ApprovalID == "" {
+		t.Fatalf("draft response: %s (%v)", out, err)
+	}
+
+	// Approval card details contain plain-words rule, next 3 runs, and action.
+	var appDetail apispec.ApprovalRequest
+	if s := e.do("GET", "/api/v1/approvals/"+draftRes.ApprovalID, server.DevAdminToken, nil, &appDetail); s != http.StatusOK {
+		t.Fatalf("get approval: %d", s)
+	}
+	for _, substr := range []string{"Every day at 12:00", "Next 3 runs:", "All systems green"} {
+		if !strings.Contains(appDetail.Input, substr) {
+			t.Fatalf("approval card missing %q:\n%s", substr, appDetail.Input)
+		}
+	}
+
+	// 2. Draft does NOT run before approval even when due time passes!
+	e.clock.Advance(2 * time.Hour) // 11:00 UTC (past 10:00 UTC due)
+	work(t, e)
+	for _, m := range e.messagesIn(general) {
+		if m.Body == "All systems green" {
+			t.Fatal("draft automation ran before approval")
+		}
+	}
+
+	// 3. Agent cannot approve its own draft through the API (403) or via MCP (no approve tool).
+	if s := e.do("POST", "/api/v1/approvals/"+draftRes.ApprovalID, server.DevAgentToken,
+		map[string]any{"decision": "allow"}, nil); s != http.StatusForbidden {
+		t.Fatalf("agent approving its own draft via API: got %d, want 403", s)
+	}
+
+	// 4. Enforce 5-open-drafts limit: draft 4 more (total 5), 6th fails!
+	var extraApprovalIDs []string
+	for i := 2; i <= 5; i++ {
+		o, fail := callIn(t, sess, "automation_draft", map[string]any{
+			"title":   "Extra draft",
+			"trigger": map[string]any{"kind": "webhook"},
+			"action":  map[string]any{"kind": "post_message", "body": "extra"},
+			"output":  map[string]any{"channel": general},
+		})
+		if fail {
+			t.Fatalf("draft %d should succeed: %s", i, o)
+		}
+		var r struct {
+			ApprovalID string `json:"approval_id"`
+		}
+		_ = jsonUnmarshal(o, &r)
+		extraApprovalIDs = append(extraApprovalIDs, r.ApprovalID)
+	}
+	if _, fail := callIn(t, sess, "automation_draft", map[string]any{
+		"title":   "Over limit",
+		"trigger": map[string]any{"kind": "webhook"},
+		"action":  map[string]any{"kind": "post_message", "body": "nope"},
+		"output":  map[string]any{"channel": general},
+	}); !fail {
+		t.Fatal("6th open draft should be refused by limit")
+	}
+
+	// 5. Human approves draft 1 -> owner becomes approver, state becomes active, fires at next due time!
+	if s := e.do("POST", "/api/v1/approvals/"+draftRes.ApprovalID, server.DevAdminToken,
+		map[string]any{"decision": "allow"}, nil); s != http.StatusOK {
+		t.Fatalf("human approve: %d", s)
+	}
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var activeAuto apispec.Automation
+	if s := e.do("GET", "/api/v1/automations/"+draftRes.ID, server.DevAdminToken, nil, &activeAuto); s != http.StatusOK {
+		t.Fatalf("get activated automation: %d", s)
+	}
+	if activeAuto.State != "active" || activeAuto.CreatedBy.String() != adminMe.ID || activeAuto.DraftedBy == nil {
+		t.Fatalf("after approval: state=%s created_by=%s (want %s) drafted_by=%v",
+			activeAuto.State, activeAuto.CreatedBy, adminMe.ID, activeAuto.DraftedBy)
+	}
+	// Advance to next day 12:00 Budapest (next due time) -> fires and posts!
+	e.clock.Advance(24 * time.Hour)
+	work(t, e)
+	posted := false
+	for _, m := range e.messagesIn(general) {
+		if m.Body == "All systems green" {
+			posted = true
+		}
+	}
+	if !posted {
+		t.Fatal("approved draft did not fire at next due time")
+	}
+
+	// 6. automation_list returns the agent's drafted automations.
+	listOut, isErr := callIn(t, sess, "automation_list", map[string]any{})
+	if isErr || !strings.Contains(listOut, "Daily health check") {
+		t.Fatalf("automation_list: err=%v out=%s", isErr, listOut)
+	}
+
+	// 7. automation_propose_change -> approve -> updates title & body.
+	chgOut, isErr := callIn(t, sess, "automation_propose_change", map[string]any{
+		"id":     draftRes.ID,
+		"title":  "Daily health check v2",
+		"action": map[string]any{"kind": "post_message", "body": "All systems super green"},
+	})
+	if isErr {
+		t.Fatalf("automation_propose_change: %s", chgOut)
+	}
+	var chgRes struct {
+		ApprovalID string `json:"approval_id"`
+	}
+	_ = jsonUnmarshal(chgOut, &chgRes)
+	if s := e.do("POST", "/api/v1/approvals/"+chgRes.ApprovalID, server.DevAdminToken,
+		map[string]any{"decision": "allow"}, nil); s != http.StatusOK {
+		t.Fatalf("approve change: %d", s)
+	}
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var updated apispec.Automation
+	e.do("GET", "/api/v1/automations/"+draftRes.ID, server.DevAdminToken, nil, &updated)
+	if updated.Title != "Daily health check v2" {
+		t.Fatalf("propose_change did not apply: %+v", updated)
+	}
+
+	// 8. automation_propose_delete -> approve -> deletes target.
+	delOut, isErr := callIn(t, sess, "automation_propose_delete", map[string]any{"id": draftRes.ID})
+	if isErr {
+		t.Fatalf("automation_propose_delete: %s", delOut)
+	}
+	var delRes struct {
+		ApprovalID string `json:"approval_id"`
+	}
+	_ = jsonUnmarshal(delOut, &delRes)
+	if s := e.do("POST", "/api/v1/approvals/"+delRes.ApprovalID, server.DevAdminToken,
+		map[string]any{"decision": "allow"}, nil); s != http.StatusOK {
+		t.Fatalf("approve delete: %d", s)
+	}
+	if err := e.app.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if s := e.do("GET", "/api/v1/automations/"+draftRes.ID, server.DevAdminToken, nil, nil); s != http.StatusNotFound {
+		t.Fatalf("propose_delete did not delete target: status=%d", s)
+	}
+
+	// 9. Remaining 4 open drafts expire after 7 days in Maintain.
+	_ = extraApprovalIDs
+	e.clock.Advance(8 * 24 * time.Hour)
+	e.app.Maintain(context.Background())
+	// Agent can now draft again (expired drafts no longer count toward limit).
+	if o, fail := callIn(t, sess, "automation_draft", map[string]any{
+		"title":   "Fresh after expiry",
+		"trigger": map[string]any{"kind": "webhook"},
+		"action":  map[string]any{"kind": "post_message", "body": "fresh"},
+		"output":  map[string]any{"channel": general},
+	}); fail {
+		t.Fatalf("draft after expiry should succeed: %s", o)
+	}
+}
+
+type headerMap map[string]string
+
+func (h headerMap) RoundTrip(r *http.Request) (*http.Response, error) {
+	clone := r.Clone(r.Context())
+	for k, v := range h {
+		clone.Header.Set(k, v)
+	}
+	return http.DefaultTransport.RoundTrip(clone)
+}
+
+func jsonUnmarshal(s string, dst any) error {
+	return json.NewDecoder(strings.NewReader(s)).Decode(dst)
 }

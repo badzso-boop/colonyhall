@@ -31,6 +31,20 @@ const (
 	ActionRunTool     = "run_tool"
 )
 
+// Draft proposal operations (#111).
+const (
+	DraftOpCreate = "create"
+	DraftOpUpdate = "update"
+	DraftOpDelete = "delete"
+)
+
+// Draft limits (#111).
+const (
+	MaxOpenDraftsPerAgent = 5
+	DraftExpiry           = 7 * 24 * time.Hour
+	DraftPreviewRuns      = 3
+)
+
 // Automation event types (audit log & live updates).
 const (
 	EventAutomationCreated        = "automation.created"
@@ -76,6 +90,9 @@ var (
 	ErrAutoCannotRun        = errors.New("this automation cannot be run in its current state")
 	ErrAutoRunToolAdminOnly = errors.New("only workspace owners and admins can create tool automations")
 	ErrCallNotApproved      = errors.New("call was not approved")
+	ErrDraftLimitReached    = errors.New("at most 5 open automation drafts per agent")
+	ErrDraftExpired         = errors.New("automation draft has expired")
+	ErrAgentOnly            = errors.New("this tool is for agents only")
 )
 
 // AutomationTrigger describes when an automation runs.
@@ -129,6 +146,10 @@ type Automation struct {
 	LastError           string
 	ConsecutiveFailures int
 	FailureNotified     bool
+	DraftOp             string
+	TargetAutomationID  ids.ID
+	ApprovalID          ids.ID
+	ExpiresAt           *time.Time
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	DeletedAt           *time.Time

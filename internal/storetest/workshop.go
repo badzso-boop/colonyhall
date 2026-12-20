@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"colonyhall/internal/modules/approval"
 	"colonyhall/internal/modules/secrets"
 	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/platform/db"
@@ -364,5 +365,48 @@ func testRoutines(t *testing.T, b Backend) {
 	must(t, st.DeleteAutomation(ctx, f.ws.ID, auto.ID, t0.Add(2*time.Minute)))
 	if _, err := st.GetAutomation(ctx, f.ws.ID, auto.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("deleted automation should not be found: %v", err)
+	}
+
+	// Agent drafts (#111): CountOpenDraftsByAgent, ListAutomationsByDrafter, GetAutomationByApproval, ActivateDraftAutomation, ExpireDraftAutomations.
+	appReq := approval.ApprovalRequest{ID: gen.New(), WorkspaceID: f.ws.ID, AgentID: f.agent.ID, ChannelID: f.channel.ID,
+		ToolName: "automation_draft", Input: "{}", State: approval.StatePending, CreatedAt: t0, ExpiresAt: t0.Add(7 * 24 * time.Hour)}
+	must(t, b.Approval.Create(ctx, appReq))
+	expFuture := t0.Add(7 * 24 * time.Hour)
+	expPast := t0.Add(-time.Hour)
+	draft1 := workshop.Automation{
+		ID: gen.New(), WorkspaceID: f.ws.ID, CreatedBy: f.agent.ID, DraftedBy: f.agent.ID,
+		Title: "Draft 1", State: workshop.AutoDraft, DraftOp: workshop.DraftOpCreate,
+		Trigger: auto.Trigger, Action: auto.Action, Output: auto.Output,
+		ApprovalID: appReq.ID, ExpiresAt: &expFuture, CreatedAt: t0, UpdatedAt: t0,
+	}
+	draftOld := draft1
+	draftOld.ID, draftOld.Title, draftOld.ApprovalID, draftOld.ExpiresAt = gen.New(), "Expired Draft", ids.Nil, &expPast
+	must(t, st.InsertAutomation(ctx, draft1))
+	must(t, st.InsertAutomation(ctx, draftOld))
+	cnt, err := st.CountOpenDraftsByAgent(ctx, f.ws.ID, f.agent.ID, t0)
+	must(t, err)
+	if cnt != 1 {
+		t.Fatalf("CountOpenDraftsByAgent: got %d, want 1", cnt)
+	}
+	byApp, err := st.GetAutomationByApproval(ctx, f.ws.ID, appReq.ID)
+	must(t, err)
+	if byApp.ID != draft1.ID {
+		t.Fatalf("GetAutomationByApproval: %+v", byApp)
+	}
+	must(t, st.ActivateDraftAutomation(ctx, f.ws.ID, draft1.ID, f.human.ID, t0.Add(time.Minute)))
+	actAuto, err := st.GetAutomation(ctx, f.ws.ID, draft1.ID)
+	must(t, err)
+	if actAuto.State != workshop.AutoActive || actAuto.CreatedBy != f.human.ID || actAuto.DraftedBy != f.agent.ID {
+		t.Fatalf("after ActivateDraftAutomation: %+v", actAuto)
+	}
+	byDrafter, err := st.ListAutomationsByDrafter(ctx, f.ws.ID, f.agent.ID)
+	must(t, err)
+	if len(byDrafter) != 2 {
+		t.Fatalf("ListAutomationsByDrafter: %+v", byDrafter)
+	}
+	expired, err := st.ExpireDraftAutomations(sys, t0)
+	must(t, err)
+	if expired != 1 {
+		t.Fatalf("ExpireDraftAutomations: got %d, want 1", expired)
 	}
 }

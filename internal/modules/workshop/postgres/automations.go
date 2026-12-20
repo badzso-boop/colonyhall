@@ -26,6 +26,8 @@ func toAutomation(r sqlcgen.Automation) workshop.Automation {
 		LastError:           r.LastError,
 		ConsecutiveFailures: int(r.ConsecutiveFailures),
 		FailureNotified:     r.FailureNotified,
+		DraftOp:             r.DraftOp,
+		ExpiresAt:           r.ExpiresAt,
 		CreatedAt:           r.CreatedAt,
 		UpdatedAt:           r.UpdatedAt,
 		DeletedAt:           r.DeletedAt,
@@ -35,6 +37,12 @@ func toAutomation(r sqlcgen.Automation) workshop.Automation {
 	}
 	if r.LastMessageID != nil {
 		a.LastMessageID = *r.LastMessageID
+	}
+	if r.TargetAutomationID != nil {
+		a.TargetAutomationID = *r.TargetAutomationID
+	}
+	if r.ApprovalID != nil {
+		a.ApprovalID = *r.ApprovalID
 	}
 	_ = json.Unmarshal(r.Trigger, &a.Trigger)
 	_ = json.Unmarshal(r.Action, &a.Action)
@@ -59,7 +67,11 @@ func (s *Store) InsertAutomation(ctx context.Context, a workshop.Automation) err
 	return s.q(ctx).InsertAutomation(ctx, sqlcgen.InsertAutomationParams{
 		ID: a.ID, WorkspaceID: a.WorkspaceID, CreatedBy: a.CreatedBy,
 		DraftedBy: ids.NilAsNull(a.DraftedBy), Title: a.Title, State: a.State,
-		Trigger: tr, Action: ac, Output: out, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		Trigger: tr, Action: ac, Output: out, DraftOp: a.DraftOp,
+		TargetAutomationID: ids.NilAsNull(a.TargetAutomationID),
+		ApprovalID:         ids.NilAsNull(a.ApprovalID),
+		ExpiresAt:          a.ExpiresAt,
+		CreatedAt:          a.CreatedAt, UpdatedAt: a.UpdatedAt,
 	})
 }
 
@@ -136,4 +148,51 @@ func (s *Store) DeleteAutomation(ctx context.Context, workspaceID, id ids.ID, at
 		WorkspaceID: workspaceID, ID: id, DeletedAt: &at,
 	})
 	return db.Affected(n, err)
+}
+
+// GetAutomationByApproval implements workshop.Store.
+func (s *Store) GetAutomationByApproval(ctx context.Context, workspaceID, approvalID ids.ID) (workshop.Automation, error) {
+	r, err := s.q(ctx).GetAutomationByApproval(ctx, sqlcgen.GetAutomationByApprovalParams{
+		WorkspaceID: workspaceID, ApprovalID: ids.NilAsNull(approvalID),
+	})
+	if err != nil {
+		return workshop.Automation{}, db.NotFound(err)
+	}
+	return toAutomation(r), nil
+}
+
+// CountOpenDraftsByAgent implements workshop.Store.
+func (s *Store) CountOpenDraftsByAgent(ctx context.Context, workspaceID, agentID ids.ID, now time.Time) (int, error) {
+	n, err := s.q(ctx).CountOpenDraftsByAgent(ctx, sqlcgen.CountOpenDraftsByAgentParams{
+		WorkspaceID: workspaceID, DraftedBy: ids.NilAsNull(agentID), ExpiresAt: &now,
+	})
+	return int(n), err
+}
+
+// ListAutomationsByDrafter implements workshop.Store.
+func (s *Store) ListAutomationsByDrafter(ctx context.Context, workspaceID, agentID ids.ID) ([]workshop.Automation, error) {
+	rs, err := s.q(ctx).ListAutomationsByDrafter(ctx, sqlcgen.ListAutomationsByDrafterParams{
+		WorkspaceID: workspaceID, DraftedBy: ids.NilAsNull(agentID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]workshop.Automation, len(rs))
+	for i, r := range rs {
+		out[i] = toAutomation(r)
+	}
+	return out, nil
+}
+
+// ActivateDraftAutomation implements workshop.Store.
+func (s *Store) ActivateDraftAutomation(ctx context.Context, workspaceID, id, createdBy ids.ID, updatedAt time.Time) error {
+	n, err := s.q(ctx).ActivateDraftAutomation(ctx, sqlcgen.ActivateDraftAutomationParams{
+		WorkspaceID: workspaceID, ID: id, CreatedBy: createdBy, UpdatedAt: updatedAt,
+	})
+	return db.Affected(n, err)
+}
+
+// ExpireDraftAutomations implements workshop.Store.
+func (s *Store) ExpireDraftAutomations(ctx context.Context, now time.Time) (int64, error) {
+	return s.q(ctx).ExpireDraftAutomations(ctx, &now)
 }

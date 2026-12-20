@@ -174,8 +174,8 @@ SELECT * FROM routine_run WHERE workspace_id = $1 AND automation_id = $2 ORDER B
 DELETE FROM routine_run WHERE created_at < $1;
 
 -- name: InsertAutomation :exec
-INSERT INTO automation (id, workspace_id, created_by, drafted_by, title, state, trigger, action, output, created_at, updated_at)
-VALUES ($1, $2, $3, sqlc.narg(drafted_by), $4, $5, $6, $7, $8, $9, $10);
+INSERT INTO automation (id, workspace_id, created_by, drafted_by, title, state, trigger, action, output, draft_op, target_automation_id, approval_id, expires_at, created_at, updated_at)
+VALUES ($1, $2, $3, sqlc.narg(drafted_by), $4, $5, $6, $7, $8, $9, sqlc.narg(target_automation_id), sqlc.narg(approval_id), $10, $11, $12);
 
 -- name: UpdateAutomation :execrows
 UPDATE automation SET title = $3, trigger = $4, action = $5, output = $6, updated_at = $7
@@ -202,3 +202,22 @@ WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
 -- name: DeleteAutomation :execrows
 UPDATE automation SET state = 'deleted', deleted_at = $3, updated_at = $3
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
+
+-- name: GetAutomationByApproval :one
+SELECT * FROM automation WHERE workspace_id = $1 AND approval_id = $2 AND deleted_at IS NULL;
+
+-- name: CountOpenDraftsByAgent :one
+SELECT count(*)::integer FROM automation
+WHERE workspace_id = $1 AND drafted_by = $2 AND state = 'draft' AND deleted_at IS NULL
+  AND (expires_at IS NULL OR expires_at > $3);
+
+-- name: ListAutomationsByDrafter :many
+SELECT * FROM automation WHERE workspace_id = $1 AND drafted_by = $2 AND deleted_at IS NULL ORDER BY created_at DESC, id DESC;
+
+-- name: ActivateDraftAutomation :execrows
+UPDATE automation SET created_by = $3, state = 'active', draft_op = '', expires_at = NULL, updated_at = $4
+WHERE workspace_id = $1 AND id = $2 AND state = 'draft' AND deleted_at IS NULL;
+
+-- name: ExpireDraftAutomations :execrows
+UPDATE automation SET state = 'deleted', deleted_at = $1, updated_at = $1
+WHERE state = 'draft' AND deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= $1;

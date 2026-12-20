@@ -81,6 +81,13 @@ func (a *App) Maintain(ctx context.Context) {
 		} else if n > 0 {
 			a.logger.Info("deleted old routine runs", "rows", n)
 		}
+		if n, err := a.Workshop.ExpireDraftAutomations(ctx); err != nil {
+			if ctx.Err() == nil {
+				a.logger.Warn("expired draft automation cleanup failed", "err", err)
+			}
+		} else if n > 0 {
+			a.logger.Info("expired draft automations", "rows", n)
+		}
 	}
 	res, err := a.Identity.CleanupCredentials(ctx)
 	if err != nil {

@@ -299,6 +299,10 @@ type Automation struct {
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	DeletedAt           *time.Time
+	DraftOp             string
+	TargetAutomationID  *uuid.UUID
+	ApprovalID          *uuid.UUID
+	ExpiresAt           *time.Time
 }
 
 type BreakGlass struct {

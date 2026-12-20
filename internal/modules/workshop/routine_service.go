@@ -429,6 +429,12 @@ func (s *Service) HandleEvent(ctx context.Context, ev eventlog.Event) error {
 			return nil
 		}
 		return s.onAction(ctx, ev.WorkspaceID, p)
+	case approval.EventApprovalDecided:
+		var p approval.ApprovalDecided
+		if json.Unmarshal(ev.Payload, &p) != nil {
+			return nil
+		}
+		return s.onApprovalDecided(ctx, ev.WorkspaceID, p)
 	}
 	return nil
 }

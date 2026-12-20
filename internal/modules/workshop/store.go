@@ -91,4 +91,10 @@ type Store interface {
 	RecordAutomationRun(ctx context.Context, workspaceID, id ids.ID, at time.Time, messageID ids.ID, runErr string) error
 	SetAutomationFailureState(ctx context.Context, workspaceID, id ids.ID, consecutive int, notified bool) error
 	DeleteAutomation(ctx context.Context, workspaceID, id ids.ID, at time.Time) error
+	// Agent automation drafts (#111).
+	GetAutomationByApproval(ctx context.Context, workspaceID, approvalID ids.ID) (Automation, error)
+	CountOpenDraftsByAgent(ctx context.Context, workspaceID, agentID ids.ID, now time.Time) (int, error)
+	ListAutomationsByDrafter(ctx context.Context, workspaceID, agentID ids.ID) ([]Automation, error)
+	ActivateDraftAutomation(ctx context.Context, workspaceID, id, createdBy ids.ID, updatedAt time.Time) error
+	ExpireDraftAutomations(ctx context.Context, now time.Time) (int64, error)
 }
