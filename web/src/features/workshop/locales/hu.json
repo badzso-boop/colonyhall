@@ -141,7 +141,7 @@
     "removeEnv": "Változó törlése",
     "savedSecrets": "Mentett titkos változók:",
     "sandbox": "Futtatás bubblewrap sandboxban",
-    "sandboxHint": "Linuxon ajánlott. Kikapcsolásához allow_unsandboxed: true kell a guard.yaml-ban.",
+    "sandboxHint": "Linuxon ajánlott. Kikapcsolásához allow_unsandboxed: true kell a guard.yaml-ban. A sandbox csak a rendszermappákat (/usr, /bin, /lib*, /opt, /etc) látja, ideiglenes $HOME mellett, ezért a saját mappába telepített parancsokhoz (pl. nvm npx, uv tool, ~/.local/bin) rendszerszintű telepítés vagy a sandbox kikapcsolása kell.",
     "network": "Engedélyezett hálózati címek (host:port, soronként egy)",
     "networkHint": "Üresen hagyva a sandboxból minden hálózati forgalom tiltott.",
     "logs": "Napló",

@@ -141,7 +141,7 @@
     "removeEnv": "Remove variable",
     "savedSecrets": "Saved secret variables:",
     "sandbox": "Run in bubblewrap sandbox",
-    "sandboxHint": "Recommended on Linux. Turning it off requires allow_unsandboxed: true in guard.yaml.",
+    "sandboxHint": "Recommended on Linux. Turning it off requires allow_unsandboxed: true in guard.yaml. The sandbox only exposes system paths (/usr, /bin, /lib*, /opt, /etc) with a temporary $HOME, so commands installed under your home directory (such as nvm npx, uv tool, or ~/.local/bin) need a system-wide install or turning the sandbox off.",
     "network": "Allowed network hosts (host:port, one per line)",
     "networkHint": "Leave empty to block all network access from the sandbox.",
     "logs": "Logs",

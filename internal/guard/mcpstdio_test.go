@@ -7,6 +7,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -231,5 +234,86 @@ func TestMCPManagerUnsandboxedWithoutAllowRefuses(t *testing.T) {
 	}
 	if _, _, err := mgr.CallTool(context.Background(), "unsandboxed-1", "ping", nil); err == nil || !strings.Contains(err.Error(), "refused by the machine") {
 		t.Fatalf("expected refused error from CallTool, got %v", err)
+	}
+}
+
+func TestMCPManagerBuildSandboxedCommandHidesSecrets(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("bubblewrap sandbox is Linux-only")
+	}
+	base := t.TempDir()
+	colonyBin := filepath.Join(base, "colony")
+	if err := os.WriteFile(colonyBin, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(base, "home")
+	mgr := NewMCPManager(MCPManagerConfig{
+		Enabled:  true,
+		StateDir: filepath.Join(base, "state"),
+		Sandbox: &Sandbox{
+			Bwrap:     "/usr/bin/bwrap",
+			Home:      home,
+			Root:      filepath.Join(base, "sandbox-root"),
+			ColonyBin: colonyBin,
+		},
+	})
+	const secretVal = "super-secret-bwrap-env-value-42"
+	envSlice := []string{"MY_PLAIN=hello", "MY_SECRET=" + secretVal}
+
+	cases := []struct {
+		name      string
+		network   []string
+		wantProxy bool
+	}{
+		{name: "no-network", network: nil, wantProxy: false},
+		{name: "with-network", network: []string{"api.example.com:443"}, wantProxy: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd, proxy, err := mgr.buildSandboxedCommand(context.Background(), HostMCPServer{
+				ConnectorID: "conn-" + tc.name,
+				Slug:        "srv",
+				Command:     "/usr/bin/node",
+				Args:        []string{"server.js"},
+				Sandbox:     true,
+				Network:     tc.network,
+			}, "/usr/bin/node", envSlice)
+			if err != nil {
+				t.Fatalf("buildSandboxedCommand: %v", err)
+			}
+			if proxy != nil {
+				defer func() { _ = proxy.Close() }()
+			}
+			for _, arg := range cmd.Args {
+				if strings.Contains(arg, secretVal) {
+					t.Fatalf("secret value leaked into cmd.Args: %v", cmd.Args)
+				}
+				if arg == "--setenv" || arg == "--clearenv" {
+					t.Fatalf("unexpected %s in cmd.Args: %v", arg, cmd.Args)
+				}
+			}
+			if !slices.Contains(cmd.Env, "MY_SECRET="+secretVal) {
+				t.Fatalf("expected MY_SECRET in cmd.Env, got %v", cmd.Env)
+			}
+			if !slices.Contains(cmd.Env, "MY_PLAIN=hello") {
+				t.Fatalf("expected MY_PLAIN in cmd.Env, got %v", cmd.Env)
+			}
+			hasProxy := slices.Contains(cmd.Env, "HTTPS_PROXY=http://127.0.0.1:3128")
+			if hasProxy != tc.wantProxy {
+				t.Fatalf("HTTPS_PROXY present=%v, want %v (env=%v)", hasProxy, tc.wantProxy, cmd.Env)
+			}
+		})
+	}
+
+	// Commands inside $HOME fail immediately with an actionable explanation.
+	homeCmd := filepath.Join(home, ".nvm", "versions", "node", "bin", "npx")
+	_, _, err := mgr.buildSandboxedCommand(context.Background(), HostMCPServer{
+		ConnectorID: "conn-home",
+		Slug:        "homecmd",
+		Command:     homeCmd,
+		Sandbox:     true,
+	}, homeCmd, envSlice)
+	if err == nil || !strings.Contains(err.Error(), "home directory") {
+		t.Fatalf("expected clear home-directory sandbox error, got %v", err)
 	}
 }

@@ -155,9 +155,6 @@ func (s *Service) StartOAuth(ctx context.Context, by identity.Actor, connectorID
 		if err := s.Store.UpdateConnector(ctx, c); err != nil {
 			return notFound(err)
 		}
-		if err := s.Store.SetConnectorState(ctx, c.WorkspaceID, c.ID, StateOK, "", false, now); err != nil {
-			return notFound(err)
-		}
 		return s.Store.InsertOAuthPending(ctx, OAuthPending{
 			ID:             pendingID,
 			WorkspaceID:    by.WorkspaceID,

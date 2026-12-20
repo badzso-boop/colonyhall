@@ -145,7 +145,7 @@ func newFakeOAuthServer(t *testing.T) *fakeOAuthServer {
 				"expires_in":    300,
 			})
 		case "refresh_token":
-			if f.failRefresh || r.Form.Get("refresh_token") != f.refreshToken {
+			if f.failRefresh || r.Form.Get("refresh_token") != f.refreshToken || r.Form.Get("resource") != f.mcpURL {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusBadRequest)
 				_ = json.NewEncoder(w).Encode(map[string]any{"error": "invalid_grant"})
@@ -266,10 +266,17 @@ func TestWorkshopOAuthEndToEnd(t *testing.T) {
 		t.Fatalf("grant: %d", s)
 	}
 
-	// Start OAuth flow -> returns authorize URL.
+	// Start OAuth flow -> returns authorize URL, and abandoning sign-in keeps needs_login.
 	var start apispec.OAuthStartResponse
 	if s := e.do("POST", "/api/v1/workshop/connectors/"+c.Id.String()+"/oauth/start", admin, nil, &start); s != http.StatusOK {
 		t.Fatalf("oauth start: %d", s)
+	}
+	var afterStart apispec.Connector
+	if s := e.do("GET", "/api/v1/workshop/connectors/"+c.Id.String(), admin, nil, &afterStart); s != http.StatusOK {
+		t.Fatalf("get connector after start: %d", s)
+	}
+	if afterStart.State != "needs_login" {
+		t.Fatalf("abandoned oauth start must keep needs_login, got %q", afterStart.State)
 	}
 
 	// Follow fake IdP authorize endpoint (no redirect following) to get code + state.
@@ -442,6 +449,16 @@ func TestWorkshopOAuthEndToEnd(t *testing.T) {
 	}
 	if c.State != "needs_login" || c.LastError == nil || *c.LastError != "sign in again" {
 		t.Fatalf("expected needs_login state, got %+v", c)
+	}
+	// Starting re-auth and abandoning it must keep needs_login (not flip back to ok).
+	if s := e.do("POST", "/api/v1/workshop/connectors/"+c.Id.String()+"/oauth/start", admin, nil, &start); s != http.StatusOK {
+		t.Fatalf("oauth re-start: %d", s)
+	}
+	if s := e.do("GET", "/api/v1/workshop/connectors/"+c.Id.String(), admin, nil, &c); s != http.StatusOK {
+		t.Fatalf("get connector after abandoned re-start: %d", s)
+	}
+	if c.State != "needs_login" {
+		t.Fatalf("abandoned re-auth must keep needs_login, got %q", c.State)
 	}
 
 	// Wait briefly for the activity consumer to process EventConnectorNeedsLogin.

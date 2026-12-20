@@ -162,7 +162,7 @@ func newFakeOAuthMCP(t *testing.T) *fakeOAuthMCP {
 				"expires_in":    300,
 			})
 		case "refresh_token":
-			if f.failRefresh || r.Form.Get("refresh_token") != f.refreshToken {
+			if f.failRefresh || r.Form.Get("refresh_token") != f.refreshToken || r.Form.Get("resource") != f.mcpURL {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusBadRequest)
 				_ = json.NewEncoder(w).Encode(map[string]any{"error": "invalid_grant"})
@@ -282,7 +282,12 @@ func TestOAuthFlowDiscoverDCRExchangeRefreshAndCall(t *testing.T) {
 		t.Fatalf("call tool: %+v %v", res, err)
 	}
 
-	// Refresh rotates both access and refresh tokens.
+	// Refresh without matching RFC 8707 resource is rejected by the server.
+	if _, err := c.Refresh(ctx, meta.TokenEndpoint, reg.ClientID, reg.ClientSecret, tok.RefreshToken, ""); err == nil {
+		t.Fatal("expected refresh without resource parameter to be rejected")
+	}
+
+	// Refresh rotates both access and refresh tokens when resource is sent.
 	tok2, err := c.Refresh(ctx, meta.TokenEndpoint, reg.ClientID, reg.ClientSecret, tok.RefreshToken, f.mcpURL)
 	if err != nil {
 		t.Fatalf("refresh: %v", err)

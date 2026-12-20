@@ -5,6 +5,7 @@ package mcpremote
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -272,27 +273,65 @@ func (c *Client) Exchange(ctx context.Context, tokenEndpoint, clientID, clientSe
 	}, nil
 }
 
-// Refresh implements workshop.OAuthClient using golang.org/x/oauth2 through the
-// egress HTTP client.
-func (c *Client) Refresh(ctx context.Context, tokenEndpoint, clientID, clientSecret, refreshToken, _ string) (workshop.OAuthToken, error) {
-	ctx = context.WithValue(ctx, oauth2.HTTPClient, c.oauthHTTPClient())
-	cfg := oauth2.Config{
-		ClientID:     clientID,
-		ClientSecret: clientSecret,
-		Endpoint:     oauth2.Endpoint{TokenURL: tokenEndpoint},
+// Refresh implements workshop.OAuthClient through the egress HTTP client,
+// including the RFC 8707 resource parameter required by the MCP authorization spec.
+func (c *Client) Refresh(ctx context.Context, tokenEndpoint, clientID, clientSecret, refreshToken, resource string) (workshop.OAuthToken, error) {
+	form := url.Values{}
+	form.Set("grant_type", "refresh_token")
+	form.Set("refresh_token", refreshToken)
+	if resource != "" {
+		form.Set("resource", resource)
 	}
-	ts := cfg.TokenSource(ctx, &oauth2.Token{
-		RefreshToken: refreshToken,
-		Expiry:       time.Now().Add(-time.Hour),
-	})
-	tok, err := ts.Token()
+	if clientID != "" && clientSecret == "" {
+		form.Set("client_id", clientID)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenEndpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return workshop.OAuthToken{}, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	if clientID != "" && clientSecret != "" {
+		req.SetBasicAuth(url.QueryEscape(clientID), url.QueryEscape(clientSecret))
+	}
+	resp, err := c.oauthHTTPClient().Do(req)
 	if err != nil {
 		return workshop.OAuthToken{}, clean(err)
 	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return workshop.OAuthToken{}, clean(err)
+	}
+	var payload struct {
+		AccessToken      string  `json:"access_token"`
+		RefreshToken     string  `json:"refresh_token"`
+		TokenType        string  `json:"token_type"`
+		ExpiresIn        float64 `json:"expires_in"`
+		Error            string  `json:"error"`
+		ErrorDescription string  `json:"error_description"`
+	}
+	_ = json.Unmarshal(body, &payload)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if payload.Error != "" {
+			if payload.ErrorDescription != "" {
+				return workshop.OAuthToken{}, fmt.Errorf("oauth refresh failed: %s (%s)", payload.Error, payload.ErrorDescription)
+			}
+			return workshop.OAuthToken{}, fmt.Errorf("oauth refresh failed: %s", payload.Error)
+		}
+		return workshop.OAuthToken{}, fmt.Errorf("oauth refresh failed: status %d", resp.StatusCode)
+	}
+	if payload.AccessToken == "" {
+		return workshop.OAuthToken{}, errors.New("oauth refresh returned empty access_token")
+	}
+	var expiry time.Time
+	if payload.ExpiresIn > 0 {
+		expiry = c.now().Add(time.Duration(payload.ExpiresIn) * time.Second)
+	}
 	return workshop.OAuthToken{
-		AccessToken:  tok.AccessToken,
-		RefreshToken: tok.RefreshToken,
-		TokenType:    tok.TokenType,
-		Expiry:       c.tokenExpiry(tok),
+		AccessToken:  payload.AccessToken,
+		RefreshToken: payload.RefreshToken,
+		TokenType:    payload.TokenType,
+		Expiry:       expiry,
 	}, nil
 }

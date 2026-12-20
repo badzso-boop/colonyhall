@@ -391,6 +391,9 @@ func (m *MCPManager) startProcess(ctx context.Context, inst *managedMCP) (*mcp.C
 		if proxy != nil {
 			_ = proxy.Close()
 		}
+		if spec.Sandbox && isNotFoundErr(err) {
+			return nil, nil, fmt.Errorf("%w (the sandbox only exposes /usr, /bin, /lib*, /opt, /etc with a temporary $HOME; install the command system-wide or turn off the sandbox)", err)
+		}
 		return nil, nil, err
 	}
 	go func() {
@@ -400,15 +403,32 @@ func (m *MCPManager) startProcess(ctx context.Context, inst *managedMCP) (*mcp.C
 	return sess, proxy, nil
 }
 
+func isNotFoundErr(err error) bool {
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, exec.ErrNotFound) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "no such file") || strings.Contains(msg, "not found")
+}
+
 func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServer, cmdPath string, envSlice []string) (*exec.Cmd, *SandboxProxy, error) {
 	sb := m.cfg.Sandbox
 	if sb == nil || runtime.GOOS == "windows" {
 		return nil, nil, errors.New("bubblewrap sandbox is not available on this machine")
 	}
+	if sb.Home != "" {
+		home := filepath.Clean(sb.Home)
+		cleanCmd := filepath.Clean(cmdPath)
+		if cleanCmd == home || strings.HasPrefix(cleanCmd, home+string(filepath.Separator)) {
+			return nil, nil, fmt.Errorf("sandboxed command %q is inside the home directory; the sandbox only exposes /usr, /bin, /lib*, /opt, /etc with a temporary $HOME — install the command system-wide or turn off the sandbox", cmdPath)
+		}
+	}
+	// Do not pass --clearenv or --setenv: bwrap inherits cmd.Env (which holds
+	// only the server's explicit env and proxy vars), keeping secret values out
+	// of /proc/<pid>/cmdline.
 	a := []string{
 		"--die-with-parent", "--new-session",
 		"--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-net",
-		"--clearenv",
 		"--ro-bind", "/usr", "/usr",
 		"--ro-bind", "/etc", "/etc",
 		"--proc", "/proc", "--dev", "/dev",
@@ -483,24 +503,17 @@ func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServ
 			"https_proxy=http://127.0.0.1:3128",
 			"http_proxy=http://127.0.0.1:3128",
 		)
-		for _, kv := range childEnv {
-			if k, v, ok := strings.Cut(kv, "="); ok {
-				a = append(a, "--setenv", k, v)
-			}
-		}
 		a = append(a, "--", colonyBin, "sandbox-bridge", "-sock", sockPath, "-port", "3128", "--", cmdPath)
 		a = append(a, spec.Args...)
 	} else {
-		for _, kv := range childEnv {
-			if k, v, ok := strings.Cut(kv, "="); ok {
-				a = append(a, "--setenv", k, v)
-			}
-		}
 		a = append(a, "--", cmdPath)
 		a = append(a, spec.Args...)
 	}
+	if childEnv == nil {
+		childEnv = []string{}
+	}
 	cmd := exec.CommandContext(ctx, sb.Bwrap, a...)
-	cmd.Env = []string{}
+	cmd.Env = childEnv
 	return cmd, proxy, nil
 }
 
