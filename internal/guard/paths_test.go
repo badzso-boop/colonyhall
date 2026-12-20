@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -54,7 +55,7 @@ func TestCheckGrant(t *testing.T) {
 }
 
 func TestSandboxArgs(t *testing.T) {
-	base := t.TempDir()
+	base := normalizePath(t.TempDir())
 	home := filepath.Join(base, "home")
 	ro, rw := filepath.Join(base, "docs"), filepath.Join(base, "app")
 	for _, d := range []string{filepath.Join(home, ".claude"), filepath.Join(home, ".gemini"), filepath.Join(home, ".ssh"), ro, rw} {
@@ -76,7 +77,7 @@ func TestSandboxArgs(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(args, " ")
-	cfg := agentDir + ".config/claude"
+	cfg := filepath.Join(agentDir+".config", "claude")
 	for _, want := range []string{
 		"--ro-bind " + ro + " " + ro,
 		"--bind " + rw + " " + rw,
@@ -347,8 +348,9 @@ func TestCheckExchangeDir(t *testing.T) {
 	if err := os.MkdirAll(roDir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	// Note: If running as root, permissions might be bypassed, so check if euid == 0
-	if os.Geteuid() != 0 {
+	// Note: If running as root (or on Windows, where POSIX mode bits do not
+	// block directory writes), permissions might be bypassed.
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
 		if err := CheckExchangeDir(roDir); err == nil {
 			t.Error("expected error for read-only directory")
 		}

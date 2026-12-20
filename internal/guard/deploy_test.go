@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -26,8 +27,10 @@ func TestLoadDeploySecretsAndCleanCommandPath(t *testing.T) {
 	if err := os.WriteFile(secFile, []byte("# comment\nAPI_KEY=\"super_secret_12345\"\nUNUSED_KEY=ignore_me\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := loadDeploySecrets(secFile, []string{"API_KEY"}); err == nil {
-		t.Fatal("expected mode 0644 secret file to be refused")
+	if runtime.GOOS != "windows" {
+		if _, _, err := loadDeploySecrets(secFile, []string{"API_KEY"}); err == nil {
+			t.Fatal("expected mode 0644 secret file to be refused")
+		}
 	}
 	if err := os.Chmod(secFile, 0o600); err != nil {
 		t.Fatal(err)
@@ -57,7 +60,7 @@ func TestLoadDeploySecretsAndCleanCommandPath(t *testing.T) {
 	if _, err := cleanCommandPath(repo, "../deploy.env"); err == nil {
 		t.Fatal("expected parent traversal rejection")
 	}
-	if _, err := cleanCommandPath(repo, "/etc/passwd"); err == nil {
+	if _, err := cleanCommandPath(repo, filepath.Join(dir, "abs-file")); err == nil {
 		t.Fatal("expected absolute path rejection")
 	}
 	cleaned, err := cleanCommandPath(repo, "scripts/deploy.sh")
@@ -68,11 +71,18 @@ func TestLoadDeploySecretsAndCleanCommandPath(t *testing.T) {
 
 func TestGuardExecuteDeployAndRedactSecrets(t *testing.T) {
 	dir := t.TempDir()
+	cleanupWritable(t, dir)
 	repo := filepath.Join(dir, "app")
 	if err := os.MkdirAll(filepath.Join(repo, "scripts"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "scripts", "deploy.sh"), []byte("#!/bin/sh\necho token_is_$DEPLOY_SECRET\n"), 0o755); err != nil {
+	scriptRel := "scripts/deploy.sh"
+	scriptBody := "#!/bin/sh\necho token_is_$DEPLOY_SECRET\n"
+	if runtime.GOOS == "windows" {
+		scriptRel = "scripts/deploy.cmd"
+		scriptBody = "@echo token_is_%DEPLOY_SECRET%\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(repo, filepath.FromSlash(scriptRel)), []byte(scriptBody), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
@@ -102,7 +112,7 @@ func TestGuardExecuteDeployAndRedactSecrets(t *testing.T) {
 		EnvironmentName: "staging",
 		Kind:            apispec.DeployKindScript,
 		HostId:          &hostID,
-		CommandPath:     "scripts/deploy.sh",
+		CommandPath:     scriptRel,
 		GitRef:          "main",
 		SecretNames:     []string{"DEPLOY_SECRET"},
 		State:           apispec.DeployStateQueued,

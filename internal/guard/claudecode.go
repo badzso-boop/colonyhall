@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -719,11 +720,15 @@ func DocsOnlySettings(dir string, extraAllow ...string) (string, error) {
 	}
 	allow := []string{}
 	for _, r := range roots {
-		if !filepath.IsAbs(r) || filepath.Clean(r) != r || r == "/" || strings.ContainsAny(r, " \t\r\n,()[]{}*?!\"'\\`$") {
+		slashed := filepath.ToSlash(r)
+		isWinDriveRoot := runtime.GOOS == "windows" && len(slashed) == 3 && slashed[1] == ':' && slashed[2] == '/'
+		if !filepath.IsAbs(r) || filepath.Clean(r) != r || r == "/" || isWinDriveRoot ||
+			strings.ContainsAny(slashed, " \t\r\n,()[]{}*?!\"'\\`$") {
 			return "", ErrDocsOnlyRoot
 		}
 		// "//" starts an absolute path in a Claude Code permission rule.
-		allow = append(allow, "Edit(/"+r+"/**/*.md)", "Write(/"+r+"/**/*.md)")
+		ruleRoot := "//" + strings.TrimPrefix(slashed, "/")
+		allow = append(allow, "Edit("+ruleRoot+"/**/*.md)", "Write("+ruleRoot+"/**/*.md)")
 	}
 	allow = append(allow, "mcp__colonyhall")
 	allow = append(allow, extraAllow...)

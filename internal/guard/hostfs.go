@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -61,9 +62,18 @@ func listingErr(path string, code apispec.HostDirListingErrorCode) apispec.HostD
 // secrets exchange folder.
 func (sc HostFsScope) secretDir(p string) bool {
 	slashed := filepath.ToSlash(p) + "/"
-	for _, d := range hostDeniedNames {
-		if strings.Contains(slashed, "/"+d+"/") {
-			return true
+	if runtime.GOOS == "windows" {
+		lower := strings.ToLower(slashed)
+		for _, d := range hostDeniedNames {
+			if strings.Contains(lower, "/"+strings.ToLower(d)+"/") {
+				return true
+			}
+		}
+	} else {
+		for _, d := range hostDeniedNames {
+			if strings.Contains(slashed, "/"+d+"/") {
+				return true
+			}
 		}
 	}
 	if isSecretName(filepath.Base(p)) {

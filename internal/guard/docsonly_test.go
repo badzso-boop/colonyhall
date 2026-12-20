@@ -100,7 +100,10 @@ func TestClaudeDirectDocsOnlyArgs(t *testing.T) {
 	if s.Permissions.DefaultMode != "dontAsk" || !s.DisableAllHooks || len(s.Permissions.Ask) != 0 {
 		t.Errorf("settings: %+v", s)
 	}
-	for _, want := range []string{"Edit(/" + dir + "/**/*.md)", "Write(/" + dir + "/**/*.md)", "mcp__colonyhall"} {
+	wantRule := func(tool, root string) string {
+		return tool + "(//" + strings.TrimPrefix(filepath.ToSlash(root), "/") + "/**/*.md)"
+	}
+	for _, want := range []string{wantRule("Edit", dir), wantRule("Write", dir), "mcp__colonyhall"} {
 		if !slices.Contains(s.Permissions.Allow, want) {
 			t.Errorf("allow lacks %q: %v", want, s.Permissions.Allow)
 		}
@@ -159,7 +162,9 @@ func TestDocsOnlySettingsRoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(raw, "Edit(/"+link+"/**/*.md)") || !strings.Contains(raw, "Edit(/"+real+"/**/*.md)") {
+	wantLink := "Edit(//" + strings.TrimPrefix(filepath.ToSlash(link), "/") + "/**/*.md)"
+	wantReal := "Edit(//" + strings.TrimPrefix(filepath.ToSlash(normalizePath(real)), "/") + "/**/*.md)"
+	if !strings.Contains(raw, wantLink) || !strings.Contains(raw, wantReal) {
 		t.Fatalf("settings: %s", raw)
 	}
 }

@@ -16,7 +16,9 @@ import (
 // server (humans only) and the guard's log; the thread gets a short note
 // with a reference the web page turns into a "details" button.
 func (a *Agent) reportError(ctx context.Context, it Item, summary, detail, clientID string) (string, error) {
-	a.Log.Error("guard: run error", "agent", a.logName(), "summary", summary, "detail", detail)
+	if a.Log != nil {
+		a.Log.Error("guard: run error", "agent", a.logName(), "summary", summary, "detail", detail)
+	}
 	thread := it.ThreadRootID
 	if thread == "" && !it.DM {
 		thread = it.ItemID
@@ -28,7 +30,7 @@ func (a *Agent) reportError(ctx context.Context, it Item, summary, detail, clien
 	id, err := a.Client.ReportError(ctx, it.ChannelID, thread, summary, detail)
 	if err == nil && id != "" {
 		msg += " [error:" + id + "]"
-	} else if err != nil {
+	} else if err != nil && a.Log != nil {
 		a.Log.Warn("guard: could not store the error details", "err", err)
 	}
 	return id, a.reply(ctx, it, msg, clientID)

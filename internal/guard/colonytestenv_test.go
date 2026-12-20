@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -16,13 +17,20 @@ import (
 )
 
 func TestColonyTestEnv(t *testing.T) {
-	got := colonyTestEnv("http://srv:8280", "tok", "/opt/colony/bin/colony", "/usr/bin:/bin")
-	want := []string{"COLONY_SERVER=http://srv:8280", "COLONY_TOKEN=tok", "PATH=/opt/colony/bin:/usr/bin:/bin"}
+	base := t.TempDir()
+	optBinDir := filepath.Join(base, "opt", "colony", "bin")
+	usrBinDir := filepath.Join(base, "usr", "bin")
+	binDir := filepath.Join(base, "bin")
+	sep := string(filepath.ListSeparator)
+	basePath := usrBinDir + sep + binDir
+
+	got := colonyTestEnv("http://srv:8280", "tok", filepath.Join(optBinDir, "colony"), basePath)
+	want := []string{"COLONY_SERVER=http://srv:8280", "COLONY_TOKEN=tok", "PATH=" + optBinDir + sep + basePath}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	// Already on PATH: PATH is left alone.
-	got = colonyTestEnv("http://srv:8280", "tok", "/usr/bin/colony", "/usr/bin:/bin")
+	got = colonyTestEnv("http://srv:8280", "tok", filepath.Join(usrBinDir, "colony"), basePath)
 	if !slices.Equal(got, want[:2]) {
 		t.Fatalf("on PATH: %v", got)
 	}
@@ -31,8 +39,9 @@ func TestColonyTestEnv(t *testing.T) {
 	if !slices.Equal(got, want[:2]) {
 		t.Fatalf("bare name: %v", got)
 	}
-	got = colonyTestEnv("http://srv:8280", "tok", "/opt/colony", "")
-	if !slices.Contains(got, "PATH=/opt") {
+	optDir := filepath.Join(base, "opt")
+	got = colonyTestEnv("http://srv:8280", "tok", filepath.Join(optDir, "colony"), "")
+	if !slices.Contains(got, "PATH="+optDir) {
 		t.Fatalf("empty PATH: %v", got)
 	}
 }

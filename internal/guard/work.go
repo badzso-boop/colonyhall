@@ -121,7 +121,9 @@ func (a *Agent) work(ctx context.Context, it PromptItem, task string) error {
 				Tracker: tracker,
 			}, a.logName(), a.Log)
 			if err != nil {
-				a.Log.Error("guard: start web_read mcp server", "err", err)
+				if a.Log != nil {
+					a.Log.Error("guard: start web_read mcp server", "err", err)
+				}
 			} else {
 				mcpSrv = srv
 				defer func() { _ = mcpSrv.Close() }()
@@ -132,7 +134,9 @@ func (a *Agent) work(ctx context.Context, it PromptItem, task string) error {
 			sockPath := filepath.Join(p.AgentDir, "planner.sock")
 			ps, err := StartPlannerMCPServer(sockPath, a.Client, "", a.logName(), a.Log)
 			if err != nil {
-				a.Log.Error("guard: start planner mcp server", "err", err)
+				if a.Log != nil {
+					a.Log.Error("guard: start planner mcp server", "err", err)
+				}
 			} else {
 				plannerSrv = ps
 				plannerSrv.DefaultChannel, plannerSrv.Thread = bridgeConversation(it.Item)

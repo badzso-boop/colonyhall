@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -41,6 +42,9 @@ type Sandbox struct {
 
 // DetectSandbox finds a working bwrap, or returns nil.
 func DetectSandbox(ctx context.Context, home, root string) *Sandbox {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
 	bin, err := exec.LookPath("bwrap")
 	if err != nil {
 		return nil
@@ -76,7 +80,8 @@ func colonyBinaryPath() (string, error) {
 	}
 	self, err := os.Executable()
 	if err == nil {
-		if strings.HasSuffix(self, "/colony") {
+		base := filepath.Base(self)
+		if base == "colony" || base == "colony.exe" {
 			return filepath.EvalSymlinks(self)
 		}
 	}
@@ -593,7 +598,7 @@ func worktreeCommonDir(gf, gitdir string) string {
 		return ""
 	}
 	realBack, err := filepath.EvalSymlinks(strings.TrimSpace(string(back)))
-	if err != nil || realBack != realGF {
+	if err != nil || !samePath(realBack, realGF) {
 		return ""
 	}
 	common := filepath.Dir(parent)

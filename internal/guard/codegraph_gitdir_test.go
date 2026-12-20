@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -92,6 +93,7 @@ func TestCodeGraphExcludeDoesNotFollowLinks(t *testing.T) {
 // exclude goes into the repository's own .git folder.
 func TestCodeGraphAcceptsRealWorktree(t *testing.T) {
 	repo := t.TempDir()
+	cleanupWritable(t, repo)
 	run := func(dir string, args ...string) {
 		t.Helper()
 		cmd := exec.Command("git", args...)
@@ -126,6 +128,9 @@ func TestCodeGraphAcceptsRealWorktree(t *testing.T) {
 // may have created .git itself, with commands in its config. The query goes
 // through the indexer's sandbox wrap.
 func TestCodeGraphGitRunsInSandboxForSandboxedRepo(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("bwrap sandbox wrapper test is Unix-only")
+	}
 	cg, _ := newTestCodeGraph(t)
 	repo := t.TempDir()
 	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {

@@ -118,6 +118,25 @@ jobs:
           bwrap --unshare-all --bind / / true
       - run: make test-unit
 
+  # Native Windows build and guard tests (issue #115).
+  go-windows:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go build ./cmd/colony
+      - run: go test ./internal/guard/...
+
   go-e2e:
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -524,6 +543,7 @@ jobs:
       - changes
       - privacy
       - go-test
+      - go-windows
       - go-e2e
       - go-race
       - go-pg

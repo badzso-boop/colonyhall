@@ -5,12 +5,13 @@ package guard
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
+	"runtime"
 	"testing"
 
 	"colonyhall/internal/apispec"
@@ -169,8 +170,10 @@ func TestFsBrowse_500Cap(t *testing.T) {
 
 	// Create 520 files
 	for i := 0; i < 520; i++ {
-		name := filepath.Join(root, "file_"+strings.Repeat("0", 4-len(string(rune(i))))+string(rune(i))+".txt")
-		_ = os.WriteFile(name, []byte("ok"), 0o644)
+		name := filepath.Join(root, fmt.Sprintf("file_%04d.txt", i))
+		if err := os.WriteFile(name, []byte("ok"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	res, err := ag.ListDirectory(filepath.Base(root), "")
@@ -234,9 +237,14 @@ func TestFsBrowse_GitStatus(t *testing.T) {
 	// 3. Untracked file
 	_ = os.WriteFile(filepath.Join(repoDir, "untracked.txt"), []byte("new"), 0o644)
 
-	// 4. File with spaces and newline in name (tests -z parsing)
+	// 4. File with spaces (and newline on Unix, where filenames allow \n)
 	specialName := "special file with spaces and\nnewline.txt"
-	_ = os.WriteFile(filepath.Join(repoDir, specialName), []byte("special"), 0o644)
+	if runtime.GOOS == "windows" {
+		specialName = "special file with spaces.txt"
+	}
+	if err := os.WriteFile(filepath.Join(repoDir, specialName), []byte("special"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := ag.GitStatus(ctx)
 	if err != nil {
