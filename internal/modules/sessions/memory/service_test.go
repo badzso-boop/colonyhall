@@ -456,3 +456,62 @@ func TestLogPromotionHandoverPauseAndQuestionEvents(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+// A new session in a thread with named sessions is not "untitled" (19.3):
+// the agent's own earlier session name comes back once that session is done
+// (the architect's next turn in the plan thread), another agent gets the
+// thread's name told apart by its handle (a tester in the plan thread), and
+// only a thread without a named session stays untitled.
+func TestEnsureForThreadTakesTheThreadsName(t *testing.T) {
+	ctx := context.Background()
+	svc, _, fc, _, clk, wsID, human, agent1, agent2, root1 := newTestHarness(t)
+
+	s1, err := svc.SetName(ctx, agent1, root1, "plan-oauth-callback-prod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := sessions.StatusDone
+	clk.Advance(time.Minute)
+	progress := []string{"Plan written"}
+	if _, _, err := svc.SetState(ctx, agent1, root1, sessions.StateInput{Status: &done, Progress: &progress}); err != nil {
+		t.Fatal(err)
+	}
+
+	clk.Advance(time.Minute)
+	again, created, err := svc.EnsureForThread(ctx, agent1, root1, "")
+	if err != nil || !created || again.ID == s1.ID {
+		t.Fatalf("want a new session, got %+v created=%v err=%v", again, created, err)
+	}
+	if again.Name != "plan-oauth-callback-prod" || again.Unnamed {
+		t.Fatalf("the agent's next session keeps its name: %q unnamed=%v", again.Name, again.Unnamed)
+	}
+
+	other, _, err := svc.EnsureForThread(ctx, agent2, root1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.Name != "plan-oauth-callback-prod-pccoder2" || other.Unnamed {
+		t.Fatalf("another agent gets the thread's name with its handle: %q unnamed=%v", other.Name, other.Unnamed)
+	}
+
+	// A third agent gets the thread's first name, not one already told apart.
+	clk.Advance(time.Minute)
+	agent3 := identity.Actor{ID: ids.V7{}.New(), WorkspaceID: wsID, Kind: identity.KindAgent, Handle: "tess", Role: identity.RoleMember, State: "active", OwnerID: human.ID}
+	third, _, err := svc.EnsureForThread(ctx, agent3, root1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if third.Name != "plan-oauth-callback-prod-tess" {
+		t.Fatalf("a third agent gets the thread's first name: %q", third.Name)
+	}
+
+	root3 := ids.V7{}.New()
+	fc.msgs[root3] = conversation.Message{ID: root3, WorkspaceID: wsID, ChannelID: fc.msgs[root1].ChannelID, AuthorID: human.ID, Body: "new", CreatedAt: clk.Now()}
+	fresh, _, err := svc.EnsureForThread(ctx, agent2, root3, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fresh.Unnamed || !strings.HasPrefix(fresh.Name, "untitled-") {
+		t.Fatalf("a thread without a named session stays untitled: %q unnamed=%v", fresh.Name, fresh.Unnamed)
+	}
+}

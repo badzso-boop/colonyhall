@@ -1266,16 +1266,16 @@ func (t *hostTokens) Invalidate() {
 	t.mu.Unlock()
 }
 
-// bindable reports whether a preview port is still free on host: a port
-// another program holds (another guard on this machine, a developer's
-// server) is skipped instead of failing in docker compose.
-func bindable(host string) func(port int) bool {
-	return func(port int) bool {
+// bindable tries a preview port on host (nil: free): a port another program
+// holds (another guard on this machine, a developer's server) is skipped
+// instead of failing in docker compose; a host that is not this machine's
+// fails the allocation with its own error (PortPool.Allocate).
+func bindable(host string) func(port int) error {
+	return func(port int) error {
 		l, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 		if err != nil {
-			return false
+			return err
 		}
-		_ = l.Close()
-		return true
+		return l.Close()
 	}
 }
