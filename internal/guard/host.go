@@ -116,22 +116,28 @@ type Supervisor struct {
 	testRunWake chan struct{}
 	deployWake  chan struct{}
 
-	mu               sync.Mutex
-	lastOK           time.Time
-	version          string
-	lastCfg          HostConfig
-	hasCfg           bool
-	lastReconcile    time.Time
-	agents           map[string]*managed
-	rejected         []Rejected
-	reported         time.Time
-	exchangeOK       bool
-	worktrees        []Worktree
-	projectLocs      []ProjectLocation // the last matched checkouts
-	projectsScanned  bool              // projectLocs is set
-	fileFetchLimiter chan struct{}
-	agyUsage         []apispec.AgyUsageGroup
-	usageCheckedAt   time.Time
+	mu                   sync.Mutex
+	lastOK               time.Time
+	version              string
+	lastCfg              HostConfig
+	hasCfg               bool
+	lastReconcile        time.Time
+	agents               map[string]*managed
+	rejected             []Rejected
+	reported             time.Time
+	exchangeOK           bool
+	worktrees            []Worktree
+	projectLocs          []ProjectLocation // the last matched checkouts
+	projectsScanned      bool              // projectLocs is set
+	fileFetchLimiter     chan struct{}
+	agyUsage             []apispec.AgyUsageGroup
+	usageCheckedAt       time.Time
+	terminalFinishWarned map[string]terminalFinishWarn
+}
+
+type terminalFinishWarn struct {
+	startedAt time.Time
+	reason    string
 }
 
 // stateDir is the guard's own state folder.
@@ -233,7 +239,7 @@ func (s *Supervisor) start(ctx context.Context) error {
 		s.terminals.SetSocketName(s.Cfg.TmuxSocket)
 	}
 	s.terminals.SetOnStart(s.handleTerminalStart)
-	s.terminals.SetOnFinish(s.handleTerminalFinish)
+	s.terminals.SetOnFinishErr(s.handleTerminalFinish)
 	_ = s.terminals.AdoptExisting()
 	s.terminals.StartWatcher(ctx, 5*time.Second)
 
@@ -552,6 +558,9 @@ func (s *Supervisor) reconcile(ctx context.Context, cfg HostConfig) {
 	}
 	if s.terminals != nil {
 		s.terminals.CheckHalted(halted)
+		if len(accepted) > 0 {
+			go s.terminals.DeliverPending()
+		}
 	}
 }
 
@@ -1010,11 +1019,59 @@ func (s *Supervisor) handleTerminalStart(meta *TerminalMeta) {
 	}
 }
 
-func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) {
-	if meta == nil {
+func (s *Supervisor) logTerminalFinishFailure(meta *TerminalMeta, reason, msg string, args ...any) {
+	key := meta.Handle + "/" + meta.Name
+	warn := terminalFinishWarn{startedAt: meta.StartedAt, reason: reason}
+	s.mu.Lock()
+	if s.terminalFinishWarned == nil {
+		s.terminalFinishWarned = make(map[string]terminalFinishWarn)
+	}
+	prev, seen := s.terminalFinishWarned[key]
+	repeat := seen && prev.startedAt.Equal(warn.startedAt) && prev.reason == warn.reason
+	if !repeat {
+		s.terminalFinishWarned[key] = warn
+	}
+	s.mu.Unlock()
+	if s.Log == nil {
 		return
 	}
-	dur := meta.Duration(time.Now())
+	if repeat {
+		s.Log.Debug(msg, args...)
+	} else {
+		s.Log.Warn(msg, args...)
+	}
+}
+
+func (s *Supervisor) clearTerminalFinishWarning(meta *TerminalMeta) {
+	key := meta.Handle + "/" + meta.Name
+	s.mu.Lock()
+	delete(s.terminalFinishWarned, key)
+	s.mu.Unlock()
+}
+
+func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) error {
+	if meta == nil {
+		return nil
+	}
+
+	s.mu.Lock()
+	var client *Client
+	for _, m := range s.agents {
+		if (meta.AgentID != "" && m.conf.AgentID == meta.AgentID) || cleanHandle(m.conf.Handle) == meta.Handle {
+			if m.agent != nil {
+				client = m.agent.Client
+			}
+			break
+		}
+	}
+	s.mu.Unlock()
+
+	if client == nil {
+		s.logTerminalFinishFailure(meta, "no_client", "guard: terminal finished but agent client not found; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name)
+		return errors.New("agent client not found")
+	}
+
+	dur := meta.Duration(s.now())
 	if meta.KilledBy != "" {
 		s.Log.Info("guard: terminal killed", "agent", "@"+meta.Handle, "name", meta.Name, "killed_by", meta.KilledBy, "duration", dur)
 	} else {
@@ -1025,29 +1082,15 @@ func (s *Supervisor) handleTerminalFinish(meta *TerminalMeta) {
 		s.Log.Info("guard: terminal finished", "agent", "@"+meta.Handle, "name", meta.Name, "exit_code", exitCode, "duration", dur)
 	}
 
-	s.mu.Lock()
-	var client *Client
-	for _, m := range s.agents {
-		if m.conf.AgentID == meta.AgentID || cleanHandle(m.conf.Handle) == meta.Handle {
-			if m.agent != nil {
-				client = m.agent.Client
-			}
-			break
-		}
-	}
-	s.mu.Unlock()
-
-	if client == nil {
-		s.Log.Warn("guard: terminal finished but agent client not found", "agent_id", meta.AgentID, "name", meta.Name)
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := HandleTerminalFinish(ctx, s.lang.Get(), client, s.terminals, meta); err != nil {
-		s.Log.Warn("guard: handle terminal finish failed", "agent_id", meta.AgentID, "name", meta.Name, "err", err)
+		s.logTerminalFinishFailure(meta, err.Error(), "guard: handle terminal finish failed; will retry", "agent", "@"+meta.Handle, "agent_id", meta.AgentID, "name", meta.Name, "err", err)
+		return err
 	}
+	s.clearTerminalFinishWarning(meta)
+	return nil
 }
 
 // report tells the server what this machine has.
