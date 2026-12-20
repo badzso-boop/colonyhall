@@ -167,6 +167,8 @@ type Service struct {
 	Store     Store
 	Secrets   *secrets.Service
 	Remote    Remote
+	Stdio     StdioRelay
+	Hosts     HostLookup
 	OAuth     OAuthClient
 	PublicURL string
 	Approvals Approvals
@@ -245,6 +247,14 @@ type ConnectorInput struct {
 	OAuthClientID     *string
 	OAuthClientSecret *string
 	OAuthScopes       *string
+	// Stdio settings (KindStdio only, #106).
+	HostID    *ids.ID
+	Command   *string
+	Args      *[]string
+	Env       *map[string]string
+	SecretEnv *map[string]string // write-only: empty value deletes that key
+	Sandbox   *bool
+	Network   *[]string
 }
 
 func secretKind(auth string) string {
@@ -279,6 +289,33 @@ func (c *Connector) apply(in ConnectorInput) error {
 	if c.Title == "" || utf8.RuneCountInString(c.Title) > 80 {
 		return ErrBadTitle
 	}
+	if c.Kind == KindStdio {
+		if in.HostID != nil {
+			c.HostID = *in.HostID
+		}
+		if in.Command != nil {
+			c.Command = *in.Command
+		}
+		if in.Args != nil {
+			c.Args = append([]string{}, (*in.Args)...)
+		}
+		if in.Env != nil {
+			c.Env = make(map[string]string, len(*in.Env))
+			for k, v := range *in.Env {
+				c.Env[k] = v
+			}
+		}
+		if in.Sandbox != nil {
+			c.Sandbox = *in.Sandbox
+		}
+		if in.Network != nil {
+			c.Network = append([]string{}, (*in.Network)...)
+		}
+		c.BaseURL = ""
+		c.Auth = AuthNone
+		c.HeaderName = ""
+		return validateStdio(c)
+	}
 	if err := checkBaseURL(c.BaseURL); err != nil {
 		return err
 	}
@@ -305,14 +342,27 @@ func (s *Service) CreateConnector(ctx context.Context, by identity.Actor, in Con
 	if !ValidSlug(in.Slug) {
 		return Connector{}, ErrBadSlug
 	}
-	if in.Kind != KindMCP && in.Kind != KindHTTP {
+	if in.Kind != KindMCP && in.Kind != KindHTTP && in.Kind != KindStdio {
 		return Connector{}, ErrBadKind
 	}
 	now := s.Clock.Now()
 	c := Connector{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, Slug: in.Slug, Kind: in.Kind, Auth: AuthNone,
+		Sandbox: true, Args: []string{}, Env: map[string]string{}, SecretEnv: map[string]ids.ID{}, Network: []string{},
 		RiskOverrides: map[string]string{}, State: StateNew, CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
 	if err := c.apply(in); err != nil {
 		return Connector{}, err
+	}
+	if c.Kind == KindStdio {
+		if err := s.requireHostOwner(ctx, by, c.HostID); err != nil {
+			return Connector{}, err
+		}
+		if in.SecretEnv != nil {
+			for k := range *in.SecretEnv {
+				if !envKeyRe.MatchString(k) {
+					return Connector{}, ErrBadEnvKey
+				}
+			}
+		}
 	}
 	hasSecret := in.Secret != nil && *in.Secret != ""
 	hasOAuthClientSecret := in.OAuthClientSecret != nil && *in.OAuthClientSecret != ""
@@ -321,12 +371,23 @@ func (s *Service) CreateConnector(ctx context.Context, by identity.Actor, in Con
 			return Connector{}, ErrOAuthUnavailable
 		}
 		c.State = StateNeedsLogin
-	} else if c.Auth != AuthNone && !hasSecret {
+	} else if c.Kind != KindStdio && c.Auth != AuthNone && !hasSecret {
 		return Connector{}, ErrSecretNeeded
 	}
 	var seq int64
 	err := s.Tx.InTx(ctx, func(ctx context.Context) error {
-		if c.Auth == AuthOAuth {
+		if c.Kind == KindStdio && in.SecretEnv != nil {
+			for k, v := range *in.SecretEnv {
+				if v == "" {
+					continue
+				}
+				sec, err := s.Secrets.Create(ctx, by, secrets.KindConnectorEnv, "connector "+c.Slug+" "+k, v)
+				if err != nil {
+					return err
+				}
+				c.SecretEnv[k] = sec.ID
+			}
+		} else if c.Auth == AuthOAuth {
 			if hasOAuthClientSecret {
 				sec, err := s.Secrets.Create(ctx, by, secrets.KindConnectorOAuthClient, "connector "+c.Slug+" oauth client", *in.OAuthClientSecret)
 				if err != nil {
@@ -377,8 +438,55 @@ func (s *Service) UpdateConnector(ctx context.Context, by identity.Actor, id ids
 		if err != nil {
 			return notFound(err)
 		}
-		oldAuth, oldURL := c.Auth, c.BaseURL
+		oldAuth, oldURL, oldHost := c.Auth, c.BaseURL, c.HostID
 		if err := c.apply(in); err != nil {
+			return err
+		}
+		if c.Kind == KindStdio {
+			if err := s.requireHostOwner(ctx, by, oldHost); err != nil {
+				return err
+			}
+			if c.HostID != oldHost {
+				if err := s.requireHostOwner(ctx, by, c.HostID); err != nil {
+					return err
+				}
+			}
+			if in.SecretEnv != nil {
+				if c.SecretEnv == nil {
+					c.SecretEnv = map[string]ids.ID{}
+				}
+				for k, v := range *in.SecretEnv {
+					if !envKeyRe.MatchString(k) {
+						return ErrBadEnvKey
+					}
+					existingID := c.SecretEnv[k]
+					if v == "" {
+						if existingID != ids.Nil {
+							if err := s.Secrets.Delete(ctx, by, existingID); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+								return err
+							}
+							delete(c.SecretEnv, k)
+						}
+						continue
+					}
+					if existingID != ids.Nil {
+						if _, err := s.Secrets.Replace(ctx, by, existingID, v); err != nil {
+							return err
+						}
+					} else {
+						sec, err := s.Secrets.Create(ctx, by, secrets.KindConnectorEnv, "connector "+c.Slug+" "+k, v)
+						if err != nil {
+							return err
+						}
+						c.SecretEnv[k] = sec.ID
+					}
+				}
+			}
+			c.UpdatedAt = s.Clock.Now()
+			if err := s.Store.UpdateConnector(ctx, c); err != nil {
+				return notFound(err)
+			}
+			seq, err = s.emit(ctx, by, EventConnectorUpdated, "connector", c.ID, ConnectorChanged{ConnectorID: c.ID.String(), Slug: c.Slug})
 			return err
 		}
 		newSecret := in.Secret != nil && *in.Secret != ""
@@ -605,6 +713,13 @@ func (s *Service) DeleteConnector(ctx context.Context, by identity.Actor, id ids
 				}
 			}
 		}
+		for _, sid := range c.SecretEnv {
+			if sid != ids.Nil {
+				if err := s.Secrets.Delete(ctx, by, sid); err != nil && !errors.Is(err, secrets.ErrNotFound) {
+					return err
+				}
+			}
+		}
 		if err := s.Store.RevokeGrantsForTarget(ctx, by.WorkspaceID, TargetConnector, c.ID, now); err != nil {
 			return err
 		}
@@ -628,6 +743,11 @@ type ConnectorView struct {
 	HasSecret            bool
 	HasOAuthClientSecret bool
 	OAuthConnected       bool
+	HostName             string
+	SecretEnvKeys        []string
+	StdioState           string // starting, running, crashed, refused
+	StdioError           string
+	StdioStderr          []string
 }
 
 // ListConnectors returns the workspace's connectors (owner and admins).
@@ -670,7 +790,41 @@ func (s *Service) view(ctx context.Context, c Connector) ConnectorView {
 			v.SecretHint = info.Hint
 		}
 	}
+	if c.Kind == KindStdio {
+		v.SecretEnvKeys = make([]string, 0, len(c.SecretEnv))
+		for k := range c.SecretEnv {
+			v.SecretEnvKeys = append(v.SecretEnvKeys, k)
+		}
+		sort.Strings(v.SecretEnvKeys)
+		if s.Hosts != nil && c.HostID != ids.Nil {
+			if h, err := s.Hosts.HostInfo(ctx, c.WorkspaceID, c.HostID); err == nil {
+				v.HostName = h.Name
+				if h.LocalMCP == "disabled" {
+					v.StdioState = "refused"
+					v.StdioError = ErrLocalMCPRefused.Error()
+				} else if st, ok := h.MCPStates[c.ID.String()]; ok {
+					v.StdioState = st.State
+					v.StdioError = st.Error
+					v.StdioStderr = append([]string{}, st.Stderr...)
+				}
+			}
+		}
+	}
 	return v
+}
+
+func (s *Service) requireHostOwner(ctx context.Context, by identity.Actor, hostID ids.ID) error {
+	if s.Hosts == nil {
+		return ErrBadHost
+	}
+	h, err := s.Hosts.HostInfo(ctx, by.WorkspaceID, hostID)
+	if err != nil {
+		return notFound(err)
+	}
+	if h.OwnerID == ids.Nil || h.OwnerID != by.ID {
+		return ErrHostOwnerOnly
+	}
+	return nil
 }
 
 // TestConnectorResult is the outcome of testing a connector before saving it.
@@ -747,7 +901,7 @@ func (s *Service) RefreshTools(ctx context.Context, by identity.Actor, id ids.ID
 	if err != nil {
 		return ConnectorView{}, notFound(err)
 	}
-	if c.Kind != KindMCP {
+	if c.Kind != KindMCP && c.Kind != KindStdio {
 		return s.view(ctx, c), nil
 	}
 	c, err = s.refresh(ctx, c)
@@ -760,6 +914,9 @@ func (s *Service) RefreshTools(ctx context.Context, by identity.Actor, id ids.ID
 // refresh fetches the tools and stores them with the state. Tools whose
 // names do not fit the gateway are left out.
 func (s *Service) refresh(ctx context.Context, c Connector) (Connector, error) {
+	if c.Kind == KindStdio {
+		return s.refreshStdio(ctx, c)
+	}
 	ep, usedTok, err := s.endpointWithToken(ctx, c)
 	if err != nil {
 		return c, err
@@ -776,6 +933,39 @@ func (s *Service) refresh(ctx context.Context, c Connector) (Connector, error) {
 			return c, err
 		}
 	}
+	state, lastErr := StateOK, ""
+	if rerr != nil {
+		state, lastErr, tools = StateError, errText(errors.New(ep.Redact(rerr.Error()))), c.Tools
+	} else {
+		kept := tools[:0]
+		for _, t := range tools {
+			if ValidToolName(t.Name) && validRisk(t.Risk) {
+				kept = append(kept, t)
+			}
+		}
+		tools = kept
+	}
+	if err := s.Store.SetConnectorTools(ctx, c.WorkspaceID, c.ID, tools, now, state, lastErr); err != nil {
+		return c, err
+	}
+	c.Tools, c.ToolsCachedAt, c.State, c.LastError = tools, &now, state, lastErr
+	return c, nil
+}
+
+func (s *Service) refreshStdio(ctx context.Context, c Connector) (Connector, error) {
+	now := s.Clock.Now()
+	if err := s.checkStdioHostStatus(ctx, c); err != nil {
+		_ = s.Store.SetConnectorTools(ctx, c.WorkspaceID, c.ID, c.Tools, now, StateError, errText(err))
+		c.State, c.LastError = StateError, errText(err)
+		return c, nil
+	}
+	if s.Stdio == nil {
+		return c, ErrHostOffline
+	}
+	ep := s.stdioRedactEndpoint(ctx, c)
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	tools, rerr := s.Stdio.ListTools(cctx, c.WorkspaceID, c.HostID, c.ID)
 	state, lastErr := StateOK, ""
 	if rerr != nil {
 		state, lastErr, tools = StateError, errText(errors.New(ep.Redact(rerr.Error()))), c.Tools
@@ -1038,7 +1228,7 @@ func (s *Service) ToolsFor(ctx context.Context, agent identity.Actor) ([]Gateway
 		if err != nil {
 			continue
 		}
-		if c.Kind == KindMCP && c.ToolsCachedAt == nil {
+		if (c.Kind == KindMCP || c.Kind == KindStdio) && c.ToolsCachedAt == nil && c.State != StateNeedsLogin {
 			if fresh, err := s.refresh(ctx, c); err == nil {
 				c = fresh
 			}
@@ -1151,6 +1341,39 @@ func (s *Service) Call(ctx context.Context, in CallInput) (Result, error) {
 			logCall(OutcomeDenied, "halted while waiting for the approval", 0)
 			return Result{}, identity.ErrHalted
 		}
+	}
+
+	if c.Kind == KindStdio {
+		if err := s.checkStdioHostStatus(ctx, c); err != nil {
+			logCall(OutcomeError, errText(err), 0)
+			return Result{}, err
+		}
+		if s.Stdio == nil {
+			logCall(OutcomeError, errText(ErrHostOffline), 0)
+			return Result{}, ErrHostOffline
+		}
+		ep := s.stdioRedactEndpoint(ctx, c)
+		cctx, cancel := context.WithTimeout(ctx, CallTimeout)
+		defer cancel()
+		res, err := s.Stdio.CallTool(cctx, c.WorkspaceID, c.HostID, c.ID, tool, in.Args)
+		if err != nil {
+			outcome := OutcomeError
+			if errors.Is(err, context.DeadlineExceeded) {
+				outcome = OutcomeTimeout
+			}
+			msg := errText(errors.New(ep.Redact(err.Error())))
+			logCall(outcome, msg, 0)
+			return Result{}, fmt.Errorf("%s: %s", in.Name, msg)
+		}
+		res.Text = ep.Redact(res.Text)
+		size := len(res.Text)
+		res = cutResult(res)
+		outcome := OutcomeOK
+		if res.IsError {
+			outcome = OutcomeError
+		}
+		logCall(outcome, "", size)
+		return res, nil
 	}
 
 	ep, usedTok, err := s.endpointWithToken(ctx, c)

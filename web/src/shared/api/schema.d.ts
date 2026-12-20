@@ -2838,6 +2838,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/host/mcp/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Guard (host token). Fetches a pending local stdio MCP request for this host. */
+        get: operations["getHostMcpRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/mcp/{requestId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Guard (host token). Delivers the answer of a local stdio MCP request. */
+        post: operations["postHostMcpResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/mcp-servers/{connectorId}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Guard (host token). Fetches the secret environment variables of a local stdio MCP connector belonging to this host. */
+        get: operations["getHostMcpServerSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/host/projects": {
         parameters: {
             query?: never;
@@ -7241,6 +7298,12 @@ export interface components {
              * @description Round 38: when the Claude login token (claude setup-token) was set; absent when there is none. The token itself never leaves the machine.
              */
             claude_login_set_at?: string;
+            /**
+             * @description Issue #106: whether local_mcp.enabled is true in guard.yaml
+             * @enum {string}
+             */
+            local_mcp?: "enabled" | "disabled";
+            mcp_servers?: components["schemas"]["HostMcpServerReport"][];
             rejected: {
                 agent_id: string;
                 path: string;
@@ -7490,6 +7553,58 @@ export interface components {
             previews?: components["schemas"]["HostPreview"][];
             /** @description Round 54: while state is full the guard starts no runs; absent from older servers */
             storage?: components["schemas"]["HostStorage"];
+            mcp_servers?: components["schemas"]["HostMcpServer"][];
+        };
+        HostMcpServer: {
+            /** Format: uuid */
+            connector_id: string;
+            slug: string;
+            command: string;
+            args: string[];
+            env: {
+                [key: string]: string;
+            };
+            secret_env_keys: string[];
+            sandbox: boolean;
+            network: string[];
+            revision: string;
+        };
+        HostMcpServerReport: {
+            connector_id: string;
+            /** @enum {string} */
+            state: "starting" | "running" | "crashed" | "refused";
+            error?: string;
+            stderr?: string[];
+        };
+        HostMcpPendingRequest: {
+            request_id: string;
+            /** Format: uuid */
+            connector_id: string;
+            /** @enum {string} */
+            op: "tools/list" | "tools/call";
+            tool?: string;
+            args?: {
+                [key: string]: unknown;
+            };
+        };
+        HostMcpResultTool: {
+            name: string;
+            description: string;
+            input_schema?: {
+                [key: string]: unknown;
+            };
+            risk: components["schemas"]["ToolRisk"];
+        };
+        HostMcpResult: {
+            tools?: components["schemas"]["HostMcpResultTool"][];
+            text?: string;
+            is_error?: boolean;
+            error?: string;
+        };
+        HostMcpSecrets: {
+            env: {
+                [key: string]: string;
+            };
         };
         /** @enum {string} */
         WorkspaceLanguage: "hu" | "en";
@@ -8353,7 +8468,7 @@ export interface components {
             slug: string;
             title: string;
             /** @enum {string} */
-            kind: "mcp" | "http";
+            kind: "mcp" | "http" | "stdio";
             base_url: string;
             /** @enum {string} */
             auth: "none" | "bearer" | "header" | "basic" | "oauth";
@@ -8365,6 +8480,21 @@ export interface components {
             has_oauth_client_secret?: boolean;
             oauth_connected?: boolean;
             oauth_scopes?: string;
+            /** Format: uuid */
+            host_id?: string;
+            host_name?: string;
+            command?: string;
+            args?: string[];
+            env?: {
+                [key: string]: string;
+            };
+            secret_env_keys?: string[];
+            sandbox?: boolean;
+            network?: string[];
+            /** @enum {string} */
+            stdio_state?: "starting" | "running" | "crashed" | "refused";
+            stdio_error?: string;
+            stdio_stderr?: string[];
             /** @description Write and external calls run without a human's approval (owner's choice) */
             approval_off: boolean;
             /** @enum {string} */
@@ -8426,8 +8556,8 @@ export interface components {
             slug: string;
             title: string;
             /** @enum {string} */
-            kind: "mcp" | "http";
-            base_url: string;
+            kind: "mcp" | "http" | "stdio";
+            base_url?: string;
             /**
              * @default none
              * @enum {string}
@@ -8440,6 +8570,20 @@ export interface components {
             /** @description Write-only; optional when dynamic client registration is supported */
             oauth_client_secret?: string;
             oauth_scopes?: string;
+            /** Format: uuid */
+            host_id?: string;
+            command?: string;
+            args?: string[];
+            env?: {
+                [key: string]: string;
+            };
+            /** @description Write-only secret env vars */
+            secret_env?: {
+                [key: string]: string;
+            };
+            /** @description Default true */
+            sandbox?: boolean;
+            network?: string[];
         };
         UpdateConnectorRequest: {
             title?: string;
@@ -8453,6 +8597,19 @@ export interface components {
             /** @description Write-only; a new value replaces the old */
             oauth_client_secret?: string;
             oauth_scopes?: string;
+            /** Format: uuid */
+            host_id?: string;
+            command?: string;
+            args?: string[];
+            env?: {
+                [key: string]: string;
+            };
+            /** @description Write-only; empty string deletes the key */
+            secret_env?: {
+                [key: string]: string;
+            };
+            sandbox?: boolean;
+            network?: string[];
         };
         ConnectorApprovalRequest: {
             approval_off: boolean;
@@ -15963,6 +16120,85 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             410: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHostMcpRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending MCP request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostMcpPendingRequest"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    postHostMcpResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostMcpResult"];
+            };
+        };
+        responses: {
+            /** @description Delivered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHostMcpServerSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Secret env map */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostMcpSecrets"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

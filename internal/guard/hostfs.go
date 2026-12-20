@@ -272,8 +272,10 @@ type HostWS struct {
 	// OnDeploy is called for a host.deploy.request frame (a deploy or teardown
 	// waits on this machine); nil ignores it.
 	OnDeploy func()
-	Log      *slog.Logger
-	Backoff  func(attempt int) time.Duration // wsBackoff when nil
+	// MCP serves mcp.request frames for local stdio MCP servers (#106).
+	MCP     *MCPManager
+	Log     *slog.Logger
+	Backoff func(attempt int) time.Duration // wsBackoff when nil
 }
 
 // Run keeps the connection open until ctx ends.
@@ -363,6 +365,10 @@ func (h *HostWS) runConn(ctx context.Context) (bool, error) {
 		case "host.claude_login.request":
 			if frame.RequestID != "" {
 				go ServeClaudeLoginRequest(connCtx, h.Client, h.Login, h.CheckLogin, frame.RequestID, h.Log, h.OnLogin)
+			}
+		case "mcp.request":
+			if frame.RequestID != "" {
+				go ServeHostMCPRequest(connCtx, h.Client, h.MCP, frame.RequestID, h.Log)
 			}
 		}
 	}

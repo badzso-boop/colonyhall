@@ -16,6 +16,7 @@
     "noKeys": "The server has no encryption key (COLONY_SECRET_KEYS), so connectors that need a secret cannot be added now. Ask the server's owner to set it.",
     "kind": {
       "mcp": "MCP server",
+      "stdio": "Local server",
       "http": "HTTP API"
     },
     "state": {
@@ -122,6 +123,35 @@
     "grantAndFinish": "Grant and finish",
     "doneSummary": "{{name}} is connected.",
     "doneButton": "Done"
+  },
+  "stdio": {
+    "host": "Machine",
+    "hostPlaceholder": "Choose one of your machines…",
+    "hostHint": "Only the owner of a machine can configure local MCP servers on it. Enable local_mcp in guard.yaml.",
+    "noOwnedHosts": "You do not own any approved machines yet.",
+    "command": "Command",
+    "commandBad": "Enter the command to run.",
+    "args": "Arguments (one per line)",
+    "argsHint": "Passed directly to the command without a shell.",
+    "env": "Environment variables",
+    "addEnv": "Add variable",
+    "envKey": "Variable name",
+    "envValue": "Value",
+    "envSecret": "Secret",
+    "removeEnv": "Remove variable",
+    "savedSecrets": "Saved secret variables:",
+    "sandbox": "Run in bubblewrap sandbox",
+    "sandboxHint": "Recommended on Linux. Turning it off requires allow_unsandboxed: true in guard.yaml.",
+    "network": "Allowed network hosts (host:port, one per line)",
+    "networkHint": "Leave empty to block all network access from the sandbox.",
+    "logs": "Logs",
+    "noLogs": "No stderr output reported yet.",
+    "state": {
+      "starting": "starting",
+      "running": "running",
+      "crashed": "crashed",
+      "refused": "refused by the machine"
+    }
   },
   "grants": {
     "intro": "An agent sees only the connectors it has a grant for.",

@@ -46,6 +46,18 @@ func copyConnector(c workshop.Connector) workshop.Connector {
 	}
 	c.RiskOverrides = o
 	c.Tools = append([]workshop.ToolInfo(nil), c.Tools...)
+	c.Args = append([]string{}, c.Args...)
+	c.Network = append([]string{}, c.Network...)
+	env := make(map[string]string, len(c.Env))
+	for k, v := range c.Env {
+		env[k] = v
+	}
+	c.Env = env
+	secEnv := make(map[string]ids.ID, len(c.SecretEnv))
+	for k, v := range c.SecretEnv {
+		secEnv[k] = v
+	}
+	c.SecretEnv = secEnv
 	return c
 }
 
@@ -78,6 +90,7 @@ func (s *Store) UpdateConnector(_ context.Context, c workshop.Connector) error {
 	cur.Title, cur.BaseURL, cur.Auth, cur.HeaderName, cur.SecretID = c.Title, c.BaseURL, c.Auth, c.HeaderName, c.SecretID
 	cur.OAuthClientID, cur.OAuthClientSecretID, cur.OAuthTokenSecretID = c.OAuthClientID, c.OAuthClientSecretID, c.OAuthTokenSecretID
 	cur.OAuthScopes, cur.OAuthIssuer, cur.OAuthTokenEndpoint = c.OAuthScopes, c.OAuthIssuer, c.OAuthTokenEndpoint
+	cur.HostID, cur.Command, cur.Args, cur.Env, cur.SecretEnv, cur.Sandbox, cur.Network = c.HostID, c.Command, c.Args, c.Env, c.SecretEnv, c.Sandbox, c.Network
 	cur.ApprovalOff, cur.RiskOverrides, cur.UpdatedAt = c.ApprovalOff, c.RiskOverrides, c.UpdatedAt
 	s.connectors[c.ID] = copyConnector(cur)
 	return nil

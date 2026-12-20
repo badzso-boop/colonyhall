@@ -218,7 +218,7 @@ func (q *Queries) FinishRoutineRun(ctx context.Context, arg FinishRoutineRunPara
 }
 
 const getConnector = `-- name: GetConnector :one
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetConnectorParams struct {
@@ -256,12 +256,19 @@ func (q *Queries) GetConnector(ctx context.Context, arg GetConnectorParams) (Con
 		&i.OauthIssuer,
 		&i.OauthTokenEndpoint,
 		&i.OauthNotified,
+		&i.HostID,
+		&i.Command,
+		&i.Args,
+		&i.Env,
+		&i.SecretEnv,
+		&i.Sandbox,
+		&i.Network,
 	)
 	return i, err
 }
 
 const getConnectorForUpdate = `-- name: GetConnectorForUpdate :one
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
 `
 
 type GetConnectorForUpdateParams struct {
@@ -299,6 +306,13 @@ func (q *Queries) GetConnectorForUpdate(ctx context.Context, arg GetConnectorFor
 		&i.OauthIssuer,
 		&i.OauthTokenEndpoint,
 		&i.OauthNotified,
+		&i.HostID,
+		&i.Command,
+		&i.Args,
+		&i.Env,
+		&i.SecretEnv,
+		&i.Sandbox,
+		&i.Network,
 	)
 	return i, err
 }
@@ -520,8 +534,10 @@ const insertConnector = `-- name: InsertConnector :exec
 INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id,
                        oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes,
                        oauth_issuer, oauth_token_endpoint, oauth_notified,
+                       host_id, command, args, env, secret_env, sandbox, network,
                        approval_off, risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
 `
 
 type InsertConnectorParams struct {
@@ -541,6 +557,13 @@ type InsertConnectorParams struct {
 	OauthIssuer         string
 	OauthTokenEndpoint  string
 	OauthNotified       bool
+	HostID              *uuid.UUID
+	Command             string
+	Args                []byte
+	Env                 []byte
+	SecretEnv           []byte
+	Sandbox             bool
+	Network             []byte
 	ApprovalOff         bool
 	RiskOverrides       []byte
 	ToolsCache          []byte
@@ -569,6 +592,13 @@ func (q *Queries) InsertConnector(ctx context.Context, arg InsertConnectorParams
 		arg.OauthIssuer,
 		arg.OauthTokenEndpoint,
 		arg.OauthNotified,
+		arg.HostID,
+		arg.Command,
+		arg.Args,
+		arg.Env,
+		arg.SecretEnv,
+		arg.Sandbox,
+		arg.Network,
 		arg.ApprovalOff,
 		arg.RiskOverrides,
 		arg.ToolsCache,
@@ -837,7 +867,7 @@ func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([
 }
 
 const listConnectors = `-- name: ListConnectors :many
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY slug
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY slug
 `
 
 func (q *Queries) ListConnectors(ctx context.Context, workspaceID uuid.UUID) ([]Connector, error) {
@@ -876,6 +906,13 @@ func (q *Queries) ListConnectors(ctx context.Context, workspaceID uuid.UUID) ([]
 			&i.OauthIssuer,
 			&i.OauthTokenEndpoint,
 			&i.OauthNotified,
+			&i.HostID,
+			&i.Command,
+			&i.Args,
+			&i.Env,
+			&i.SecretEnv,
+			&i.Sandbox,
+			&i.Network,
 		); err != nil {
 			return nil, err
 		}
@@ -1408,7 +1445,8 @@ const updateConnector = `-- name: UpdateConnector :execrows
 UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, secret_id = $7,
                      oauth_client_id = $8, oauth_client_secret_id = $9, oauth_token_secret_id = $10,
                      oauth_scopes = $11, oauth_issuer = $12, oauth_token_endpoint = $13,
-                     approval_off = $14, risk_overrides = $15, updated_at = $16
+                     host_id = $14, command = $15, args = $16, env = $17, secret_env = $18, sandbox = $19, network = $20,
+                     approval_off = $21, risk_overrides = $22, updated_at = $23
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
@@ -1426,6 +1464,13 @@ type UpdateConnectorParams struct {
 	OauthScopes         string
 	OauthIssuer         string
 	OauthTokenEndpoint  string
+	HostID              *uuid.UUID
+	Command             string
+	Args                []byte
+	Env                 []byte
+	SecretEnv           []byte
+	Sandbox             bool
+	Network             []byte
 	ApprovalOff         bool
 	RiskOverrides       []byte
 	UpdatedAt           time.Time
@@ -1446,6 +1491,13 @@ func (q *Queries) UpdateConnector(ctx context.Context, arg UpdateConnectorParams
 		arg.OauthScopes,
 		arg.OauthIssuer,
 		arg.OauthTokenEndpoint,
+		arg.HostID,
+		arg.Command,
+		arg.Args,
+		arg.Env,
+		arg.SecretEnv,
+		arg.Sandbox,
+		arg.Network,
 		arg.ApprovalOff,
 		arg.RiskOverrides,
 		arg.UpdatedAt,

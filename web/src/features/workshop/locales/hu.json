@@ -16,6 +16,7 @@
     "noKeys": "A szerveren nincs titkosítási kulcs (COLONY_SECRET_KEYS), ezért titkot igénylő kapcsolatot most nem lehet felvenni. Kérd meg a szerver tulajdonosát, hogy állítsa be.",
     "kind": {
       "mcp": "MCP-szerver",
+      "stdio": "Helyi szerver",
       "http": "HTTP API"
     },
     "state": {
@@ -122,6 +123,35 @@
     "grantAndFinish": "Engedélyezés és befejezés",
     "doneSummary": "A(z) {{name}} kapcsolat készen áll.",
     "doneButton": "Kész"
+  },
+  "stdio": {
+    "host": "Gép",
+    "hostPlaceholder": "Válassz egy saját gépet…",
+    "hostHint": "Helyi MCP-szervert csak a gép tulajdonosa vehet fel rajta. A guard.yaml-ban a local_mcp engedélyezése kell.",
+    "noOwnedHosts": "Még nincs saját jóváhagyott géped.",
+    "command": "Parancs",
+    "commandBad": "Add meg a futtatandó parancsot.",
+    "args": "Argumentumok (soronként egy)",
+    "argsHint": "Közvetlenül a parancsnak átadva, shell nélkül.",
+    "env": "Környezeti változók",
+    "addEnv": "Változó hozzáadása",
+    "envKey": "Változó neve",
+    "envValue": "Érték",
+    "envSecret": "Titok",
+    "removeEnv": "Változó törlése",
+    "savedSecrets": "Mentett titkos változók:",
+    "sandbox": "Futtatás bubblewrap sandboxban",
+    "sandboxHint": "Linuxon ajánlott. Kikapcsolásához allow_unsandboxed: true kell a guard.yaml-ban.",
+    "network": "Engedélyezett hálózati címek (host:port, soronként egy)",
+    "networkHint": "Üresen hagyva a sandboxból minden hálózati forgalom tiltott.",
+    "logs": "Napló",
+    "noLogs": "Még nem érkezett hibakimenet (stderr).",
+    "state": {
+      "starting": "indul",
+      "running": "fut",
+      "crashed": "összeomlott",
+      "refused": "a gép elutasította"
+    }
   },
   "grants": {
     "intro": "Egy agent csak azokat a kapcsolatokat látja, amelyekre engedélyt kapott.",

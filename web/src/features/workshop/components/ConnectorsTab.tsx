@@ -145,13 +145,33 @@ function ConnectorCard({
             >
               {t(`connectors.state.${c.state}`)}
             </Badge>
+            {c.stdio_state ? (
+              <Badge
+                tone={
+                  c.stdio_state === "running"
+                    ? "success"
+                    : c.stdio_state === "starting"
+                      ? "warning"
+                      : "danger"
+                }
+              >
+                {t(`stdio.state.${c.stdio_state}`)}
+              </Badge>
+            ) : null}
             {c.approval_off ? (
               <Badge tone="warning">{t("connectors.approvalOff")}</Badge>
             ) : null}
           </div>
-          <p className="mt-1 truncate font-mono text-meta text-fg-muted">
-            {c.base_url}
-          </p>
+          {c.kind === "stdio" ? (
+            <p className="mt-1 truncate font-mono text-meta text-fg-muted">
+              {c.host_name ? `${c.host_name}: ` : ""}
+              {c.command} {(c.args ?? []).join(" ")}
+            </p>
+          ) : (
+            <p className="mt-1 truncate font-mono text-meta text-fg-muted">
+              {c.base_url}
+            </p>
+          )}
           <p className="text-meta text-fg-muted">
             {c.has_secret
               ? c.secret_hint
@@ -166,6 +186,7 @@ function ConnectorCard({
               </span>
             ) : null}
           </p>
+          {c.stdio_error ? <Notice tone="danger">{c.stdio_error}</Notice> : null}
           {c.last_error ? <Notice tone="danger">{c.last_error}</Notice> : null}
         </div>
         <div className="flex items-center gap-1">
@@ -188,7 +209,7 @@ function ConnectorCard({
                 : t("connectors.signIn")}
             </Button>
           ) : null}
-          {c.kind === "mcp" ? (
+          {c.kind === "mcp" || c.kind === "stdio" ? (
             <IconButton
               label={t("connectors.refresh")}
               icon={<RefreshCw className="size-4" />}
@@ -285,6 +306,22 @@ function ConnectorCard({
           </ul>
         </details>
       )}
+      {c.kind === "stdio" ? (
+        <details>
+          <summary className="cursor-pointer text-ui font-medium">
+            {t("stdio.logs")}
+          </summary>
+          {c.stdio_stderr && c.stdio_stderr.length > 0 ? (
+            <pre className="mt-2 max-h-48 overflow-auto rounded-md border border-border bg-surface-raised p-2 font-mono text-meta">
+              {c.stdio_stderr.join("\n")}
+            </pre>
+          ) : (
+            <p className="mt-1 text-meta text-fg-muted">
+              {t("stdio.noLogs")}
+            </p>
+          )}
+        </details>
+      ) : null}
     </li>
   );
 }

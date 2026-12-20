@@ -2,14 +2,17 @@
 INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id,
                        oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes,
                        oauth_issuer, oauth_token_endpoint, oauth_notified,
+                       host_id, command, args, env, secret_env, sandbox, network,
                        approval_off, risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24);
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31);
 
 -- name: UpdateConnector :execrows
 UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, secret_id = $7,
                      oauth_client_id = $8, oauth_client_secret_id = $9, oauth_token_secret_id = $10,
                      oauth_scopes = $11, oauth_issuer = $12, oauth_token_endpoint = $13,
-                     approval_off = $14, risk_overrides = $15, updated_at = $16
+                     host_id = $14, command = $15, args = $16, env = $17, secret_env = $18, sandbox = $19, network = $20,
+                     approval_off = $21, risk_overrides = $22, updated_at = $23
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
 
 -- name: SetConnectorState :execrows

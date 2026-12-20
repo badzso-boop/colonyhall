@@ -18,11 +18,13 @@ import {
   type TestConnectorResponse,
 } from "../api";
 import { slugFrom, validSlug, validURL } from "../model";
+import { initialStdioState, StdioFields, stdioPayload } from "./StdioFields";
 
 type Auth = Schemas["Connector"]["auth"];
+type Kind = Schemas["Connector"]["kind"];
 type Step = "choose" | "details" | "signin" | "grants" | "done";
 
-/** Five-step wizard for adding a connector: choose, details & test, sign in (OAuth), grants, done (#105). */
+/** Five-step wizard for adding a connector: choose, details & test, sign in (OAuth), grants, done. */
 export function ConnectorWizard({
   secretsAvailable,
   oauthAvailable,
@@ -44,7 +46,7 @@ export function ConnectorWizard({
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
-  const [kind, setKind] = useState<"mcp" | "http">("mcp");
+  const [kind, setKind] = useState<Kind>("mcp");
   const [url, setUrl] = useState("");
   const [auth, setAuth] = useState<Auth>("none");
   const [header, setHeader] = useState("");
@@ -52,6 +54,7 @@ export function ConnectorWizard({
   const [oauthClientId, setOauthClientId] = useState("");
   const [oauthClientSecret, setOauthClientSecret] = useState("");
   const [oauthScopes, setOauthScopes] = useState("");
+  const [stdio, setStdio] = useState(() => initialStdioState(null));
   const [tried, setTried] = useState(false);
   const [testResult, setTestResult] = useState<TestConnectorResponse | null>(null);
   const [saveAnyway, setSaveAnyway] = useState(false);
@@ -62,9 +65,11 @@ export function ConnectorWizard({
 
   const shownSlug = slugTouched ? slug : slugFrom(title);
   const slugOK = validSlug(shownSlug);
-  const urlOK = validURL(url);
+  const isStdio = kind === "stdio";
+  const urlOK = isStdio || validURL(url);
+  const stdioOK = !isStdio || (Boolean(stdio.hostId) && Boolean(stdio.command.trim()));
   const titleOK = title.trim().length > 0 && title.length <= 80;
-  const needsSecret = auth !== "none" && auth !== "oauth";
+  const needsSecret = !isStdio && auth !== "none" && auth !== "oauth";
   const secretOK = !needsSecret || secret.length > 0;
   const needsTest = kind === "mcp" && auth !== "oauth";
   const canSave = !needsTest || Boolean(testResult?.ok) || saveAnyway;
@@ -107,7 +112,7 @@ export function ConnectorWizard({
 
   const runTest = () => {
     setTried(true);
-    if (!urlOK || !secretOK) return;
+    if (kind === "stdio" || !urlOK || !secretOK) return;
     testConn.mutate(
       {
         kind,
@@ -122,33 +127,39 @@ export function ConnectorWizard({
 
   const saveConnector = () => {
     setTried(true);
-    if (!slugOK || !urlOK || !titleOK || !secretOK || !canSave) return;
-    create.mutate(
-      {
-        slug: shownSlug,
-        kind,
-        title: title.trim(),
-        base_url: url.trim(),
-        auth,
-        ...(auth === "header" ? { header_name: header.trim() } : {}),
-        ...(auth !== "oauth" && secret ? { secret } : {}),
-        ...(auth === "oauth" && oauthClientId.trim()
-          ? { oauth_client_id: oauthClientId.trim() }
-          : {}),
-        ...(auth === "oauth" && oauthClientSecret
-          ? { oauth_client_secret: oauthClientSecret }
-          : {}),
-        ...(auth === "oauth" && oauthScopes.trim()
-          ? { oauth_scopes: oauthScopes.trim() }
-          : {}),
+    if (!slugOK || !urlOK || !stdioOK || !titleOK || !secretOK || !canSave) return;
+    const body = isStdio
+      ? {
+          slug: shownSlug,
+          kind,
+          title: title.trim(),
+          auth: "none" as const,
+          ...stdioPayload(stdio),
+        }
+      : {
+          slug: shownSlug,
+          kind,
+          title: title.trim(),
+          base_url: url.trim(),
+          auth,
+          ...(auth === "header" ? { header_name: header.trim() } : {}),
+          ...(auth !== "oauth" && secret ? { secret } : {}),
+          ...(auth === "oauth" && oauthClientId.trim()
+            ? { oauth_client_id: oauthClientId.trim() }
+            : {}),
+          ...(auth === "oauth" && oauthClientSecret
+            ? { oauth_client_secret: oauthClientSecret }
+            : {}),
+          ...(auth === "oauth" && oauthScopes.trim()
+            ? { oauth_scopes: oauthScopes.trim() }
+            : {}),
+        };
+    create.mutate(body, {
+      onSuccess: (conn) => {
+        setCreated(conn);
+        setStep(!isStdio && auth === "oauth" ? "signin" : "grants");
       },
-      {
-        onSuccess: (conn) => {
-          setCreated(conn);
-          setStep(auth === "oauth" ? "signin" : "grants");
-        },
-      },
-    );
+    });
   };
 
   const toggleAgent = (id: string) =>
@@ -373,143 +384,159 @@ export function ConnectorWizard({
             <Select
               value={kind}
               onChange={(e) => {
-                setKind(e.target.value as "mcp" | "http");
+                setKind(e.target.value as Kind);
                 clearTest();
               }}
             >
               <option value="mcp">{t("connectors.kind.mcp")}</option>
+              <option value="stdio">{t("connectors.kind.stdio")}</option>
               <option value="http">{t("connectors.kind.http")}</option>
             </Select>
           </label>
-          <label className="flex flex-col gap-1 text-ui">
-            <span className="font-medium">{t("dialog.url")}</span>
-            <Input
-              value={url}
-              inputMode="url"
-              placeholder="https://mcp.example.com/mcp"
-              className="font-mono"
-              onChange={(e) => {
-                setUrl(e.target.value);
-                clearTest();
-              }}
+          {isStdio ? (
+            <StdioFields
+              value={stdio}
+              onChange={setStdio}
+              tried={tried}
+              secretsAvailable={secretsAvailable}
             />
-            <span
-              className={
-                tried && !urlOK
-                  ? "text-meta text-danger"
-                  : "text-meta text-fg-muted"
-              }
-            >
-              {tried && !urlOK ? t("dialog.urlBad") : t("dialog.urlHint")}
-            </span>
-          </label>
-          <label className="flex flex-col gap-1 text-ui">
-            <span className="font-medium">{t("dialog.auth")}</span>
-            <Select
-              value={auth}
-              onChange={(e) => {
-                setAuth(e.target.value as Auth);
-                clearTest();
-              }}
-            >
-              <option value="none">{t("dialog.authNone")}</option>
-              <option value="bearer" disabled={!secretsAvailable}>
-                {t("dialog.authBearer")}
-              </option>
-              <option value="header" disabled={!secretsAvailable}>
-                {t("dialog.authHeader")}
-              </option>
-              <option value="basic" disabled={!secretsAvailable}>
-                {t("dialog.authBasic")}
-              </option>
-              <option value="oauth" disabled={!oauthAvailable}>
-                {t("dialog.authOAuth")}
-              </option>
-            </Select>
-            {!oauthAvailable ? (
-              <span className="text-meta text-fg-muted">
-                {t("dialog.oauthUnavailable")}
-              </span>
-            ) : null}
-          </label>
-          {auth === "oauth" ? (
+          ) : (
             <>
-              <Notice tone="info">{t("wizard.oauthTestNote")}</Notice>
               <label className="flex flex-col gap-1 text-ui">
-                <span className="font-medium">{t("dialog.oauthClientId")}</span>
+                <span className="font-medium">{t("dialog.url")}</span>
                 <Input
-                  value={oauthClientId}
-                  maxLength={500}
-                  placeholder={t("dialog.oauthAutoPlaceholder")}
+                  value={url}
+                  inputMode="url"
+                  placeholder="https://mcp.example.com/mcp"
                   className="font-mono"
-                  onChange={(e) => setOauthClientId(e.target.value)}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    clearTest();
+                  }}
                 />
-              </label>
-              <label className="flex flex-col gap-1 text-ui">
-                <span className="font-medium">
-                  {t("dialog.oauthClientSecret")}
+                <span
+                  className={
+                    tried && !urlOK
+                      ? "text-meta text-danger"
+                      : "text-meta text-fg-muted"
+                  }
+                >
+                  {tried && !urlOK ? t("dialog.urlBad") : t("dialog.urlHint")}
                 </span>
-                <Input
-                  type="password"
-                  autoComplete="new-password"
-                  value={oauthClientSecret}
-                  maxLength={8192}
-                  placeholder={t("dialog.oauthAutoPlaceholder")}
-                  onChange={(e) => setOauthClientSecret(e.target.value)}
-                />
               </label>
               <label className="flex flex-col gap-1 text-ui">
-                <span className="font-medium">{t("dialog.oauthScopes")}</span>
-                <Input
-                  value={oauthScopes}
-                  maxLength={500}
-                  placeholder={t("dialog.oauthScopesPlaceholder")}
-                  className="font-mono"
-                  onChange={(e) => setOauthScopes(e.target.value)}
-                />
+                <span className="font-medium">{t("dialog.auth")}</span>
+                <Select
+                  value={auth}
+                  onChange={(e) => {
+                    setAuth(e.target.value as Auth);
+                    clearTest();
+                  }}
+                >
+                  <option value="none">{t("dialog.authNone")}</option>
+                  <option value="bearer" disabled={!secretsAvailable}>
+                    {t("dialog.authBearer")}
+                  </option>
+                  <option value="header" disabled={!secretsAvailable}>
+                    {t("dialog.authHeader")}
+                  </option>
+                  <option value="basic" disabled={!secretsAvailable}>
+                    {t("dialog.authBasic")}
+                  </option>
+                  <option value="oauth" disabled={!oauthAvailable}>
+                    {t("dialog.authOAuth")}
+                  </option>
+                </Select>
+                {!oauthAvailable ? (
+                  <span className="text-meta text-fg-muted">
+                    {t("dialog.oauthUnavailable")}
+                  </span>
+                ) : null}
               </label>
+              {auth === "oauth" ? (
+                <>
+                  <Notice tone="info">{t("wizard.oauthTestNote")}</Notice>
+                  <label className="flex flex-col gap-1 text-ui">
+                    <span className="font-medium">
+                      {t("dialog.oauthClientId")}
+                    </span>
+                    <Input
+                      value={oauthClientId}
+                      maxLength={500}
+                      placeholder={t("dialog.oauthAutoPlaceholder")}
+                      className="font-mono"
+                      onChange={(e) => setOauthClientId(e.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-ui">
+                    <span className="font-medium">
+                      {t("dialog.oauthClientSecret")}
+                    </span>
+                    <Input
+                      type="password"
+                      autoComplete="new-password"
+                      value={oauthClientSecret}
+                      maxLength={8192}
+                      placeholder={t("dialog.oauthAutoPlaceholder")}
+                      onChange={(e) => setOauthClientSecret(e.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-ui">
+                    <span className="font-medium">
+                      {t("dialog.oauthScopes")}
+                    </span>
+                    <Input
+                      value={oauthScopes}
+                      maxLength={500}
+                      placeholder={t("dialog.oauthScopesPlaceholder")}
+                      className="font-mono"
+                      onChange={(e) => setOauthScopes(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : null}
+              {auth === "header" ? (
+                <label className="flex flex-col gap-1 text-ui">
+                  <span className="font-medium">{t("dialog.header")}</span>
+                  <Input
+                    value={header}
+                    maxLength={64}
+                    placeholder="X-Api-Key"
+                    className="font-mono"
+                    onChange={(e) => {
+                      setHeader(e.target.value);
+                      clearTest();
+                    }}
+                  />
+                </label>
+              ) : null}
+              {auth !== "none" && auth !== "oauth" ? (
+                <label className="flex flex-col gap-1 text-ui">
+                  <span className="font-medium">{t("dialog.secret")}</span>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={secret}
+                    maxLength={8192}
+                    placeholder={auth === "basic" ? t("dialog.secretBasic") : ""}
+                    onChange={(e) => {
+                      setSecret(e.target.value);
+                      clearTest();
+                    }}
+                  />
+                  <span
+                    className={
+                      tried && !secretOK
+                        ? "text-meta text-danger"
+                        : "text-meta text-fg-muted"
+                    }
+                  >
+                    {t("dialog.secretHint")}
+                  </span>
+                </label>
+              ) : null}
             </>
-          ) : null}
-          {auth === "header" ? (
-            <label className="flex flex-col gap-1 text-ui">
-              <span className="font-medium">{t("dialog.header")}</span>
-              <Input
-                value={header}
-                maxLength={64}
-                placeholder="X-Api-Key"
-                className="font-mono"
-                onChange={(e) => {
-                  setHeader(e.target.value);
-                  clearTest();
-                }}
-              />
-            </label>
-          ) : null}
-          {auth !== "none" && auth !== "oauth" ? (
-            <label className="flex flex-col gap-1 text-ui">
-              <span className="font-medium">{t("dialog.secret")}</span>
-              <Input
-                type="password"
-                autoComplete="new-password"
-                value={secret}
-                maxLength={8192}
-                placeholder={auth === "basic" ? t("dialog.secretBasic") : ""}
-                onChange={(e) => {
-                  setSecret(e.target.value);
-                  clearTest();
-                }}
-              />
-              <span
-                className={
-                  tried && !secretOK
-                    ? "text-meta text-danger"
-                    : "text-meta text-fg-muted"
-                }
-              >
-                {t("dialog.secretHint")}
-              </span>
-            </label>
-          ) : null}
+          )}
           {needsTest ? (
             <div className="flex flex-col gap-2 rounded-md border border-border p-3">
               <div className="flex items-center gap-2">

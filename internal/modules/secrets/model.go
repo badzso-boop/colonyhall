@@ -27,6 +27,7 @@ const (
 	KindConnectorBasic       = "connector_basic"
 	KindConnectorOAuthClient = "connector_oauth_client"
 	KindConnectorOAuthToken  = "connector_oauth_token"
+	KindConnectorEnv         = "connector_env"
 )
 
 // MaxValue bounds a secret's length.
@@ -60,7 +61,7 @@ type Secret struct {
 
 func validKind(k string) bool {
 	switch k {
-	case KindConnectorToken, KindConnectorHeader, KindConnectorBasic, KindConnectorOAuthClient, KindConnectorOAuthToken:
+	case KindConnectorToken, KindConnectorHeader, KindConnectorBasic, KindConnectorOAuthClient, KindConnectorOAuthToken, KindConnectorEnv:
 		return true
 	}
 	return false

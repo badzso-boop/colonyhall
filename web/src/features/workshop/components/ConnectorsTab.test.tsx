@@ -85,6 +85,15 @@ function show(
           ],
         });
       if (path.endsWith("/actors")) return json({ actors: [] });
+      if (path.endsWith("/me"))
+        return json({ id: "u1", kind: "human", handle: "norbi", role: "owner", state: "active" });
+      if (path.endsWith("/hosts"))
+        return json({
+          hosts: [
+            { id: "h1", name: "my-box", color: "blue", state: "approved", owner_id: "u1", created_at: "2026-12-20T00:00:00Z", report: { roots: [], clients: [], rejected: [] }, agents: [] },
+            { id: "h2", name: "other-box", color: "green", state: "approved", owner_id: "u2", created_at: "2026-12-20T00:00:00Z", report: { roots: [], clients: [], rejected: [] }, agents: [] },
+          ],
+        });
       return json({});
     }),
   );
@@ -213,4 +222,31 @@ test("an OAuth connector shows sign-in button and needs_login badge", async () =
       body: null,
     }),
   );
+});
+
+test("a local stdio connector shows state badge and stderr logs panel", async () => {
+  const stdioConn: Schemas["Connector"] = {
+    ...jira,
+    id: "c3",
+    slug: "localfs",
+    title: "Local FS",
+    kind: "stdio",
+    base_url: "",
+    auth: "none",
+    has_secret: false,
+    secret_hint: undefined,
+    host_id: "h1",
+    host_name: "my-box",
+    command: "npx",
+    args: ["-y", "mcp-fs"],
+    sandbox: true,
+    stdio_state: "running",
+    stdio_stderr: ["started ok", "listening on stdio"],
+    tools: [],
+  };
+  show(true, [stdioConn], true, true);
+  expect(await screen.findByText("Local FS")).toBeTruthy();
+  expect(screen.getByText("fut")).toBeTruthy();
+  expect(screen.getByText("Napló")).toBeTruthy();
+  expect(screen.getByText(/listening on stdio/)).toBeTruthy();
 });

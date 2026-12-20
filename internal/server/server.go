@@ -367,6 +367,7 @@ type App struct {
 	Gateway      *gateway.Gateway
 	HostGateway  *gateway.HostGateway
 	HostFs       *hosts.FsRelay
+	HostMCP      *hosts.McpRelay
 	HostLogin    *hosts.LoginRelay
 	logger       *slog.Logger
 	calRefresh   time.Duration
@@ -765,6 +766,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	hostGw := &gateway.HostGateway{Auth: hoSvc, Logger: opt.Logger}
 	hostFs := &hosts.FsRelay{Hosts: hoSvc, Pusher: hostGw}
 	hosthttp.RegisterFs(mux, hoSvc, hostFs, idSvc)
+	hostMCP := &hosts.McpRelay{Hosts: hoSvc, Pusher: hostGw}
 	hostLogin := &hosts.LoginRelay{Hosts: hoSvc, Pusher: hostGw, Limits: idSvc}
 	hosthttp.RegisterLogin(mux, hoSvc, hostLogin, idSvc)
 	mux.Handle("GET /ws/host", hostGw)
@@ -912,6 +914,10 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		}}
 	wsSvc.Channels = cvSvc
 	wsSvc.Wiki = wiSvc
+	wsSvc.Hosts = workshopHostLookup{hoSvc}
+	wsSvc.Stdio = workshopStdioRelay{hostMCP}
+	hoSvc.MCPServers = hostMCPServerAdapter{wsSvc}
+	hosthttp.RegisterMCP(mux, hoSvc, hostMCP, wsSvc)
 	consumers = append(consumers, &eventlog.Consumer{Name: workshop.ConsumerName, Store: events, Tx: tx, Bus: b,
 		Handle: wsSvc.HandleEvent, Logger: opt.Logger})
 	workshophttp.Register(mux, wsSvc, idSvc)
@@ -1165,6 +1171,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Gateway:        gw,
 		HostGateway:    hostGw,
 		HostFs:         hostFs,
+		HostMCP:        hostMCP,
 		HostLogin:      hostLogin,
 		logger:         opt.Logger,
 		Consumers:      consumers,

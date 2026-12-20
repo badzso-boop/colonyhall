@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"colonyhall/internal/modules/hosts"
 	"colonyhall/internal/modules/secrets"
 	"colonyhall/internal/modules/workshop"
 	"colonyhall/internal/platform/db"
@@ -146,6 +147,29 @@ func testWorkshop(t *testing.T, b Backend) {
 	must(t, err)
 	if swept != 1 {
 		t.Fatalf("swept=%d, want 1", swept)
+	}
+
+	// Issue #106: stdio connector fields round-trip.
+	h := hosts.Host{
+		ID: gen.New(), WorkspaceID: f.ws.ID, Name: "mcp-host", Color: "blue",
+		TokenHash: hosts.Hash("colh_ws_mcp"), State: hosts.StateApproved, CreatedBy: f.human.ID, CreatedAt: t0,
+		Report: hosts.Report{Roots: []string{}, Clients: []hosts.Client{}, Rejected: []hosts.Rejected{}},
+	}
+	must(t, b.Hosts.CreateHost(ctx, h))
+	stdioConn := workshop.Connector{
+		ID: gen.New(), WorkspaceID: f.ws.ID, Slug: "stdiotest", Title: "Local MCP", Kind: workshop.KindStdio,
+		Auth: workshop.AuthNone, HostID: h.ID, Command: "npx", Args: []string{"-y", "mcp-server"},
+		Env: map[string]string{"FOO": "bar"}, SecretEnv: map[string]ids.ID{"TOKEN": gen.New()},
+		Sandbox: true, Network: []string{"api.example.com:443"},
+		RiskOverrides: map[string]string{}, State: workshop.StateNew, CreatedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0,
+	}
+	must(t, st.InsertConnector(ctx, stdioConn))
+	gotStdio, err := st.GetConnector(ctx, f.ws.ID, stdioConn.ID)
+	must(t, err)
+	if gotStdio.Kind != workshop.KindStdio || gotStdio.HostID != h.ID || gotStdio.Command != "npx" ||
+		len(gotStdio.Args) != 2 || gotStdio.Env["FOO"] != "bar" || gotStdio.SecretEnv["TOKEN"] != stdioConn.SecretEnv["TOKEN"] ||
+		!gotStdio.Sandbox || len(gotStdio.Network) != 1 {
+		t.Fatalf("stdio connector round-trip: %+v", gotStdio)
 	}
 
 	g := workshop.Grant{ID: gen.New(), WorkspaceID: f.ws.ID, AgentID: f.agent.ID, TargetKind: workshop.TargetConnector,

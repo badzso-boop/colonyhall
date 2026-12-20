@@ -23,8 +23,9 @@ import (
 
 // Connector kinds.
 const (
-	KindMCP  = "mcp"
-	KindHTTP = "http"
+	KindMCP   = "mcp"
+	KindHTTP  = "http"
+	KindStdio = "stdio"
 )
 
 // Authentication of a connector's requests.
@@ -93,7 +94,7 @@ var (
 	ErrBadSlug             = errors.New("the short name must be 2–16 characters: lower-case letters, digits and _, starting with a letter, without __")
 	ErrSlugTaken           = errors.New("a connector with this short name already exists")
 	ErrBadTitle            = errors.New("the title must be 1–80 characters")
-	ErrBadKind             = errors.New("the kind must be mcp or http")
+	ErrBadKind             = errors.New("the kind must be mcp, http or stdio")
 	ErrBadAuth             = errors.New("the authentication must be none, bearer, header, basic or oauth")
 	ErrBadHeader           = errors.New("a header name is needed for header authentication (letters, digits and -)")
 	ErrSecretNeeded        = errors.New("this authentication needs a secret")
@@ -111,6 +112,13 @@ var (
 	ErrUnauthorized        = errors.New("unauthorized")
 	ErrBadURL              = errors.New("the address must be an http(s) URL with a host, at most 500 characters")
 	ErrOAuthTestAfterLogin = errors.New("OAuth connectors are tested after sign-in")
+	ErrBadHost             = errors.New("a local MCP server requires a host")
+	ErrBadCommand          = errors.New("command must be 1–500 characters")
+	ErrBadEnvKey           = errors.New("environment variable names must be letters, digits and _, starting with a letter or _")
+	ErrBadNetwork          = errors.New("network allowlist entries must be host:port")
+	ErrHostOwnerOnly       = errors.New("only the owner of this machine may create or change a local MCP server on it")
+	ErrHostOffline         = errors.New("the machine running this local MCP server is offline")
+	ErrLocalMCPRefused     = errors.New("refused by the machine")
 )
 
 var slugRe = regexp.MustCompile(`^[a-z][a-z0-9_]{1,15}$`)
@@ -137,6 +145,13 @@ type Connector struct {
 	OAuthIssuer         string
 	OAuthTokenEndpoint  string
 	OAuthNotified       bool
+	HostID              ids.ID            // KindStdio: the machine running the server
+	Command             string            // KindStdio: executable name or path
+	Args                []string          // KindStdio: command arguments
+	Env                 map[string]string // KindStdio: plain environment variables
+	SecretEnv           map[string]ids.ID // KindStdio: env name -> workspace_secret.id
+	Sandbox             bool              // KindStdio: default true (bwrap)
+	Network             []string          // KindStdio: host:port allowlist from sandbox
 	ApprovalOff         bool
 	RiskOverrides       map[string]string // tool name → risk
 	Tools               []ToolInfo

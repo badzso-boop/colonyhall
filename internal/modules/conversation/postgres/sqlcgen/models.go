@@ -392,6 +392,13 @@ type Connector struct {
 	OauthIssuer         string
 	OauthTokenEndpoint  string
 	OauthNotified       bool
+	HostID              *uuid.UUID
+	Command             string
+	Args                []byte
+	Env                 []byte
+	SecretEnv           []byte
+	Sandbox             bool
+	Network             []byte
 }
 
 type ConsumerOffset struct {

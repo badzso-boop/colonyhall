@@ -38,8 +38,33 @@ func connector(r sqlcgen.Connector) (workshop.Connector, error) {
 		OAuthClientID: r.OauthClientID, OAuthClientSecretID: fromOpt(r.OauthClientSecretID),
 		OAuthTokenSecretID: fromOpt(r.OauthTokenSecretID), OAuthScopes: r.OauthScopes,
 		OAuthIssuer: r.OauthIssuer, OAuthTokenEndpoint: r.OauthTokenEndpoint, OAuthNotified: r.OauthNotified,
+		HostID: fromOpt(r.HostID), Command: r.Command, Sandbox: r.Sandbox,
 		ApprovalOff: r.ApprovalOff, ToolsCachedAt: r.ToolsCachedAt, State: r.State, LastError: r.LastError,
 		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt}
+	if err := json.Unmarshal(r.Args, &c.Args); err != nil {
+		return c, err
+	}
+	if c.Args == nil {
+		c.Args = []string{}
+	}
+	if err := json.Unmarshal(r.Env, &c.Env); err != nil {
+		return c, err
+	}
+	if c.Env == nil {
+		c.Env = map[string]string{}
+	}
+	if err := json.Unmarshal(r.SecretEnv, &c.SecretEnv); err != nil {
+		return c, err
+	}
+	if c.SecretEnv == nil {
+		c.SecretEnv = map[string]ids.ID{}
+	}
+	if err := json.Unmarshal(r.Network, &c.Network); err != nil {
+		return c, err
+	}
+	if c.Network == nil {
+		c.Network = []string{}
+	}
 	if err := json.Unmarshal(r.RiskOverrides, &c.RiskOverrides); err != nil {
 		return c, err
 	}
@@ -50,6 +75,22 @@ func connector(r sqlcgen.Connector) (workshop.Connector, error) {
 		return c, err
 	}
 	return c, nil
+}
+
+func jsonSlice(s []string) []byte {
+	if s == nil {
+		s = []string{}
+	}
+	b, _ := json.Marshal(s)
+	return b
+}
+
+func jsonSecretEnv(m map[string]ids.ID) []byte {
+	if m == nil {
+		m = map[string]ids.ID{}
+	}
+	b, _ := json.Marshal(m)
+	return b
 }
 
 func overrides(m map[string]string) []byte {
@@ -75,7 +116,9 @@ func (s *Store) InsertConnector(ctx context.Context, c workshop.Connector) error
 		SecretID: ids.NilAsNull(c.SecretID), OauthClientID: c.OAuthClientID,
 		OauthClientSecretID: ids.NilAsNull(c.OAuthClientSecretID), OauthTokenSecretID: ids.NilAsNull(c.OAuthTokenSecretID),
 		OauthScopes: c.OAuthScopes, OauthIssuer: c.OAuthIssuer, OauthTokenEndpoint: c.OAuthTokenEndpoint,
-		OauthNotified: c.OAuthNotified, ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
+		OauthNotified: c.OAuthNotified, HostID: ids.NilAsNull(c.HostID), Command: c.Command, Args: jsonSlice(c.Args),
+		Env: overrides(c.Env), SecretEnv: jsonSecretEnv(c.SecretEnv), Sandbox: c.Sandbox, Network: jsonSlice(c.Network),
+		ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
 		ToolsCache: tools(c.Tools), State: c.State, LastError: c.LastError, CreatedBy: c.CreatedBy,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt})
 	if db.IsUniqueViolation(err) {
@@ -90,7 +133,9 @@ func (s *Store) UpdateConnector(ctx context.Context, c workshop.Connector) error
 		Title: c.Title, BaseUrl: c.BaseURL, Auth: c.Auth, HeaderName: c.HeaderName, SecretID: ids.NilAsNull(c.SecretID),
 		OauthClientID: c.OAuthClientID, OauthClientSecretID: ids.NilAsNull(c.OAuthClientSecretID),
 		OauthTokenSecretID: ids.NilAsNull(c.OAuthTokenSecretID), OauthScopes: c.OAuthScopes, OauthIssuer: c.OAuthIssuer,
-		OauthTokenEndpoint: c.OAuthTokenEndpoint, ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
+		OauthTokenEndpoint: c.OAuthTokenEndpoint, HostID: ids.NilAsNull(c.HostID), Command: c.Command,
+		Args: jsonSlice(c.Args), Env: overrides(c.Env), SecretEnv: jsonSecretEnv(c.SecretEnv), Sandbox: c.Sandbox,
+		Network: jsonSlice(c.Network), ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
 		UpdatedAt: c.UpdatedAt}))
 }
 
