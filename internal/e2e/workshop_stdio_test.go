@@ -153,7 +153,10 @@ func TestWorkshopStdioEndToEnd(t *testing.T) {
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
 	wsURL := "ws" + strings.TrimPrefix(e.srv.URL, "http") + "/ws/host"
-	wsConn, _, err := websocket.Dial(wsCtx, wsURL, nil)
+	wsConn, wsResp, err := websocket.Dial(wsCtx, wsURL, nil)
+	if wsResp != nil && wsResp.Body != nil {
+		_ = wsResp.Body.Close()
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

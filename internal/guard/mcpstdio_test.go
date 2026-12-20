@@ -72,7 +72,7 @@ func TestMCPManagerListCallCleanEnvAndRedactLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Put a sensitive guard env var into the parent process; child must NOT inherit it.
-	t.Setenv("GUARD_HOST_SECRET_TOKEN", "colh_must_never_inherit_12345")
+	t.Setenv("GUARD_HOST_SECRET_TOKEN", "do-not-inherit-this-value")
 
 	const secretVal = "super-secret-env-value-98765"
 	mgr := NewMCPManager(MCPManagerConfig{

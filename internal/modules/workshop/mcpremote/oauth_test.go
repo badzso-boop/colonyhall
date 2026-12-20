@@ -93,13 +93,13 @@ func newFakeOAuthMCP(t *testing.T) *fakeOAuthMCP {
 		}
 		f.mu.Lock()
 		f.clientID = "dcr-client-1"
-		f.clientSecret = "dcr-secret-xyz123456"
+		f.clientSecret = "test-dcr-secret"
 		f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"client_id":     "dcr-client-1",
-			"client_secret": "dcr-secret-xyz123456",
+			"client_secret": "test-dcr-secret",
 			"redirect_uris": body["redirect_uris"],
 		})
 	})

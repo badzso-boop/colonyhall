@@ -75,6 +75,8 @@ services:
       # a Gitea on the LAN); empty: public https only. Refused in
       # multi-tenant mode.
       COLONY_EGRESS_ALLOW: ${COLONY_EGRESS_ALLOW:-}
+      # Public origin of the server (for OAuth callbacks on remote MCP connectors).
+      COLONY_PUBLIC_URL: ${COLONY_PUBLIC_URL:-}
       # Round 40: reverse proxies whose X-Forwarded-For is believed, and the
       # addresses never locked out by the login limits (IPs or CIDRs, comma-separated).
       COLONY_TRUSTED_PROXIES: ${COLONY_TRUSTED_PROXIES:-}

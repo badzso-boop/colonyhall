@@ -96,7 +96,7 @@ func newFakeOAuthServer(t *testing.T) *fakeOAuthServer {
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"client_id":     "dcr-client-1",
-			"client_secret": "dcr-secret-0123456789",
+			"client_secret": "test-client-secret",
 			"redirect_uris": body["redirect_uris"],
 		})
 	})
