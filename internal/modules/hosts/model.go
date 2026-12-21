@@ -96,18 +96,37 @@ type Report struct {
 	BudgetAccounts  []apispec.HostBudgetAccount `json:"budget_accounts,omitempty"`
 	// Round 54: the guard starts no runs, the workspace storage is full.
 	StoragePaused bool `json:"storage_paused,omitempty"`
-	// Issue #106: local stdio MCP servers on this machine.
-	LocalMCP   string            `json:"local_mcp,omitempty"` // "enabled" | "disabled"
-	MCPServers []MCPServerReport `json:"mcp_servers,omitempty"`
+	// Issue #106 & #107: local stdio and custom uploaded MCP servers on this machine.
+	LocalMCP     string            `json:"local_mcp,omitempty"`  // "enabled" | "disabled"
+	CustomMCP    string            `json:"custom_mcp,omitempty"` // "enabled" | "disabled"
+	SharedHosted bool              `json:"shared_hosted,omitempty"`
+	MCPServers   []MCPServerReport `json:"mcp_servers,omitempty"`
 }
 
-// MCPServerReport is the guard's latest status and redacted stderr tail for one
-// local stdio MCP connector (#106).
+// MCPServerReport is the guard's latest status and redacted stderr/build tail
+// for one local stdio MCP connector (#106, #107).
 type MCPServerReport struct {
-	ConnectorID string   `json:"connector_id"`
-	State       string   `json:"state"` // starting, running, crashed, refused
-	Error       string   `json:"error,omitempty"`
-	Stderr      []string `json:"stderr,omitempty"`
+	ConnectorID   string   `json:"connector_id"`
+	State         string   `json:"state"` // building, starting, running, build_failed, crashed, refused
+	Error         string   `json:"error,omitempty"`
+	Stderr        []string `json:"stderr,omitempty"`
+	ActiveVersion int      `json:"active_version,omitempty"`
+	BuildOutput   []string `json:"build_output,omitempty"`
+}
+
+// HostMCPProject describes a risk-accepted custom MCP server project version (#107).
+type HostMCPProject struct {
+	Version        int      `json:"version"`
+	SourceKind     string   `json:"source_kind"`
+	ArchiveSHA256  string   `json:"archive_sha256,omitempty"`
+	ArchiveFormat  string   `json:"archive_format,omitempty"`
+	GitURL         string   `json:"git_url,omitempty"`
+	GitRef         string   `json:"git_ref,omitempty"`
+	Runtime        string   `json:"runtime"`
+	InstallCommand string   `json:"install_command,omitempty"`
+	BuildCommand   string   `json:"build_command,omitempty"`
+	StartCommand   string   `json:"start_command"`
+	StartArgs      []string `json:"start_args"`
 }
 
 // HostMCPServer is the non-secret config of one stdio MCP server sent to its guard.
@@ -121,6 +140,7 @@ type HostMCPServer struct {
 	Sandbox       bool              `json:"sandbox"`
 	Network       []string          `json:"network"`
 	Revision      string            `json:"revision"`
+	Project       *HostMCPProject   `json:"project,omitempty"`
 }
 
 // Worktree describes a git worktree reported by the guard.

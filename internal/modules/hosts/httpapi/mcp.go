@@ -6,7 +6,9 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"strconv"
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/httpx"
@@ -19,10 +21,11 @@ func init() {
 	httpx.RegisterStatus(http.StatusGone, hosts.ErrMcpGone)
 }
 
-// MCPSecretProvider reveals secret env values for a stdio connector belonging
-// to hostID (wired to workshop.Service.HostMCPServerSecrets).
+// MCPSecretProvider reveals secret env values and project archives for stdio
+// connectors belonging to hostID (wired to workshop.Service).
 type MCPSecretProvider interface {
 	HostMCPServerSecrets(ctx context.Context, workspaceID, hostID, connectorID ids.ID) (map[string]string, error)
+	OpenHostMCPArchive(ctx context.Context, workspaceID, hostID, connectorID ids.ID, version int) (io.ReadCloser, string, int64, error)
 }
 
 // RegisterMCP mounts the guard's host-token-authenticated endpoints for local
@@ -104,5 +107,37 @@ func RegisterMCP(mux *http.ServeMux, svc *hosts.Service, relay *hosts.McpRelay, 
 			env = map[string]string{}
 		}
 		httpx.JSON(w, http.StatusOK, apispec.HostMcpSecrets{Env: env})
+	}))
+
+	mux.Handle("GET /api/v1/host/mcp-servers/{connectorId}/versions/{version}/archive", requireHost(svc, func(w http.ResponseWriter, r *http.Request) {
+		id, ok := httpx.PathID(w, r, "connectorId")
+		if !ok {
+			return
+		}
+		verNum, err := strconv.Atoi(r.PathValue("version"))
+		if err != nil || verNum <= 0 {
+			httpx.Error(w, r, hosts.ErrNotAssigned)
+			return
+		}
+		if secrets == nil {
+			httpx.Error(w, r, hosts.ErrHostOffline)
+			return
+		}
+		h := host(r)
+		rc, sha, size, err := secrets.OpenHostMCPArchive(r.Context(), h.WorkspaceID, h.ID, id, verNum)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		defer func() { _ = rc.Close() }()
+		w.Header().Set("Content-Type", "application/octet-stream")
+		if sha != "" {
+			w.Header().Set("X-Archive-Sha256", sha)
+		}
+		if size > 0 {
+			w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.Copy(w, rc)
 	}))
 }

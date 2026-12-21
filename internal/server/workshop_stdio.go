@@ -29,18 +29,22 @@ func (l workshopHostLookup) HostInfo(ctx context.Context, workspaceID, hostID id
 	states := make(map[string]workshop.MCPServerStatus, len(h.Report.MCPServers))
 	for _, s := range h.Report.MCPServers {
 		states[s.ConnectorID] = workshop.MCPServerStatus{
-			State:  s.State,
-			Error:  s.Error,
-			Stderr: append([]string{}, s.Stderr...),
+			State:         s.State,
+			Error:         s.Error,
+			Stderr:        append([]string{}, s.Stderr...),
+			ActiveVersion: s.ActiveVersion,
+			BuildOutput:   append([]string{}, s.BuildOutput...),
 		}
 	}
 	return workshop.HostInfo{
-		ID:        h.ID,
-		Name:      h.Name,
-		OwnerID:   h.OwnerID,
-		State:     h.State,
-		LocalMCP:  h.Report.LocalMCP,
-		MCPStates: states,
+		ID:           h.ID,
+		Name:         h.Name,
+		OwnerID:      h.OwnerID,
+		State:        h.State,
+		LocalMCP:     h.Report.LocalMCP,
+		CustomMCP:    h.Report.CustomMCP,
+		SharedHosted: h.Report.SharedHosted,
+		MCPStates:    states,
 	}, nil
 }
 
@@ -96,7 +100,7 @@ func (a hostMCPServerAdapter) HostMCPServers(ctx context.Context, workspaceID, h
 	}
 	out := make([]hosts.HostMCPServer, 0, len(list))
 	for _, m := range list {
-		out = append(out, hosts.HostMCPServer{
+		item := hosts.HostMCPServer{
 			ConnectorID:   m.ConnectorID,
 			Slug:          m.Slug,
 			Command:       m.Command,
@@ -106,7 +110,23 @@ func (a hostMCPServerAdapter) HostMCPServers(ctx context.Context, workspaceID, h
 			Sandbox:       m.Sandbox,
 			Network:       m.Network,
 			Revision:      m.Revision,
-		})
+		}
+		if m.Project != nil {
+			item.Project = &hosts.HostMCPProject{
+				Version:        m.Project.Version,
+				SourceKind:     m.Project.SourceKind,
+				ArchiveSHA256:  m.Project.ArchiveSHA256,
+				ArchiveFormat:  m.Project.ArchiveFormat,
+				GitURL:         m.Project.GitURL,
+				GitRef:         m.Project.GitRef,
+				Runtime:        m.Project.Runtime,
+				InstallCommand: m.Project.InstallCommand,
+				BuildCommand:   m.Project.BuildCommand,
+				StartCommand:   m.Project.StartCommand,
+				StartArgs:      append([]string{}, m.Project.StartArgs...),
+			}
+		}
+		out = append(out, item)
 	}
 	return out, nil
 }

@@ -29,47 +29,59 @@ import (
 // per configured connector, reconciled against HostConfig.MCPServers.
 
 const (
-	mcpStateStarting = "starting"
-	mcpStateRunning  = "running"
-	mcpStateCrashed  = "crashed"
-	mcpStateRefused  = "refused"
+	mcpStateBuilding    = "building"
+	mcpStateStarting    = "starting"
+	mcpStateRunning     = "running"
+	mcpStateBuildFailed = "build_failed"
+	mcpStateCrashed     = "crashed"
+	mcpStateRefused     = "refused"
 
-	mcpMaxStderrLines = 50
-	mcpMaxRestarts    = 5
-	mcpRestartWindow  = 10 * time.Minute
+	mcpMaxStderrLines       = 50
+	mcpMaxRestarts          = 5
+	mcpRestartWindow        = 10 * time.Minute
+	defaultMCPBuildTimeout  = 5 * time.Minute
+	defaultMCPMemoryLimitMB = 512
 )
 
 // MCPManagerConfig wires MCPManager into Supervisor (or unit tests).
 type MCPManagerConfig struct {
-	Enabled          bool
-	AllowUnsandboxed bool
-	Sandbox          *Sandbox
-	StateDir         string
-	FetchSecrets     func(ctx context.Context, connectorID string) (map[string]string, error)
-	OnChange         func()
-	Log              *slog.Logger
-	Now              func() time.Time
-	Backoff          func(attempt int) time.Duration
+	Enabled            bool
+	AllowCustomUploads bool
+	SharedHosted       bool
+	AllowUnsandboxed   bool
+	Sandbox            *Sandbox
+	StateDir           string
+	BuildTimeout       time.Duration
+	MemoryLimitMB      int
+	FetchSecrets       func(ctx context.Context, connectorID string) (map[string]string, error)
+	FetchArchive       func(ctx context.Context, connectorID string, version int) ([]byte, error)
+	OnChange           func()
+	Log                *slog.Logger
+	Now                func() time.Time
+	Backoff            func(attempt int) time.Duration
 }
 
 // MCPManager reconciles and supervises local stdio MCP server processes.
 type MCPManager struct {
-	cfg     MCPManagerConfig
-	mu      sync.Mutex
-	servers map[string]*managedMCP
+	cfg       MCPManagerConfig
+	mu        sync.Mutex
+	servers   map[string]*managedMCP
+	limitWarn sync.Once
 }
 
 type managedMCP struct {
-	spec     HostMCPServer
-	cancel   context.CancelFunc
-	done     chan struct{}
-	mu       sync.Mutex
-	state    string
-	lastErr  string
-	sess     *mcp.ClientSession
-	stderr   []string
-	secrets  []string
-	restarts []time.Time
+	spec          HostMCPServer
+	cancel        context.CancelFunc
+	done          chan struct{}
+	mu            sync.Mutex
+	state         string
+	lastErr       string
+	sess          *mcp.ClientSession
+	stderr        []string
+	buildOutput   []string
+	activeVersion int
+	secrets       []string
+	restarts      []time.Time
 }
 
 // NewMCPManager creates a manager for local stdio MCP servers.
@@ -79,6 +91,12 @@ func NewMCPManager(cfg MCPManagerConfig) *MCPManager {
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.BuildTimeout <= 0 {
+		cfg.BuildTimeout = defaultMCPBuildTimeout
+	}
+	if cfg.MemoryLimitMB <= 0 {
+		cfg.MemoryLimitMB = defaultMCPMemoryLimitMB
 	}
 	if cfg.Backoff == nil {
 		cfg.Backoff = func(attempt int) time.Duration {
@@ -104,6 +122,7 @@ func (m *MCPManager) Reconcile(ctx context.Context, specs []HostMCPServer) {
 	}
 
 	var toStop []*managedMCP
+	var toDeleteDirs []string
 	var toStart []*managedMCP
 	changed := false
 
@@ -113,6 +132,9 @@ func (m *MCPManager) Reconcile(ctx context.Context, specs []HostMCPServer) {
 		if !ok || cur.spec.Revision != next.Revision {
 			delete(m.servers, id)
 			toStop = append(toStop, cur)
+			if !ok {
+				toDeleteDirs = append(toDeleteDirs, id)
+			}
 			changed = true
 		}
 	}
@@ -121,16 +143,21 @@ func (m *MCPManager) Reconcile(ctx context.Context, specs []HostMCPServer) {
 			continue
 		}
 		changed = true
+		initVer := 0
+		if spec.Project != nil {
+			initVer = spec.Project.Version
+		}
 		if reason := m.refusalReason(spec); reason != "" {
-			m.servers[id] = &managedMCP{spec: spec, state: mcpStateRefused, lastErr: reason}
+			m.servers[id] = &managedMCP{spec: spec, state: mcpStateRefused, lastErr: reason, activeVersion: initVer}
 			continue
 		}
 		sctx, cancel := context.WithCancel(ctx)
 		inst := &managedMCP{
-			spec:   spec,
-			cancel: cancel,
-			done:   make(chan struct{}),
-			state:  mcpStateStarting,
+			spec:          spec,
+			cancel:        cancel,
+			done:          make(chan struct{}),
+			state:         mcpStateStarting,
+			activeVersion: initVer,
 		}
 		m.servers[id] = inst
 		toStart = append(toStart, inst)
@@ -140,6 +167,11 @@ func (m *MCPManager) Reconcile(ctx context.Context, specs []HostMCPServer) {
 
 	for _, cur := range toStop {
 		stopManagedMCP(cur)
+	}
+	for _, id := range toDeleteDirs {
+		if dir := m.projectBaseDir(id); dir != "" {
+			_ = os.RemoveAll(dir)
+		}
 	}
 	if changed && len(toStart) == 0 {
 		m.notifyChange()
@@ -180,6 +212,14 @@ func (m *MCPManager) refusalReason(spec HostMCPServer) string {
 	if !m.cfg.Enabled {
 		return "local_mcp is disabled in guard.yaml"
 	}
+	if spec.Project != nil {
+		if m.cfg.SharedHosted {
+			return "custom MCP server uploads are not available on a shared hosted machine"
+		}
+		if !m.cfg.AllowCustomUploads {
+			return "custom MCP uploads require local_mcp.allow_custom_uploads: true in guard.yaml"
+		}
+	}
 	if spec.Sandbox {
 		if m.cfg.Sandbox == nil || runtime.GOOS == "windows" {
 			return "sandbox requested but bubblewrap is not available on this machine"
@@ -192,7 +232,22 @@ func (m *MCPManager) refusalReason(spec HostMCPServer) string {
 	return ""
 }
 
-// Report returns the status and redacted stderr tail (last 50 lines) of every
+func (m *MCPManager) projectBaseDir(connectorID string) string {
+	if m.cfg.StateDir == "" || connectorID == "" || strings.ContainsAny(connectorID, `/\`) || strings.Contains(connectorID, "..") {
+		return ""
+	}
+	return filepath.Join(m.cfg.StateDir, "projects", connectorID)
+}
+
+func (m *MCPManager) projectVersionDir(connectorID string, version int) string {
+	base := m.projectBaseDir(connectorID)
+	if base == "" || version <= 0 {
+		return ""
+	}
+	return filepath.Join(base, fmt.Sprintf("v%d", version))
+}
+
+// Report returns the status and redacted stderr/build tail of every
 // configured stdio MCP server.
 func (m *MCPManager) Report() []MCPServerReport {
 	m.mu.Lock()
@@ -206,15 +261,115 @@ func (m *MCPManager) Report() []MCPServerReport {
 	for _, inst := range list {
 		inst.mu.Lock()
 		rep := MCPServerReport{
-			ConnectorID: inst.spec.ConnectorID,
-			State:       inst.state,
-			Error:       inst.lastErr,
-			Stderr:      append([]string{}, inst.stderr...),
+			ConnectorID:   inst.spec.ConnectorID,
+			State:         inst.state,
+			Error:         inst.lastErr,
+			Stderr:        append([]string{}, inst.stderr...),
+			ActiveVersion: inst.activeVersion,
+			BuildOutput:   append([]string{}, inst.buildOutput...),
 		}
 		inst.mu.Unlock()
 		out = append(out, rep)
 	}
 	return out
+}
+
+func (inst *managedMCP) appendBuildLine(line string) {
+	inst.mu.Lock()
+	redacted := redactSecrets(line, inst.secrets)
+	inst.buildOutput = append(inst.buildOutput, redacted)
+	if len(inst.buildOutput) > mcpMaxBuildLines {
+		inst.buildOutput = inst.buildOutput[len(inst.buildOutput)-mcpMaxBuildLines:]
+	}
+	inst.mu.Unlock()
+}
+
+func (m *MCPManager) prepareProject(ctx context.Context, inst *managedMCP) (string, error) {
+	proj := inst.spec.Project
+	verDir := m.projectVersionDir(inst.spec.ConnectorID, proj.Version)
+	if verDir == "" {
+		return "", errors.New("state_dir is not configured for custom MCP projects")
+	}
+	markerPath := filepath.Join(verDir, ".colonyhall-built")
+	markerWant := fmt.Sprintf("%d|%s|%s|%s|%s|%s", proj.Version, proj.SourceKind, proj.ArchiveSHA256, proj.GitURL, proj.InstallCommand, proj.BuildCommand)
+	if existing, err := os.ReadFile(markerPath); err == nil && string(existing) == markerWant {
+		return verDir, nil
+	}
+
+	inst.mu.Lock()
+	inst.state = mcpStateBuilding
+	inst.lastErr = ""
+	inst.buildOutput = nil
+	inst.activeVersion = proj.Version
+	inst.mu.Unlock()
+	m.notifyChange()
+
+	buildCtx, cancel := context.WithTimeout(ctx, m.cfg.BuildTimeout)
+	defer cancel()
+
+	tmpDir := verDir + ".tmp"
+	_ = os.RemoveAll(tmpDir)
+	if err := os.MkdirAll(tmpDir, 0o700); err != nil {
+		return "", fmt.Errorf("create build dir: %w", err)
+	}
+	cleanupTmp := true
+	defer func() {
+		if cleanupTmp {
+			_ = os.RemoveAll(tmpDir)
+		}
+	}()
+
+	tmpHome := m.projectHome(inst.spec.ConnectorID)
+	_ = os.MkdirAll(tmpHome, 0o700)
+	// Build environment never includes guard tokens or runtime secret_env.
+	buildEnv := cleanProjectEnv(inst.spec.Env, tmpHome)
+
+	switch proj.SourceKind {
+	case "archive":
+		if m.cfg.FetchArchive == nil {
+			return "", errors.New("archive download is not configured")
+		}
+		inst.appendBuildLine(fmt.Sprintf("Downloading archive for version %d...", proj.Version))
+		raw, err := m.cfg.FetchArchive(buildCtx, inst.spec.ConnectorID, proj.Version)
+		if err != nil {
+			return "", fmt.Errorf("download archive: %w", err)
+		}
+		inst.appendBuildLine("Validating and extracting archive...")
+		if err := extractArchiveSafely(raw, proj.ArchiveSHA256, proj.ArchiveFormat, tmpDir); err != nil {
+			return "", fmt.Errorf("extract archive: %w", err)
+		}
+	case "git":
+		inst.appendBuildLine(fmt.Sprintf("Cloning %s...", proj.GitURL))
+		if err := cloneGitProject(buildCtx, proj.GitURL, proj.GitRef, tmpDir, buildEnv, inst.appendBuildLine); err != nil {
+			return "", fmt.Errorf("git clone: %w", err)
+		}
+	default:
+		return "", fmt.Errorf("unsupported source kind %q", proj.SourceKind)
+	}
+
+	if proj.InstallCommand != "" {
+		inst.appendBuildLine("$ " + proj.InstallCommand)
+		if err := m.runBuildStep(buildCtx, inst, tmpDir, tmpHome, proj.InstallCommand, buildEnv); err != nil {
+			return "", fmt.Errorf("install command failed: %w", err)
+		}
+	}
+	if proj.BuildCommand != "" {
+		inst.appendBuildLine("$ " + proj.BuildCommand)
+		if err := m.runBuildStep(buildCtx, inst, tmpDir, tmpHome, proj.BuildCommand, buildEnv); err != nil {
+			return "", fmt.Errorf("build command failed: %w", err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, ".colonyhall-built"), []byte(markerWant), 0o600); err != nil {
+		return "", err
+	}
+	_ = os.RemoveAll(verDir)
+	if err := os.Rename(tmpDir, verDir); err != nil {
+		return "", fmt.Errorf("finalize version dir: %w", err)
+	}
+	cleanupTmp = false
+	inst.appendBuildLine(fmt.Sprintf("Version %d ready.", proj.Version))
+	m.notifyChange()
+	return verDir, nil
 }
 
 func (m *MCPManager) notifyChange() {
@@ -225,12 +380,26 @@ func (m *MCPManager) notifyChange() {
 
 func (m *MCPManager) supervise(ctx context.Context, inst *managedMCP) {
 	defer close(inst.done)
+	var projectDir string
+	if inst.spec.Project != nil {
+		var err error
+		projectDir, err = m.prepareProject(ctx, inst)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			m.cfg.Log.Warn("guard: custom MCP project build failed", "slug", inst.spec.Slug, "version", inst.spec.Project.Version, "err", err)
+			inst.setState(mcpStateBuildFailed, err.Error())
+			m.notifyChange()
+			return
+		}
+	}
 	attempt := 0
 	for ctx.Err() == nil {
 		inst.setState(mcpStateStarting, "")
 		m.notifyChange()
 
-		sess, proxy, err := m.startProcess(ctx, inst)
+		sess, proxy, err := m.startProcess(ctx, inst, projectDir)
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -320,7 +489,7 @@ func (inst *managedMCP) setState(state, errMsg string) {
 	inst.mu.Unlock()
 }
 
-func (m *MCPManager) startProcess(ctx context.Context, inst *managedMCP) (*mcp.ClientSession, *SandboxProxy, error) {
+func (m *MCPManager) startProcess(ctx context.Context, inst *managedMCP, projectDir string) (*mcp.ClientSession, *SandboxProxy, error) {
 	spec := inst.spec
 	secretEnv := map[string]string{}
 	if len(spec.SecretEnvKeys) > 0 && m.cfg.FetchSecrets != nil {
@@ -331,9 +500,27 @@ func (m *MCPManager) startProcess(ctx context.Context, inst *managedMCP) (*mcp.C
 		secretEnv = s
 	}
 
-	// Build clean environment: ONLY the server's own plain env + secret env.
-	// Never inherit the guard's environment (host token, agent tokens, Claude login).
-	merged := make(map[string]string, len(spec.Env)+len(secretEnv))
+	// Build clean environment: ONLY the server's own plain env + secret env
+	// (plus minimal PATH/HOME for custom projects). Never inherit the guard's
+	// environment (host token, agent tokens, Claude login, or other connectors' secrets).
+	merged := make(map[string]string, len(spec.Env)+len(secretEnv)+4)
+	if projectDir != "" {
+		if p := os.Getenv("PATH"); p != "" {
+			merged["PATH"] = p
+		}
+		if runtime.GOOS == "windows" {
+			if sr := os.Getenv("SystemRoot"); sr != "" {
+				merged["SystemRoot"] = sr
+			}
+			if cs := os.Getenv("COMSPEC"); cs != "" {
+				merged["COMSPEC"] = cs
+			}
+		}
+		tmpHome := m.projectHome(spec.ConnectorID)
+		_ = os.MkdirAll(tmpHome, 0o700)
+		merged["HOME"] = tmpHome
+		merged["TMPDIR"] = tmpHome
+	}
 	for k, v := range spec.Env {
 		merged[k] = v
 	}
@@ -359,8 +546,14 @@ func (m *MCPManager) startProcess(ctx context.Context, inst *managedMCP) (*mcp.C
 		envSlice = append(envSlice, k+"="+merged[k])
 	}
 
-	cmdPath := spec.Command
-	if resolved, err := exec.LookPath(spec.Command); err == nil {
+	command := spec.Command
+	args := spec.Args
+	if spec.Project != nil && spec.Project.StartCommand != "" {
+		command = spec.Project.StartCommand
+		args = spec.Project.StartArgs
+	}
+	cmdPath := command
+	if resolved, err := exec.LookPath(command); err == nil {
 		cmdPath = resolved
 	}
 
@@ -368,12 +561,19 @@ func (m *MCPManager) startProcess(ctx context.Context, inst *managedMCP) (*mcp.C
 	var proxy *SandboxProxy
 	if spec.Sandbox {
 		var err error
-		cmd, proxy, err = m.buildSandboxedCommand(ctx, spec, cmdPath, envSlice)
+		cmd, proxy, err = m.buildSandboxedCommand(ctx, spec, cmdPath, args, envSlice, projectDir)
 		if err != nil {
 			return nil, nil, err
 		}
 	} else {
-		cmd = exec.CommandContext(ctx, cmdPath, spec.Args...)
+		exe, exeArgs := cmdPath, args
+		if projectDir != "" {
+			exe, exeArgs = m.limited(exe, exeArgs, m.cfg.MemoryLimitMB, 0)
+		}
+		cmd = exec.CommandContext(ctx, exe, exeArgs...)
+		if projectDir != "" {
+			cmd.Dir = projectDir
+		}
 		// Explicitly non-nil slice so Go's exec never inherits os.Environ().
 		cmd.Env = envSlice
 	}
@@ -411,7 +611,7 @@ func isNotFoundErr(err error) bool {
 	return strings.Contains(msg, "no such file") || strings.Contains(msg, "not found")
 }
 
-func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServer, cmdPath string, envSlice []string) (*exec.Cmd, *SandboxProxy, error) {
+func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServer, cmdPath string, cmdArgs []string, envSlice []string, projectDir string) (*exec.Cmd, *SandboxProxy, error) {
 	sb := m.cfg.Sandbox
 	if sb == nil || runtime.GOOS == "windows" {
 		return nil, nil, errors.New("bubblewrap sandbox is not available on this machine")
@@ -419,13 +619,54 @@ func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServ
 	if sb.Home != "" {
 		home := filepath.Clean(sb.Home)
 		cleanCmd := filepath.Clean(cmdPath)
-		if cleanCmd == home || strings.HasPrefix(cleanCmd, home+string(filepath.Separator)) {
+		inProject := projectDir != "" && strings.HasPrefix(cleanCmd, filepath.Clean(projectDir)+string(filepath.Separator))
+		if !inProject && (cleanCmd == home || strings.HasPrefix(cleanCmd, home+string(filepath.Separator))) {
 			return nil, nil, fmt.Errorf("sandboxed command %q is inside the home directory; the sandbox only exposes /usr, /bin, /lib*, /opt, /etc with a temporary $HOME — install the command system-wide or turn off the sandbox", cmdPath)
 		}
 	}
-	// Do not pass --clearenv or --setenv: bwrap inherits cmd.Env (which holds
-	// only the server's explicit env and proxy vars), keeping secret values out
-	// of /proc/<pid>/cmdline.
+	s := sandboxSpec{
+		connectorID: spec.ConnectorID,
+		cmdPath:     cmdPath,
+		args:        cmdArgs,
+		env:         envSlice,
+		network:     spec.Network,
+		proxySock:   "proxy.sock",
+	}
+	if projectDir != "" {
+		// A custom project: its code read-only, a writable temporary home
+		// (HOME/TMPDIR point there), and the memory limit.
+		s.roDirs = []string{projectDir}
+		s.rwDirs = []string{m.projectHome(spec.ConnectorID)}
+		s.chdir = projectDir
+		s.memMB = m.cfg.MemoryLimitMB
+	}
+	return m.sandboxCommand(ctx, s)
+}
+
+// sandboxSpec is one bubblewrap run: a local MCP server, or an install or
+// build step of a custom project (#107).
+type sandboxSpec struct {
+	connectorID string
+	cmdPath     string
+	args        []string
+	env         []string
+	network     []string // host:port reachable through the filtered proxy
+	roDirs      []string // bound read-only at the same path
+	rwDirs      []string // bound writable at the same path
+	chdir       string
+	proxySock   string // socket file name in the connector's state folder
+	memMB       int    // data segment limit, 0: none
+	cpuSec      int    // CPU time limit, 0: none
+}
+
+// sandboxCommand builds the bwrap command for s. The environment goes in
+// cmd.Env, never on the command line (secret values would show in
+// /proc/<pid>/cmdline).
+func (m *MCPManager) sandboxCommand(ctx context.Context, s sandboxSpec) (*exec.Cmd, *SandboxProxy, error) {
+	sb := m.cfg.Sandbox
+	if sb == nil || runtime.GOOS == "windows" {
+		return nil, nil, errors.New("bubblewrap sandbox is not available on this machine")
+	}
 	a := []string{
 		"--die-with-parent", "--new-session",
 		"--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-net",
@@ -470,10 +711,24 @@ func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServ
 	if exists(sb.Root) {
 		a = append(a, "--tmpfs", sb.Root)
 	}
+	// The project's own folders come last, so they show through the tmpfs
+	// over the home and the guard's state folder.
+	for _, d := range s.roDirs {
+		a = append(a, "--ro-bind", d, d)
+	}
+	for _, d := range s.rwDirs {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return nil, nil, err
+		}
+		a = append(a, "--bind", d, d)
+	}
+	if s.chdir != "" {
+		a = append(a, "--chdir", s.chdir)
+	}
 
 	var proxy *SandboxProxy
-	childEnv := append([]string{}, envSlice...)
-	if len(spec.Network) > 0 {
+	childEnv := append([]string{}, s.env...)
+	if len(s.network) > 0 {
 		colonyBin := sb.ColonyBin
 		if colonyBin == "" {
 			colonyBin, _ = colonyBinaryPath()
@@ -481,15 +736,15 @@ func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServ
 		if colonyBin == "" || !exists(colonyBin) {
 			return nil, nil, errors.New("colony binary not found for sandboxed network proxy")
 		}
-		dir := filepath.Join(m.cfg.StateDir, spec.ConnectorID)
+		dir := filepath.Join(m.cfg.StateDir, s.connectorID)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, nil, err
 		}
-		sockPath := filepath.Join(dir, "proxy.sock")
+		sockPath := filepath.Join(dir, s.proxySock)
 		var err error
 		proxy, err = StartSandboxProxy(ProxyConfig{
 			Mode:     "filtered",
-			Allow:    spec.Network,
+			Allow:    s.network,
 			SockPath: sockPath,
 			Log:      m.cfg.Log,
 		})
@@ -503,18 +758,34 @@ func (m *MCPManager) buildSandboxedCommand(ctx context.Context, spec HostMCPServ
 			"https_proxy=http://127.0.0.1:3128",
 			"http_proxy=http://127.0.0.1:3128",
 		)
-		a = append(a, "--", colonyBin, "sandbox-bridge", "-sock", sockPath, "-port", "3128", "--", cmdPath)
-		a = append(a, spec.Args...)
+		a = append(a, "--", colonyBin, "sandbox-bridge", "-sock", sockPath, "-port", "3128", "--", s.cmdPath)
 	} else {
-		a = append(a, "--", cmdPath)
-		a = append(a, spec.Args...)
+		a = append(a, "--", s.cmdPath)
 	}
-	if childEnv == nil {
-		childEnv = []string{}
-	}
-	cmd := exec.CommandContext(ctx, sb.Bwrap, a...)
+	a = append(a, s.args...)
+	exe, exeArgs := m.limited(sb.Bwrap, a, s.memMB, s.cpuSec)
+	cmd := exec.CommandContext(ctx, exe, exeArgs...)
 	cmd.Env = childEnv
 	return cmd, proxy, nil
+}
+
+// limited wraps exe in the memory and CPU limits, and logs once when this
+// machine cannot apply them (no prlimit, or not Linux).
+func (m *MCPManager) limited(exe string, args []string, memMB, cpuSec int) (string, []string) {
+	exe, args, ok := withLimits(exe, args, memMB, cpuSec)
+	if !ok {
+		m.limitWarn.Do(func() {
+			if m.cfg.Log != nil {
+				m.cfg.Log.Warn("guard: local MCP memory and CPU limits cannot be applied on this machine (needs Linux and prlimit)")
+			}
+		})
+	}
+	return exe, args
+}
+
+// projectHome is a custom project's temporary HOME and TMPDIR.
+func (m *MCPManager) projectHome(connectorID string) string {
+	return filepath.Join(m.cfg.StateDir, "tmp-home", connectorID)
 }
 
 func (inst *managedMCP) collectStderr(r io.ReadCloser) {

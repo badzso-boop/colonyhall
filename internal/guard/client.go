@@ -464,6 +464,21 @@ type HostConfig struct {
 	MCPServers []HostMCPServer `json:"mcp_servers,omitempty"`
 }
 
+// HostMCPProject describes an active, risk-accepted custom MCP server project version (#107).
+type HostMCPProject struct {
+	Version        int      `json:"version"`
+	SourceKind     string   `json:"source_kind"`
+	ArchiveSHA256  string   `json:"archive_sha256,omitempty"`
+	ArchiveFormat  string   `json:"archive_format,omitempty"`
+	GitURL         string   `json:"git_url,omitempty"`
+	GitRef         string   `json:"git_ref,omitempty"`
+	Runtime        string   `json:"runtime"`
+	InstallCommand string   `json:"install_command,omitempty"`
+	BuildCommand   string   `json:"build_command,omitempty"`
+	StartCommand   string   `json:"start_command"`
+	StartArgs      []string `json:"start_args"`
+}
+
 // HostMCPServer is the non-secret config of one stdio MCP server from /api/v1/host/config.
 type HostMCPServer struct {
 	ConnectorID   string            `json:"connector_id"`
@@ -475,14 +490,17 @@ type HostMCPServer struct {
 	Sandbox       bool              `json:"sandbox"`
 	Network       []string          `json:"network"`
 	Revision      string            `json:"revision"`
+	Project       *HostMCPProject   `json:"project,omitempty"`
 }
 
-// MCPServerReport is the guard's reported state and redacted stderr tail for one stdio server.
+// MCPServerReport is the guard's reported state and redacted stderr/build tail for one stdio server.
 type MCPServerReport struct {
-	ConnectorID string   `json:"connector_id"`
-	State       string   `json:"state"`
-	Error       string   `json:"error,omitempty"`
-	Stderr      []string `json:"stderr,omitempty"`
+	ConnectorID   string   `json:"connector_id"`
+	State         string   `json:"state"`
+	Error         string   `json:"error,omitempty"`
+	Stderr        []string `json:"stderr,omitempty"`
+	ActiveVersion int      `json:"active_version,omitempty"`
+	BuildOutput   []string `json:"build_output,omitempty"`
 }
 
 // HostReport is what the guard tells the server about this machine.
@@ -514,6 +532,8 @@ type HostReport struct {
 	UsageCheckedAt *time.Time                  `json:"usage_checked_at,omitempty"`
 	BudgetAccounts []apispec.HostBudgetAccount `json:"budget_accounts,omitempty"`
 	LocalMCP       string                      `json:"local_mcp,omitempty"`
+	CustomMCP      string                      `json:"custom_mcp,omitempty"`
+	SharedHosted   bool                        `json:"shared_hosted,omitempty"`
 	MCPServers     []MCPServerReport           `json:"mcp_servers,omitempty"`
 }
 
@@ -583,6 +603,37 @@ func (c *Client) HostMCPServerSecrets(ctx context.Context, connectorID string) (
 	var out apispec.HostMcpSecrets
 	err := c.do(ctx, http.MethodGet, "/api/v1/host/mcp-servers/"+connectorID+"/secrets", nil, &out)
 	return out.Env, err
+}
+
+// HostMCPServerArchive downloads the verified archive bytes of a custom MCP server version (#107).
+func (c *Client) HostMCPServerArchive(ctx context.Context, connectorID string, version int) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		fmt.Sprintf("%s/api/v1/host/mcp-servers/%s/versions/%d/archive", c.BaseURL, connectorID, version), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.Token)
+	hc := c.HTTP
+	if hc == nil {
+		hc = http.DefaultClient
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return nil, fmt.Errorf("download archive: status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxMCPArchiveBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > maxMCPArchiveBytes {
+		return nil, errors.New("downloaded archive exceeds 50 MiB limit")
+	}
+	return raw, nil
 }
 
 // AgentToken requests a short-lived token for an assigned agent.

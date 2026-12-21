@@ -3,7 +3,16 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LogIn, Pencil, Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  LogIn,
+  Pencil,
+  Plug,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { fullTime } from "@/shared/lib";
 import {
   Badge,
@@ -18,17 +27,21 @@ import {
   toast,
 } from "@/shared/ui";
 import {
+  useActivateConnectorVersion,
   useConnectors,
+  useConnectorVersions,
   useDeleteConnector,
   useRefreshConnector,
   useSetApprovalOff,
   useSetToolRisk,
   useStartConnectorOAuth,
   type Connector,
+  type ConnectorVersion,
   type ToolRisk,
 } from "../api";
 import { ConnectorDialog } from "./ConnectorDialog";
 import { ConnectorWizard } from "./ConnectorWizard";
+import { CustomMcpProjectDialog } from "./CustomMcpProjectDialog";
 
 const riskTone = {
   read: "neutral",
@@ -41,6 +54,9 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
   const { t } = useTranslation("workshop");
   const list = useConnectors();
   const [editing, setEditing] = useState<Connector | "new" | null>(null);
+  const [uploadingFor, setUploadingFor] = useState<
+    { connector: Connector | null; latest?: ConnectorVersion | null } | null
+  >(null);
   const [deleting, setDeleting] = useState<Connector | null>(null);
   if (list.isPending) return <Skeleton className="h-24 w-full" />;
   if (list.isError)
@@ -49,11 +65,22 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
     connectors,
     secrets_available: keys,
     oauth_available: oauthAvailable,
+    custom_mcp_available: customMcpAvailable,
   } = list.data;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <span className="mr-auto" />
+        {customMcpAvailable ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Upload className="size-4" />}
+            onClick={() => setUploadingFor({ connector: null })}
+          >
+            {t("customMcp.uploadButton")}
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="primary"
@@ -78,7 +105,9 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
               c={c}
               owner={owner}
               oauthAvailable={oauthAvailable}
+              customMcpAvailable={customMcpAvailable}
               onEdit={() => setEditing(c)}
+              onNewVersion={(latest) => setUploadingFor({ connector: c, latest })}
               onDelete={() => setDeleting(c)}
             />
           ))}
@@ -98,6 +127,14 @@ export function ConnectorsTab({ owner }: { owner: boolean }) {
           onClose={() => setEditing(null)}
         />
       ) : null}
+      {uploadingFor ? (
+        <CustomMcpProjectDialog
+          connector={uploadingFor.connector}
+          latestVersion={uploadingFor.latest}
+          secretsAvailable={keys}
+          onClose={() => setUploadingFor(null)}
+        />
+      ) : null}
       {deleting ? (
         <DeleteDialog c={deleting} onClose={() => setDeleting(null)} />
       ) : null}
@@ -109,13 +146,17 @@ function ConnectorCard({
   c,
   owner,
   oauthAvailable,
+  customMcpAvailable,
   onEdit,
+  onNewVersion,
   onDelete,
 }: {
   c: Connector;
   owner: boolean;
   oauthAvailable: boolean;
+  customMcpAvailable: boolean;
   onEdit: () => void;
+  onNewVersion: (latest?: ConnectorVersion | null) => void;
   onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation("workshop");
@@ -123,6 +164,9 @@ function ConnectorCard({
   const startOAuth = useStartConnectorOAuth();
   const approval = useSetApprovalOff();
   const setRisk = useSetToolRisk();
+  const versions = useConnectorVersions(c.id, Boolean(c.custom_project));
+  const activateVer = useActivateConnectorVersion();
+  const [pendingRiskVer, setPendingRiskVer] = useState<number | null>(null);
   const fail = (e: Error) => toast(e.message, { tone: "danger" });
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3">
@@ -132,6 +176,14 @@ function ConnectorCard({
             <span className="font-semibold">{c.title}</span>
             <code className="font-mono text-meta text-fg-subtle">{c.slug}</code>
             <Badge tone="neutral">{t(`connectors.kind.${c.kind}`)}</Badge>
+            {c.custom_project ? (
+              <Badge tone="info">{t("customMcp.badge")}</Badge>
+            ) : null}
+            {c.custom_project && c.active_version ? (
+              <Badge tone="neutral">
+                {t("customMcp.versionBadge", { version: c.active_version })}
+              </Badge>
+            ) : null}
             <Badge
               tone={
                 c.state === "error"
@@ -150,7 +202,8 @@ function ConnectorCard({
                 tone={
                   c.stdio_state === "running"
                     ? "success"
-                    : c.stdio_state === "starting"
+                    : c.stdio_state === "starting" ||
+                        c.stdio_state === "building"
                       ? "warning"
                       : "danger"
                 }
@@ -190,6 +243,16 @@ function ConnectorCard({
           {c.last_error ? <Notice tone="danger">{c.last_error}</Notice> : null}
         </div>
         <div className="flex items-center gap-1">
+          {c.custom_project && customMcpAvailable ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Upload className="size-3.5" />}
+              onClick={() => onNewVersion(versions.data?.[0] ?? null)}
+            >
+              {t("customMcp.newVersionButton")}
+            </Button>
+          ) : null}
           {c.auth === "oauth" ? (
             <Button
               size="sm"
@@ -306,6 +369,131 @@ function ConnectorCard({
           </ul>
         </details>
       )}
+      {c.custom_project ? (
+        <details>
+          <summary className="cursor-pointer text-ui font-medium">
+            {t("customMcp.versions")} ({versions.data?.length ?? 0})
+          </summary>
+          {versions.data && versions.data.length > 0 ? (
+            <ul className="mt-2 flex flex-col divide-y divide-border rounded-md border border-border">
+              {versions.data.map((v) => {
+                const isActive = c.active_version === v.version;
+                const isOlder =
+                  Boolean(c.active_version) && v.version < (c.active_version ?? 0);
+                const needsRisk = !v.risk_accepted_at;
+                return (
+                  <li
+                    key={v.id}
+                    className="flex flex-wrap items-center gap-2 px-2 py-1.5 text-ui"
+                  >
+                    <Badge tone={isActive ? "success" : "neutral"}>
+                      {t("customMcp.versionBadge", { version: v.version })}
+                    </Badge>
+                    <Badge tone="neutral">
+                      {t(`customMcp.runtimes.${v.runtime}`)}
+                    </Badge>
+                    <span className="min-w-0 flex-1 truncate font-mono text-meta text-fg-muted">
+                      {v.source_kind === "git"
+                        ? `${v.git_url ?? ""}${v.git_ref ? `@${v.git_ref}` : ""}`
+                        : `${v.archive_format ?? "archive"} ${(v.archive_sha256 ?? "").slice(0, 10)}`}
+                      {" · "}
+                      {v.start_command} {(v.start_args ?? []).join(" ")}
+                    </span>
+                    {isActive ? (
+                      <Badge tone="success">{t("customMcp.active")}</Badge>
+                    ) : needsRisk ? (
+                      pendingRiskVer === v.version ? (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            loading={activateVer.isPending}
+                            onClick={() =>
+                              activateVer.mutate(
+                                {
+                                  connectorId: c.id,
+                                  version: v.version,
+                                  acceptRisk: true,
+                                },
+                                {
+                                  onSuccess: () => {
+                                    setPendingRiskVer(null);
+                                    toast(
+                                      t("customMcp.switchedToast", {
+                                        version: v.version,
+                                      }),
+                                    );
+                                  },
+                                  onError: fail,
+                                },
+                              )
+                            }
+                          >
+                            {t("customMcp.acceptAndStart")}
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setPendingRiskVer(v.version)}
+                        >
+                          {t("customMcp.acceptAndStart")}
+                        </Button>
+                      )
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={isOlder ? <RotateCcw className="size-3.5" /> : undefined}
+                        loading={activateVer.isPending}
+                        onClick={() =>
+                          activateVer.mutate(
+                            { connectorId: c.id, version: v.version },
+                            {
+                              onSuccess: () =>
+                                toast(
+                                  t("customMcp.switchedToast", {
+                                    version: v.version,
+                                  }),
+                                ),
+                              onError: fail,
+                            },
+                          )
+                        }
+                      >
+                        {isOlder
+                          ? t("customMcp.rollbackTo", { version: v.version })
+                          : t("customMcp.switchTo", { version: v.version })}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-1 text-meta text-fg-muted">
+              {t("customMcp.noVersions")}
+            </p>
+          )}
+        </details>
+      ) : null}
+      {c.custom_project ? (
+        <details>
+          <summary className="cursor-pointer text-ui font-medium">
+            {t("customMcp.buildOutput")}
+          </summary>
+          {c.stdio_build_output && c.stdio_build_output.length > 0 ? (
+            <pre className="mt-2 max-h-48 overflow-auto rounded-md border border-border bg-surface-raised p-2 font-mono text-meta">
+              {c.stdio_build_output.join("\n")}
+            </pre>
+          ) : (
+            <p className="mt-1 text-meta text-fg-muted">
+              {t("customMcp.noBuildOutput")}
+            </p>
+          )}
+        </details>
+      ) : null}
       {c.kind === "stdio" ? (
         <details>
           <summary className="cursor-pointer text-ui font-medium">

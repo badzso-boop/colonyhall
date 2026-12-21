@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -392,47 +393,48 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	b := bus.NewInProc()
 
 	var (
-		tx             db.TxRunner
-		events         eventlog.Store
-		idStore        identity.Store
-		cvStore        conversation.Store
-		dlStore        delivery.Store
-		auStore        audit.Store
-		hoStore        hosts.Store
-		ruStore        runs.Store
-		scStore        schedule.Store
-		trStore        testruns.Store
-		dpStore        deploy.Store
-		apStore        approval.Store
-		wiStore        wiki.Store
-		fiStore        files.Store
-		qStore         question.Store
-		storageBackend files.StorageBackend
-		ready          = func(context.Context) error { return nil }
-		closeAll       = func() {}
-		giStore        git.Store
-		prStore        preview.Store
-		rlStore        agentrules.Store
-		ntStore        notes.Store
-		drStore        draft.Store
-		svStore        saved.Store
-		secStore       secrets.Store
-		wsStore        workshop.Store
-		acStore        activity.Store
-		agStore        agents.Store
-		plStore        planner.Store
-		dcStore        decision.Store
-		lsStore        lease.Store
-		pjStore        projects.Store
-		pnStore        plans.Store
-		wkStore        work.Store
-		sbStore        sidebar.Store
-		cmStore        compaction.Store
-		dgStore        delegation.Store
-		seStore        search.Store
-		ssStore        sessions.Store
-		dsStore        dbstats.Store
-		opStore        operator.Store
+		tx              db.TxRunner
+		events          eventlog.Store
+		idStore         identity.Store
+		cvStore         conversation.Store
+		dlStore         delivery.Store
+		auStore         audit.Store
+		hoStore         hosts.Store
+		ruStore         runs.Store
+		scStore         schedule.Store
+		trStore         testruns.Store
+		dpStore         deploy.Store
+		apStore         approval.Store
+		wiStore         wiki.Store
+		fiStore         files.Store
+		qStore          question.Store
+		storageBackend  files.StorageBackend
+		mcpArchiveStore workshop.ArchiveStore
+		ready           = func(context.Context) error { return nil }
+		closeAll        = func() {}
+		giStore         git.Store
+		prStore         preview.Store
+		rlStore         agentrules.Store
+		ntStore         notes.Store
+		drStore         draft.Store
+		svStore         saved.Store
+		secStore        secrets.Store
+		wsStore         workshop.Store
+		acStore         activity.Store
+		agStore         agents.Store
+		plStore         planner.Store
+		dcStore         decision.Store
+		lsStore         lease.Store
+		pjStore         projects.Store
+		pnStore         plans.Store
+		wkStore         work.Store
+		sbStore         sidebar.Store
+		cmStore         compaction.Store
+		dgStore         delegation.Store
+		seStore         search.Store
+		ssStore         sessions.Store
+		dsStore         dbstats.Store
+		opStore         operator.Store
 	)
 	switch opt.Store {
 	case "memory":
@@ -448,6 +450,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		qStore = qmem.New()
 		fiStore = filesmem.NewStore()
 		storageBackend = filesmem.NewStorage()
+		mcpArchiveStore = filesmem.NewStorage()
 		giStore = gitmem.New()
 		prStore = previewmem.New()
 		rlStore = rulesmem.New()
@@ -501,6 +504,11 @@ func New(ctx context.Context, opt Options) (*App, error) {
 			filesDir = "./data/files"
 		}
 		storageBackend, err = filesstorage.NewFS(filesDir)
+		if err != nil {
+			pg.Pool.Close()
+			return nil, err
+		}
+		mcpArchiveStore, err = filesstorage.NewFS(filepath.Join(filesDir, "mcp-archives"))
 		if err != nil {
 			pg.Pool.Close()
 			return nil, err
@@ -917,6 +925,8 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	wsSvc.Actors = idSvc
 	wsSvc.Hosts = workshopHostLookup{hoSvc}
 	wsSvc.Stdio = workshopStdioRelay{hostMCP}
+	wsSvc.Archives = mcpArchiveStore
+	wsSvc.Multitenant = opt.Multitenant
 	hoSvc.MCPServers = hostMCPServerAdapter{wsSvc}
 	hosthttp.RegisterMCP(mux, hoSvc, hostMCP, wsSvc)
 	consumers = append(consumers, &eventlog.Consumer{Name: workshop.ConsumerName, Store: events, Tx: tx, Bus: b,

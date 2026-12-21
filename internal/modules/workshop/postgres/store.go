@@ -39,6 +39,7 @@ func connector(r sqlcgen.Connector) (workshop.Connector, error) {
 		OAuthTokenSecretID: fromOpt(r.OauthTokenSecretID), OAuthScopes: r.OauthScopes,
 		OAuthIssuer: r.OauthIssuer, OAuthTokenEndpoint: r.OauthTokenEndpoint, OAuthNotified: r.OauthNotified,
 		HostID: fromOpt(r.HostID), Command: r.Command, Sandbox: r.Sandbox,
+		CustomProject: r.CustomProject, ActiveVersion: int(r.ActiveVersion),
 		ApprovalOff: r.ApprovalOff, ToolsCachedAt: r.ToolsCachedAt, State: r.State, LastError: r.LastError,
 		CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt}
 	if err := json.Unmarshal(r.Args, &c.Args); err != nil {
@@ -118,6 +119,7 @@ func (s *Store) InsertConnector(ctx context.Context, c workshop.Connector) error
 		OauthScopes: c.OAuthScopes, OauthIssuer: c.OAuthIssuer, OauthTokenEndpoint: c.OAuthTokenEndpoint,
 		OauthNotified: c.OAuthNotified, HostID: ids.NilAsNull(c.HostID), Command: c.Command, Args: jsonSlice(c.Args),
 		Env: overrides(c.Env), SecretEnv: jsonSecretEnv(c.SecretEnv), Sandbox: c.Sandbox, Network: jsonSlice(c.Network),
+		CustomProject: c.CustomProject, ActiveVersion: int32(c.ActiveVersion),
 		ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
 		ToolsCache: tools(c.Tools), State: c.State, LastError: c.LastError, CreatedBy: c.CreatedBy,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt})
@@ -135,7 +137,8 @@ func (s *Store) UpdateConnector(ctx context.Context, c workshop.Connector) error
 		OauthTokenSecretID: ids.NilAsNull(c.OAuthTokenSecretID), OauthScopes: c.OAuthScopes, OauthIssuer: c.OAuthIssuer,
 		OauthTokenEndpoint: c.OAuthTokenEndpoint, HostID: ids.NilAsNull(c.HostID), Command: c.Command,
 		Args: jsonSlice(c.Args), Env: overrides(c.Env), SecretEnv: jsonSecretEnv(c.SecretEnv), Sandbox: c.Sandbox,
-		Network: jsonSlice(c.Network), ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
+		Network: jsonSlice(c.Network), CustomProject: c.CustomProject, ActiveVersion: int32(c.ActiveVersion),
+		ApprovalOff: c.ApprovalOff, RiskOverrides: overrides(c.RiskOverrides),
 		UpdatedAt: c.UpdatedAt}))
 }
 

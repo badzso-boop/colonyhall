@@ -141,6 +141,52 @@ func testWorkshop(t *testing.T, b Backend) {
 	if _, err := st.GetOAuthPendingByHash(ctx, f.ws.ID, pending.StateHash); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("deleted pending still found: %v", err)
 	}
+
+	// Issue #107: custom MCP project connector versions & archive reference counting.
+	host := hosts.Host{ID: gen.New(), WorkspaceID: f.ws.ID, Name: "dev", Color: "teal", TokenHash: []byte{1, 2, 3, 4},
+		State: hosts.StateApproved, OwnerID: f.human.ID, CreatedBy: f.human.ID, CreatedAt: t0}
+	must(t, b.Hosts.CreateHost(ctx, host))
+	customConn := workshop.Connector{
+		ID: gen.New(), WorkspaceID: f.ws.ID, Slug: "myproj", Title: "My Project", Kind: workshop.KindStdio,
+		Auth: workshop.AuthNone, HostID: host.ID, Sandbox: true, CustomProject: true, ActiveVersion: 0,
+		Args: []string{}, Env: map[string]string{}, SecretEnv: map[string]ids.ID{}, Network: []string{},
+		RiskOverrides: map[string]string{}, State: workshop.StateNew, CreatedBy: f.human.ID, CreatedAt: t0, UpdatedAt: t0,
+	}
+	must(t, st.InsertConnector(ctx, customConn))
+	cv1 := workshop.ConnectorVersion{
+		ID: gen.New(), WorkspaceID: f.ws.ID, ConnectorID: customConn.ID, Version: 1,
+		SourceKind: workshop.SourceArchive, ArchiveSHA256: "abc123def456", ArchiveFormat: workshop.ArchiveFormatZip,
+		ArchiveSize: 1024, Runtime: workshop.RuntimeNode, InstallCommand: "npm ci", BuildCommand: "npm run build",
+		StartCommand: "node", StartArgs: []string{"dist/index.js"}, CreatedBy: f.human.ID, CreatedAt: t0,
+	}
+	must(t, st.InsertConnectorVersion(ctx, cv1))
+	gotCV, err := st.GetConnectorVersion(ctx, f.ws.ID, customConn.ID, 1)
+	must(t, err)
+	if gotCV.ID != cv1.ID || gotCV.RiskAcceptedAt != nil || gotCV.Runtime != workshop.RuntimeNode || len(gotCV.StartArgs) != 1 {
+		t.Fatalf("GetConnectorVersion: %+v", gotCV)
+	}
+	must(t, st.AcceptConnectorVersionRisk(ctx, f.ws.ID, customConn.ID, 1, f.human.ID, t0.Add(time.Minute)))
+	gotCV, err = st.GetConnectorVersion(ctx, f.ws.ID, customConn.ID, 1)
+	must(t, err)
+	if gotCV.RiskAcceptedBy != f.human.ID || gotCV.RiskAcceptedAt == nil {
+		t.Fatalf("AcceptConnectorVersionRisk: %+v", gotCV)
+	}
+	cvList, err := st.ListConnectorVersions(ctx, f.ws.ID, customConn.ID)
+	must(t, err)
+	if len(cvList) != 1 {
+		t.Fatalf("ListConnectorVersions: %+v", cvList)
+	}
+	refs, err := st.CountArchiveRefs(ctx, "abc123def456")
+	must(t, err)
+	if refs != 1 {
+		t.Fatalf("CountArchiveRefs: got %d, want 1", refs)
+	}
+	must(t, st.DeleteConnector(ctx, f.ws.ID, customConn.ID, t0.Add(2*time.Minute)))
+	refsAfter, err := st.CountArchiveRefs(ctx, "abc123def456")
+	must(t, err)
+	if refsAfter != 0 {
+		t.Fatalf("CountArchiveRefs after delete: got %d, want 0", refsAfter)
+	}
 	expiredP := pending
 	expiredP.ID = gen.New()
 	expiredP.StateHash = []byte{9, 9, 9, 9}

@@ -31,19 +31,23 @@ type HostLookup interface {
 
 // HostInfo is what Workshop needs from the hosts module for stdio connectors.
 type HostInfo struct {
-	ID        ids.ID
-	Name      string
-	OwnerID   ids.ID
-	State     string
-	LocalMCP  string // "", "enabled", "disabled"
-	MCPStates map[string]MCPServerStatus
+	ID           ids.ID
+	Name         string
+	OwnerID      ids.ID
+	State        string
+	LocalMCP     string // "", "enabled", "disabled"
+	CustomMCP    string // "", "enabled", "disabled"
+	SharedHosted bool
+	MCPStates    map[string]MCPServerStatus
 }
 
 // MCPServerStatus is the guard's latest reported status for one stdio server.
 type MCPServerStatus struct {
-	State  string // starting, running, crashed, refused
-	Error  string
-	Stderr []string
+	State         string // building, starting, running, build_failed, crashed, refused
+	Error         string
+	Stderr        []string
+	ActiveVersion int
+	BuildOutput   []string
 }
 
 // HostMCPServer is the non-secret config of one stdio MCP server sent to its
@@ -58,6 +62,7 @@ type HostMCPServer struct {
 	Sandbox       bool              `json:"sandbox"`
 	Network       []string          `json:"network"`
 	Revision      string            `json:"revision"`
+	Project       *HostMCPProject   `json:"project,omitempty"`
 }
 
 var envKeyRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
@@ -67,7 +72,11 @@ func validateStdio(c *Connector) error {
 		return ErrBadHost
 	}
 	c.Command = strings.TrimSpace(c.Command)
-	if c.Command == "" || len(c.Command) > 500 || strings.ContainsAny(c.Command, "\x00\r\n") {
+	if !c.CustomProject {
+		if c.Command == "" || len(c.Command) > 500 || strings.ContainsAny(c.Command, "\x00\r\n") {
+			return ErrBadCommand
+		}
+	} else if len(c.Command) > 500 || strings.ContainsAny(c.Command, "\x00\r\n") {
 		return ErrBadCommand
 	}
 	if c.Args == nil {
@@ -115,12 +124,36 @@ func (s *Service) HostMCPServers(ctx context.Context, workspaceID, hostID ids.ID
 		if c.Kind != KindStdio || c.HostID != hostID {
 			continue
 		}
+		var proj *HostMCPProject
+		if c.CustomProject {
+			if s.Multitenant || c.ActiveVersion <= 0 {
+				continue
+			}
+			v, err := s.Store.GetConnectorVersion(ctx, workspaceID, c.ID, c.ActiveVersion)
+			if err != nil || v.RiskAcceptedAt == nil {
+				// Never send an unaccepted version to the guard.
+				continue
+			}
+			proj = &HostMCPProject{
+				Version:        v.Version,
+				SourceKind:     v.SourceKind,
+				ArchiveSHA256:  v.ArchiveSHA256,
+				ArchiveFormat:  v.ArchiveFormat,
+				GitURL:         v.GitURL,
+				GitRef:         v.GitRef,
+				Runtime:        v.Runtime,
+				InstallCommand: v.InstallCommand,
+				BuildCommand:   v.BuildCommand,
+				StartCommand:   v.StartCommand,
+				StartArgs:      append([]string{}, v.StartArgs...),
+			}
+		}
 		secKeys := make([]string, 0, len(c.SecretEnv))
 		for k := range c.SecretEnv {
 			secKeys = append(secKeys, k)
 		}
 		sort.Strings(secKeys)
-		// Revision changes whenever command, args, env, secret_env IDs, sandbox or network change.
+		// Revision changes whenever command, args, env, secret_env IDs, sandbox, network, or project version change.
 		revInput, _ := json.Marshal(struct {
 			Command   string            `json:"command"`
 			Args      []string          `json:"args"`
@@ -128,8 +161,9 @@ func (s *Service) HostMCPServers(ctx context.Context, workspaceID, hostID ids.ID
 			SecretEnv map[string]ids.ID `json:"secret_env"`
 			Sandbox   bool              `json:"sandbox"`
 			Network   []string          `json:"network"`
+			Project   *HostMCPProject   `json:"project,omitempty"`
 			UpdatedAt int64             `json:"updated_at"`
-		}{c.Command, c.Args, c.Env, c.SecretEnv, c.Sandbox, c.Network, c.UpdatedAt.UnixNano()})
+		}{c.Command, c.Args, c.Env, c.SecretEnv, c.Sandbox, c.Network, proj, c.UpdatedAt.UnixNano()})
 		sum := sha256.Sum256(revInput)
 		envCopy := make(map[string]string, len(c.Env))
 		for k, v := range c.Env {
@@ -145,6 +179,7 @@ func (s *Service) HostMCPServers(ctx context.Context, workspaceID, hostID ids.ID
 			Sandbox:       c.Sandbox,
 			Network:       append([]string{}, c.Network...),
 			Revision:      hex.EncodeToString(sum[:8]),
+			Project:       proj,
 		})
 	}
 	return out, nil
@@ -197,6 +232,12 @@ func (s *Service) checkStdioHostStatus(ctx context.Context, c Connector) error {
 		return nil
 	}
 	if h.LocalMCP == "disabled" {
+		return ErrLocalMCPRefused
+	}
+	if c.CustomProject && (s.Multitenant || h.SharedHosted) {
+		return ErrCustomMCPHostedDisabled
+	}
+	if c.CustomProject && h.CustomMCP == "disabled" {
 		return ErrLocalMCPRefused
 	}
 	if st, ok := h.MCPStates[c.ID.String()]; ok && st.State == "refused" {

@@ -277,7 +277,7 @@ func TestMCPManagerBuildSandboxedCommandHidesSecrets(t *testing.T) {
 				Args:        []string{"server.js"},
 				Sandbox:     true,
 				Network:     tc.network,
-			}, "/usr/bin/node", envSlice)
+			}, "/usr/bin/node", []string{"server.js"}, envSlice, "")
 			if err != nil {
 				t.Fatalf("buildSandboxedCommand: %v", err)
 			}
@@ -312,7 +312,7 @@ func TestMCPManagerBuildSandboxedCommandHidesSecrets(t *testing.T) {
 		Slug:        "homecmd",
 		Command:     homeCmd,
 		Sandbox:     true,
-	}, homeCmd, envSlice)
+	}, homeCmd, nil, envSlice, "")
 	if err == nil || !strings.Contains(err.Error(), "home directory") {
 		t.Fatalf("expected clear home-directory sandbox error, got %v", err)
 	}

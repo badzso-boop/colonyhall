@@ -27,7 +27,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [draft](#draft) (3)
 - [files](#files) (18)
 - [git](#git) (4)
-- [hosts](#hosts) (23)
+- [hosts](#hosts) (24)
 - [identity](#identity) (22)
 - [leases](#leases) (2)
 - [notes](#notes) (1)
@@ -46,7 +46,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [testruns](#testruns) (14)
 - [wiki](#wiki) (8)
 - [work](#work) (31)
-- [workshop](#workshop) (43)
+- [workshop](#workshop) (47)
 - [Schemas](#schemas)
 
 ## activity
@@ -2147,6 +2147,24 @@ Guard (host token). Fetches the secret environment variables of a local stdio MC
 | --- | --- |
 | 200 | Secret env map: [HostMcpSecrets](#hostmcpsecrets) (`application/json`) |
 | 401 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /host/mcp-servers/{connectorId}/versions/{version}/archive`
+
+`getHostMcpServerArchive` · Auth: signed in
+
+Guard (host token). Streams the verified archive of a risk-accepted custom MCP server version belonging to this host.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `connectorId` | path | string (uuid) | yes |  |
+| `version` | path | integer | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Archive bytes: string (binary) (`application/octet-stream`) |
+| 401 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
 
 ### `GET /host/mcp/{requestId}`
@@ -5711,6 +5729,22 @@ Request body (`application/json`, required): [CreateConnectorRequest](#createcon
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 409 | Error: [Problem](#problem) (`application/problem+json`) |
 
+### `POST /workshop/connectors/inspect-archive`
+
+`inspectConnectorArchive` · Auth: signed in
+
+Owner and admins (non-hosted servers). Validates an uploaded .zip or
+.tar.gz MCP server archive (size, unpacked size, file count, path
+safety, no symlinks) and detects Node.js or Python run defaults.
+
+Request body (`multipart/form-data`, required): object
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [InspectArchiveResponse](#inspectarchiveresponse) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+
 ### `POST /workshop/connectors/test`
 
 `testConnector` · Auth: signed in
@@ -5852,6 +5886,69 @@ Request body (`application/json`, required): [ToolRiskRequest](#toolriskrequest)
 | Response | Body |
 | --- | --- |
 | 200 | OK: [Connector](#connector) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `GET /workshop/connectors/{connectorId}/versions`
+
+`listConnectorVersions` · Auth: signed in
+
+Owner and admins. Lists all versions of a custom MCP server connector, newest first.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `connectorId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ConnectorVersionList](#connectorversionlist) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /workshop/connectors/{connectorId}/versions`
+
+`createConnectorVersion` · Auth: signed in
+
+Machine owner only (non-hosted servers). Uploads a new archive or
+records a Git repository version for a custom MCP server project.
+Accepts either multipart/form-data (for archive uploads) or
+application/json (for Git sources). Audited.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `connectorId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [CreateConnectorVersionRequest](#createconnectorversionrequest)
+
+Request body (`multipart/form-data`, required): object
+
+| Response | Body |
+| --- | --- |
+| 201 | Created: [ConnectorVersion](#connectorversion) (`application/json`) |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /workshop/connectors/{connectorId}/versions/{version}/activate`
+
+`activateConnectorVersion` · Auth: signed in
+
+Machine owner only. Activates or rolls back to a custom MCP server
+version. The first start of any version requires accept_risk: true,
+which is recorded in the audit log.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `connectorId` | path | string (uuid) | yes |  |
+| `version` | path | integer | yes |  |
+
+Request body (`application/json`): [ActivateConnectorVersionRequest](#activateconnectorversionrequest)
+
+| Response | Body |
+| --- | --- |
+| 200 | OK: [ConnectorVersion](#connectorversion) (`application/json`) |
 | 400 | Error: [Problem](#problem) (`application/problem+json`) |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
@@ -6230,6 +6327,12 @@ the tool list, and redirects to /agent/workshop?connector=<id>&oauth=ok|error.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `acked` | integer | yes |  |
+
+### ActivateConnectorVersionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accept_risk` | boolean |  |  |
 
 ### ActiveRunProgress
 
@@ -7014,12 +7117,14 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `active_version` | integer |  |  |
 | `approval_off` | boolean | yes | Write and external calls run without a human's approval (owner's choice) |
 | `args` | string[] |  |  |
 | `auth` | string | yes | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
 | `base_url` | string | yes |  |
 | `command` | string |  |  |
 | `created_at` | string (date-time) | yes |  |
+| `custom_project` | boolean |  |  |
 | `env` | object |  |  |
 | `has_oauth_client_secret` | boolean |  |  |
 | `has_secret` | boolean | yes |  |
@@ -7038,8 +7143,10 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | `secret_hint` | string |  | The last 4 characters of a long secret |
 | `slug` | string | yes | Short name; its tools are <slug>__<tool> in the gateway |
 | `state` | string | yes | One of: `new`, `ok`, `error`, `needs_login`. |
+| `stdio_active_version` | integer |  |  |
+| `stdio_build_output` | string[] |  |  |
 | `stdio_error` | string |  |  |
-| `stdio_state` | string |  | One of: `starting`, `running`, `crashed`, `refused`. |
+| `stdio_state` | string |  | One of: `building`, `starting`, `running`, `build_failed`, `crashed`, `refused`. |
 | `stdio_stderr` | string[] |  |  |
 | `title` | string | yes |  |
 | `tools` | [ConnectorTool](#connectortool)[] | yes |  |
@@ -7057,6 +7164,7 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `connectors` | [Connector](#connector)[] | yes |  |
+| `custom_mcp_available` | boolean | yes | True when custom MCP server project uploads are allowed (false on shared hosted servers) |
 | `oauth_available` | boolean | yes | The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in |
 | `secrets_available` | boolean | yes | The server has COLONY_SECRET_KEYS: connectors may carry a secret |
 
@@ -7070,6 +7178,35 @@ Round 39: CodeGraph on the machine. The guard indexes the agents' git repositori
 | `name` | string | yes |  |
 | `overridden` | boolean |  |  |
 | `risk` | [ToolRisk](#toolrisk) | yes | One of: `read`, `write`, `external`. |
+
+### ConnectorVersion
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `archive_format` | string |  |  |
+| `archive_sha256` | string |  |  |
+| `archive_size` | integer (int64) |  |  |
+| `build_command` | string |  |  |
+| `connector_id` | string (uuid) | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `created_by` | string (uuid) | yes |  |
+| `git_ref` | string |  |  |
+| `git_url` | string |  |  |
+| `id` | string (uuid) | yes |  |
+| `install_command` | string |  |  |
+| `risk_accepted_at` | string (date-time) |  |  |
+| `risk_accepted_by` | string (uuid) |  |  |
+| `runtime` | string | yes | One of: `node`, `python`. |
+| `source_kind` | string | yes | One of: `archive`, `git`. |
+| `start_args` | string[] | yes |  |
+| `start_command` | string | yes |  |
+| `version` | integer | yes |  |
+
+### ConnectorVersionList
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `versions` | [ConnectorVersion](#connectorversion)[] | yes |  |
 
 ### ContextMessage
 
@@ -7143,6 +7280,7 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `auth` | string |  | One of: `none`, `bearer`, `header`, `basic`, `oauth`. |
 | `base_url` | string |  |  |
 | `command` | string |  |  |
+| `custom_project` | boolean |  | True for a custom uploaded/Git MCP server project (#107) |
 | `env` | object |  |  |
 | `header_name` | string |  |  |
 | `host_id` | string (uuid) |  |  |
@@ -7156,6 +7294,20 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | `secret_env` | object |  | Write-only secret env vars |
 | `slug` | string | yes |  |
 | `title` | string | yes |  |
+
+### CreateConnectorVersionRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accept_risk` | boolean |  |  |
+| `build_command` | string |  |  |
+| `git_ref` | string |  |  |
+| `git_url` | string |  |  |
+| `install_command` | string |  |  |
+| `runtime` | string | yes | One of: `node`, `python`. |
+| `source_kind` | string | yes | One of: `archive`, `git`. |
+| `start_args` | string[] |  |  |
+| `start_command` | string | yes |  |
 
 ### CreateCustomerRequest
 
@@ -9274,6 +9426,22 @@ Type: string
 | `request_id` | string | yes |  |
 | `tool` | string |  |  |
 
+### HostMcpProject
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `archive_format` | string |  | One of: `zip`, `tar.gz`. |
+| `archive_sha256` | string |  |  |
+| `build_command` | string |  |  |
+| `git_ref` | string |  |  |
+| `git_url` | string |  |  |
+| `install_command` | string |  |  |
+| `runtime` | string | yes | One of: `node`, `python`. |
+| `source_kind` | string | yes | One of: `archive`, `git`. |
+| `start_args` | string[] | yes |  |
+| `start_command` | string | yes |  |
+| `version` | integer | yes |  |
+
 ### HostMcpResult
 
 | Field | Type | Required | Description |
@@ -9307,6 +9475,7 @@ Type: string
 | `connector_id` | string (uuid) | yes |  |
 | `env` | object | yes |  |
 | `network` | string[] | yes |  |
+| `project` | [HostMcpProject](#hostmcpproject) |  |  |
 | `revision` | string | yes |  |
 | `sandbox` | boolean | yes |  |
 | `secret_env_keys` | string[] | yes |  |
@@ -9316,9 +9485,11 @@ Type: string
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `active_version` | integer |  |  |
+| `build_output` | string[] |  |  |
 | `connector_id` | string | yes |  |
 | `error` | string |  |  |
-| `state` | string | yes | One of: `starting`, `running`, `crashed`, `refused`. |
+| `state` | string | yes | One of: `building`, `starting`, `running`, `build_failed`, `crashed`, `refused`. |
 | `stderr` | string[] |  |  |
 
 ### HostPreview
@@ -9383,6 +9554,7 @@ Type: string
 | `claude_login_set_at` | string (date-time) |  | Round 38: when the Claude login token (claude setup-token) was set; absent when there is none. The token itself never leaves the machine. |
 | `clients` | object[] | yes |  |
 | `codegraph` | [CodegraphReport](#codegraphreport) |  | Round 39: CodeGraph on the machine. The guard indexes the agents' git repositories and gives every run the CodeGraph MCP server; absent when CodeGraph is not installed or is switched off in guard.yaml. |
+| `custom_mcp` | string |  | Issue #107: whether local_mcp.allow_custom_uploads is true in guard.yaml One of: `enabled`, `disabled`. |
 | `doctor` | [DoctorCheck](#doctorcheck)[] |  | Round 41: the guard's `colony doctor` checks, refreshed every usage check; run `colony doctor` on the machine for the fixes |
 | `doctor_checked_at` | string (date-time) |  |  |
 | `exchange_dir` | string |  | Path to the secrets exchange folder (optional) |
@@ -9394,6 +9566,7 @@ Type: string
 | `rejected` | object[] | yes |  |
 | `roots` | string[] | yes |  |
 | `sandbox` | string |  | e.g. bwrap 0.9.0; empty when none |
+| `shared_hosted` | boolean |  | Issue #107: true when the guard runs on a shared hosted machine |
 | `storage_paused` | boolean |  | Round 54: the guard starts no runs, the workspace storage is full |
 | `usage_checked_at` | string (date-time) |  | When the guard last asked the clients for their usage (`/usage`) |
 | `worktrees` | object[] |  |  |
@@ -9449,6 +9622,21 @@ Type: string
 | `request_origin` | [ReplyOrigin](#replyorigin) |  | A request another agent sent from a thread the recipient may write in (request_message_id is the request itself): the guard handles it in that thread's session and answers there. |
 | `thread_root_id` | string (uuid) |  |  |
 | `via_grant` | boolean |  | Whether this delegated item was delivered via an active delegation grant |
+
+### InspectArchiveResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `archive_bytes` | integer (int64) | yes |  |
+| `build_command` | string |  |  |
+| `file_count` | integer | yes |  |
+| `format` | string | yes | One of: `zip`, `tar.gz`. |
+| `install_command` | string |  |  |
+| `runtime` | string |  | One of: `node`, `python`. |
+| `sha256` | string | yes |  |
+| `start_args` | string[] |  |  |
+| `start_command` | string |  |  |
+| `unpacked_bytes` | integer (int64) | yes |  |
 
 ### InviteInfo
 

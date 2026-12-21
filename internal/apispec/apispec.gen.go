@@ -683,15 +683,21 @@ func (e ConnectorState) Valid() bool {
 
 // Defines values for ConnectorStdioState.
 const (
-	ConnectorStdioStateCrashed  ConnectorStdioState = "crashed"
-	ConnectorStdioStateRefused  ConnectorStdioState = "refused"
-	ConnectorStdioStateRunning  ConnectorStdioState = "running"
-	ConnectorStdioStateStarting ConnectorStdioState = "starting"
+	ConnectorStdioStateBuildFailed ConnectorStdioState = "build_failed"
+	ConnectorStdioStateBuilding    ConnectorStdioState = "building"
+	ConnectorStdioStateCrashed     ConnectorStdioState = "crashed"
+	ConnectorStdioStateRefused     ConnectorStdioState = "refused"
+	ConnectorStdioStateRunning     ConnectorStdioState = "running"
+	ConnectorStdioStateStarting    ConnectorStdioState = "starting"
 )
 
 // Valid indicates whether the value is a known member of the ConnectorStdioState enum.
 func (e ConnectorStdioState) Valid() bool {
 	switch e {
+	case ConnectorStdioStateBuildFailed:
+		return true
+	case ConnectorStdioStateBuilding:
+		return true
 	case ConnectorStdioStateCrashed:
 		return true
 	case ConnectorStdioStateRefused:
@@ -699,6 +705,42 @@ func (e ConnectorStdioState) Valid() bool {
 	case ConnectorStdioStateRunning:
 		return true
 	case ConnectorStdioStateStarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorVersionRuntime.
+const (
+	ConnectorVersionRuntimeNode   ConnectorVersionRuntime = "node"
+	ConnectorVersionRuntimePython ConnectorVersionRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorVersionRuntime enum.
+func (e ConnectorVersionRuntime) Valid() bool {
+	switch e {
+	case ConnectorVersionRuntimeNode:
+		return true
+	case ConnectorVersionRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorVersionSourceKind.
+const (
+	ConnectorVersionSourceKindArchive ConnectorVersionSourceKind = "archive"
+	ConnectorVersionSourceKindGit     ConnectorVersionSourceKind = "git"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorVersionSourceKind enum.
+func (e ConnectorVersionSourceKind) Valid() bool {
+	switch e {
+	case ConnectorVersionSourceKindArchive:
+		return true
+	case ConnectorVersionSourceKindGit:
 		return true
 	default:
 		return false
@@ -747,6 +789,42 @@ func (e CreateConnectorRequestKind) Valid() bool {
 	case CreateConnectorRequestKindMcp:
 		return true
 	case CreateConnectorRequestKindStdio:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateConnectorVersionRequestRuntime.
+const (
+	CreateConnectorVersionRequestRuntimeNode   CreateConnectorVersionRequestRuntime = "node"
+	CreateConnectorVersionRequestRuntimePython CreateConnectorVersionRequestRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the CreateConnectorVersionRequestRuntime enum.
+func (e CreateConnectorVersionRequestRuntime) Valid() bool {
+	switch e {
+	case CreateConnectorVersionRequestRuntimeNode:
+		return true
+	case CreateConnectorVersionRequestRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateConnectorVersionRequestSourceKind.
+const (
+	CreateConnectorVersionRequestSourceKindArchive CreateConnectorVersionRequestSourceKind = "archive"
+	CreateConnectorVersionRequestSourceKindGit     CreateConnectorVersionRequestSourceKind = "git"
+)
+
+// Valid indicates whether the value is a known member of the CreateConnectorVersionRequestSourceKind enum.
+func (e CreateConnectorVersionRequestSourceKind) Valid() bool {
+	switch e {
+	case CreateConnectorVersionRequestSourceKindArchive:
+		return true
+	case CreateConnectorVersionRequestSourceKindGit:
 		return true
 	default:
 		return false
@@ -2154,17 +2232,77 @@ func (e HostMcpPendingRequestOp) Valid() bool {
 	}
 }
 
+// Defines values for HostMcpProjectArchiveFormat.
+const (
+	HostMcpProjectArchiveFormatTarGz HostMcpProjectArchiveFormat = "tar.gz"
+	HostMcpProjectArchiveFormatZip   HostMcpProjectArchiveFormat = "zip"
+)
+
+// Valid indicates whether the value is a known member of the HostMcpProjectArchiveFormat enum.
+func (e HostMcpProjectArchiveFormat) Valid() bool {
+	switch e {
+	case HostMcpProjectArchiveFormatTarGz:
+		return true
+	case HostMcpProjectArchiveFormatZip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostMcpProjectRuntime.
+const (
+	HostMcpProjectRuntimeNode   HostMcpProjectRuntime = "node"
+	HostMcpProjectRuntimePython HostMcpProjectRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the HostMcpProjectRuntime enum.
+func (e HostMcpProjectRuntime) Valid() bool {
+	switch e {
+	case HostMcpProjectRuntimeNode:
+		return true
+	case HostMcpProjectRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostMcpProjectSourceKind.
+const (
+	HostMcpProjectSourceKindArchive HostMcpProjectSourceKind = "archive"
+	HostMcpProjectSourceKindGit     HostMcpProjectSourceKind = "git"
+)
+
+// Valid indicates whether the value is a known member of the HostMcpProjectSourceKind enum.
+func (e HostMcpProjectSourceKind) Valid() bool {
+	switch e {
+	case HostMcpProjectSourceKindArchive:
+		return true
+	case HostMcpProjectSourceKindGit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HostMcpServerReportState.
 const (
-	HostMcpServerReportStateCrashed  HostMcpServerReportState = "crashed"
-	HostMcpServerReportStateRefused  HostMcpServerReportState = "refused"
-	HostMcpServerReportStateRunning  HostMcpServerReportState = "running"
-	HostMcpServerReportStateStarting HostMcpServerReportState = "starting"
+	HostMcpServerReportStateBuildFailed HostMcpServerReportState = "build_failed"
+	HostMcpServerReportStateBuilding    HostMcpServerReportState = "building"
+	HostMcpServerReportStateCrashed     HostMcpServerReportState = "crashed"
+	HostMcpServerReportStateRefused     HostMcpServerReportState = "refused"
+	HostMcpServerReportStateRunning     HostMcpServerReportState = "running"
+	HostMcpServerReportStateStarting    HostMcpServerReportState = "starting"
 )
 
 // Valid indicates whether the value is a known member of the HostMcpServerReportState enum.
 func (e HostMcpServerReportState) Valid() bool {
 	switch e {
+	case HostMcpServerReportStateBuildFailed:
+		return true
+	case HostMcpServerReportStateBuilding:
+		return true
 	case HostMcpServerReportStateCrashed:
 		return true
 	case HostMcpServerReportStateRefused:
@@ -2217,6 +2355,24 @@ func (e HostPreviewReportState) Valid() bool {
 	case HostPreviewReportStateRunning:
 		return true
 	case HostPreviewReportStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostReportCustomMcp.
+const (
+	HostReportCustomMcpDisabled HostReportCustomMcp = "disabled"
+	HostReportCustomMcpEnabled  HostReportCustomMcp = "enabled"
+)
+
+// Valid indicates whether the value is a known member of the HostReportCustomMcp enum.
+func (e HostReportCustomMcp) Valid() bool {
+	switch e {
+	case HostReportCustomMcpDisabled:
+		return true
+	case HostReportCustomMcpEnabled:
 		return true
 	default:
 		return false
@@ -2298,6 +2454,42 @@ func (e InboxItemAuthorKind) Valid() bool {
 	case InboxItemAuthorKindHuman:
 		return true
 	case InboxItemAuthorKindSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InspectArchiveResponseFormat.
+const (
+	InspectArchiveResponseFormatTarGz InspectArchiveResponseFormat = "tar.gz"
+	InspectArchiveResponseFormatZip   InspectArchiveResponseFormat = "zip"
+)
+
+// Valid indicates whether the value is a known member of the InspectArchiveResponseFormat enum.
+func (e InspectArchiveResponseFormat) Valid() bool {
+	switch e {
+	case InspectArchiveResponseFormatTarGz:
+		return true
+	case InspectArchiveResponseFormatZip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InspectArchiveResponseRuntime.
+const (
+	InspectArchiveResponseRuntimeNode   InspectArchiveResponseRuntime = "node"
+	InspectArchiveResponseRuntimePython InspectArchiveResponseRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the InspectArchiveResponseRuntime enum.
+func (e InspectArchiveResponseRuntime) Valid() bool {
+	switch e {
+	case InspectArchiveResponseRuntimeNode:
+		return true
+	case InspectArchiveResponseRuntimePython:
 		return true
 	default:
 		return false
@@ -4095,6 +4287,42 @@ func (e ListWikiPagesParamsDeleted) Valid() bool {
 	}
 }
 
+// Defines values for CreateConnectorVersionMultipartBodyRuntime.
+const (
+	CreateConnectorVersionMultipartBodyRuntimeNode   CreateConnectorVersionMultipartBodyRuntime = "node"
+	CreateConnectorVersionMultipartBodyRuntimePython CreateConnectorVersionMultipartBodyRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the CreateConnectorVersionMultipartBodyRuntime enum.
+func (e CreateConnectorVersionMultipartBodyRuntime) Valid() bool {
+	switch e {
+	case CreateConnectorVersionMultipartBodyRuntimeNode:
+		return true
+	case CreateConnectorVersionMultipartBodyRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateConnectorVersionMultipartBodySourceKind.
+const (
+	CreateConnectorVersionMultipartBodySourceKindArchive CreateConnectorVersionMultipartBodySourceKind = "archive"
+	CreateConnectorVersionMultipartBodySourceKindGit     CreateConnectorVersionMultipartBodySourceKind = "git"
+)
+
+// Valid indicates whether the value is a known member of the CreateConnectorVersionMultipartBodySourceKind enum.
+func (e CreateConnectorVersionMultipartBodySourceKind) Valid() bool {
+	switch e {
+	case CreateConnectorVersionMultipartBodySourceKindArchive:
+		return true
+	case CreateConnectorVersionMultipartBodySourceKindGit:
+		return true
+	default:
+		return false
+	}
+}
+
 // AcceptInviteRequest defines model for AcceptInviteRequest.
 type AcceptInviteRequest struct {
 	DisplayName *string `json:"display_name,omitempty"`
@@ -4117,6 +4345,11 @@ type AckRequest struct {
 // AckResponse defines model for AckResponse.
 type AckResponse struct {
 	Acked int `json:"acked"`
+}
+
+// ActivateConnectorVersionRequest defines model for ActivateConnectorVersionRequest.
+type ActivateConnectorVersionRequest struct {
+	AcceptRisk *bool `json:"accept_risk,omitempty"`
 }
 
 // ActiveRunProgress defines model for ActiveRunProgress.
@@ -4966,6 +5199,8 @@ type CompactionUnitStatus struct {
 
 // Connector defines model for Connector.
 type Connector struct {
+	ActiveVersion *int `json:"active_version,omitempty"`
+
 	// ApprovalOff Write and external calls run without a human's approval (owner's choice)
 	ApprovalOff          bool                `json:"approval_off"`
 	Args                 *[]string           `json:"args,omitempty"`
@@ -4973,6 +5208,7 @@ type Connector struct {
 	BaseUrl              string              `json:"base_url"`
 	Command              *string             `json:"command,omitempty"`
 	CreatedAt            time.Time           `json:"created_at"`
+	CustomProject        *bool               `json:"custom_project,omitempty"`
 	Env                  *map[string]string  `json:"env,omitempty"`
 	HasOauthClientSecret *bool               `json:"has_oauth_client_secret,omitempty"`
 	HasSecret            bool                `json:"has_secret"`
@@ -4993,15 +5229,17 @@ type Connector struct {
 	SecretHint *string `json:"secret_hint,omitempty"`
 
 	// Slug Short name; its tools are <slug>__<tool> in the gateway
-	Slug          string               `json:"slug"`
-	State         ConnectorState       `json:"state"`
-	StdioError    *string              `json:"stdio_error,omitempty"`
-	StdioState    *ConnectorStdioState `json:"stdio_state,omitempty"`
-	StdioStderr   *[]string            `json:"stdio_stderr,omitempty"`
-	Title         string               `json:"title"`
-	Tools         []ConnectorTool      `json:"tools"`
-	ToolsCachedAt *time.Time           `json:"tools_cached_at,omitempty"`
-	UpdatedAt     time.Time            `json:"updated_at"`
+	Slug               string               `json:"slug"`
+	State              ConnectorState       `json:"state"`
+	StdioActiveVersion *int                 `json:"stdio_active_version,omitempty"`
+	StdioBuildOutput   *[]string            `json:"stdio_build_output,omitempty"`
+	StdioError         *string              `json:"stdio_error,omitempty"`
+	StdioState         *ConnectorStdioState `json:"stdio_state,omitempty"`
+	StdioStderr        *[]string            `json:"stdio_stderr,omitempty"`
+	Title              string               `json:"title"`
+	Tools              []ConnectorTool      `json:"tools"`
+	ToolsCachedAt      *time.Time           `json:"tools_cached_at,omitempty"`
+	UpdatedAt          time.Time            `json:"updated_at"`
 }
 
 // ConnectorAuth defines model for Connector.Auth.
@@ -5025,6 +5263,9 @@ type ConnectorApprovalRequest struct {
 type ConnectorList struct {
 	Connectors []Connector `json:"connectors"`
 
+	// CustomMcpAvailable True when custom MCP server project uploads are allowed (false on shared hosted servers)
+	CustomMcpAvailable bool `json:"custom_mcp_available"`
+
 	// OauthAvailable The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in
 	OauthAvailable bool `json:"oauth_available"`
 
@@ -5040,6 +5281,39 @@ type ConnectorTool struct {
 	Name          string                  `json:"name"`
 	Overridden    *bool                   `json:"overridden,omitempty"`
 	Risk          ToolRisk                `json:"risk"`
+}
+
+// ConnectorVersion defines model for ConnectorVersion.
+type ConnectorVersion struct {
+	ArchiveFormat  *string                    `json:"archive_format,omitempty"`
+	ArchiveSha256  *string                    `json:"archive_sha256,omitempty"`
+	ArchiveSize    *int64                     `json:"archive_size,omitempty"`
+	BuildCommand   *string                    `json:"build_command,omitempty"`
+	ConnectorId    openapi_types.UUID         `json:"connector_id"`
+	CreatedAt      time.Time                  `json:"created_at"`
+	CreatedBy      openapi_types.UUID         `json:"created_by"`
+	GitRef         *string                    `json:"git_ref,omitempty"`
+	GitUrl         *string                    `json:"git_url,omitempty"`
+	Id             openapi_types.UUID         `json:"id"`
+	InstallCommand *string                    `json:"install_command,omitempty"`
+	RiskAcceptedAt *time.Time                 `json:"risk_accepted_at,omitempty"`
+	RiskAcceptedBy *openapi_types.UUID        `json:"risk_accepted_by,omitempty"`
+	Runtime        ConnectorVersionRuntime    `json:"runtime"`
+	SourceKind     ConnectorVersionSourceKind `json:"source_kind"`
+	StartArgs      []string                   `json:"start_args"`
+	StartCommand   string                     `json:"start_command"`
+	Version        int                        `json:"version"`
+}
+
+// ConnectorVersionRuntime defines model for ConnectorVersion.Runtime.
+type ConnectorVersionRuntime string
+
+// ConnectorVersionSourceKind defines model for ConnectorVersion.SourceKind.
+type ConnectorVersionSourceKind string
+
+// ConnectorVersionList defines model for ConnectorVersionList.
+type ConnectorVersionList struct {
+	Versions []ConnectorVersion `json:"versions"`
 }
 
 // ContextMessage defines model for ContextMessage.
@@ -5118,16 +5392,19 @@ type CreateChannelRequest struct {
 
 // CreateConnectorRequest defines model for CreateConnectorRequest.
 type CreateConnectorRequest struct {
-	Args          *[]string                   `json:"args,omitempty"`
-	Auth          *CreateConnectorRequestAuth `json:"auth,omitempty"`
-	BaseUrl       *string                     `json:"base_url,omitempty"`
-	Command       *string                     `json:"command,omitempty"`
-	Env           *map[string]string          `json:"env,omitempty"`
-	HeaderName    *string                     `json:"header_name,omitempty"`
-	HostId        *openapi_types.UUID         `json:"host_id,omitempty"`
-	Kind          CreateConnectorRequestKind  `json:"kind"`
-	Network       *[]string                   `json:"network,omitempty"`
-	OauthClientId *string                     `json:"oauth_client_id,omitempty"`
+	Args    *[]string                   `json:"args,omitempty"`
+	Auth    *CreateConnectorRequestAuth `json:"auth,omitempty"`
+	BaseUrl *string                     `json:"base_url,omitempty"`
+	Command *string                     `json:"command,omitempty"`
+
+	// CustomProject True for a custom uploaded/Git MCP server project (#107)
+	CustomProject *bool                      `json:"custom_project,omitempty"`
+	Env           *map[string]string         `json:"env,omitempty"`
+	HeaderName    *string                    `json:"header_name,omitempty"`
+	HostId        *openapi_types.UUID        `json:"host_id,omitempty"`
+	Kind          CreateConnectorRequestKind `json:"kind"`
+	Network       *[]string                  `json:"network,omitempty"`
+	OauthClientId *string                    `json:"oauth_client_id,omitempty"`
 
 	// OauthClientSecret Write-only; optional when dynamic client registration is supported
 	OauthClientSecret *string `json:"oauth_client_secret,omitempty"`
@@ -5150,6 +5427,25 @@ type CreateConnectorRequestAuth string
 
 // CreateConnectorRequestKind defines model for CreateConnectorRequest.Kind.
 type CreateConnectorRequestKind string
+
+// CreateConnectorVersionRequest defines model for CreateConnectorVersionRequest.
+type CreateConnectorVersionRequest struct {
+	AcceptRisk     *bool                                   `json:"accept_risk,omitempty"`
+	BuildCommand   *string                                 `json:"build_command,omitempty"`
+	GitRef         *string                                 `json:"git_ref,omitempty"`
+	GitUrl         *string                                 `json:"git_url,omitempty"`
+	InstallCommand *string                                 `json:"install_command,omitempty"`
+	Runtime        CreateConnectorVersionRequestRuntime    `json:"runtime"`
+	SourceKind     CreateConnectorVersionRequestSourceKind `json:"source_kind"`
+	StartArgs      *[]string                               `json:"start_args,omitempty"`
+	StartCommand   string                                  `json:"start_command"`
+}
+
+// CreateConnectorVersionRequestRuntime defines model for CreateConnectorVersionRequest.Runtime.
+type CreateConnectorVersionRequestRuntime string
+
+// CreateConnectorVersionRequestSourceKind defines model for CreateConnectorVersionRequest.SourceKind.
+type CreateConnectorVersionRequestSourceKind string
 
 // CreateCustomerRequest defines model for CreateCustomerRequest.
 type CreateCustomerRequest struct {
@@ -7332,6 +7628,30 @@ type HostMcpPendingRequest struct {
 // HostMcpPendingRequestOp defines model for HostMcpPendingRequest.Op.
 type HostMcpPendingRequestOp string
 
+// HostMcpProject defines model for HostMcpProject.
+type HostMcpProject struct {
+	ArchiveFormat  *HostMcpProjectArchiveFormat `json:"archive_format,omitempty"`
+	ArchiveSha256  *string                      `json:"archive_sha256,omitempty"`
+	BuildCommand   *string                      `json:"build_command,omitempty"`
+	GitRef         *string                      `json:"git_ref,omitempty"`
+	GitUrl         *string                      `json:"git_url,omitempty"`
+	InstallCommand *string                      `json:"install_command,omitempty"`
+	Runtime        HostMcpProjectRuntime        `json:"runtime"`
+	SourceKind     HostMcpProjectSourceKind     `json:"source_kind"`
+	StartArgs      []string                     `json:"start_args"`
+	StartCommand   string                       `json:"start_command"`
+	Version        int                          `json:"version"`
+}
+
+// HostMcpProjectArchiveFormat defines model for HostMcpProject.ArchiveFormat.
+type HostMcpProjectArchiveFormat string
+
+// HostMcpProjectRuntime defines model for HostMcpProject.Runtime.
+type HostMcpProjectRuntime string
+
+// HostMcpProjectSourceKind defines model for HostMcpProject.SourceKind.
+type HostMcpProjectSourceKind string
+
 // HostMcpResult defines model for HostMcpResult.
 type HostMcpResult struct {
 	Error   *string              `json:"error,omitempty"`
@@ -7360,6 +7680,7 @@ type HostMcpServer struct {
 	ConnectorId   openapi_types.UUID `json:"connector_id"`
 	Env           map[string]string  `json:"env"`
 	Network       []string           `json:"network"`
+	Project       *HostMcpProject    `json:"project,omitempty"`
 	Revision      string             `json:"revision"`
 	Sandbox       bool               `json:"sandbox"`
 	SecretEnvKeys []string           `json:"secret_env_keys"`
@@ -7368,10 +7689,12 @@ type HostMcpServer struct {
 
 // HostMcpServerReport defines model for HostMcpServerReport.
 type HostMcpServerReport struct {
-	ConnectorId string                   `json:"connector_id"`
-	Error       *string                  `json:"error,omitempty"`
-	State       HostMcpServerReportState `json:"state"`
-	Stderr      *[]string                `json:"stderr,omitempty"`
+	ActiveVersion *int                     `json:"active_version,omitempty"`
+	BuildOutput   *[]string                `json:"build_output,omitempty"`
+	ConnectorId   string                   `json:"connector_id"`
+	Error         *string                  `json:"error,omitempty"`
+	State         HostMcpServerReportState `json:"state"`
+	Stderr        *[]string                `json:"stderr,omitempty"`
 }
 
 // HostMcpServerReportState defines model for HostMcpServerReport.State.
@@ -7461,6 +7784,9 @@ type HostReport struct {
 	// Codegraph Round 39: CodeGraph on the machine. The guard indexes the agents' git repositories and gives every run the CodeGraph MCP server; absent when CodeGraph is not installed or is switched off in guard.yaml.
 	Codegraph *CodegraphReport `json:"codegraph,omitempty"`
 
+	// CustomMcp Issue #107: whether local_mcp.allow_custom_uploads is true in guard.yaml
+	CustomMcp *HostReportCustomMcp `json:"custom_mcp,omitempty"`
+
 	// Doctor Round 41: the guard's `colony doctor` checks, refreshed every usage check; run `colony doctor` on the machine for the fixes
 	Doctor          *[]DoctorCheck `json:"doctor,omitempty"`
 	DoctorCheckedAt *time.Time     `json:"doctor_checked_at,omitempty"`
@@ -7486,6 +7812,9 @@ type HostReport struct {
 	// Sandbox e.g. bwrap 0.9.0; empty when none
 	Sandbox *string `json:"sandbox,omitempty"`
 
+	// SharedHosted Issue #107: true when the guard runs on a shared hosted machine
+	SharedHosted *bool `json:"shared_hosted,omitempty"`
+
 	// StoragePaused Round 54: the guard starts no runs, the workspace storage is full
 	StoragePaused *bool `json:"storage_paused,omitempty"`
 
@@ -7497,6 +7826,9 @@ type HostReport struct {
 		Path    string `json:"path"`
 	} `json:"worktrees,omitempty"`
 }
+
+// HostReportCustomMcp Issue #107: whether local_mcp.allow_custom_uploads is true in guard.yaml
+type HostReportCustomMcp string
 
 // HostReportLocalMcp Issue #106: whether local_mcp.enabled is true in guard.yaml
 type HostReportLocalMcp string
@@ -7556,6 +7888,26 @@ type InboxItem struct {
 
 // InboxItemAuthorKind Who caused the item
 type InboxItemAuthorKind string
+
+// InspectArchiveResponse defines model for InspectArchiveResponse.
+type InspectArchiveResponse struct {
+	ArchiveBytes   int64                          `json:"archive_bytes"`
+	BuildCommand   *string                        `json:"build_command,omitempty"`
+	FileCount      int                            `json:"file_count"`
+	Format         InspectArchiveResponseFormat   `json:"format"`
+	InstallCommand *string                        `json:"install_command,omitempty"`
+	Runtime        *InspectArchiveResponseRuntime `json:"runtime,omitempty"`
+	Sha256         string                         `json:"sha256"`
+	StartArgs      *[]string                      `json:"start_args,omitempty"`
+	StartCommand   *string                        `json:"start_command,omitempty"`
+	UnpackedBytes  int64                          `json:"unpacked_bytes"`
+}
+
+// InspectArchiveResponseFormat defines model for InspectArchiveResponse.Format.
+type InspectArchiveResponseFormat string
+
+// InspectArchiveResponseRuntime defines model for InspectArchiveResponse.Runtime.
+type InspectArchiveResponseRuntime string
 
 // InviteInfo defines model for InviteInfo.
 type InviteInfo struct {
@@ -10477,6 +10829,34 @@ type ListToolCallsParams struct {
 	Limit  *int       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// InspectConnectorArchiveMultipartBody defines parameters for InspectConnectorArchive.
+type InspectConnectorArchiveMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// CreateConnectorVersionMultipartBody defines parameters for CreateConnectorVersion.
+type CreateConnectorVersionMultipartBody struct {
+	// AcceptRisk 'true' to accept risk and activate immediately
+	AcceptRisk     *string                                        `json:"accept_risk,omitempty"`
+	BuildCommand   *string                                        `json:"build_command,omitempty"`
+	File           *openapi_types.File                            `json:"file,omitempty"`
+	GitRef         *string                                        `json:"git_ref,omitempty"`
+	GitUrl         *string                                        `json:"git_url,omitempty"`
+	InstallCommand *string                                        `json:"install_command,omitempty"`
+	Runtime        *CreateConnectorVersionMultipartBodyRuntime    `json:"runtime,omitempty"`
+	SourceKind     *CreateConnectorVersionMultipartBodySourceKind `json:"source_kind,omitempty"`
+
+	// StartArgs JSON array of strings
+	StartArgs    *string `json:"start_args,omitempty"`
+	StartCommand *string `json:"start_command,omitempty"`
+}
+
+// CreateConnectorVersionMultipartBodyRuntime defines parameters for CreateConnectorVersion.
+type CreateConnectorVersionMultipartBodyRuntime string
+
+// CreateConnectorVersionMultipartBodySourceKind defines parameters for CreateConnectorVersion.
+type CreateConnectorVersionMultipartBodySourceKind string
+
 // ExportExtensionParams defines parameters for ExportExtension.
 type ExportExtensionParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -10961,6 +11341,9 @@ type TestWorkItemJSONRequestBody = FocusWorkVerdict
 // CreateConnectorJSONRequestBody defines body for CreateConnector for application/json ContentType.
 type CreateConnectorJSONRequestBody = CreateConnectorRequest
 
+// InspectConnectorArchiveMultipartRequestBody defines body for InspectConnectorArchive for multipart/form-data ContentType.
+type InspectConnectorArchiveMultipartRequestBody InspectConnectorArchiveMultipartBody
+
 // TestConnectorJSONRequestBody defines body for TestConnector for application/json ContentType.
 type TestConnectorJSONRequestBody = TestConnectorRequest
 
@@ -10972,6 +11355,15 @@ type SetConnectorApprovalJSONRequestBody = ConnectorApprovalRequest
 
 // SetConnectorToolRiskJSONRequestBody defines body for SetConnectorToolRisk for application/json ContentType.
 type SetConnectorToolRiskJSONRequestBody = ToolRiskRequest
+
+// CreateConnectorVersionJSONRequestBody defines body for CreateConnectorVersion for application/json ContentType.
+type CreateConnectorVersionJSONRequestBody = CreateConnectorVersionRequest
+
+// CreateConnectorVersionMultipartRequestBody defines body for CreateConnectorVersion for multipart/form-data ContentType.
+type CreateConnectorVersionMultipartRequestBody CreateConnectorVersionMultipartBody
+
+// ActivateConnectorVersionJSONRequestBody defines body for ActivateConnectorVersion for application/json ContentType.
+type ActivateConnectorVersionJSONRequestBody = ActivateConnectorVersionRequest
 
 // CreateExtensionJSONRequestBody defines body for CreateExtension for application/json ContentType.
 type CreateExtensionJSONRequestBody = CreateExtensionRequest
