@@ -42,7 +42,20 @@ type Channel struct {
 	// woken; humans keep talking. AgentLockedBy is the admin who did it.
 	AgentLockedAt *time.Time
 	AgentLockedBy *ids.ID
+	// DeletedAt marks a channel an admin deleted (issue 131): it is archived
+	// too, hidden from everyone but admins, and restorable. Never a hard delete.
+	DeletedAt *time.Time
+	DeletedBy *ids.ID
 }
+
+// Closed reports whether the viewer closed this DM and nothing new was
+// written since: a new message brings it back.
+func (v ChannelView) Closed() bool {
+	return v.Kind == KindDM && v.ClosedMsgCount != nil && *v.ClosedMsgCount >= v.MsgCount
+}
+
+// Deleted reports whether an admin deleted the channel.
+func (c Channel) Deleted() bool { return c.DeletedAt != nil }
 
 // Archived reports whether the channel is read-only.
 func (c Channel) Archived() bool { return c.ArchivedAt != nil }
@@ -61,6 +74,9 @@ type Member struct {
 	MentionCount int64
 	JoinedAt     time.Time
 	LeftAt       *time.Time
+	// ClosedMsgCount is the channel's message count when the member closed
+	// the DM (issue 131); nil while open.
+	ClosedMsgCount *int64
 }
 
 // ChannelView is a channel as seen by one member, with unread counts.
@@ -69,6 +85,8 @@ type ChannelView struct {
 	Unread   int64
 	Mentions int64
 	IsMember bool
+	// ClosedMsgCount is the viewer's own DM close mark (Member.ClosedMsgCount).
+	ClosedMsgCount *int64
 	// MemberIDs is filled for DM channels, so clients can show who is in it.
 	MemberIDs []ids.ID
 	// Muted is the viewer's own mute; MutedUntil nil while muted means forever.
@@ -290,16 +308,18 @@ var (
 	ErrChannelArchived    = errors.New("the channel is archived and read-only")
 	ErrChannelLocked      = errors.New("the channel is locked against agents")
 	ErrDMUnchangeable     = errors.New("a DM cannot be renamed, archived or have its members changed")
-	ErrNothingToUpdate    = errors.New("give a name or a description to change")
-	ErrBadMuteUntil       = errors.New("until must be in the future")
-	ErrBadNotifyLevel     = errors.New("level must be all, mentions or none")
-	ErrAlsoNeedsThread    = errors.New("also_in_channel is for thread replies in a channel")
-	ErrForwardRetracted   = errors.New("a retracted message cannot be forwarded")
-	ErrPinLimit           = errors.New("a conversation has at most 50 pinned messages; unpin one first")
-	ErrAgentPinLimit      = errors.New("an agent pins at most 5 messages per conversation per day")
-	ErrPinOwnOnly         = errors.New("an agent can pin only its own messages")
-	ErrPinRetracted       = errors.New("a retracted message cannot be pinned")
-	ErrImportantHumans    = errors.New("only agents mark a message important; people pin it")
+	// ErrNotDM: only a DM can be closed (issue 131).
+	ErrNotDM            = errors.New("only a DM can be closed")
+	ErrNothingToUpdate  = errors.New("give a name or a description to change")
+	ErrBadMuteUntil     = errors.New("until must be in the future")
+	ErrBadNotifyLevel   = errors.New("level must be all, mentions or none")
+	ErrAlsoNeedsThread  = errors.New("also_in_channel is for thread replies in a channel")
+	ErrForwardRetracted = errors.New("a retracted message cannot be forwarded")
+	ErrPinLimit         = errors.New("a conversation has at most 50 pinned messages; unpin one first")
+	ErrAgentPinLimit    = errors.New("an agent pins at most 5 messages per conversation per day")
+	ErrPinOwnOnly       = errors.New("an agent can pin only its own messages")
+	ErrPinRetracted     = errors.New("a retracted message cannot be pinned")
+	ErrImportantHumans  = errors.New("only agents mark a message important; people pin it")
 )
 
 // MaxDescriptionLen is the maximum allowed length of a channel description.

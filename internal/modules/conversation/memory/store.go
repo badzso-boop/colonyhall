@@ -116,6 +116,7 @@ func (s *Store) ChannelsForActor(_ context.Context, workspaceID, actorID ids.ID,
 		if isMember {
 			v.Unread = c.MsgCount - m.MsgCount
 			v.Mentions = m.MentionCount
+			v.ClosedMsgCount = m.ClosedMsgCount
 		}
 		out = append(out, v)
 	}
@@ -557,6 +558,37 @@ func (s *Store) AgentLockedChannels(_ context.Context, workspaceID ids.ID) ([]id
 		}
 	}
 	return out, nil
+}
+
+// SetDeleted deletes (marks) or restores a channel.
+func (s *Store) SetDeleted(_ context.Context, id ids.ID, at *time.Time, by *ids.ID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.channels[id]
+	if !ok {
+		return db.ErrNotFound
+	}
+	c.DeletedAt, c.DeletedBy = at, by
+	s.channels[id] = c
+	return nil
+}
+
+// SetMemberClosed stores or clears an active member's DM close mark.
+func (s *Store) SetMemberClosed(_ context.Context, channelID, actorID ids.ID, count *int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := memberKey{channelID, actorID}
+	m, ok := s.members[k]
+	if !ok || m.LeftAt != nil {
+		return db.ErrNotFound
+	}
+	if count != nil {
+		v := *count
+		count = &v
+	}
+	m.ClosedMsgCount = count
+	s.members[k] = m
+	return nil
 }
 
 // SetArchived archives or unarchives a channel.

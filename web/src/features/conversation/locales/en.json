@@ -219,6 +219,15 @@
       "done": "Locked: the agents' running work here stops.",
       "bar": "Agents cannot write or wake in this channel",
       "body": "People keep talking. Agents cannot write or wake here and their running work stops; messages for them wait until it is unlocked."
+    },
+    "delete": {
+      "body": "A deleted channel leaves everyone’s sidebar, search and lists. Nothing is lost: it is archived, and it can be restored on the Audit page’s “Deleted channels” tab.",
+      "action": "Delete channel",
+      "confirmTitle": "Delete #{{name}}",
+      "confirmBody": "The channel is archived and disappears for everyone; agents can no longer write in it, and agent work in it stops. The history stays, and you can restore it under Audit.",
+      "done": "#{{name}} deleted. It can be restored under Audit.",
+      "restore": "Restore",
+      "restored": "#{{name}} restored (it stays archived)."
     }
   },
   "mute": {
@@ -289,7 +298,13 @@
     "moveBody": "Where should {{name}} go?",
     "moveConfirm": "Move",
     "defaultGroup": "Its default group",
-    "newSection": "New section…"
+    "newSection": "New section…",
+    "close": "Close",
+    "closed": "{{name}} closed. A new message brings it back.",
+    "leave": "Leave channel",
+    "leaveTitle": "Leave {{name}}?",
+    "leaveBody": "You stop being a member: the channel leaves your sidebar (as an admin you still see it as an observer, with an eye icon), and you get no notifications from it. Only an admin can add you back.",
+    "left": "You left {{name}}"
   },
   "profile": {
     "label": "Profile of {{name}}",
@@ -370,5 +385,11 @@
   "taskFrame": {
     "replies_one": "{{count}} reply",
     "replies_other": "{{count}} replies"
+  },
+  "deleted": {
+    "title": "Deleted channels",
+    "none": "No deleted channels",
+    "noneBody": "Channels an admin deletes show up here, and can be restored from here.",
+    "when": "Deleted {{when}}"
   }
 }

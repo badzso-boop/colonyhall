@@ -5031,12 +5031,15 @@ type Channel struct {
 	AgentLockedAt *time.Time `json:"agent_locked_at,omitempty"`
 
 	// ArchivedAt Set while the channel is archived (read-only)
-	ArchivedAt             *time.Time         `json:"archived_at,omitempty"`
-	CompactThresholdTokens *int               `json:"compact_threshold_tokens,omitempty"`
-	Description            *string            `json:"description,omitempty"`
-	Id                     openapi_types.UUID `json:"id"`
-	IsMember               bool               `json:"is_member"`
-	Kind                   ChannelKind        `json:"kind"`
+	ArchivedAt             *time.Time `json:"archived_at,omitempty"`
+	CompactThresholdTokens *int       `json:"compact_threshold_tokens,omitempty"`
+
+	// DeletedAt Set while an admin has deleted the channel (issue 131); only the admins' deleted list shows such channels
+	DeletedAt   *time.Time         `json:"deleted_at,omitempty"`
+	Description *string            `json:"description,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	IsMember    bool               `json:"is_member"`
+	Kind        ChannelKind        `json:"kind"`
 
 	// MemberIds DM channels only
 	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
@@ -10478,6 +10481,9 @@ type ListAutomationRunsParams struct {
 type ListChannelsParams struct {
 	// Archived Admins: include archived channels
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// Deleted Admins: list only the deleted channels (403 for others)
+	Deleted *bool `form:"deleted,omitempty" json:"deleted,omitempty"`
 }
 
 // GetChannelCompactionParams defines parameters for GetChannelCompaction.

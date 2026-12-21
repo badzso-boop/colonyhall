@@ -368,7 +368,9 @@ export interface paths {
         /**
          * @description Channels the caller belongs to; admins see every channel. Archived
          *     channels are left out unless an admin asks with archived=true. muted
-         *     and muted_until are the caller's own mute.
+         *     and muted_until are the caller's own mute. Deleted channels and the
+         *     caller's closed DMs are always left out (issue 131); deleted=true
+         *     (admins only) lists just the deleted channels instead.
          */
         get: operations["listChannels"];
         put?: never;
@@ -422,6 +424,114 @@ export interface paths {
          *     DMs cannot be archived (409).
          */
         post: operations["archiveChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Admins only (issue 131). Archives the channel (as archiveChannel) and
+         *     marks it deleted: it leaves every list, search included, except the
+         *     admins' deleted=true list. Nothing is removed; restoreChannel brings
+         *     it back. DMs cannot be deleted (409).
+         */
+        post: operations["deleteChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admins only. Undoes deleteChannel; the channel stays archived until unarchiveChannel. */
+        post: operations["restoreChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Humans only (issue 131): the caller leaves the channel, with a silent
+         *     note. Agents never leave by themselves (403). Not for DMs (409); the
+         *     last human admin of a private channel stays (409).
+         */
+        post: operations["leaveChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Humans only (issue 131). Hides a DM from the caller's own lists until
+         *     a new message is written in it or the caller opens it again
+         *     (reopenDM, or POST /dms). The other members keep it. Not a DM: 400.
+         */
+        post: operations["closeDM"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Humans only. Brings a DM the caller closed back into their lists. */
+        post: operations["reopenDM"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6845,6 +6955,11 @@ export interface components {
             archived_at?: string | null;
             /**
              * Format: date-time
+             * @description Set while an admin has deleted the channel (issue 131); only the admins' deleted list shows such channels
+             */
+            deleted_at?: string | null;
+            /**
+             * Format: date-time
              * @description Set while agents cannot write or wake here
              */
             agent_locked_at?: string | null;
@@ -7138,9 +7253,11 @@ export interface components {
          *     EventReaction; channel.created → EventChannelCreated;
          *     channel.member_added, channel.member_updated → EventMemberAdded;
          *     channel.member_removed → EventMemberRemoved; channel.updated → EventChannelUpdated;
-         *     channel.archived, channel.unarchived, channel.locked, channel.unlocked → EventChannelArchived;
+         *     channel.archived, channel.unarchived, channel.locked, channel.unlocked,
+         *     channel.deleted, channel.restored → EventChannelArchived;
          *     channel.locked, channel.unlocked → EventChannelLocked;
          *     channel.mute_changed (the muting viewer only) → EventMuteChanged;
+         *     channel.dm_closed (the closing viewer only) → EventDMClosed;
          *     actor.created → EventActorCreated;
          *     actor.state_changed → EventActorStateChanged; actor.profile_updated →
          *     EventActorProfileUpdated; workspace.emergency_activated,
@@ -7365,6 +7482,12 @@ export interface components {
             /** Format: uuid */
             channel_id: string;
             name: string;
+        };
+        /** @description Issue 131: the viewer closed (closed=true) or reopened a DM. */
+        EventDMClosed: {
+            /** Format: uuid */
+            channel_id: string;
+            closed: boolean;
         };
         EventMuteChanged: {
             /** Format: uuid */
@@ -12728,6 +12851,8 @@ export interface operations {
             query?: {
                 /** @description Admins: include archived channels */
                 archived?: boolean;
+                /** @description Admins: list only the deleted channels (403 for others) */
+                deleted?: boolean;
             };
             header?: never;
             path?: never;
@@ -12853,6 +12978,130 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    leaveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    closeDM: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    reopenDM: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reopened */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

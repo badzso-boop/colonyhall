@@ -3,10 +3,11 @@
 
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, FolderInput, MoreHorizontal, UserRound } from "lucide-react";
+import { useLocation, useNavigate } from "react-router";
+import { ArrowDown, ArrowUp, EyeOff, FolderInput, LogOut, MoreHorizontal, UserRound } from "lucide-react";
 import { cn } from "@/shared/lib";
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
-import { useMoveConversation } from "../api";
+import { Button, Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
+import { useCloseDM, useLeaveChannel, useMoveConversation } from "../api";
 import type { Section, SidebarRow } from "../model";
 import { itemOrder } from "../sections";
 import { NotifyMenuItems } from "./ChannelHeader";
@@ -21,9 +22,35 @@ type Item = { key: string; label: string; icon: ReactNode; onSelect: () => void;
  */
 export function RowMenu({ row, sections, sectionId, onShowProfile }: { row: SidebarRow; sections: Section[]; sectionId: string | null; onShowProfile?: () => void }) {
   const { t } = useTranslation("conversation");
-  const [dialog, setDialog] = useState<"move" | null>(null);
+  const [dialog, setDialog] = useState<"move" | "leave" | null>(null);
   const move = useMoveConversation();
+  const closeDM = useCloseDM();
+  const leave = useLeaveChannel();
+  const navigate = useNavigate();
+  const location = useLocation();
   const channelId = row.channel.id;
+  const isDM = row.channel.kind === "dm";
+  // Issue 131: once it is gone from the list, an open conversation goes too.
+  const away = () => {
+    if (location.pathname.includes(`/c/${channelId}`)) void navigate("/");
+  };
+  const close = () =>
+    closeDM.mutate(channelId, {
+      onSuccess: () => {
+        away();
+        toast(t("rowMenu.closed", { name: row.title }));
+      },
+      onError: (e) => toast(e.message, { tone: "danger" }),
+    });
+  const leaveNow = () =>
+    leave.mutate(channelId, {
+      onSuccess: () => {
+        setDialog(null);
+        away();
+        toast(t("rowMenu.left", { name: row.title }));
+      },
+      onError: (e) => toast(e.message, { tone: "danger" }),
+    });
   const order = sectionId ? itemOrder(sections, sectionId) : [];
   const at = order.indexOf(channelId);
   const shift = (by: -1 | 1) =>
@@ -36,6 +63,9 @@ export function RowMenu({ row, sections, sectionId, onShowProfile }: { row: Side
     ...(sectionId && at >= 0 && at < order.length - 1
       ? [{ key: "down", label: t("sections.moveDown"), icon: <ArrowDown aria-hidden className="size-4" />, onSelect: () => shift(1) }]
       : []),
+    isDM
+      ? { key: "close", label: t("rowMenu.close"), icon: <EyeOff aria-hidden className="size-4" />, onSelect: close }
+      : { key: "leave", label: t("rowMenu.leave"), icon: <LogOut aria-hidden className="size-4" />, onSelect: () => setDialog("leave"), danger: true },
   ];
 
   return (
@@ -64,6 +94,26 @@ export function RowMenu({ row, sections, sectionId, onShowProfile }: { row: Side
           <NotifyMenuItems channel={row.channel} />
         </MenuContent>
       </Menu>
+      {dialog === "leave" ? (
+        <Dialog
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={t("rowMenu.leaveTitle", { name: row.title })}
+          closeLabel={t("new.close")}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setDialog(null)}>
+                {t("new.cancel")}
+              </Button>
+              <Button variant="danger" loading={leave.isPending} onClick={leaveNow}>
+                {t("rowMenu.leave")}
+              </Button>
+            </>
+          }
+        >
+          <p>{t("rowMenu.leaveBody")}</p>
+        </Dialog>
+      ) : null}
       {dialog === "move" ? <MoveDialog channelId={channelId} title={row.title} sections={sections} from={sectionId} onClose={() => setDialog(null)} /> : null}
     </>
   );

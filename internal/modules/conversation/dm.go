@@ -78,6 +78,12 @@ func (s *Service) openDM(ctx context.Context, by identity.Actor, members []ids.I
 				return ErrBadDM
 			}
 			c = existing
+			// Opening a DM the person closed brings it back (issue 131).
+			if by.Kind == identity.KindHuman {
+				if m, err := s.Store.Member(ctx, c.ID, by.ID); err == nil && m.ClosedMsgCount != nil {
+					return s.Store.SetMemberClosed(ctx, c.ID, by.ID, nil)
+				}
+			}
 			return nil
 		}
 		if !errors.Is(err, db.ErrNotFound) {

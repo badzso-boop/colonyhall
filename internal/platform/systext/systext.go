@@ -41,6 +41,7 @@ type Key string
 const (
 	MembersAdded       Key = "members.added"          // by handle, added list ("@a, @b")
 	MemberRemoved      Key = "members.removed"        // by handle, target handle
+	MemberLeft         Key = "members.left"           // handle
 	MemberReadOnly     Key = "members.readOnly"       // target handle
 	MemberCanWrite     Key = "members.canWrite"       // target handle
 	ChannelRenamed     Key = "channel.renamed"        // by handle, old name, new name
@@ -86,6 +87,7 @@ var catalog = map[string]map[Key]string{
 	HU: {
 		MembersAdded:       "➕ @%s hozzáadta: %s",
 		MemberRemoved:      "👋 @%s eltávolította: @%s",
+		MemberLeft:         "👋 @%s kilépett a csatornából",
 		MemberReadOnly:     "🔒 @%s mostantól csak olvashatja a csatornát",
 		MemberCanWrite:     "✏️ @%s mostantól írhatja a csatornát",
 		ChannelRenamed:     "✏️ @%s átnevezte: #%s → #%s",
@@ -133,6 +135,7 @@ var catalog = map[string]map[Key]string{
 	EN: {
 		MembersAdded:       "➕ @%s added %s",
 		MemberRemoved:      "👋 @%s removed @%s",
+		MemberLeft:         "👋 @%s left the channel",
 		MemberReadOnly:     "🔒 @%s can now only read the channel",
 		MemberCanWrite:     "✏️ @%s can now write in the channel",
 		ChannelRenamed:     "✏️ @%s renamed the channel: #%s → #%s",

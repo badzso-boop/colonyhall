@@ -73,7 +73,8 @@ func (s *Service) CreateChannel(ctx context.Context, by identity.Actor, name, de
 
 // ListChannels lists the channels the actor may see, with unread counts and
 // the actor's own mutes. Archived channels are left out unless an admin asks
-// for them.
+// for them; deleted channels and the caller's closed DMs always are (issue
+// 131: ListDeletedChannels lists the deleted ones).
 func (s *Service) ListChannels(ctx context.Context, by identity.Actor, archived bool) ([]ChannelView, error) {
 	all, err := s.Store.ChannelsForActor(ctx, by.WorkspaceID, by.ID, by.IsAdmin())
 	if err != nil {
@@ -82,7 +83,7 @@ func (s *Service) ListChannels(ctx context.Context, by identity.Actor, archived 
 	archived = archived && by.IsAdmin()
 	views := all[:0]
 	for _, v := range all {
-		if (!v.Archived() || archived) && breakGlassSees(by, v.Kind) {
+		if (!v.Archived() || archived) && !v.Deleted() && !v.Closed() && breakGlassSees(by, v.Kind) {
 			views = append(views, v)
 		}
 	}

@@ -15,8 +15,15 @@ const (
 	EventChannelUpdated   = "channel.updated"
 	EventChannelArchived  = "channel.archived"
 	EventChannelUnarchive = "channel.unarchived"
-	EventChannelLocked    = "channel.locked"
-	EventChannelUnlocked  = "channel.unlocked"
+	// EventChannelDeleted / EventChannelRestored (issue 131): an admin
+	// deleted (marked) or restored a channel (payload ChannelArchived).
+	EventChannelDeleted  = "channel.deleted"
+	EventChannelRestored = "channel.restored"
+	// EventDMClosed reaches only the viewer who closed or reopened the DM
+	// (their other tabs), payload DMClosed.
+	EventDMClosed        = "channel.dm_closed"
+	EventChannelLocked   = "channel.locked"
+	EventChannelUnlocked = "channel.unlocked"
 	// EventMuteChanged reaches only the viewer who muted (their other tabs).
 	EventMuteChanged      = "channel.mute_changed"
 	EventMessageCreated   = "message.created"
@@ -77,6 +84,12 @@ type ChannelUpdated struct {
 type ChannelArchived struct {
 	ChannelID string `json:"channel_id"`
 	Name      string `json:"name"`
+}
+
+// DMClosed is the payload of EventDMClosed.
+type DMClosed struct {
+	ChannelID string `json:"channel_id"`
+	Closed    bool   `json:"closed"`
 }
 
 // ChannelLocked is the payload of EventChannelLocked and EventChannelUnlocked.

@@ -22,6 +22,7 @@ import {
   BookOpen,
   Server,
   Settings,
+  Trash2,
   Users,
 } from "lucide-react";
 import type { Schemas } from "@/shared/api";
@@ -114,6 +115,7 @@ export const sectionTabs: Record<Section, SectionTab[]> = {
     { route: "/admin/audit/decisions", icon: Gavel, label: "pages.decisions" },
     { route: "/admin/audit/sessions", icon: Layers, label: "pages.sessions", feature: "focus" },
     { route: "/admin/audit/focus", icon: BarChart3, label: "pages.focusMetrics", feature: "focus" },
+    { route: "/admin/audit/channels", icon: Trash2, label: "pages.deletedChannels", adminOnly: true },
   ],
 };
 

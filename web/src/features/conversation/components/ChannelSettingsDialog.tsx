@@ -9,7 +9,8 @@ import { useActivity } from "@/features/agents";
 import { api, unwrap } from "@/shared/api";
 import { hueVar } from "@/shared/lib";
 import { Avatar, Badge, Button, Dialog, Input, LargeDialog, Markdown, Notice, Textarea, toast } from "@/shared/ui";
-import { useAddMembers, useMembers, useRemoveMember, useSetArchived, useSetLocked, useSetMemberCanWrite, useUpdateChannel } from "../api";
+import { useNavigate } from "react-router";
+import { useAddMembers, useMembers, useRemoveMember, useSetArchived, useSetDeleted, useSetLocked, useSetMemberCanWrite, useUpdateChannel } from "../api";
 import { channelTabs, MAX_DESCRIPTION, orderMembers, validChannelName, type ChannelTab } from "../channel";
 import type { Actor, Channel } from "../model";
 import { AccessSelect, MemberPicker } from "./MemberPicker";
@@ -65,6 +66,7 @@ export function ChannelSettingsDialog({ channel, actors, admin, tab, onTab, onCl
         <div className="flex flex-col gap-6">
           {channel.archived_at ? null : <LockSection channel={channel} />}
           <ArchiveTab channel={channel} />
+          <DeleteSection channel={channel} onDeleted={onClose} />
         </div>
       ) : null}
     </LargeDialog>
@@ -361,5 +363,54 @@ function ArchiveTab({ channel }: { channel: Channel }) {
         </Dialog>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Issue 131: deleting a channel (admins). Nothing is removed: the channel is
+ * archived and hidden from every list; it can be restored under Audit.
+ */
+function DeleteSection({ channel, onDeleted }: { channel: Channel; onDeleted: () => void }) {
+  const { t } = useTranslation("conversation");
+  const setDeleted = useSetDeleted(channel.id);
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  const run = () =>
+    setDeleted.mutate(true, {
+      onSuccess: () => {
+        setConfirm(false);
+        onDeleted();
+        toast(t("channel.delete.done", { name: channel.name }));
+        void navigate("/");
+      },
+      onError: (e) => toast(e.message, { tone: "danger" }),
+    });
+  return (
+    <section className="flex flex-col gap-3 border-t border-border pt-4">
+      <p>{t("channel.delete.body")}</p>
+      <Button className="self-start" variant="danger" onClick={() => setConfirm(true)}>
+        {t("channel.delete.action")}
+      </Button>
+      {confirm ? (
+        <Dialog
+          open
+          onOpenChange={(o) => !o && setConfirm(false)}
+          title={t("channel.delete.confirmTitle", { name: channel.name })}
+          closeLabel={t("new.close")}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirm(false)}>
+                {t("new.cancel")}
+              </Button>
+              <Button variant="danger" loading={setDeleted.isPending} onClick={run}>
+                {t("channel.delete.action")}
+              </Button>
+            </>
+          }
+        >
+          <p>{t("channel.delete.confirmBody")}</p>
+        </Dialog>
+      ) : null}
+    </section>
   );
 }

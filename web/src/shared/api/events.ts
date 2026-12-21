@@ -23,6 +23,9 @@ export type EventPayloads = {
   "channel.locked": S["EventChannelArchived"];
   "channel.unlocked": S["EventChannelArchived"];
   "channel.mute_changed": S["EventMuteChanged"];
+  "channel.deleted": S["EventChannelArchived"];
+  "channel.restored": S["EventChannelArchived"];
+  "channel.dm_closed": S["EventDMClosed"];
   "actor.created": S["EventActorCreated"];
   "actor.state_changed": S["EventActorStateChanged"];
   "actor.profile_updated": S["EventActorProfileUpdated"];

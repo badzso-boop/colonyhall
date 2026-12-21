@@ -779,6 +779,7 @@ func (c *connection) visibleChannel(ctx context.Context, channelID ids.ID) (bool
 // devices), never anyone else, admins included.
 var personalEvents = map[string]bool{
 	conversation.EventMuteChanged: true,
+	conversation.EventDMClosed:    true,
 	draft.EventChanged:            true,
 	saved.EventChanged:            true,
 	saved.EventReminded:           true,

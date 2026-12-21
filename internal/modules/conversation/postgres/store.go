@@ -67,8 +67,9 @@ func (s *Store) ChannelsForActor(ctx context.Context, workspaceID, actorID ids.I
 		out = append(out, conversation.ChannelView{
 			Channel: conversation.Channel{ID: r.ID, WorkspaceID: r.WorkspaceID, Kind: conversation.ChannelKind(r.Kind),
 				Name: r.Name, Description: r.Description, CompactThresholdTokens: compactThreshold, MsgCount: r.MsgCount, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt,
-				ArchivedAt: r.ArchivedAt, ArchivedBy: r.ArchivedBy, AgentLockedAt: r.AgentLockedAt, AgentLockedBy: r.AgentLockedBy},
-			IsMember: r.IsMember, Unread: r.Unread, Mentions: r.Mentions,
+				ArchivedAt: r.ArchivedAt, ArchivedBy: r.ArchivedBy, AgentLockedAt: r.AgentLockedAt, AgentLockedBy: r.AgentLockedBy,
+				DeletedAt: r.DeletedAt, DeletedBy: r.DeletedBy},
+			IsMember: r.IsMember, Unread: r.Unread, Mentions: r.Mentions, ClosedMsgCount: r.ClosedMsgCount,
 		})
 	}
 	return out, nil
@@ -117,7 +118,7 @@ func (s *Store) Member(ctx context.Context, channelID, actorID ids.ID) (conversa
 		return conversation.Member{}, err
 	}
 	return conversation.Member{ChannelID: r.ChannelID, ActorID: r.ActorID, CanWrite: r.CanWrite,
-		MsgCount: r.MsgCount, MentionCount: r.MentionCount, JoinedAt: r.JoinedAt, LeftAt: r.LeftAt}, nil
+		MsgCount: r.MsgCount, MentionCount: r.MentionCount, JoinedAt: r.JoinedAt, LeftAt: r.LeftAt, ClosedMsgCount: r.ClosedMsgCount}, nil
 }
 
 // MemberIDs lists the channel's members.
@@ -239,7 +240,8 @@ func oneChannel(r sqlcgen.Channel, err error) (conversation.Channel, error) {
 	}
 	return conversation.Channel{ID: r.ID, WorkspaceID: r.WorkspaceID, Kind: conversation.ChannelKind(r.Kind),
 		Name: r.Name, Description: r.Description, CompactThresholdTokens: compactThreshold, MsgCount: r.MsgCount, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt,
-		ArchivedAt: r.ArchivedAt, ArchivedBy: r.ArchivedBy, AgentLockedAt: r.AgentLockedAt, AgentLockedBy: r.AgentLockedBy}, nil
+		ArchivedAt: r.ArchivedAt, ArchivedBy: r.ArchivedBy, AgentLockedAt: r.AgentLockedAt, AgentLockedBy: r.AgentLockedBy,
+		DeletedAt: r.DeletedAt, DeletedBy: r.DeletedBy}, nil
 }
 
 func toMessage(r sqlcgen.Message) conversation.Message {
@@ -370,6 +372,23 @@ func (s *Store) UpdateChannel(ctx context.Context, id ids.ID, name, description 
 		return db.ErrConflict
 	}
 	return err
+}
+
+// SetDeleted deletes (marks) or restores a channel.
+func (s *Store) SetDeleted(ctx context.Context, id ids.ID, at *time.Time, by *ids.ID) error {
+	return s.q(ctx).SetChannelDeleted(ctx, sqlcgen.SetChannelDeletedParams{ID: id, DeletedAt: at, DeletedBy: by})
+}
+
+// SetMemberClosed stores or clears an active member's DM close mark.
+func (s *Store) SetMemberClosed(ctx context.Context, channelID, actorID ids.ID, count *int64) error {
+	n, err := s.q(ctx).SetMemberClosed(ctx, sqlcgen.SetMemberClosedParams{ChannelID: channelID, ActorID: actorID, ClosedMsgCount: count})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return db.ErrNotFound
+	}
+	return nil
 }
 
 // SetArchived archives or unarchives a channel.

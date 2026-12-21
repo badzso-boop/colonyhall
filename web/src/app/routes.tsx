@@ -12,7 +12,7 @@ import {
 } from "@/features/admin";
 import { ActivityPage } from "@/features/activity";
 import { AgentsPage } from "@/features/agents";
-import { ConversationPage, DraftsPage } from "@/features/conversation";
+import { ConversationPage, DeletedChannelsPage, DraftsPage } from "@/features/conversation";
 import { DecisionsPage } from "@/features/decisions";
 import { DesignPage } from "@/features/design";
 import { FocusMetricsPage, FocusPage } from "@/features/focus";
@@ -108,6 +108,7 @@ export function AppRoutes() {
           <Route path="admin/audit/decisions" element={<DecisionsPage />} />
           <Route path="admin/audit/sessions" element={<SessionsPage />} />
           <Route path="admin/audit/focus" element={<FocusMetricsPage />} />
+          <Route path="admin/audit/channels" element={<DeletedChannelsPage />} />
         </Route>
         <Route path="admin/status" element={<StatusPage />} />
         <Route path="*" element={<Home />} />
