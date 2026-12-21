@@ -1,6 +1,5 @@
 {
   "title": "Live preview",
-  "start": "Start preview",
   "open": "Preview",
   "stop": "Stop",
   "refresh": "Refresh",
@@ -11,8 +10,6 @@
   "noProxy": "The server has no preview proxy (COLONY_PREVIEW_ADDR), so it cannot open here.",
   "resize": "Width of the preview",
   "frame": "Preview of {{name}}",
-  "askAgent": "Please start a live preview (preview_start) of the app with a compose.yaml.",
-  "startHint": "Puts a request to the agent in the composer: the agent starts the preview with its own compose file.",
   "confirmTitle": "Stop the preview {{name}}?",
   "confirmBody": "The preview's containers stop. The panel can be closed and reopened later; a stopped preview starts again with Restart.",
   "stopped": "The preview stopped.",

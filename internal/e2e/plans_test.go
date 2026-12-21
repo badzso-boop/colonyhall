@@ -227,6 +227,40 @@ func TestPlanCreateOpensAThread(t *testing.T) {
 	}
 }
 
+// A thread holds one plan: a plan started from the thread of another plan
+// gets its own thread, and the old thread points to it. Before this, three
+// plans could share one thread and their messages mixed.
+func TestPlanFromATakenThreadGetsItsOwn(t *testing.T) {
+	e := focusEnv(t)
+	owner := server.DevAdminToken
+	var first, second, third apispec.FocusPlanCreated
+	if st := e.do("POST", "/api/v1/plans", owner, map[string]any{"title": "First", "channel_id": e.generalID()}, &first); st != http.StatusCreated {
+		t.Fatalf("first: %d", st)
+	}
+	root := first.Plan.ThreadRootId.String()
+	if st := e.do("POST", "/api/v1/plans", owner, map[string]any{"title": "Second", "channel_id": e.generalID(), "thread_root_id": root}, &second); st != http.StatusCreated {
+		t.Fatalf("second: %d", st)
+	}
+	if second.Plan.ThreadRootId.String() == root {
+		t.Fatalf("the second plan shares the first plan's thread")
+	}
+	var thread apispec.Thread
+	e.do("GET", "/api/v1/messages/"+root+"/thread", owner, nil, &thread)
+	if !slices.ContainsFunc(thread.Replies, func(m apispec.Message) bool {
+		return strings.Contains(m.Body, "**P-2**") && strings.Contains(m.Body, "own thread")
+	}) {
+		t.Fatalf("no pointer to P-2 in the first plan's thread: %+v", thread.Replies)
+	}
+	// A thread with no plan yet is still taken over.
+	talk, _ := e.send(owner, e.generalID(), map[string]any{"body": "Let us plan the search filters."})
+	if st := e.do("POST", "/api/v1/plans", owner, map[string]any{"title": "Third", "channel_id": e.generalID(), "thread_root_id": talk.ID}, &third); st != http.StatusCreated {
+		t.Fatalf("third: %d", st)
+	}
+	if third.Plan.ThreadRootId.String() != talk.ID {
+		t.Fatalf("a plan from a free thread: root %s, want %s", third.Plan.ThreadRootId, talk.ID)
+	}
+}
+
 func TestPlansNeedTheFocusSwitch(t *testing.T) {
 	e := newEnv(t)
 	if st, _ := e.raw("GET", "/api/v1/plans", server.DevAdminToken, nil); st != http.StatusNotFound {

@@ -17,7 +17,6 @@ import { BreakGlassBanner, useSession } from "@/features/identity";
 import { ScheduleBuilderHost } from "@/features/schedules";
 import { StorageBanner } from "@/features/files";
 import { MessageNotifications } from "@/features/notifications";
-import { BottomBar } from "./BottomBar";
 import { CommandPalette } from "./CommandPalette";
 import { ConnectionBar } from "./ConnectionBar";
 import { Header } from "./header/Header";
@@ -183,7 +182,6 @@ export function Shell() {
         ) : null}
         {previewId ? <PreviewColumn key={previewId} previewId={previewId} narrow={width === "narrow"} onClose={closePreview} /> : null}
       </div>
-      {placement.screen === "main" ? <BottomBar /> : null}
       <FloatingWindows />
       <ScheduleBuilderHost />
       <AgentDialogs />

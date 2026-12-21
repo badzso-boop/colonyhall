@@ -7,7 +7,7 @@ import { conversationTitle, useChannels } from "@/features/conversation";
 import { useActors, useSession } from "@/features/identity";
 import { useProjects } from "@/features/projects";
 import { Button, Dialog, Input, Select, toast } from "@/shared/ui";
-import { useCreatePlan, type Plan } from "../api";
+import { useCreatePlan, usePlans, type Plan } from "../api";
 
 /** Dialog for creating a new Focus plan (P-N). */
 export function CreatePlanDialog({
@@ -38,6 +38,22 @@ export function CreatePlanDialog({
   );
   const effectiveChannelId = channelId || activeChannels[0]?.id || "";
 
+  // Issue 127 follow-up: project and architect default to the channel's
+  // latest plan and stay folded under "More settings".
+  const plans = usePlans(undefined, open);
+  const previous = useMemo(
+    () =>
+      (plans.data ?? [])
+        .filter((p) => p.channel_id === effectiveChannelId)
+        .sort((a, b) => b.number - a.number)[0],
+    [plans.data, effectiveChannelId],
+  );
+  const [touched, setTouched] = useState(false);
+  const effectiveProjectId = touched ? projectId : (previous?.project_id ?? "");
+  const effectiveArchitectId = touched
+    ? architectId
+    : (previous?.architect_id ?? "");
+
   const agentOptions = useMemo(() => {
     const all = [...(actors.data?.values() ?? [])].filter(
       (a) => a.kind === "agent" && a.state !== "archived",
@@ -57,8 +73,8 @@ export function CreatePlanDialog({
       {
         title: cleanTitle,
         channel_id: effectiveChannelId,
-        ...(projectId ? { project_id: projectId } : {}),
-        ...(architectId ? { architect_id: architectId } : {}),
+        ...(effectiveProjectId ? { project_id: effectiveProjectId } : {}),
+        ...(effectiveArchitectId ? { architect_id: effectiveArchitectId } : {}),
       },
       {
         onSuccess: (res) => {
@@ -128,37 +144,52 @@ export function CreatePlanDialog({
             ))}
           </Select>
         </label>
-        <label className="flex flex-col gap-1 text-ui">
-          <span className="font-medium">{t("create.project")}</span>
-          <Select
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-          >
-            <option value="">{t("create.projectNone")}</option>
-            {(projects.data ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1 text-ui">
-          <span className="font-medium">{t("create.architect")}</span>
-          <Select
-            value={architectId}
-            onChange={(e) => setArchitectId(e.target.value)}
-          >
-            <option value="">{t("create.architectNone")}</option>
-            {agentOptions.map((a) => (
-              <option key={a.id} value={a.id}>
-                @{a.handle}
-                {a.agent_role && a.agent_role !== "general"
-                  ? ` (${a.agent_role})`
-                  : ""}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <details className="text-ui">
+          <summary className="cursor-pointer text-fg-muted">
+            {t("create.more")}
+          </summary>
+          <div className="mt-3 flex flex-col gap-3">
+            <label className="flex flex-col gap-1 text-ui">
+              <span className="font-medium">{t("create.project")}</span>
+              <Select
+                value={effectiveProjectId}
+                onChange={(e) => {
+                  setTouched(true);
+                  setArchitectId(effectiveArchitectId);
+                  setProjectId(e.target.value);
+                }}
+              >
+                <option value="">{t("create.projectNone")}</option>
+                {(projects.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex flex-col gap-1 text-ui">
+              <span className="font-medium">{t("create.architect")}</span>
+              <Select
+                value={effectiveArchitectId}
+                onChange={(e) => {
+                  setTouched(true);
+                  setProjectId(effectiveProjectId);
+                  setArchitectId(e.target.value);
+                }}
+              >
+                <option value="">{t("create.architectNone")}</option>
+                {agentOptions.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    @{a.handle}
+                    {a.agent_role && a.agent_role !== "general"
+                      ? ` (${a.agent_role})`
+                      : ""}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
+        </details>
       </form>
     </Dialog>
   );

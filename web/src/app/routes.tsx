@@ -73,7 +73,7 @@ export function AppRoutes() {
         <Route path="sessions" element={<Navigate to="/admin/audit/sessions" replace />} />
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
         <Route path="focus" element={<FocusPage />} />
-        <Route path="focus/metrics" element={<FocusMetricsPage />} />
+        <Route path="focus/metrics" element={<MovedTo to="/admin/audit/focus" />} />
         <Route path="focus/plans/:planId/tests" element={<PlanTestsPage />} />
         <Route path="focus/plans/:planId/work/:workItemId" element={<WorkItemPage />} />
         <Route path="focus/:planId/tests" element={<PlanTestsPage />} />
@@ -107,6 +107,7 @@ export function AppRoutes() {
           <Route path="admin/audit" element={<AuditPage />} />
           <Route path="admin/audit/decisions" element={<DecisionsPage />} />
           <Route path="admin/audit/sessions" element={<SessionsPage />} />
+          <Route path="admin/audit/focus" element={<FocusMetricsPage />} />
         </Route>
         <Route path="admin/status" element={<StatusPage />} />
         <Route path="*" element={<Home />} />

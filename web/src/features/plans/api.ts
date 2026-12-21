@@ -213,6 +213,25 @@ export function useDecideDeleteRequest() {
   });
 }
 
+/**
+ * The team and settings a plan was started with (GET /plans/{id}/run); null
+ * before "Mehet". The "Mehet" dialog offers the previous plan's team.
+ */
+export function usePlanRun(planId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["plans", "run", planId ?? ""],
+    enabled: Boolean(planId) && enabled,
+    retry: false,
+    queryFn: async () => {
+      const res = await api.GET("/plans/{planId}/run", {
+        params: { path: { planId: planId! } },
+      });
+      if (res.response.status === 404) return null;
+      return unwrap(res);
+    },
+  });
+}
+
 export function usePlanBudget(planId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: ["work", "budget", planId ?? ""],

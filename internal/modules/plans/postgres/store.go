@@ -102,6 +102,11 @@ func (s *Store) GetByNumber(ctx context.Context, ws ids.ID, number int) (plans.P
 	return notFound(toPlan(r), err)
 }
 
+// ThreadTaken implements plans.Store.
+func (s *Store) ThreadTaken(ctx context.Context, ws, threadRootID ids.ID) (bool, error) {
+	return s.q(ctx).PlanThreadTaken(ctx, sqlcgen.PlanThreadTakenParams{WorkspaceID: ws, ThreadRootID: threadRootID})
+}
+
 // List implements plans.Store.
 func (s *Store) List(ctx context.Context, ws ids.ID, state string, limit int) ([]plans.Plan, error) {
 	rows, err := s.q(ctx).ListPlans(ctx, sqlcgen.ListPlansParams{WorkspaceID: ws, State: state, Lim: int32(limit)})

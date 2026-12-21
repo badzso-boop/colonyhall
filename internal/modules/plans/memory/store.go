@@ -116,6 +116,18 @@ func (s *Store) GetByNumber(_ context.Context, ws ids.ID, number int) (plans.Pla
 	return plans.Plan{}, db.ErrNotFound
 }
 
+// ThreadTaken implements plans.Store.
+func (s *Store) ThreadTaken(_ context.Context, ws, threadRootID ids.ID) (bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, p := range s.plans {
+		if p.WorkspaceID == ws && p.ThreadRootID == threadRootID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // List implements plans.Store.
 func (s *Store) List(_ context.Context, ws ids.ID, state string, limit int) ([]plans.Plan, error) {
 	s.mu.RLock()

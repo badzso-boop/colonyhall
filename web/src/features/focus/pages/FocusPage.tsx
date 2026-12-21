@@ -8,9 +8,7 @@ import {
   Bell,
   BookOpen,
   Compass,
-  Maximize2,
   MessageSquare,
-  Minimize2,
   PanelLeftOpen,
   Plus,
 } from "lucide-react";
@@ -66,7 +64,7 @@ const rightTabs: RightTab[] = [
   "log",
 ];
 
-/** Colonyhall Focus view (F1): 3 columns on desktop, 3 bottom tabs + fullscreen reader on phone. */
+/** Colonyhall Focus view (F1): 3 columns on desktop, 3 bottom tabs on phone. */
 export default function FocusPage() {
   const { planId: routePlanId } = useParams<{ planId?: string }>();
   const navigate = useNavigate();
@@ -89,7 +87,6 @@ export default function FocusPage() {
   // Opened from the daily digest card: the Questions tab shows the digest's rows first (docs/27 7.4/8).
   const [digestFirst, setDigestFirst] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>("plan");
-  const [fullscreen, setFullscreen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [splitPct, setSplitPct] = useState(46);
   const splitRef = useRef<HTMLDivElement>(null);
@@ -114,7 +111,6 @@ export default function FocusPage() {
     if (!plan) return;
     const text = quoteReference(plan.ref, block);
     if (narrow) setMobileTab("chat");
-    setFullscreen(false);
     // Queue onto microtask/next tick if switching from hidden mobile Chat tab so Composer is mounted.
     requestAnimationFrame(() => insertIntoComposer(text, "thread"));
     toast(t("quoteInserted"));
@@ -199,21 +195,6 @@ export default function FocusPage() {
             <Tab value="tests">{t("tabs.tests")}</Tab>
             <Tab value="log">{t("tabs.log")}</Tab>
           </TabList>
-          {narrow && effectiveRightTab === "plan" ? (
-            <IconButton
-              label={
-                fullscreen ? t("mobile.exitFullscreen") : t("mobile.fullscreen")
-              }
-              icon={
-                fullscreen ? (
-                  <Minimize2 className="size-4" />
-                ) : (
-                  <Maximize2 className="size-4" />
-                )
-              }
-              onClick={() => setFullscreen((v) => !v)}
-            />
-          ) : null}
         </div>
         <TabPanel value="plan" className="min-h-0 flex-1 overflow-y-auto p-3">
           <PlanDocumentView
@@ -311,26 +292,24 @@ export default function FocusPage() {
   if (narrow) {
     return (
       <div className="flex h-full flex-col">
-        {!(fullscreen && mobileTab === "plan") ? (
-          <PageHeader
-            icon={<Compass className="size-5" />}
-            title={
-              activeDetail
-                ? `${activeDetail.plan.ref} · ${activeDetail.plan.title}`
-                : t("title")
-            }
-            actions={
-              <Button
-                size="sm"
-                variant="primary"
-                icon={<Plus className="size-3.5" />}
-                onClick={() => setCreateOpen(true)}
-              >
-                {tp("create.button")}
-              </Button>
-            }
-          />
-        ) : null}
+        <PageHeader
+          icon={<Compass className="size-5" />}
+          title={
+            activeDetail
+              ? `${activeDetail.plan.ref} · ${activeDetail.plan.title}`
+              : t("title")
+          }
+          actions={
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Plus className="size-3.5" />}
+              onClick={() => setCreateOpen(true)}
+            >
+              {tp("create.button")}
+            </Button>
+          }
+        />
 
         <div className="min-h-0 flex-1 overflow-hidden">
           {mobileTab === "chat" ? (
@@ -339,6 +318,7 @@ export default function FocusPage() {
                 <ThreadPane
                   rootId={activeDetail.plan.thread_root_id}
                   hideClose
+                  focus
                 />
               </div>
             ) : (
@@ -357,57 +337,55 @@ export default function FocusPage() {
           )}
         </div>
 
-        {!(fullscreen && mobileTab === "plan") ? (
-          <nav
-            aria-label={t("mobile.navLabel")}
-            className="grid shrink-0 grid-cols-3 border-t border-border bg-surface"
+        <nav
+          aria-label={t("mobile.navLabel")}
+          className="grid shrink-0 grid-cols-3 border-t border-border bg-surface"
+        >
+          <button
+            type="button"
+            onClick={() => setMobileTab("chat")}
+            className={cn(
+              "flex flex-col items-center gap-0.5 py-2 text-meta",
+              mobileTab === "chat"
+                ? "font-semibold text-accent"
+                : "text-fg-muted",
+            )}
           >
-            <button
-              type="button"
-              onClick={() => setMobileTab("chat")}
-              className={cn(
-                "flex flex-col items-center gap-0.5 py-2 text-meta",
-                mobileTab === "chat"
-                  ? "font-semibold text-accent"
-                  : "text-fg-muted",
-              )}
-            >
-              <MessageSquare className="size-4" aria-hidden />
-              <span>{t("tabs.chat")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab("plan")}
-              className={cn(
-                "flex flex-col items-center gap-0.5 py-2 text-meta",
-                mobileTab === "plan"
-                  ? "font-semibold text-accent"
-                  : "text-fg-muted",
-              )}
-            >
-              <BookOpen className="size-4" aria-hidden />
-              <span>{t("tabs.plan")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab("attention")}
-              className={cn(
-                "flex flex-col items-center gap-0.5 py-2 text-meta",
-                mobileTab === "attention"
-                  ? "font-semibold text-accent"
-                  : "text-fg-muted",
-              )}
-            >
-              <div className="relative flex items-center gap-1">
-                <Bell className="size-4" aria-hidden />
-                {attentionList.length > 0 ? (
-                  <Badge tone="warning">{attentionList.length}</Badge>
-                ) : null}
-              </div>
-              <span>{t("tabs.attention")}</span>
-            </button>
-          </nav>
-        ) : null}
+            <MessageSquare className="size-4" aria-hidden />
+            <span>{t("tabs.chat")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab("plan")}
+            className={cn(
+              "flex flex-col items-center gap-0.5 py-2 text-meta",
+              mobileTab === "plan"
+                ? "font-semibold text-accent"
+                : "text-fg-muted",
+            )}
+          >
+            <BookOpen className="size-4" aria-hidden />
+            <span>{t("tabs.plan")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab("attention")}
+            className={cn(
+              "flex flex-col items-center gap-0.5 py-2 text-meta",
+              mobileTab === "attention"
+                ? "font-semibold text-accent"
+                : "text-fg-muted",
+            )}
+          >
+            <div className="relative flex items-center gap-1">
+              <Bell className="size-4" aria-hidden />
+              {attentionList.length > 0 ? (
+                <Badge tone="warning">{attentionList.length}</Badge>
+              ) : null}
+            </div>
+            <span>{t("tabs.attention")}</span>
+          </button>
+        </nav>
 
         <CreatePlanDialog
           open={createOpen}
@@ -455,7 +433,11 @@ export default function FocusPage() {
               style={{ width: `${splitPct}%` }}
               className="flex min-w-0 shrink-0 flex-col overflow-hidden bg-surface"
             >
-              <ThreadPane rootId={activeDetail.plan.thread_root_id} hideClose />
+              <ThreadPane
+                rootId={activeDetail.plan.thread_root_id}
+                hideClose
+                focus
+              />
             </section>
             <div
               role="separator"

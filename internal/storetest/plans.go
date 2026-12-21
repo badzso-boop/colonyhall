@@ -50,6 +50,15 @@ func testPlans(t *testing.T, b Backend) {
 	if byNum, err := st.GetByNumber(ctx, f.ws.ID, 1); err != nil || byNum.ID != p.ID {
 		t.Fatalf("GetByNumber: %+v %v", byNum, err)
 	}
+	if taken, err := st.ThreadTaken(ctx, f.ws.ID, p.ThreadRootID); err != nil || !taken {
+		t.Fatalf("ThreadTaken of the plan's thread: %v %v", taken, err)
+	}
+	if taken, err := st.ThreadTaken(ctx, f.ws.ID, gen.New()); err != nil || taken {
+		t.Fatalf("ThreadTaken of another thread: %v %v", taken, err)
+	}
+	if taken, err := st.ThreadTaken(ctx, gen.New(), p.ThreadRootID); err != nil || taken {
+		t.Fatalf("ThreadTaken in another workspace: %v %v", taken, err)
+	}
 	if _, err := st.Get(ctx, gen.New(), p.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("Get in another workspace: %v", err)
 	}

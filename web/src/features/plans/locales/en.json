@@ -25,7 +25,8 @@
     "submit": "Create",
     "cancel": "Cancel",
     "close": "Close",
-    "created": "Created {{ref}}"
+    "created": "Created {{ref}}",
+    "more": "More settings"
   },
   "actions": {
     "goReady": "Go ▶",
@@ -69,7 +70,13 @@
     "f2CostMeasured": "Measured weekly cost estimate: ~{{pct}}% ({{s}}S + {{m}}M items).",
     "f2AccountBudget": "{{label}}: today {{used}}/{{allow}}% ({{rem}}% left)",
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "teamFrom": "The previous plan’s ({{ref}}) team:",
+    "teamReviewers": "Reviewers",
+    "teamTesters": "Testers",
+    "teamHuman": "a human",
+    "changeTeam": "Change team",
+    "advanced": "More settings"
   },
   "doc": {
     "emptyTitle": "No valid plan revision yet",

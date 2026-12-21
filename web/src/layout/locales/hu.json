@@ -25,7 +25,8 @@
     "adminUsers": "Felhasználók",
     "adminTokens": "Tokenek",
     "adminAudit": "Audit",
-    "adminStatus": "Rendszerállapot"
+    "adminStatus": "Rendszerállapot",
+    "focusMetrics": "Fókusz-mérések"
   },
   "search": "Keresés vagy parancs…",
   "questions": "Válaszra vár",
@@ -58,12 +59,6 @@
   "theme": "Téma",
   "language": "Nyelv",
   "logout": "Kijelentkezés",
-  "tabs": {
-    "conversations": "Beszélgetések",
-    "questions": "Válaszra vár",
-    "agents": "Agentek",
-    "more": "Több"
-  },
   "devPage": "Fejlesztői oldal",
   "panes": {
     "work": "Munkapanel",

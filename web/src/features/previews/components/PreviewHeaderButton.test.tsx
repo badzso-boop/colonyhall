@@ -58,11 +58,7 @@ test("with a stopped one it restarts it and opens the new preview", async () => 
   expect(useComposerInsert.getState().text ?? "").not.toContain("preview_start");
 });
 
-test("with none here it asks the agent in the composer", () => {
+test("with none here there is no button: the request to the agent is in the composer's + menu", () => {
   setup([{ ...running, channel_id: "other" }]);
-  const before = useComposerInsert.getState().nonce;
-  fireEvent.click(screen.getByRole("button", { name: "Előnézet indítása" }));
-  expect(useComposerInsert.getState().nonce).toBe(before + 1);
-  expect(useComposerInsert.getState().text).toContain("preview_start");
-  expect(new URLSearchParams(screen.getByTestId("where").textContent!).get("preview")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
 });

@@ -164,6 +164,7 @@ Ikonok: **Lucide** (`lucide-react`), sűrű helyen 16 px, máshol 20 px. A logó
   - középen a kereső, ami a parancspalettát nyitja (Ctrl K);
   - jobbra: Válaszra vár (számláló), adminnak a keretmérő (`Gauge` ikon, borostyán 80 %-tól; menüje gépenként és előfizetésenként, Claude és Antigravity-csoport, mutatja az 5 órás és a heti keretet a visszaállás idejével) és a „Mind áll” `HoldButton`, végül a felhasználói menü (benne a Beállítások).
   - Az „⚡ N dolgozik” jelző, az ablakdokk és a külön Beállítások gomb a 127-es issue óta nincs a fejlécben.
+- **Telefonon nincs külön alsó sáv** (a Fókusz utómunkája, 2026-12-21): a fejléc ☰-ja, Válaszra vár gombja és a kereső mindent elér; az alsó sáv csak a Fókusz saját 3 fülénél van (Beszélgetés, Terv, Figyelmed kell), így egyszerre legfeljebb egy alsó sáv látszik. A Fókusz teljes képernyős olvasás gombja is megszűnt.
   - Vészleállításkor az egész fejléc `accent` színű, „Feloldás” gombbal.
 - **Oldalsáv (260 px):**
   - a Tevékenység (a volt Szálak oldal a „Szálak” szűrője), a beszélgetések, majd a Munkaterület oldalai (a Műhely elöl) és az Adminisztráció; osztott nézet és Mentettek bejegyzés, a „…” menü (mind olvasott) nincs;
@@ -286,6 +287,8 @@ Asztalon `max-w-3xl`, 70 vh (a nagy Dialog fölött), telefonon teljes képerny�
 - **Tevékenység-elemek:** soronként ikon a fajtával, ki, hol, mikor, az olvasatlan félkövér pöttyel. Szűrő a fajtákra (az első a „Szálak”: a saját szálak kártyalistája, `?view=threads`) és „Csak olvasatlan”. Az oldalsáv és a böngészőfül címe mutatja az olvasatlan számot.
 - **Ugrógombok:** az „Új üzenetek” elválasztó `accent-text` felirat `accent` vonallal; felül középen „Első olvasatlan” kapszula (`accent` alap, mellette pipa: olvasottnak jelöl), alul „Legújabb (N)” kapszula, mindkettő `shadow-overlay`. Gyorsbillentyű: `Shift+Esc` az első olvasatlanhoz, `Esc` olvasottnak jelöl; mindkettő a súgóban.
 - **Piszkozat:** az oldalsáv sorában kis ceruza (`fg-subtle`).
+- **Beszélgetés-fejlécek (a Fókusz utómunkája, 2026-12-21):** a csatorna fejlécében nincs osztott nézet gomb (az osztott nézet az oldalsávból nyílik). Az előnézet gomb csak akkor látszik, ha a beszélgetésnek már van előnézete (megnyitás vagy újraindítás); az első előnézet kérése a szerkesztő „+” menüjében van („Élő előnézet kérése”, a kérést a szerkesztőbe írja). A szál munkamenete egy ikon (`Layers`) állapotpöttyel (a `STATUS_TONES` tónusa) és frissítetlen állapotnál egy `warning` pöttyel; a név és az állapot a súgóban és a megnyíló lapon van.
+- **Fókusz-kiosztás a csatornában:** a feladatkeret-rendszerüzenet (`@x P-N/M is yours: …`) a csatornában egy halk sor (`ListChecks` ikon, hivatkozás monóban, agent, cím, válaszszám), kattintásra a feladat szála nyílik; a teljes keret a szálban olvasható. A Fókusz szálában a „Küldés a csatornába is” jelölő nem jelenik meg.
 
 ## 15. Ami még jön
 

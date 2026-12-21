@@ -22,6 +22,8 @@ type Store interface {
 	SetProject(ctx context.Context, p Plan) error
 	Get(ctx context.Context, workspaceID, id ids.ID) (Plan, error)
 	GetByNumber(ctx context.Context, workspaceID ids.ID, number int) (Plan, error)
+	// ThreadTaken reports whether a plan already lives in this thread.
+	ThreadTaken(ctx context.Context, workspaceID, threadRootID ids.ID) (bool, error)
 	// List returns the newest plans first; state "" means every state.
 	List(ctx context.Context, workspaceID ids.ID, state string, limit int) ([]Plan, error)
 

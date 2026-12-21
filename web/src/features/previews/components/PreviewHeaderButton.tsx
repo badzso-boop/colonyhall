@@ -3,7 +3,6 @@
 
 import { useTranslation } from "react-i18next";
 import { MonitorPlay, RotateCw } from "lucide-react";
-import { insertIntoComposer } from "@/shared/lib";
 import { Button, toast } from "@/shared/ui";
 import { usePreviews, useRestartPreview } from "../api";
 import { lastPreviewFor, previewFor } from "../model";
@@ -20,10 +19,10 @@ function Label({ children }: { children: string }) {
  * The conversation header's preview button (round 57). With a live
  * preview announced here it opens the split view; with a stopped one it
  * restarts it (the agent's machine runs the same compose file again) and
- * opens it; with none it puts a request to the agent in the composer:
- * only the agent knows which compose file to start the first time.
+ * opens it; with none there is no button (issue 127 follow-up: asking the
+ * agent for a first preview is in the composer's "+" menu).
  */
-export function PreviewHeaderButton({ channelId, threadRootId, target = "main" }: { channelId: string; threadRootId?: string | null; target?: "main" | "thread" }) {
+export function PreviewHeaderButton({ channelId, threadRootId }: { channelId: string; threadRootId?: string | null }) {
   const { t } = useTranslation("previews");
   const previews = usePreviews();
   const restart = useRestartPreview();
@@ -57,9 +56,5 @@ export function PreviewHeaderButton({ channelId, threadRootId, target = "main" }
       </Button>
     );
   }
-  return (
-    <Button size="sm" icon={<MonitorPlay className="size-4" />} title={t("startHint")} aria-label={t("start")} onClick={() => insertIntoComposer(t("askAgent"), target)}>
-      <Label>{t("start")}</Label>
-    </Button>
-  );
+  return null;
 }

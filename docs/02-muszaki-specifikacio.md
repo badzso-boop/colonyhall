@@ -1770,7 +1770,7 @@ A Fókusz-terv 3. pontja, 12. pontja és F1 mérföldköve: az agentek szerepkö
 - **PWA (`features/plans`, `features/focus`, `features/rules`, `features/agents`):**
   - Agent létrehozásakor szerepválasztó, javasolt modell-tipp, jogosultsági figyelmeztetések és jelvény az áttekintőben.
   - A Szabályok oldalon `Szerepköri szabályok` fül az admin-szerkesztővel.
-  - A `/app/focus` és `/app/focus/:planId` nézet: asztalon 3 oszlop (összecsukható Figyelmed kell + Tervek lista, `ThreadPane` beszélgetés, átméretezhető elválasztóval Terv/Napló fülek `§N.M` idézéssel, változásszűrővel, érvénytelenségi bannerrel, törlési kérelem-jóváhagyással és az F2 mezőket szürkítve mutató „Mehet ▶” párbeszédpanellel); telefonon 3 alsó fül, fejezetugró és teljes képernyős tervolvasás.
+  - A `/app/focus` és `/app/focus/:planId` nézet: asztalon 3 oszlop (összecsukható Figyelmed kell + Tervek lista, `ThreadPane` beszélgetés, átméretezhető elválasztóval Terv/Napló fülek `§N.M` idézéssel, változásszűrővel, érvénytelenségi bannerrel, törlési kérelem-jóváhagyással és az F2 mezőket szürkítve mutató „Mehet ▶” párbeszédpanellel); telefonon 3 alsó fül és fejezetugró (a teljes képernyős tervolvasás 2026-12-21 óta nincs). A „Mehet ▶” ablak a csatorna előző elindított tervének csapatát kínálja összefoglalóként („Csapat módosítása” nyitja a választókat), a ritka beállítások a „További beállítások” alatt; az új terv ablakában a projekt és a tervező alapértéke a csatorna előző tervéé, szintén összecsukva. A mérőszámok oldala az Audit alatt van (`/admin/audit/focus`, a régi `/focus/metrics` oda irányít).
 
 ## Munkák és karmester (Fókusz 5. rész, `internal/modules/work`, `00083_work.sql`)
 

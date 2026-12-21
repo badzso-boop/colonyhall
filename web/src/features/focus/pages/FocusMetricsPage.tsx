@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowLeft,
   BarChart3,
   CheckCircle2,
   Compass,
@@ -106,13 +105,6 @@ export default function FocusMetricsPage() {
         title={t("metrics.title")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/focus"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-meta font-medium text-fg hover:bg-surface-sunken"
-            >
-              <ArrowLeft className="size-3.5" aria-hidden />
-              {t("metrics.backToFocus")}
-            </Link>
             {admin ? (
               <Button
                 size="sm"
