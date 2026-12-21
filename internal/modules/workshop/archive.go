@@ -157,7 +157,7 @@ func wantsMetaRead(rel string) bool {
 func scanZip(raw []byte) ([]inspectedEntry, int64, int, error) {
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
-		return nil, 0, 0, fmt.Errorf("%w: %v", ErrBadArchive, err)
+		return nil, 0, 0, fmt.Errorf("%w: %w", ErrBadArchive, err)
 	}
 	var entries []inspectedEntry
 	var totalUnpacked int64
@@ -189,7 +189,7 @@ func scanZip(raw []byte) ([]inspectedEntry, int64, int, error) {
 		}
 		rc, err := f.Open()
 		if err != nil {
-			return nil, 0, 0, fmt.Errorf("%w: %v", ErrBadArchive, err)
+			return nil, 0, 0, fmt.Errorf("%w: %w", ErrBadArchive, err)
 		}
 		remaining := MaxUnpackedBytes - totalUnpacked
 		limited := io.LimitReader(rc, remaining+1)
@@ -208,7 +208,7 @@ func scanZip(raw []byte) ([]inspectedEntry, int64, int, error) {
 		}
 		_ = rc.Close()
 		if err != nil {
-			return nil, 0, 0, fmt.Errorf("%w: %v", ErrBadArchive, err)
+			return nil, 0, 0, fmt.Errorf("%w: %w", ErrBadArchive, err)
 		}
 		totalUnpacked += n
 		if totalUnpacked > MaxUnpackedBytes {
@@ -222,7 +222,7 @@ func scanZip(raw []byte) ([]inspectedEntry, int64, int, error) {
 func scanTarGz(raw []byte) ([]inspectedEntry, int64, int, error) {
 	gr, err := gzip.NewReader(bytes.NewReader(raw))
 	if err != nil {
-		return nil, 0, 0, fmt.Errorf("%w: %v", ErrBadArchive, err)
+		return nil, 0, 0, fmt.Errorf("%w: %w", ErrBadArchive, err)
 	}
 	defer func() { _ = gr.Close() }()
 	// Bound total decompressed tar stream to prevent gzip-bomb OOM in tar headers too.
@@ -236,7 +236,7 @@ func scanTarGz(raw []byte) ([]inspectedEntry, int64, int, error) {
 			break
 		}
 		if err != nil {
-			return nil, 0, 0, fmt.Errorf("%w: %v", ErrBadArchive, err)
+			return nil, 0, 0, fmt.Errorf("%w: %w", ErrBadArchive, err)
 		}
 		fileCount++
 		if fileCount > MaxArchiveFiles {
@@ -279,7 +279,7 @@ func scanTarGz(raw []byte) ([]inspectedEntry, int64, int, error) {
 			n, err = io.Copy(io.Discard, limited)
 		}
 		if err != nil {
-			return nil, 0, 0, fmt.Errorf("%w: %v", ErrBadArchive, err)
+			return nil, 0, 0, fmt.Errorf("%w: %w", ErrBadArchive, err)
 		}
 		totalUnpacked += n
 		if totalUnpacked > MaxUnpackedBytes {
