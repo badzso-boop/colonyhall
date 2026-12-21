@@ -73,7 +73,9 @@ type Service struct {
 }
 
 // CreateInput creates a plan. ThreadRootID, when set, is the existing
-// thread the plan grew out of; otherwise a new thread is started.
+// thread the plan grew out of; otherwise a new thread is started. A thread
+// holds one plan: when another plan already lives there, the new one gets
+// its own thread too, and the old thread gets a pointer to it.
 // FromMessageID instead of the channel and thread: the conversation of that
 // message (an agent knows the message it answers). Project is a name or id.
 type CreateInput struct {
@@ -147,6 +149,16 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 		if err != nil {
 			return nil, err
 		}
+		grewFrom := ids.Nil
+		if in.ThreadRootID != ids.Nil {
+			taken, err := s.Store.ThreadTaken(ctx, by.WorkspaceID, in.ThreadRootID)
+			if err != nil {
+				return nil, err
+			}
+			if taken {
+				grewFrom, in.ThreadRootID = in.ThreadRootID, ids.Nil
+			}
+		}
 		p := Plan{ID: s.IDs.New(), WorkspaceID: by.WorkspaceID, Number: n, Title: title, Slug: slug, State: StateDraft,
 			ProjectID: projectID, ArchitectID: in.ArchitectID, ChannelID: ch.ID, ThreadRootID: in.ThreadRootID,
 			FilePath: FilePathFor(n, slug), PlanBranch: BranchFor(n, slug), CreatedBy: by.ID, CreatedAt: now, UpdatedAt: now}
@@ -157,6 +169,12 @@ func (s *Service) Create(ctx context.Context, by identity.Actor, in CreateInput)
 				return nil, err
 			}
 			p.ThreadRootID = root.ID
+			if grewFrom != ids.Nil {
+				if _, err := s.Conversation.PostSystemMessage(ctx, by.WorkspaceID, ch.ID, grewFrom, by.ID,
+					fmt.Sprintf("**%s** · %s continues in its own thread.", p.Ref(), title), nil); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if err := s.Store.Insert(ctx, p); err != nil {
 			return nil, err

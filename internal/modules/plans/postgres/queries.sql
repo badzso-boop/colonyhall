@@ -23,6 +23,9 @@ SELECT * FROM focus_plan WHERE workspace_id = @workspace_id AND id = @id;
 -- name: GetPlanByNumber :one
 SELECT * FROM focus_plan WHERE workspace_id = @workspace_id AND number = @number;
 
+-- name: PlanThreadTaken :one
+SELECT EXISTS (SELECT 1 FROM focus_plan WHERE workspace_id = @workspace_id AND thread_root_id = @thread_root_id)::bool AS taken;
+
 -- name: ListPlans :many
 SELECT * FROM focus_plan
 WHERE workspace_id = @workspace_id AND (@state::text = '' OR state = @state::text)

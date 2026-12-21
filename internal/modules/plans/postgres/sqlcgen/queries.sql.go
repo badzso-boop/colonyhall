@@ -541,6 +541,22 @@ func (q *Queries) NextPlanNumber(ctx context.Context, workspaceID uuid.UUID) (in
 	return next_number, err
 }
 
+const planThreadTaken = `-- name: PlanThreadTaken :one
+SELECT EXISTS (SELECT 1 FROM focus_plan WHERE workspace_id = $1 AND thread_root_id = $2)::bool AS taken
+`
+
+type PlanThreadTakenParams struct {
+	WorkspaceID  uuid.UUID
+	ThreadRootID uuid.UUID
+}
+
+func (q *Queries) PlanThreadTaken(ctx context.Context, arg PlanThreadTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, planThreadTaken, arg.WorkspaceID, arg.ThreadRootID)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
 const updatePlanProject = `-- name: UpdatePlanProject :execrows
 UPDATE focus_plan SET project_id = $1, updated_at = $2
 WHERE workspace_id = $3 AND id = $4
