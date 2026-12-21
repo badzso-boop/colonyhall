@@ -101,6 +101,45 @@ func testChannelEdit(t *testing.T, b Backend) {
 		t.Fatalf("unarchive not stored: %+v", c)
 	}
 
+	// Issue 131: delete (a mark) and restore; the list carries deleted_at.
+	must(t, b.Conversation.SetDeleted(ctx, f.channel.ID, &at, &f.human.ID))
+	c, err = b.Conversation.ChannelByID(ctx, f.channel.ID)
+	must(t, err)
+	if c.DeletedAt == nil || !c.DeletedAt.Equal(at) || c.DeletedBy == nil || *c.DeletedBy != f.human.ID {
+		t.Fatalf("delete not stored: %+v", c)
+	}
+	views, err = b.Conversation.ChannelsForActor(ctx, f.ws.ID, f.human.ID, false)
+	must(t, err)
+	if len(views) != 1 || !views[0].Deleted() {
+		t.Fatalf("channel list must carry deleted_at: %+v", views)
+	}
+	must(t, b.Conversation.SetDeleted(ctx, f.channel.ID, nil, nil))
+	if c, err = b.Conversation.ChannelByID(ctx, f.channel.ID); err != nil || c.Deleted() || c.DeletedBy != nil {
+		t.Fatalf("restore not stored: %+v %v", c, err)
+	}
+
+	// The close mark is per member, shows in the member's list, and a
+	// rejoin clears it.
+	closed := int64(7)
+	must(t, b.Conversation.SetMemberClosed(ctx, f.channel.ID, f.human.ID, &closed))
+	closed = 99 // the store keeps its own copy
+	views, err = b.Conversation.ChannelsForActor(ctx, f.ws.ID, f.human.ID, false)
+	must(t, err)
+	if len(views) != 1 || views[0].ClosedMsgCount == nil || *views[0].ClosedMsgCount != 7 {
+		t.Fatalf("close mark not in the list: %+v", views)
+	}
+	if m, err := b.Conversation.Member(ctx, f.channel.ID, f.human.ID); err != nil || m.ClosedMsgCount == nil || *m.ClosedMsgCount != 7 {
+		t.Fatalf("close mark not on the member: %+v %v", m, err)
+	}
+	if err := b.Conversation.SetMemberClosed(ctx, f.channel.ID, ids.V7{}.New(), &closed); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("close for a non-member: %v", err)
+	}
+	must(t, b.Conversation.RemoveMember(ctx, f.channel.ID, f.human.ID, at))
+	must(t, b.Conversation.AddMember(ctx, conversation.Member{ChannelID: f.channel.ID, ActorID: f.human.ID, CanWrite: true, JoinedAt: at}))
+	if m, err := b.Conversation.Member(ctx, f.channel.ID, f.human.ID); err != nil || m.ClosedMsgCount != nil {
+		t.Fatalf("a rejoin must clear the close mark: %+v %v", m, err)
+	}
+
 	// Mutes are per actor; setting again replaces.
 	until := t0.Add(8 * time.Hour)
 	must(t, b.Conversation.SetMute(ctx, conversation.Mute{ActorID: f.human.ID, ChannelID: f.channel.ID, Until: &until, CreatedAt: t0}))

@@ -25,6 +25,11 @@ type Store interface {
 	UpdateChannel(ctx context.Context, id ids.ID, name, description string) error
 	// SetArchived archives (at, by set) or unarchives (both nil) a channel.
 	SetArchived(ctx context.Context, id ids.ID, at *time.Time, by *ids.ID) error
+	// SetDeleted deletes (at, by set) or restores (both nil) a channel.
+	SetDeleted(ctx context.Context, id ids.ID, at *time.Time, by *ids.ID) error
+	// SetMemberClosed stores (count set) or clears (nil) an active member's
+	// DM close mark; db.ErrNotFound when the actor is not a member.
+	SetMemberClosed(ctx context.Context, channelID, actorID ids.ID, count *int64) error
 	// SetAgentLocked locks (at, by set) or unlocks (both nil) a channel.
 	SetAgentLocked(ctx context.Context, id ids.ID, at *time.Time, by *ids.ID) error
 	// AgentLockedChannels lists the workspace's channels locked against agents.

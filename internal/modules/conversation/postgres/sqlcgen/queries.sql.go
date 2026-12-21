@@ -52,7 +52,8 @@ ON CONFLICT (channel_id, actor_id)
 DO UPDATE SET can_write = EXCLUDED.can_write,
               msg_count = EXCLUDED.msg_count,
               joined_at = EXCLUDED.joined_at,
-              left_at = NULL
+              left_at = NULL,
+              closed_msg_count = NULL
 `
 
 type AddMemberParams struct {
@@ -141,7 +142,7 @@ func (q *Queries) BumpThread(ctx context.Context, arg BumpThreadParams) error {
 }
 
 const channelByID = `-- name: ChannelByID :one
-SELECT id, workspace_id, kind, name, msg_count, created_by, created_at, description, compact_threshold_tokens, archived_at, archived_by, agent_locked_at, agent_locked_by FROM channel WHERE id = $1
+SELECT id, workspace_id, kind, name, msg_count, created_by, created_at, description, compact_threshold_tokens, archived_at, archived_by, agent_locked_at, agent_locked_by, deleted_at, deleted_by FROM channel WHERE id = $1
 `
 
 func (q *Queries) ChannelByID(ctx context.Context, id uuid.UUID) (Channel, error) {
@@ -161,12 +162,14 @@ func (q *Queries) ChannelByID(ctx context.Context, id uuid.UUID) (Channel, error
 		&i.ArchivedBy,
 		&i.AgentLockedAt,
 		&i.AgentLockedBy,
+		&i.DeletedAt,
+		&i.DeletedBy,
 	)
 	return i, err
 }
 
 const channelByName = `-- name: ChannelByName :one
-SELECT id, workspace_id, kind, name, msg_count, created_by, created_at, description, compact_threshold_tokens, archived_at, archived_by, agent_locked_at, agent_locked_by FROM channel WHERE workspace_id = $1 AND name = $2
+SELECT id, workspace_id, kind, name, msg_count, created_by, created_at, description, compact_threshold_tokens, archived_at, archived_by, agent_locked_at, agent_locked_by, deleted_at, deleted_by FROM channel WHERE workspace_id = $1 AND name = $2
 `
 
 type ChannelByNameParams struct {
@@ -191,14 +194,17 @@ func (q *Queries) ChannelByName(ctx context.Context, arg ChannelByNameParams) (C
 		&i.ArchivedBy,
 		&i.AgentLockedAt,
 		&i.AgentLockedBy,
+		&i.DeletedAt,
+		&i.DeletedBy,
 	)
 	return i, err
 }
 
 const channelsForActor = `-- name: ChannelsForActor :many
 SELECT c.id, c.workspace_id, c.kind, c.name, c.description, c.compact_threshold_tokens, c.msg_count, c.created_by, c.created_at,
-       c.archived_at, c.archived_by, c.agent_locked_at, c.agent_locked_by,
+       c.archived_at, c.archived_by, c.agent_locked_at, c.agent_locked_by, c.deleted_at, c.deleted_by,
        (m.actor_id IS NOT NULL AND m.left_at IS NULL)::boolean AS is_member,
+       m.closed_msg_count,
        COALESCE(c.msg_count - m.msg_count, 0)::bigint AS unread,
        COALESCE(m.mention_count, 0)::bigint AS mentions
 FROM channel c
@@ -227,7 +233,10 @@ type ChannelsForActorRow struct {
 	ArchivedBy             *uuid.UUID
 	AgentLockedAt          *time.Time
 	AgentLockedBy          *uuid.UUID
+	DeletedAt              *time.Time
+	DeletedBy              *uuid.UUID
 	IsMember               bool
+	ClosedMsgCount         *int64
 	Unread                 int64
 	Mentions               int64
 }
@@ -255,7 +264,10 @@ func (q *Queries) ChannelsForActor(ctx context.Context, arg ChannelsForActorPara
 			&i.ArchivedBy,
 			&i.AgentLockedAt,
 			&i.AgentLockedBy,
+			&i.DeletedAt,
+			&i.DeletedBy,
 			&i.IsMember,
+			&i.ClosedMsgCount,
 			&i.Unread,
 			&i.Mentions,
 		); err != nil {
@@ -705,7 +717,7 @@ func (q *Queries) MainStreamMessages(ctx context.Context, channelID uuid.UUID) (
 }
 
 const member = `-- name: Member :one
-SELECT channel_id, actor_id, can_write, msg_count, mention_count, joined_at, left_at, workspace_id FROM channel_member WHERE channel_id = $1 AND actor_id = $2 AND left_at IS NULL
+SELECT channel_id, actor_id, can_write, msg_count, mention_count, joined_at, left_at, workspace_id, closed_msg_count FROM channel_member WHERE channel_id = $1 AND actor_id = $2 AND left_at IS NULL
 `
 
 type MemberParams struct {
@@ -725,6 +737,7 @@ func (q *Queries) Member(ctx context.Context, arg MemberParams) (ChannelMember, 
 		&i.JoinedAt,
 		&i.LeftAt,
 		&i.WorkspaceID,
+		&i.ClosedMsgCount,
 	)
 	return i, err
 }
@@ -1100,6 +1113,21 @@ func (q *Queries) SetChannelArchived(ctx context.Context, arg SetChannelArchived
 	return err
 }
 
+const setChannelDeleted = `-- name: SetChannelDeleted :exec
+UPDATE channel SET deleted_at = $1, deleted_by = $2 WHERE id = $3
+`
+
+type SetChannelDeletedParams struct {
+	DeletedAt *time.Time
+	DeletedBy *uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetChannelDeleted(ctx context.Context, arg SetChannelDeletedParams) error {
+	_, err := q.db.Exec(ctx, setChannelDeleted, arg.DeletedAt, arg.DeletedBy, arg.ID)
+	return err
+}
+
 const setMemberCanWrite = `-- name: SetMemberCanWrite :execrows
 UPDATE channel_member SET can_write = $3
 WHERE channel_id = $1 AND actor_id = $2 AND left_at IS NULL
@@ -1113,6 +1141,25 @@ type SetMemberCanWriteParams struct {
 
 func (q *Queries) SetMemberCanWrite(ctx context.Context, arg SetMemberCanWriteParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setMemberCanWrite, arg.ChannelID, arg.ActorID, arg.CanWrite)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setMemberClosed = `-- name: SetMemberClosed :execrows
+UPDATE channel_member SET closed_msg_count = $1
+WHERE channel_id = $2 AND actor_id = $3 AND left_at IS NULL
+`
+
+type SetMemberClosedParams struct {
+	ClosedMsgCount *int64
+	ChannelID      uuid.UUID
+	ActorID        uuid.UUID
+}
+
+func (q *Queries) SetMemberClosed(ctx context.Context, arg SetMemberClosedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMemberClosed, arg.ClosedMsgCount, arg.ChannelID, arg.ActorID)
 	if err != nil {
 		return 0, err
 	}

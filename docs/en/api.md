@@ -19,7 +19,7 @@ Base path: `/api/v1`. **Auth** says whether an operation needs a signed-in calle
 - [agents](#agents) (13)
 - [approval](#approval) (2)
 - [compaction](#compaction) (10)
-- [conversation](#conversation) (33)
+- [conversation](#conversation) (38)
 - [decisions](#decisions) (1)
 - [delegation](#delegation) (5)
 - [delivery](#delivery) (2)
@@ -693,11 +693,14 @@ Request body (`application/json`, required): [UpdateCompactionSettingsRequest](#
 
 Channels the caller belongs to; admins see every channel. Archived
 channels are left out unless an admin asks with archived=true. muted
-and muted_until are the caller's own mute.
+and muted_until are the caller's own mute. Deleted channels and the
+caller's closed DMs are always left out (issue 131); deleted=true
+(admins only) lists just the deleted channels instead.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `archived` | query | boolean |  | Admins: include archived channels |
+| `deleted` | query | boolean |  | Admins: list only the deleted channels (403 for others) |
 
 | Response | Body |
 | --- | --- |
@@ -770,6 +773,64 @@ DMs cannot be archived (409).
 | Response | Body |
 | --- | --- |
 | 200 | Archived: [Channel](#channel) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /channels/{channelId}/close`
+
+`closeDM` · Auth: signed in
+
+Humans only (issue 131). Hides a DM from the caller's own lists until
+a new message is written in it or the caller opens it again
+(reopenDM, or POST /dms). The other members keep it. Not a DM: 400.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Closed |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /channels/{channelId}/delete`
+
+`deleteChannel` · Auth: signed in
+
+Admins only (issue 131). Archives the channel (as archiveChannel) and
+marks it deleted: it leaves every list, search included, except the
+admins' deleted=true list. Nothing is removed; restoreChannel brings
+it back. DMs cannot be deleted (409).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Deleted: [Channel](#channel) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /channels/{channelId}/leave`
+
+`leaveChannel` · Auth: signed in
+
+Humans only (issue 131): the caller leaves the channel, with a silent
+note. Agents never leave by themselves (403). Not for DMs (409); the
+last human admin of a private channel stays (409).
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Left |
 | 403 | Error: [Problem](#problem) (`application/problem+json`) |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
 | 409 | Error: [Problem](#problem) (`application/problem+json`) |
@@ -1020,6 +1081,40 @@ Returns runs in progress with all their steps so far in the channel. Humans who 
 | --- | --- |
 | 204 | Marked as read |
 | 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /channels/{channelId}/reopen`
+
+`reopenDM` · Auth: signed in
+
+Humans only. Brings a DM the caller closed back into their lists.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 204 | Reopened |
+| 400 | Error: [Problem](#problem) (`application/problem+json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+
+### `POST /channels/{channelId}/restore`
+
+`restoreChannel` · Auth: signed in
+
+Admins only. Undoes deleteChannel; the channel stays archived until unarchiveChannel.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `channelId` | path | string (uuid) | yes |  |
+
+| Response | Body |
+| --- | --- |
+| 200 | Restored: [Channel](#channel) (`application/json`) |
+| 403 | Error: [Problem](#problem) (`application/problem+json`) |
+| 404 | Error: [Problem](#problem) (`application/problem+json`) |
+| 409 | Error: [Problem](#problem) (`application/problem+json`) |
 
 ### `POST /channels/{channelId}/unarchive`
 
@@ -6956,6 +7051,7 @@ The session is the operator's read-only break-glass access (round 51b)
 | `agent_locked_at` | string (date-time), nullable |  | Set while agents cannot write or wake here |
 | `archived_at` | string (date-time), nullable |  | Set while the channel is archived (read-only) |
 | `compact_threshold_tokens` | integer, nullable |  |  |
+| `deleted_at` | string (date-time), nullable |  | Set while an admin has deleted the channel (issue 131); only the admins' deleted list shows such channels |
 | `description` | string |  |  |
 | `id` | string (uuid) | yes |  |
 | `is_member` | boolean | yes |  |
@@ -7846,6 +7942,15 @@ The changed fields; never the description text (clients refetch the channel).
 | `fields` | string[] | yes |  |
 | `new_name` | string |  |  |
 | `old_name` | string |  |  |
+
+### EventDMClosed
+
+Issue 131: the viewer closed (closed=true) or reopened a DM.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string (uuid) | yes |  |
+| `closed` | boolean | yes |  |
 
 ### EventDeliveryItemCreated
 
@@ -11908,9 +12013,11 @@ EventMessageRetracted; reaction.added, reaction.removed →
 EventReaction; channel.created → EventChannelCreated;
 channel.member_added, channel.member_updated → EventMemberAdded;
 channel.member_removed → EventMemberRemoved; channel.updated → EventChannelUpdated;
-channel.archived, channel.unarchived, channel.locked, channel.unlocked → EventChannelArchived;
+channel.archived, channel.unarchived, channel.locked, channel.unlocked,
+channel.deleted, channel.restored → EventChannelArchived;
 channel.locked, channel.unlocked → EventChannelLocked;
 channel.mute_changed (the muting viewer only) → EventMuteChanged;
+channel.dm_closed (the closing viewer only) → EventDMClosed;
 actor.created → EventActorCreated;
 actor.state_changed → EventActorStateChanged; actor.profile_updated →
 EventActorProfileUpdated; workspace.emergency_activated,

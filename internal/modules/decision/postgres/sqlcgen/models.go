@@ -336,17 +336,20 @@ type Channel struct {
 	ArchivedBy             *uuid.UUID
 	AgentLockedAt          *time.Time
 	AgentLockedBy          *uuid.UUID
+	DeletedAt              *time.Time
+	DeletedBy              *uuid.UUID
 }
 
 type ChannelMember struct {
-	ChannelID    uuid.UUID
-	ActorID      uuid.UUID
-	CanWrite     bool
-	MsgCount     int64
-	MentionCount int64
-	JoinedAt     time.Time
-	LeftAt       *time.Time
-	WorkspaceID  uuid.UUID
+	ChannelID      uuid.UUID
+	ActorID        uuid.UUID
+	CanWrite       bool
+	MsgCount       int64
+	MentionCount   int64
+	JoinedAt       time.Time
+	LeftAt         *time.Time
+	WorkspaceID    uuid.UUID
+	ClosedMsgCount *int64
 }
 
 type ChannelMute struct {

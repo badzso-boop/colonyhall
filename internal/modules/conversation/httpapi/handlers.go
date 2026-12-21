@@ -6,6 +6,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -31,6 +32,7 @@ func init() {
 	httpx.RegisterForbidden(conversation.ErrForbidden)
 	httpx.RegisterStatus(http.StatusTooManyRequests, conversation.ErrConversationPaused)
 	httpx.RegisterStatus(http.StatusConflict, conversation.ErrLastAdmin, conversation.ErrDMUnchangeable)
+	httpx.RegisterValidation(conversation.ErrNotDM)
 	httpx.RegisterProblemType(http.StatusConflict, "channel_locked", conversation.ErrChannelLocked)
 	httpx.RegisterProblemType(http.StatusConflict, "channel_archived", conversation.ErrChannelArchived)
 	httpx.RegisterValidation(conversation.ErrBadBlocks, conversation.ErrUnknownAction)
@@ -152,6 +154,7 @@ func channelToAPI(c conversation.ChannelView) apispec.Channel {
 		out.MemberIds = &c.MemberIDs
 	}
 	out.ArchivedAt = c.ArchivedAt
+	out.DeletedAt = c.DeletedAt
 	out.AgentLockedAt = c.AgentLockedAt
 	if c.Muted {
 		out.Muted = httpx.Ptr(true)
@@ -177,6 +180,7 @@ func ChannelToAPI(c conversation.Channel) apispec.Channel {
 		CompactThresholdTokens: c.CompactThresholdTokens,
 		ArchivedAt:             c.ArchivedAt,
 		AgentLockedAt:          c.AgentLockedAt,
+		DeletedAt:              c.DeletedAt,
 	}
 }
 
@@ -198,7 +202,13 @@ func Register(mux *http.ServeMux, svc *conversation.Service, auth identity.Reque
 	wrap := func(h http.HandlerFunc) http.Handler { return httpx.RequireAuth(auth, h) }
 
 	mux.Handle("GET /api/v1/channels", wrap(func(w http.ResponseWriter, r *http.Request) {
-		list, err := svc.ListChannels(r.Context(), httpx.Actor(r), r.URL.Query().Get("archived") == "true")
+		var list []conversation.ChannelView
+		var err error
+		if r.URL.Query().Get("deleted") == "true" {
+			list, err = svc.ListDeletedChannels(r.Context(), httpx.Actor(r))
+		} else {
+			list, err = svc.ListChannels(r.Context(), httpx.Actor(r), r.URL.Query().Get("archived") == "true")
+		}
 		if err != nil {
 			httpx.Error(w, r, err)
 			return
@@ -294,6 +304,42 @@ func Register(mux *http.ServeMux, svc *conversation.Service, auth identity.Reque
 	}
 	mux.Handle("POST /api/v1/channels/{id}/archive", wrap(archive(true)))
 	mux.Handle("POST /api/v1/channels/{id}/unarchive", wrap(archive(false)))
+	// Issue 131: delete (a mark) and restore, leave, close and reopen a DM.
+	del := func(on bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			channelID, ok := httpx.PathID(w, r, "id")
+			if !ok {
+				return
+			}
+			do := svc.RestoreChannel
+			if on {
+				do = svc.DeleteChannel
+			}
+			if _, err := do(r.Context(), httpx.Actor(r), channelID); err != nil {
+				httpx.Error(w, r, err)
+				return
+			}
+			writeChannel(w, r, svc, channelID)
+		}
+	}
+	mux.Handle("POST /api/v1/channels/{id}/delete", wrap(del(true)))
+	mux.Handle("POST /api/v1/channels/{id}/restore", wrap(del(false)))
+	self := func(do func(context.Context, identity.Actor, ids.ID) error) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			channelID, ok := httpx.PathID(w, r, "id")
+			if !ok {
+				return
+			}
+			if err := do(r.Context(), httpx.Actor(r), channelID); err != nil {
+				httpx.Error(w, r, err)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}
+	mux.Handle("POST /api/v1/channels/{id}/leave", wrap(self(svc.LeaveChannel)))
+	mux.Handle("POST /api/v1/channels/{id}/close", wrap(self(svc.CloseDM)))
+	mux.Handle("POST /api/v1/channels/{id}/reopen", wrap(self(svc.ReopenDM)))
 	lock := func(on bool) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			channelID, ok := httpx.PathID(w, r, "id")

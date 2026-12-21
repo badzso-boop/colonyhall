@@ -10,8 +10,9 @@ SELECT * FROM channel WHERE workspace_id = $1 AND name = $2;
 
 -- name: ChannelsForActor :many
 SELECT c.id, c.workspace_id, c.kind, c.name, c.description, c.compact_threshold_tokens, c.msg_count, c.created_by, c.created_at,
-       c.archived_at, c.archived_by, c.agent_locked_at, c.agent_locked_by,
+       c.archived_at, c.archived_by, c.agent_locked_at, c.agent_locked_by, c.deleted_at, c.deleted_by,
        (m.actor_id IS NOT NULL AND m.left_at IS NULL)::boolean AS is_member,
+       m.closed_msg_count,
        COALESCE(c.msg_count - m.msg_count, 0)::bigint AS unread,
        COALESCE(m.mention_count, 0)::bigint AS mentions
 FROM channel c
@@ -26,7 +27,8 @@ ON CONFLICT (channel_id, actor_id)
 DO UPDATE SET can_write = EXCLUDED.can_write,
               msg_count = EXCLUDED.msg_count,
               joined_at = EXCLUDED.joined_at,
-              left_at = NULL;
+              left_at = NULL,
+              closed_msg_count = NULL;
 
 -- name: Member :one
 SELECT * FROM channel_member WHERE channel_id = $1 AND actor_id = $2 AND left_at IS NULL;
@@ -147,6 +149,13 @@ UPDATE channel SET name = $2, description = $3 WHERE id = $1;
 
 -- name: SetChannelArchived :exec
 UPDATE channel SET archived_at = sqlc.narg(archived_at), archived_by = sqlc.narg(archived_by) WHERE id = sqlc.arg(id);
+
+-- name: SetChannelDeleted :exec
+UPDATE channel SET deleted_at = sqlc.narg(deleted_at), deleted_by = sqlc.narg(deleted_by) WHERE id = sqlc.arg(id);
+
+-- name: SetMemberClosed :execrows
+UPDATE channel_member SET closed_msg_count = sqlc.narg(closed_msg_count)
+WHERE channel_id = sqlc.arg(channel_id) AND actor_id = sqlc.arg(actor_id) AND left_at IS NULL;
 
 -- name: SetChannelAgentLocked :exec
 UPDATE channel SET agent_locked_at = sqlc.narg(agent_locked_at), agent_locked_by = sqlc.narg(agent_locked_by) WHERE id = sqlc.arg(id);
