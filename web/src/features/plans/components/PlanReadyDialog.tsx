@@ -17,6 +17,8 @@ import {
 } from "@/shared/ui";
 import {
   usePlanBudget,
+  usePlanRun,
+  usePlans,
   usePlanTransition,
   useStartPlanWork,
   type PlanDetail,
@@ -50,6 +52,27 @@ export function PlanReadyDialog({
   const [testerIds, setTesterIds] = useState<string[]>([]);
   const [documenterId, setDocumenterId] = useState("");
   const [supervisorId, setSupervisorId] = useState("");
+
+  // Issue 127 follow-up: the team of the channel's latest started plan is the
+  // default, shown as a summary; "Change team" opens the pickers.
+  const plans = usePlans(undefined, open);
+  const previous = useMemo(
+    () =>
+      (plans.data ?? [])
+        .filter(
+          (p) =>
+            p.id !== detail.plan.id &&
+            p.channel_id === detail.plan.channel_id &&
+            p.state !== "draft" &&
+            p.state !== "ready",
+        )
+        .sort((a, b) => b.number - a.number)[0],
+    [plans.data, detail.plan.id, detail.plan.channel_id],
+  );
+  const previousRun = usePlanRun(previous?.id, open && Boolean(previous));
+  const [prefilled, setPrefilled] = useState(false);
+  const [editTeam, setEditTeam] = useState(false);
+  const [fromPrevious, setFromPrevious] = useState(false);
 
   const activeAgents = useMemo(
     () =>
@@ -116,6 +139,32 @@ export function PlanReadyDialog({
       !testerIds.includes(a.id) &&
       a.id !== documenterId,
   );
+
+  // Adjust state while rendering (React's pattern for state derived from a fetch), once per dialog.
+  const run = previousRun.data;
+  if (open && !prefilled && run && actors) {
+    const alive = (id?: string | null) =>
+      Boolean(id) && actors.has(id!) && actors.get(id!)?.state !== "archived";
+    setPrefilled(true);
+    if (alive(run.orchestrator_id)) {
+      setOrchestratorId(run.orchestrator_id);
+      setWorkerIds(run.worker_ids.filter(alive));
+      setReviewerIds(run.reviewer_ids.filter(alive));
+      setTesterIds(run.tester_ids.filter(alive));
+      setDocumenterId(alive(run.documenter_id) ? run.documenter_id! : "");
+      setSupervisorId(alive(run.supervisor_id) ? run.supervisor_id! : "");
+      setApproveBreakdown(run.approve_breakdown);
+      setFromPrevious(true);
+    }
+  }
+  const handle = (id: string) => `@${actors?.get(id)?.handle ?? "?"}`;
+  const handles = (list: string[]) =>
+    list.length ? list.map(handle).join(", ") : t("ready.teamHuman");
+  const showSummary =
+    fromPrevious &&
+    Boolean(orchestratorId) &&
+    workerIds.length > 0 &&
+    !editTeam;
 
   const blocked = detail.not_ready;
   const readyOk =
@@ -248,148 +297,194 @@ export function PlanReadyDialog({
           <legend className="px-1 text-meta font-semibold text-fg-muted">
             {t("ready.f2Section")}
           </legend>
-          <p className="text-meta text-fg-subtle">{t("ready.f2Hint")}</p>
+          {showSummary ? (
+            <div className="flex flex-col gap-2 text-meta">
+              {previous ? (
+                <p className="text-fg-subtle">
+                  {t("ready.teamFrom", { ref: previous.ref })}
+                </p>
+              ) : null}
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                <dt className="text-fg-muted">{t("ready.f2Orchestrator")}</dt>
+                <dd className="font-mono text-fg">{handle(orchestratorId)}</dd>
+                <dt className="text-fg-muted">{t("ready.f2Workers")}</dt>
+                <dd className="font-mono text-fg">{handles(workerIds)}</dd>
+                <dt className="text-fg-muted">{t("ready.teamReviewers")}</dt>
+                <dd className="font-mono text-fg">{handles(reviewerIds)}</dd>
+                <dt className="text-fg-muted">{t("ready.teamTesters")}</dt>
+                <dd className="font-mono text-fg">{handles(testerIds)}</dd>
+              </dl>
+              <div>
+                <Button size="sm" onClick={() => setEditTeam(true)}>
+                  {t("ready.changeTeam")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="text-meta text-fg-subtle">{t("ready.f2Hint")}</p>
 
-          <label className="flex flex-col gap-1 text-meta">
-            <span className="font-medium text-fg">
-              {t("ready.f2Orchestrator")}
-            </span>
-            <Select
-              value={orchestratorId}
-              onChange={(e) => {
-                const next = e.target.value;
-                setOrchestratorId(next);
-                setWorkerIds((prev) => prev.filter((id) => id !== next));
-              }}
-            >
-              <option value="">{t("ready.f2OrchestratorPlaceholder")}</option>
-              {orchestrators.map((a) => (
-                <option key={a.id} value={a.id}>
-                  @{a.handle} ({a.display_name})
-                </option>
-              ))}
-            </Select>
-          </label>
-
-          <div className="flex flex-col gap-1.5 text-meta">
-            <span className="font-medium text-fg">{t("ready.f2Workers")}</span>
-            <AgentChecks
-              agents={workers}
-              selected={workerIds}
-              onToggle={toggle(setWorkerIds)}
-              idPrefix="plan-ready-worker"
-              empty={t("ready.f2WorkersEmpty")}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5 text-meta">
-            <span className="font-medium text-fg">
-              {t("ready.f2Reviewers")}
-            </span>
-            <span className="text-fg-subtle">{t("ready.f2ReviewersHint")}</span>
-            <AgentChecks
-              agents={reviewers}
-              selected={reviewerIds}
-              onToggle={toggle(setReviewerIds)}
-              idPrefix="plan-ready-reviewer"
-              empty={t("ready.f2RoleEmpty")}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5 text-meta">
-            <span className="font-medium text-fg">{t("ready.f2Testers")}</span>
-            <span className="text-fg-subtle">{t("ready.f2TestersHint")}</span>
-            <AgentChecks
-              agents={testers}
-              selected={testerIds}
-              onToggle={toggle(setTesterIds)}
-              idPrefix="plan-ready-tester"
-              empty={t("ready.f2RoleEmpty")}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">
-                {t("ready.f2Documenter")}
-              </span>
-              <Select
-                value={documenterId}
-                onChange={(e) => setDocumenterId(e.target.value)}
-              >
-                <option value="">{t("ready.f2None")}</option>
-                {documenters.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    @{a.handle}
+              <label className="flex flex-col gap-1 text-meta">
+                <span className="font-medium text-fg">
+                  {t("ready.f2Orchestrator")}
+                </span>
+                <Select
+                  value={orchestratorId}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setOrchestratorId(next);
+                    setWorkerIds((prev) => prev.filter((id) => id !== next));
+                  }}
+                >
+                  <option value="">
+                    {t("ready.f2OrchestratorPlaceholder")}
                   </option>
-                ))}
-              </Select>
-            </label>
-            <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">
-                {t("ready.f2Supervisor")}
-              </span>
-              <Select
-                value={supervisorId}
-                onChange={(e) => setSupervisorId(e.target.value)}
-              >
-                <option value="">{t("ready.f2None")}</option>
-                {supervisors.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    @{a.handle}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </div>
+                  {orchestrators.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      @{a.handle} ({a.display_name})
+                    </option>
+                  ))}
+                </Select>
+              </label>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">
-                {t("ready.f2Parallelism")}
-              </span>
-              <Input
-                type="number"
-                min={1}
-                max={20}
-                value={parallelism}
-                onChange={(e) => setParallelism(e.target.value)}
-                placeholder={String(Math.max(1, workerIds.length || 1))}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">{t("ready.f2Budget")}</span>
-              <Input
-                type="number"
-                min={1}
-                value={budgetRuns}
-                onChange={(e) => setBudgetRuns(e.target.value)}
-                placeholder={t("ready.f2BudgetPlaceholder")}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-meta">
-              <span className="font-medium text-fg">
-                {t("ready.f2Environment")}
-              </span>
-              <Input
-                type="text"
-                maxLength={100}
-                value={targetEnvironment}
-                onChange={(e) => setTargetEnvironment(e.target.value)}
-                placeholder={t("ready.f2EnvironmentPlaceholder")}
-              />
-            </label>
-          </div>
+              <div className="flex flex-col gap-1.5 text-meta">
+                <span className="font-medium text-fg">
+                  {t("ready.f2Workers")}
+                </span>
+                <AgentChecks
+                  agents={workers}
+                  selected={workerIds}
+                  onToggle={toggle(setWorkerIds)}
+                  idPrefix="plan-ready-worker"
+                  empty={t("ready.f2WorkersEmpty")}
+                />
+              </div>
 
-          <label className="flex items-center justify-between gap-2 text-meta">
-            <span className="font-medium text-fg">
-              {t("ready.f2ApproveBreakdown")}
-            </span>
-            <Switch
-              checked={approveBreakdown}
-              onCheckedChange={setApproveBreakdown}
-            />
-          </label>
+              <div className="flex flex-col gap-1.5 text-meta">
+                <span className="font-medium text-fg">
+                  {t("ready.f2Reviewers")}
+                </span>
+                <span className="text-fg-subtle">
+                  {t("ready.f2ReviewersHint")}
+                </span>
+                <AgentChecks
+                  agents={reviewers}
+                  selected={reviewerIds}
+                  onToggle={toggle(setReviewerIds)}
+                  idPrefix="plan-ready-reviewer"
+                  empty={t("ready.f2RoleEmpty")}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5 text-meta">
+                <span className="font-medium text-fg">
+                  {t("ready.f2Testers")}
+                </span>
+                <span className="text-fg-subtle">
+                  {t("ready.f2TestersHint")}
+                </span>
+                <AgentChecks
+                  agents={testers}
+                  selected={testerIds}
+                  onToggle={toggle(setTesterIds)}
+                  idPrefix="plan-ready-tester"
+                  empty={t("ready.f2RoleEmpty")}
+                />
+              </div>
+            </>
+          )}
+
+          <details className="text-meta">
+            <summary className="cursor-pointer font-medium text-fg-muted">
+              {t("ready.advanced")}
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-meta">
+                  <span className="font-medium text-fg">
+                    {t("ready.f2Documenter")}
+                  </span>
+                  <Select
+                    value={documenterId}
+                    onChange={(e) => setDocumenterId(e.target.value)}
+                  >
+                    <option value="">{t("ready.f2None")}</option>
+                    {documenters.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        @{a.handle}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label className="flex flex-col gap-1 text-meta">
+                  <span className="font-medium text-fg">
+                    {t("ready.f2Supervisor")}
+                  </span>
+                  <Select
+                    value={supervisorId}
+                    onChange={(e) => setSupervisorId(e.target.value)}
+                  >
+                    <option value="">{t("ready.f2None")}</option>
+                    {supervisors.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        @{a.handle}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="flex flex-col gap-1 text-meta">
+                  <span className="font-medium text-fg">
+                    {t("ready.f2Parallelism")}
+                  </span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={parallelism}
+                    onChange={(e) => setParallelism(e.target.value)}
+                    placeholder={String(Math.max(1, workerIds.length || 1))}
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-meta">
+                  <span className="font-medium text-fg">
+                    {t("ready.f2Budget")}
+                  </span>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={budgetRuns}
+                    onChange={(e) => setBudgetRuns(e.target.value)}
+                    placeholder={t("ready.f2BudgetPlaceholder")}
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-meta">
+                  <span className="font-medium text-fg">
+                    {t("ready.f2Environment")}
+                  </span>
+                  <Input
+                    type="text"
+                    maxLength={100}
+                    value={targetEnvironment}
+                    onChange={(e) => setTargetEnvironment(e.target.value)}
+                    placeholder={t("ready.f2EnvironmentPlaceholder")}
+                  />
+                </label>
+              </div>
+
+              <label className="flex items-center justify-between gap-2 text-meta">
+                <span className="font-medium text-fg">
+                  {t("ready.f2ApproveBreakdown")}
+                </span>
+                <Switch
+                  checked={approveBreakdown}
+                  onCheckedChange={setApproveBreakdown}
+                />
+              </label>
+            </div>
+          </details>
 
           {budgetQuery.data &&
           (budgetQuery.data.plan_estimate ||

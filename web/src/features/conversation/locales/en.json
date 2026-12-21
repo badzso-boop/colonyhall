@@ -63,7 +63,9 @@
     "questions": "Open questions",
     "storageFull": "Storage full",
     "alsoToChannel": "Also send to #{{name}}",
-    "emoji": "Emoji"
+    "emoji": "Emoji",
+    "preview": "Ask for a live preview",
+    "previewAsk": "Please start a live preview (preview_start) of the app with a compose.yaml."
   },
   "commands": {
     "schedule": "A one-off scheduled message",
@@ -365,7 +367,8 @@
     "send": "Send",
     "done": "Your answer: {{label}}"
   },
-  "split": {
-    "open": "Open in split view"
+  "taskFrame": {
+    "replies_one": "{{count}} reply",
+    "replies_other": "{{count}} replies"
   }
 }

@@ -5,7 +5,7 @@
     "breakdown": "Bontás",
     "in_progress": "Folyamatban",
     "integration_test": "Integrációs teszt",
-    "acceptance": "Átvételre vár",
+    "acceptance": "Kész, kipróbálásra vár",
     "closed": "Lezárva",
     "paused": "Szünetel",
     "cancelled": "Elvetve",
@@ -25,7 +25,8 @@
     "submit": "Létrehozás",
     "cancel": "Mégse",
     "close": "Bezárás",
-    "created": "Létrehozva: {{ref}}"
+    "created": "Létrehozva: {{ref}}",
+    "more": "További beállítások"
   },
   "actions": {
     "goReady": "Mehet ▶",
@@ -69,7 +70,13 @@
     "f2CostMeasured": "Mért heti fogyásbecslés: ~{{pct}}% ({{s}}S + {{m}}M feladat).",
     "f2AccountBudget": "{{label}}: mai keret {{used}}/{{allow}}% (maradt {{rem}}%)",
     "cancel": "Mégse",
-    "close": "Bezárás"
+    "close": "Bezárás",
+    "teamFrom": "Az előző terv ({{ref}}) csapata:",
+    "teamReviewers": "Reviewerek",
+    "teamTesters": "Tesztelők",
+    "teamHuman": "ember",
+    "changeTeam": "Csapat módosítása",
+    "advanced": "További beállítások"
   },
   "doc": {
     "emptyTitle": "Még nincs érvényes tervverzió",

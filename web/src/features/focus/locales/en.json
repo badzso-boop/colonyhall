@@ -6,7 +6,6 @@
     "expand": "Expand sidebar",
     "attention": "Needs your attention",
     "attentionEmpty": "Nothing waiting for your decision.",
-    "metrics": "Metrics & A/B",
     "plans": "Plans",
     "plansEmpty": "No plans yet.",
     "filterLabel": "Plan state filter",
@@ -34,7 +33,7 @@
     "work_blocked": "Blocked: {{ref}}",
     "plan_paused": "Plan paused: only a human resumes it",
     "work_final_pr": "Final PR waiting for merge",
-    "plan_acceptance": "Waiting for your acceptance: try it and accept it",
+    "plan_acceptance": "Done: try it, and accept it if it works",
     "work_budget_exhausted": "Daily budget exhausted",
     "budgetSummary": "Daily budget used ({{used}}/{{allow}}%): {{count}} task(s) waiting.",
     "budgetAdd10": "+10% today",
@@ -61,8 +60,6 @@
     "attention": "Attention"
   },
   "mobile": {
-    "fullscreen": "Fullscreen reading",
-    "exitFullscreen": "Exit fullscreen",
     "navLabel": "Focus views"
   },
   "resize": "Resize split",
@@ -78,7 +75,6 @@
   },
   "metrics": {
     "title": "Focus Metrics & A/B",
-    "backToFocus": "Back to Focus",
     "addBaseline": "Record channel baseline",
     "gate": {
       "title": "Decision gate",

@@ -46,7 +46,7 @@ Fix lista a PWA (`/app/`) kézi végigpróbálásához (31–33. kör és a 2026
 - [ ] **K-11** Olvasatlan beszélgetés félkövér, megemlítésnél piros számláló; az aktív sor piros bal csíkkal kiemelt.
 - [ ] **K-12** A böngészőfül címében a megemlítések száma, a faviconon piros pötty, ha van olvasatlan megemlítés.
 - [ ] **K-13** A szerver leállításakor (vagy a hálózat bontásakor) kb. 3 másodperc után „Újracsatlakozás…” sáv jelenik meg, visszaálláskor eltűnik, és a kimaradt üzenetek megjönnek.
-- [ ] **K-14** [📱] Telefonon alsó sáv (Beszélgetések, Válaszra vár, Agentek, Több), a kezdőképernyő a beszélgetéslista.
+- [ ] **K-14** [📱] Telefonon nincs külön alsó sáv; a kezdőképernyő a beszélgetéslista, a ☰ és a Válaszra vár a fejlécben.
 
 ## 3. Hírfolyam és szerkesztő (31. kör)
 
@@ -280,7 +280,7 @@ Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren. (Kikapcsolt kapcsoló melle
 - [ ] **K-158** **Fókusz 3 oszlopos asztali nézet (`/app/focus`):** Bal oszlop összecsukható/kinyitható, tetején a prioritásos „Figyelmed kell” lista (`delete_request`, `plan_ready_proposed`) és alatta az állapot szerint szűrhető Tervek lista + „Új terv” gomb. Középen a kiválasztott terv beszélgetése (`ThreadPane`), jobb oldalon átméretezhető elválasztóval a „Terv” és „Napló” fülek.
 - [ ] **K-159** **Blokk-idézés, változásjelzés és érvénytelenségi banner:** A Terv fülön egy `§N.M` blokkon az „Idézd” gombra kattintva beszúrja a `> [P-N §N.M] …` idézetet a szál szövegmezőjébe. Ha érkezett érvénytelen tervverzió, piros figyelmeztetés mutatja a hibákat az utolsó érvényes verzió felett; a „Mi változott?” szűrő a választott korábbi verzióhoz képesti módosult blokkokat emeli ki.
 - [ ] **K-160** **Törlési kérelem és „Mehet ▶” dialógus:** Függőben lévő `delete_request` kártyán a „Jóváhagyás”/„Elutasítás” azonnal dönt és frissíti a Figyelmed kell listát. A „Mehet ▶” gomb a szerver készültségi (`not_ready`) listáját és a még inaktív F2 ütemezési mezőket mutatja; hiányzó feltételnél tiltja a megerősítést, teljes tervnél `ready` állapotba léptet.
-- [ ] **K-161** **Telefonos Fókusz nézet (<768 px):** Alul 3 fül („Beszélgetés”, „Terv”, „Figyelmed kell”), a Terv fülön fejezetugróval és teljes képernyős olvasás gombbal; az „Idézd” gomb beszúrja az idézetet és átvált a Beszélgetés fülre.
+- [ ] **K-161** **Telefonos Fókusz nézet (<768 px):** Alul 3 fül („Beszélgetés”, „Terv”, „Figyelmed kell”), a Terv fülön fejezetugróval (teljes képernyős gomb nincs); az „Idézd” gomb beszúrja az idézetet és átvált a Beszélgetés fülre.
 
 ## 27. Élő tesztnézet (Fókusz 11. rész, `COLONY_FEATURE_FOCUS=1`)
 
@@ -331,7 +331,7 @@ Előfeltétel: egy futó terv, a „Mehet” REST-en `supervisor_id`-val (egy `s
 
 Előfeltétel: `COLONY_FEATURE_FOCUS=1` a szerveren, legalább egy lezárt/integrált és egy csatornás munka-szál, adminisztrátor felhasználó.
 
-- [ ] **K-181** **Mérőszámok és A/B felület (`/app/focus/metrics`):** A Fókusz oldalsáv tetején lévő grafikon ikonra kattintva megnyílik a mérőszámok nézet: látható a §16.0 kapu állapota (`>= 2` lezárt terv, `<= 5` nem-F2 kártya, `<= 2,0×` futás/becslés), az A/B összehasonlító kártya (Fókusz vs. Csatornák és az élő csatornás feature szálak listája), a tervenkénti §15.1 tábla és a §19.13 munkamenet-hatékonyság (`stale_ratio`, munkamenet nélküli/eleji kontextusátlag, blokkolt várakozási idő). Adminként új viszonyítási alap menthető a `POST /api/v1/focus/ab-baselines` űrlapon.
+- [ ] **K-181** **Mérőszámok és A/B felület (Audit → Fókusz-mérések, `/app/admin/audit/focus`):** az Audit fülei között megnyílik a mérőszámok nézet (a Fókuszban nincs rá ikon): látható a §16.0 kapu állapota (`>= 2` lezárt terv, `<= 5` nem-F2 kártya, `<= 2,0×` futás/becslés), az A/B összehasonlító kártya (Fókusz vs. Csatornák és az élő csatornás feature szálak listája), a tervenkénti §15.1 tábla és a §19.13 munkamenet-hatékonyság (`stale_ratio`, munkamenet nélküli/eleji kontextusátlag, blokkolt várakozási idő). Adminként új viszonyítási alap menthető a `POST /api/v1/focus/ab-baselines` űrlapon.
 - [ ] **K-182** **Alapértelmezett nyitónézet (`default_view`):** A Beállításokban bekapcsolt Fókusz mellett átállítható az „Alapértelmezett nézet” `Fókusz`-ra; az `/` megnyitása `/app/focus`-ra irányít, és a Fókusz kapcsoló kikapcsolásakor automatikusan `Csatornák`-ra áll vissza.
 
 ## 33. Környezetek és telepítés (Fókusz 13. rész, `COLONY_FEATURE_FOCUS=1`)

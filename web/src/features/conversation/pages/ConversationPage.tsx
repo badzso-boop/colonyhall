@@ -7,14 +7,13 @@ import { useNavigate, useParams } from "react-router";
 import { toast } from "@/shared/ui";
 import { useChannels } from "../api";
 import { ConversationView } from "../components/ConversationView";
-import { SplitButton } from "../components/SplitButton";
 import type { Channel } from "../model";
 
 export default function ConversationPage() {
   const { channelId = "" } = useParams();
   const channels = useChannels();
   useLeftChannelToast(channelId, channels.data?.find((c) => c.id === channelId));
-  return <ConversationView channelId={channelId} headerExtra={<SplitButton channelId={channelId} />} />;
+  return <ConversationView channelId={channelId} />;
 }
 
 /**

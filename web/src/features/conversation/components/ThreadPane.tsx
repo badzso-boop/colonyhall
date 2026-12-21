@@ -28,7 +28,7 @@ import { MessageItem } from "./MessageItem";
 const NEAR_BOTTOM = 80;
 
 /** The thread pane (round 31, part 5): the root, its replies, a composer of its own. */
-export function ThreadPane({ rootId, hideClose = false }: { rootId: string; hideClose?: boolean }) {
+export function ThreadPane({ rootId, hideClose = false, focus = false }: { rootId: string; hideClose?: boolean; focus?: boolean }) {
   const { t, i18n } = useTranslation("conversation");
   const locale = localeOf(i18n.language);
   const [, dispatch] = usePanes();
@@ -97,7 +97,7 @@ export function ThreadPane({ rootId, hideClose = false }: { rootId: string; hide
       {channel && channel.kind !== "dm" ? <span className="truncate text-ui text-fg-muted"># {channel.name}</span> : null}
       <span className="ml-auto flex shrink-0 items-center gap-1">
         <ThreadSessionBadge threadRootId={rootId} />
-        {human && channelId ? <PreviewHeaderButton channelId={channelId} threadRootId={rootId} target="thread" /> : null}
+        {human && channelId ? <PreviewHeaderButton channelId={channelId} threadRootId={rootId} /> : null}
         {host.actions?.(rootId)}
         {hideClose ? null : <IconButton label={t("message.closeThread")} icon={<X className="size-4" />} onClick={() => host.close(rootId)} />}
       </span>
@@ -147,7 +147,8 @@ export function ThreadPane({ rootId, hideClose = false }: { rootId: string; hide
         placeholder={t("composer.threadPlaceholder")}
         tray={tray}
         readOnly={Boolean(channel?.archived_at)}
-        alsoToChannel={channel && channel.kind !== "dm" ? channel.name : undefined}
+        // A plan's thread (Focus) stays in the plan: no "send to the channel too" there.
+        alsoToChannel={!focus && channel && channel.kind !== "dm" ? channel.name : undefined}
       />
     </DropZone>
   );

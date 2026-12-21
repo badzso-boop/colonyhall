@@ -13,6 +13,7 @@ import { useMarkRead, useMessages } from "../api";
 import { mainStream, type Actor, type Channel } from "../model";
 import { CompactionLive } from "@/features/compaction";
 import { MessageItem, type MessageHandlers, type Viewer } from "./MessageItem";
+import { TaskFrameRow, taskFrameOf } from "./TaskFrameRow";
 
 const NEAR_BOTTOM = 80;
 /** How many older pages a link may load while looking for its message. */
@@ -219,15 +220,22 @@ export function Feed({ channel, actors, viewer, handlers }: { channel: Channel; 
                   {t("message.newMessages")}
                 </div>
               ) : null}
-              <MessageItem
-                message={it.message}
-                actors={actors}
-                handles={handles}
-                viewer={lockedViewer}
-                locale={locale}
-                summary={channel.kind !== "dm"}
-                {...handlers}
-              />
+              {(() => {
+                const frame = taskFrameOf(it.message);
+                return frame ? (
+                  <TaskFrameRow message={it.message} frame={frame} onOpenThread={handlers.onOpenThread} />
+                ) : (
+                  <MessageItem
+                    message={it.message}
+                    actors={actors}
+                    handles={handles}
+                    viewer={lockedViewer}
+                    locale={locale}
+                    summary={channel.kind !== "dm"}
+                    {...handlers}
+                  />
+                );
+              })()}
             </div>
           ),
         )}

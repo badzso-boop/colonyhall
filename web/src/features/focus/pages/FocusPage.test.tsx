@@ -242,7 +242,7 @@ test("FocusPage shows disabled notice when COLONY_FEATURE_FOCUS is off", async (
   ).toBeTruthy();
 });
 
-test("FocusPage renders phone 3 bottom tabs and fullscreen toggle in narrow mode", async () => {
+test("FocusPage renders the phone's 3 bottom tabs and no fullscreen toggle (issue 127 follow-up)", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -257,21 +257,10 @@ test("FocusPage renders phone 3 bottom tabs and fullscreen toggle in narrow mode
   );
 
   expect(await screen.findByText("Teszt követelmény")).toBeTruthy();
-  expect(
-    screen.getByRole("navigation", { name: "Fókusz nézetek" }),
-  ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Teljes képernyős olvasás" }),
-  );
-  expect(
-    screen.queryByRole("navigation", { name: "Fókusz nézetek" }),
-  ).toBeNull();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Kilépés a teljes képernyőből" }),
-  );
-  expect(
-    screen.getByRole("navigation", { name: "Fókusz nézetek" }),
-  ).toBeTruthy();
+  const nav = screen.getByRole("navigation", { name: "Fókusz nézetek" });
+  expect(nav.querySelectorAll("button")).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Teljes képernyős olvasás" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /mérőszám/i })).toBeNull();
 });
 
 test("FocusPage shows Munkák tab when plan is in breakdown/in_progress and opens it from attention", async () => {

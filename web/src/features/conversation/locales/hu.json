@@ -63,7 +63,9 @@
     "questions": "Nyitott kérdések",
     "storageFull": "Megtelt a tárhely",
     "alsoToChannel": "Küldés a #{{name}} csatornába is",
-    "emoji": "Emoji"
+    "emoji": "Emoji",
+    "preview": "Élő előnézet kérése",
+    "previewAsk": "Kérlek, indíts élő előnézetet (preview_start) az alkalmazásról egy compose.yaml-lal."
   },
   "commands": {
     "schedule": "Egyszeri ütemezett üzenet",
@@ -365,7 +367,8 @@
     "send": "Küldés",
     "done": "Válaszod: {{label}}"
   },
-  "split": {
-    "open": "Megnyitás osztott nézetben"
+  "taskFrame": {
+    "replies_one": "{{count}} válasz",
+    "replies_other": "{{count}} válasz"
   }
 }

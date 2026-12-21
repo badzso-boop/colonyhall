@@ -415,3 +415,94 @@ test("PlanReadyDialog shows budget estimate and PlanLogView renders budget overr
   expect(screen.getByText("Napi többlet")).toBeTruthy();
   expect(screen.getByText("+10% ma")).toBeTruthy();
 });
+
+test("PlanReadyDialog offers the channel's previous plan's team as a summary (issue 127 follow-up)", async () => {
+  const agent = (id: string, handle: string, agent_role: string) => ({
+    id,
+    kind: "agent",
+    handle,
+    display_name: handle,
+    role: "member",
+    agent_role,
+    state: "active",
+    created_at: "",
+  });
+  const calls = stubApi(({ method, path }) => {
+    if (path === "/actors")
+      return json({
+        actors: [
+          agent("o1", "orch", "orchestrator"),
+          agent("w1", "coder-1", "worker"),
+          agent("t1", "tester-1", "tester"),
+        ],
+      });
+    if (path === "/plans")
+      return json({
+        plans: [
+          { ...basePlan, state: "ready" },
+          { ...basePlan, id: "p0", number: 0, ref: "P-0", state: "closed" },
+          {
+            ...basePlan,
+            id: "px",
+            number: 5,
+            ref: "P-5",
+            state: "closed",
+            channel_id: "other",
+          },
+        ],
+      });
+    if (path === "/plans/p0/run")
+      return json({
+        plan_id: "p0",
+        orchestrator_id: "o1",
+        worker_ids: ["w1", "gone"],
+        reviewer_ids: [],
+        tester_ids: ["t1"],
+        final_prs: [],
+        parallelism: 2,
+        runs_used: 10,
+        target_environment: "",
+        approve_breakdown: false,
+        breakdown_state: "approved",
+        breakdown_note: "",
+        approved_by: "u1",
+        created_at: "",
+        updated_at: "",
+      });
+    if (method === "POST" && path === "/plans/p1/go")
+      return json({ plan_id: "p1", breakdown_state: "open" }, 201);
+    return undefined;
+  });
+
+  renderWithProviders(
+    <PlanReadyDialog
+      open
+      onOpenChange={() => {}}
+      detail={{
+        plan: { ...basePlan, state: "ready" },
+        not_ready: [],
+        pending_delete_requests: 0,
+      }}
+    />,
+  );
+
+  expect(await screen.findByText("Az előző terv (P-0) csapata:")).toBeTruthy();
+  expect(screen.getByText("@tester-1")).toBeTruthy();
+  // No pickers until "Change team".
+  expect(screen.queryByRole("checkbox", { name: "@coder-1" })).toBeNull();
+  expect(calls.some((c) => c.path === "/plans/px/run")).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "Indítás (Mehet ▶)" }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.path === "/plans/p1/go")).toBe(true),
+  );
+  expect(calls.find((c) => c.path === "/plans/p1/go")!.body).toMatchObject({
+    orchestrator_id: "o1",
+    worker_ids: ["w1"],
+    tester_ids: ["t1"],
+    approve_breakdown: false,
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Csapat módosítása" }));
+  expect(screen.getByRole("checkbox", { name: "@coder-1" })).toBeTruthy();
+});

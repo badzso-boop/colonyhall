@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { CalendarClock, Camera, FileText, FolderOpen, Image as ImageIcon, Paperclip, Plus, RotateCw, SendHorizontal, SquareTerminal, X } from "lucide-react";
+import { CalendarClock, Camera, FileText, FolderOpen, Image as ImageIcon, MonitorPlay, Paperclip, Plus, RotateCw, SendHorizontal, SquareTerminal, X } from "lucide-react";
 import { activeMention, cn, formatBytes, insertMention, matchCommands, openScheduleBuilder, parseCommand, randomId, rankMentions, useActivePane, useComposerInsert, useShortcut } from "@/shared/lib";
 import { useWidth } from "@/shared/hooks";
 import { Avatar, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, Notice, toast } from "@/shared/ui";
@@ -403,6 +403,17 @@ export function Composer({ channelId, threadRootId, placeholder, tray, readOnly,
               }
             >
               {t("composer.schedule")}
+            </MenuItem>
+            <MenuItem
+              icon={<MonitorPlay aria-hidden className="size-4" />}
+              onSelect={() => {
+                // The agent starts a first preview with its own compose file: the request goes in the text.
+                const ask = t("composer.previewAsk");
+                setText((s) => (s && !s.endsWith(" ") ? `${s} ` : s) + ask);
+                setCaret(Number.MAX_SAFE_INTEGER);
+              }}
+            >
+              {t("composer.preview")}
             </MenuItem>
             {width === "narrow" ? (
               <MenuItem icon={<Camera aria-hidden className="size-4" />} onSelect={() => cameraInput.current?.click()}>

@@ -3,6 +3,7 @@
 
 import {
   Activity,
+  BarChart3,
   Bot,
   CalendarDays,
   Clock,
@@ -112,6 +113,7 @@ export const sectionTabs: Record<Section, SectionTab[]> = {
     { route: "/admin/audit", icon: FileClock, label: "pages.adminAudit", end: true },
     { route: "/admin/audit/decisions", icon: Gavel, label: "pages.decisions" },
     { route: "/admin/audit/sessions", icon: Layers, label: "pages.sessions", feature: "focus" },
+    { route: "/admin/audit/focus", icon: BarChart3, label: "pages.focusMetrics", feature: "focus" },
   ],
 };
 

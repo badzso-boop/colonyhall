@@ -25,7 +25,8 @@
     "adminUsers": "Users",
     "adminTokens": "Tokens",
     "adminAudit": "Audit",
-    "adminStatus": "System status"
+    "adminStatus": "System status",
+    "focusMetrics": "Focus metrics"
   },
   "search": "Search or command…",
   "questions": "Waiting for you",
@@ -58,12 +59,6 @@
   "theme": "Theme",
   "language": "Language",
   "logout": "Sign out",
-  "tabs": {
-    "conversations": "Conversations",
-    "questions": "Waiting",
-    "agents": "Agents",
-    "more": "More"
-  },
   "devPage": "Dev page",
   "panes": {
     "work": "Work pane",
