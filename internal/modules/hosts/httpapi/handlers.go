@@ -321,7 +321,7 @@ func Register(mux *http.ServeMux, svc *hosts.Service, auth identity.RequestAuthe
 		}
 		mcpServers := make([]apispec.HostMcpServer, 0, len(cfg.MCPServers))
 		for _, m := range cfg.MCPServers {
-			mcpServers = append(mcpServers, apispec.HostMcpServer{
+			item := apispec.HostMcpServer{
 				ConnectorId:   m.ConnectorID,
 				Slug:          m.Slug,
 				Command:       m.Command,
@@ -331,7 +331,37 @@ func Register(mux *http.ServeMux, svc *hosts.Service, auth identity.RequestAuthe
 				Sandbox:       m.Sandbox,
 				Network:       m.Network,
 				Revision:      m.Revision,
-			})
+			}
+			if m.Project != nil {
+				p := &apispec.HostMcpProject{
+					Version:      m.Project.Version,
+					SourceKind:   apispec.HostMcpProjectSourceKind(m.Project.SourceKind),
+					Runtime:      apispec.HostMcpProjectRuntime(m.Project.Runtime),
+					StartCommand: m.Project.StartCommand,
+					StartArgs:    m.Project.StartArgs,
+				}
+				if m.Project.ArchiveSHA256 != "" {
+					p.ArchiveSha256 = httpx.Ptr(m.Project.ArchiveSHA256)
+				}
+				if m.Project.ArchiveFormat != "" {
+					af := apispec.HostMcpProjectArchiveFormat(m.Project.ArchiveFormat)
+					p.ArchiveFormat = &af
+				}
+				if m.Project.GitURL != "" {
+					p.GitUrl = httpx.Ptr(m.Project.GitURL)
+				}
+				if m.Project.GitRef != "" {
+					p.GitRef = httpx.Ptr(m.Project.GitRef)
+				}
+				if m.Project.InstallCommand != "" {
+					p.InstallCommand = httpx.Ptr(m.Project.InstallCommand)
+				}
+				if m.Project.BuildCommand != "" {
+					p.BuildCommand = httpx.Ptr(m.Project.BuildCommand)
+				}
+				item.Project = p
+			}
+			mcpServers = append(mcpServers, item)
 		}
 		out.McpServers = &mcpServers
 		httpx.JSON(w, http.StatusOK, out)

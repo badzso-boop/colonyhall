@@ -21,12 +21,16 @@ import (
 )
 
 func init() {
-	httpx.RegisterForbidden(workshop.ErrForbidden, workshop.ErrOwnerOnly, workshop.ErrHostOwnerOnly, secrets.ErrForbidden)
+	httpx.RegisterForbidden(workshop.ErrForbidden, workshop.ErrOwnerOnly, workshop.ErrHostOwnerOnly, workshop.ErrCustomMCPHostedDisabled, secrets.ErrForbidden)
 	httpx.RegisterValidation(workshop.ErrBadSlug, workshop.ErrBadTitle, workshop.ErrBadKind, workshop.ErrBadAuth,
 		workshop.ErrBadHeader, workshop.ErrSecretNeeded, workshop.ErrSecretAgain, workshop.ErrBadRisk, workshop.ErrNotAgent,
 		workshop.ErrOAuthUnavailable, workshop.ErrOAuthState, workshop.ErrNotOAuth, workshop.ErrSignInAgain,
 		workshop.ErrBadURL, workshop.ErrOAuthTestAfterLogin, workshop.ErrBadHost, workshop.ErrBadCommand,
 		workshop.ErrBadEnvKey, workshop.ErrBadNetwork,
+		workshop.ErrBadArchive, workshop.ErrBadArchiveFormat, workshop.ErrBadArchivePath,
+		workshop.ErrArchiveTooLarge, workshop.ErrArchiveTooManyFiles, workshop.ErrArchiveLinkNotAllowed,
+		workshop.ErrBadGitURL, workshop.ErrBadGitRef, workshop.ErrBadRuntime, workshop.ErrBadSourceKind,
+		workshop.ErrRiskNotAccepted, workshop.ErrNotCustomProject,
 		secrets.ErrNoKeys, secrets.ErrBadValue, secrets.ErrBadName, secrets.ErrBadKind)
 	httpx.RegisterStatus(http.StatusNotFound, workshop.ErrNotFound, workshop.ErrUnknownTool, secrets.ErrNotFound)
 	httpx.RegisterStatus(http.StatusConflict, workshop.ErrSlugTaken, workshop.ErrHostOffline, workshop.ErrLocalMCPRefused)
@@ -76,6 +80,10 @@ func ToAPI(v workshop.ConnectorView) apispec.Connector {
 		out.Sandbox = httpx.Ptr(v.Sandbox)
 		netList := append([]string{}, v.Network...)
 		out.Network = &netList
+		if v.CustomProject {
+			out.CustomProject = httpx.Ptr(true)
+			out.ActiveVersion = httpx.Ptr(v.ActiveVersion)
+		}
 		if v.StdioState != "" {
 			st := apispec.ConnectorStdioState(v.StdioState)
 			out.StdioState = &st
@@ -86,6 +94,13 @@ func ToAPI(v workshop.ConnectorView) apispec.Connector {
 		if len(v.StdioStderr) > 0 {
 			logs := append([]string{}, v.StdioStderr...)
 			out.StdioStderr = &logs
+		}
+		if len(v.StdioBuildOutput) > 0 {
+			buildOut := append([]string{}, v.StdioBuildOutput...)
+			out.StdioBuildOutput = &buildOut
+		}
+		if v.StdioActiveVersion > 0 {
+			out.StdioActiveVersion = httpx.Ptr(v.StdioActiveVersion)
 		}
 	}
 	if v.LastError != "" {
@@ -152,6 +167,7 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 	registerRoutines(mux, svc, wrap)
 	registerAutomations(mux, svc, wrap)
 	registerBundles(mux, svc, wrap)
+	registerCustomMCP(mux, svc, wrap)
 
 	mux.Handle("GET /api/v1/workshop/catalog", wrap(func(w http.ResponseWriter, r *http.Request) {
 		entries, err := svc.ListCatalog(httpx.Actor(r))
@@ -223,7 +239,7 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 			return
 		}
 		out := apispec.ConnectorList{Connectors: make([]apispec.Connector, len(vs)), SecretsAvailable: svc.Secrets.Available(),
-			OauthAvailable: svc.OAuthAvailable()}
+			OauthAvailable: svc.OAuthAvailable(), CustomMcpAvailable: svc.CustomMCPAvailable()}
 		for i, v := range vs {
 			out.Connectors[i] = ToAPI(v)
 		}
@@ -240,7 +256,7 @@ func Register(mux *http.ServeMux, svc *workshop.Service, auth identity.RequestAu
 			Auth: strPtr(req.Auth), HeaderName: req.HeaderName, Secret: req.Secret,
 			OAuthClientID: req.OauthClientId, OAuthClientSecret: req.OauthClientSecret, OAuthScopes: req.OauthScopes,
 			HostID: req.HostId, Command: req.Command, Args: req.Args, Env: req.Env, SecretEnv: req.SecretEnv,
-			Sandbox: req.Sandbox, Network: req.Network}
+			Sandbox: req.Sandbox, Network: req.Network, CustomProject: req.CustomProject}
 		c, err := svc.CreateConnector(r.Context(), httpx.Actor(r), in)
 		v, err := view(r, c, err)
 		one(w, r, v, err, http.StatusCreated)

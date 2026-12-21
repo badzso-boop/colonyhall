@@ -12,6 +12,33 @@ import (
 	"github.com/google/uuid"
 )
 
+const acceptConnectorVersionRisk = `-- name: AcceptConnectorVersionRisk :execrows
+UPDATE connector_version SET risk_accepted_by = $4, risk_accepted_at = $5
+WHERE workspace_id = $1 AND connector_id = $2 AND version = $3
+`
+
+type AcceptConnectorVersionRiskParams struct {
+	WorkspaceID    uuid.UUID
+	ConnectorID    uuid.UUID
+	Version        int32
+	RiskAcceptedBy *uuid.UUID
+	RiskAcceptedAt *time.Time
+}
+
+func (q *Queries) AcceptConnectorVersionRisk(ctx context.Context, arg AcceptConnectorVersionRiskParams) (int64, error) {
+	result, err := q.db.Exec(ctx, acceptConnectorVersionRisk,
+		arg.WorkspaceID,
+		arg.ConnectorID,
+		arg.Version,
+		arg.RiskAcceptedBy,
+		arg.RiskAcceptedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const activateDraftAutomation = `-- name: ActivateDraftAutomation :execrows
 UPDATE automation SET created_by = $3, state = 'active', draft_op = '', expires_at = NULL, updated_at = $4
 WHERE workspace_id = $1 AND id = $2 AND state = 'draft' AND deleted_at IS NULL
@@ -110,6 +137,19 @@ func (q *Queries) ClaimRoutineState(ctx context.Context, arg ClaimRoutineStatePa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const countArchiveRefs = `-- name: CountArchiveRefs :one
+SELECT count(*) FROM connector_version cv
+JOIN connector c ON c.id = cv.connector_id
+WHERE cv.archive_sha256 = $1 AND c.deleted_at IS NULL
+`
+
+func (q *Queries) CountArchiveRefs(ctx context.Context, archiveSha256 string) (int64, error) {
+	row := q.db.QueryRow(ctx, countArchiveRefs, archiveSha256)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countCallsSince = `-- name: CountCallsSince :one
@@ -419,7 +459,7 @@ func (q *Queries) GetAutomationByApproval(ctx context.Context, arg GetAutomation
 }
 
 const getConnector = `-- name: GetConnector :one
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network, custom_project, active_version FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
 type GetConnectorParams struct {
@@ -464,12 +504,14 @@ func (q *Queries) GetConnector(ctx context.Context, arg GetConnectorParams) (Con
 		&i.SecretEnv,
 		&i.Sandbox,
 		&i.Network,
+		&i.CustomProject,
+		&i.ActiveVersion,
 	)
 	return i, err
 }
 
 const getConnectorForUpdate = `-- name: GetConnectorForUpdate :one
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network, custom_project, active_version FROM connector WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE
 `
 
 type GetConnectorForUpdateParams struct {
@@ -514,6 +556,45 @@ func (q *Queries) GetConnectorForUpdate(ctx context.Context, arg GetConnectorFor
 		&i.SecretEnv,
 		&i.Sandbox,
 		&i.Network,
+		&i.CustomProject,
+		&i.ActiveVersion,
+	)
+	return i, err
+}
+
+const getConnectorVersion = `-- name: GetConnectorVersion :one
+SELECT id, workspace_id, connector_id, version, source_kind, archive_sha256, archive_format, archive_size, git_url, git_ref, runtime, install_command, build_command, start_command, start_args, risk_accepted_by, risk_accepted_at, created_by, created_at FROM connector_version WHERE workspace_id = $1 AND connector_id = $2 AND version = $3
+`
+
+type GetConnectorVersionParams struct {
+	WorkspaceID uuid.UUID
+	ConnectorID uuid.UUID
+	Version     int32
+}
+
+func (q *Queries) GetConnectorVersion(ctx context.Context, arg GetConnectorVersionParams) (ConnectorVersion, error) {
+	row := q.db.QueryRow(ctx, getConnectorVersion, arg.WorkspaceID, arg.ConnectorID, arg.Version)
+	var i ConnectorVersion
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ConnectorID,
+		&i.Version,
+		&i.SourceKind,
+		&i.ArchiveSha256,
+		&i.ArchiveFormat,
+		&i.ArchiveSize,
+		&i.GitUrl,
+		&i.GitRef,
+		&i.Runtime,
+		&i.InstallCommand,
+		&i.BuildCommand,
+		&i.StartCommand,
+		&i.StartArgs,
+		&i.RiskAcceptedBy,
+		&i.RiskAcceptedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -805,10 +886,10 @@ const insertConnector = `-- name: InsertConnector :exec
 INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id,
                        oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes,
                        oauth_issuer, oauth_token_endpoint, oauth_notified,
-                       host_id, command, args, env, secret_env, sandbox, network,
+                       host_id, command, args, env, secret_env, sandbox, network, custom_project, active_version,
                        approval_off, risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
+        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33)
 `
 
 type InsertConnectorParams struct {
@@ -835,6 +916,8 @@ type InsertConnectorParams struct {
 	SecretEnv           []byte
 	Sandbox             bool
 	Network             []byte
+	CustomProject       bool
+	ActiveVersion       int32
 	ApprovalOff         bool
 	RiskOverrides       []byte
 	ToolsCache          []byte
@@ -870,6 +953,8 @@ func (q *Queries) InsertConnector(ctx context.Context, arg InsertConnectorParams
 		arg.SecretEnv,
 		arg.Sandbox,
 		arg.Network,
+		arg.CustomProject,
+		arg.ActiveVersion,
 		arg.ApprovalOff,
 		arg.RiskOverrides,
 		arg.ToolsCache,
@@ -878,6 +963,61 @@ func (q *Queries) InsertConnector(ctx context.Context, arg InsertConnectorParams
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+	)
+	return err
+}
+
+const insertConnectorVersion = `-- name: InsertConnectorVersion :exec
+INSERT INTO connector_version (id, workspace_id, connector_id, version, source_kind,
+                               archive_sha256, archive_format, archive_size, git_url, git_ref,
+                               runtime, install_command, build_command, start_command, start_args,
+                               risk_accepted_by, risk_accepted_at, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+`
+
+type InsertConnectorVersionParams struct {
+	ID             uuid.UUID
+	WorkspaceID    uuid.UUID
+	ConnectorID    uuid.UUID
+	Version        int32
+	SourceKind     string
+	ArchiveSha256  string
+	ArchiveFormat  string
+	ArchiveSize    int64
+	GitUrl         string
+	GitRef         string
+	Runtime        string
+	InstallCommand string
+	BuildCommand   string
+	StartCommand   string
+	StartArgs      []byte
+	RiskAcceptedBy *uuid.UUID
+	RiskAcceptedAt *time.Time
+	CreatedBy      uuid.UUID
+	CreatedAt      time.Time
+}
+
+func (q *Queries) InsertConnectorVersion(ctx context.Context, arg InsertConnectorVersionParams) error {
+	_, err := q.db.Exec(ctx, insertConnectorVersion,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.ConnectorID,
+		arg.Version,
+		arg.SourceKind,
+		arg.ArchiveSha256,
+		arg.ArchiveFormat,
+		arg.ArchiveSize,
+		arg.GitUrl,
+		arg.GitRef,
+		arg.Runtime,
+		arg.InstallCommand,
+		arg.BuildCommand,
+		arg.StartCommand,
+		arg.StartArgs,
+		arg.RiskAcceptedBy,
+		arg.RiskAcceptedAt,
+		arg.CreatedBy,
+		arg.CreatedAt,
 	)
 	return err
 }
@@ -1301,8 +1441,57 @@ func (q *Queries) ListAutomationsByDrafter(ctx context.Context, arg ListAutomati
 	return items, nil
 }
 
+const listConnectorVersions = `-- name: ListConnectorVersions :many
+SELECT id, workspace_id, connector_id, version, source_kind, archive_sha256, archive_format, archive_size, git_url, git_ref, runtime, install_command, build_command, start_command, start_args, risk_accepted_by, risk_accepted_at, created_by, created_at FROM connector_version WHERE workspace_id = $1 AND connector_id = $2 ORDER BY version DESC
+`
+
+type ListConnectorVersionsParams struct {
+	WorkspaceID uuid.UUID
+	ConnectorID uuid.UUID
+}
+
+func (q *Queries) ListConnectorVersions(ctx context.Context, arg ListConnectorVersionsParams) ([]ConnectorVersion, error) {
+	rows, err := q.db.Query(ctx, listConnectorVersions, arg.WorkspaceID, arg.ConnectorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConnectorVersion
+	for rows.Next() {
+		var i ConnectorVersion
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ConnectorID,
+			&i.Version,
+			&i.SourceKind,
+			&i.ArchiveSha256,
+			&i.ArchiveFormat,
+			&i.ArchiveSize,
+			&i.GitUrl,
+			&i.GitRef,
+			&i.Runtime,
+			&i.InstallCommand,
+			&i.BuildCommand,
+			&i.StartCommand,
+			&i.StartArgs,
+			&i.RiskAcceptedBy,
+			&i.RiskAcceptedAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listConnectors = `-- name: ListConnectors :many
-SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY slug
+SELECT id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id, approval_off, risk_overrides, tools_cache, tools_cached_at, state, last_error, created_by, created_at, updated_at, deleted_at, oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes, oauth_issuer, oauth_token_endpoint, oauth_notified, host_id, command, args, env, secret_env, sandbox, network, custom_project, active_version FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY slug
 `
 
 func (q *Queries) ListConnectors(ctx context.Context, workspaceID uuid.UUID) ([]Connector, error) {
@@ -1348,6 +1537,8 @@ func (q *Queries) ListConnectors(ctx context.Context, workspaceID uuid.UUID) ([]
 			&i.SecretEnv,
 			&i.Sandbox,
 			&i.Network,
+			&i.CustomProject,
+			&i.ActiveVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -2010,7 +2201,8 @@ UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, sec
                      oauth_client_id = $8, oauth_client_secret_id = $9, oauth_token_secret_id = $10,
                      oauth_scopes = $11, oauth_issuer = $12, oauth_token_endpoint = $13,
                      host_id = $14, command = $15, args = $16, env = $17, secret_env = $18, sandbox = $19, network = $20,
-                     approval_off = $21, risk_overrides = $22, updated_at = $23
+                     custom_project = $21, active_version = $22,
+                     approval_off = $23, risk_overrides = $24, updated_at = $25
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL
 `
 
@@ -2035,6 +2227,8 @@ type UpdateConnectorParams struct {
 	SecretEnv           []byte
 	Sandbox             bool
 	Network             []byte
+	CustomProject       bool
+	ActiveVersion       int32
 	ApprovalOff         bool
 	RiskOverrides       []byte
 	UpdatedAt           time.Time
@@ -2062,6 +2256,8 @@ func (q *Queries) UpdateConnector(ctx context.Context, arg UpdateConnectorParams
 		arg.SecretEnv,
 		arg.Sandbox,
 		arg.Network,
+		arg.CustomProject,
+		arg.ActiveVersion,
 		arg.ApprovalOff,
 		arg.RiskOverrides,
 		arg.UpdatedAt,

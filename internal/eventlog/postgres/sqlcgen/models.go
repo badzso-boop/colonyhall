@@ -424,6 +424,30 @@ type Connector struct {
 	SecretEnv           []byte
 	Sandbox             bool
 	Network             []byte
+	CustomProject       bool
+	ActiveVersion       int32
+}
+
+type ConnectorVersion struct {
+	ID             uuid.UUID
+	WorkspaceID    uuid.UUID
+	ConnectorID    uuid.UUID
+	Version        int32
+	SourceKind     string
+	ArchiveSha256  string
+	ArchiveFormat  string
+	ArchiveSize    int64
+	GitUrl         string
+	GitRef         string
+	Runtime        string
+	InstallCommand string
+	BuildCommand   string
+	StartCommand   string
+	StartArgs      []byte
+	RiskAcceptedBy *uuid.UUID
+	RiskAcceptedAt *time.Time
+	CreatedBy      uuid.UUID
+	CreatedAt      time.Time
 }
 
 type ConsumerOffset struct {

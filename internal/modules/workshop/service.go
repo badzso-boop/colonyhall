@@ -164,15 +164,17 @@ type Approvals interface {
 
 // Service holds the Workshop's use cases.
 type Service struct {
-	Store     Store
-	Secrets   *secrets.Service
-	Remote    Remote
-	Stdio     StdioRelay
-	Hosts     HostLookup
-	OAuth     OAuthClient
-	PublicURL string
-	Approvals Approvals
-	Directory interface {
+	Store       Store
+	Secrets     *secrets.Service
+	Remote      Remote
+	Stdio       StdioRelay
+	Hosts       HostLookup
+	Archives    ArchiveStore
+	Multitenant bool
+	OAuth       OAuthClient
+	PublicURL   string
+	Approvals   Approvals
+	Directory   interface {
 		ActorByID(ctx context.Context, id ids.ID) (identity.Actor, error)
 	}
 	// Actors loads an actor with its live state (including workspace emergency
@@ -252,14 +254,15 @@ type ConnectorInput struct {
 	OAuthClientID     *string
 	OAuthClientSecret *string
 	OAuthScopes       *string
-	// Stdio settings (KindStdio only, #106).
-	HostID    *ids.ID
-	Command   *string
-	Args      *[]string
-	Env       *map[string]string
-	SecretEnv *map[string]string // write-only: empty value deletes that key
-	Sandbox   *bool
-	Network   *[]string
+	// Stdio settings (KindStdio only, #106, #107).
+	HostID        *ids.ID
+	Command       *string
+	Args          *[]string
+	Env           *map[string]string
+	SecretEnv     *map[string]string // write-only: empty value deletes that key
+	Sandbox       *bool
+	Network       *[]string
+	CustomProject *bool
 }
 
 func secretKind(auth string) string {
@@ -316,6 +319,9 @@ func (c *Connector) apply(in ConnectorInput) error {
 		if in.Network != nil {
 			c.Network = append([]string{}, (*in.Network)...)
 		}
+		if in.CustomProject != nil {
+			c.CustomProject = *in.CustomProject
+		}
 		c.BaseURL = ""
 		c.Auth = AuthNone
 		c.HeaderName = ""
@@ -358,7 +364,11 @@ func (s *Service) CreateConnector(ctx context.Context, by identity.Actor, in Con
 		return Connector{}, err
 	}
 	if c.Kind == KindStdio {
-		if err := s.requireHostOwner(ctx, by, c.HostID); err != nil {
+		if c.CustomProject {
+			if err := s.checkCustomMCPHost(ctx, by, c.HostID); err != nil {
+				return Connector{}, err
+			}
+		} else if err := s.requireHostOwner(ctx, by, c.HostID); err != nil {
 			return Connector{}, err
 		}
 		if in.SecretEnv != nil {
@@ -705,10 +715,20 @@ func (s *Service) DeleteConnector(ctx context.Context, by identity.Actor, id ids
 		return err
 	}
 	var seq int64
+	var archiveSHAs []string
 	err := s.Tx.InTx(ctx, func(ctx context.Context) error {
 		c, err := s.Store.GetConnector(ctx, by.WorkspaceID, id)
 		if err != nil {
 			return notFound(err)
+		}
+		if c.CustomProject {
+			if vs, err := s.Store.ListConnectorVersions(ctx, by.WorkspaceID, c.ID); err == nil {
+				for _, v := range vs {
+					if v.ArchiveSHA256 != "" {
+						archiveSHAs = append(archiveSHAs, v.ArchiveSHA256)
+					}
+				}
+			}
 		}
 		now := s.Clock.Now()
 		for _, sid := range []ids.ID{c.SecretID, c.OAuthClientSecretID, c.OAuthTokenSecretID} {
@@ -736,6 +756,13 @@ func (s *Service) DeleteConnector(ctx context.Context, by identity.Actor, id ids
 	})
 	if err == nil {
 		s.notify(seq)
+		if s.Archives != nil {
+			for _, sha := range archiveSHAs {
+				if n, err := s.Store.CountArchiveRefs(ctx, sha); err == nil && n == 0 {
+					_ = s.Archives.Delete(ctx, sha)
+				}
+			}
+		}
 	}
 	return err
 }
@@ -750,9 +777,11 @@ type ConnectorView struct {
 	OAuthConnected       bool
 	HostName             string
 	SecretEnvKeys        []string
-	StdioState           string // starting, running, crashed, refused
+	StdioState           string // building, starting, running, build_failed, crashed, refused
 	StdioError           string
 	StdioStderr          []string
+	StdioBuildOutput     []string
+	StdioActiveVersion   int
 }
 
 // ListConnectors returns the workspace's connectors (owner and admins).
@@ -807,10 +836,15 @@ func (s *Service) view(ctx context.Context, c Connector) ConnectorView {
 				if h.LocalMCP == "disabled" {
 					v.StdioState = "refused"
 					v.StdioError = ErrLocalMCPRefused.Error()
+				} else if c.CustomProject && h.CustomMCP == "disabled" {
+					v.StdioState = "refused"
+					v.StdioError = "custom MCP uploads are disabled in guard.yaml"
 				} else if st, ok := h.MCPStates[c.ID.String()]; ok {
 					v.StdioState = st.State
 					v.StdioError = st.Error
 					v.StdioStderr = append([]string{}, st.Stderr...)
+					v.StdioBuildOutput = append([]string{}, st.BuildOutput...)
+					v.StdioActiveVersion = st.ActiveVersion
 				}
 			}
 		}

@@ -284,12 +284,19 @@ func (s *Supervisor) start(ctx context.Context) error {
 		})
 	}
 	s.mcpMgr = NewMCPManager(MCPManagerConfig{
-		Enabled:          s.Cfg.LocalMCP.Enabled,
-		AllowUnsandboxed: s.Cfg.AllowUnsandboxed,
-		Sandbox:          s.sandbox,
-		StateDir:         filepath.Join(stateDir, "mcp"),
+		Enabled:            s.Cfg.LocalMCP.Enabled,
+		AllowCustomUploads: s.Cfg.LocalMCP.AllowCustomUploads,
+		SharedHosted:       s.Cfg.LocalMCP.SharedHosted,
+		AllowUnsandboxed:   s.Cfg.AllowUnsandboxed,
+		Sandbox:            s.sandbox,
+		StateDir:           filepath.Join(stateDir, "mcp"),
+		BuildTimeout:       s.Cfg.LocalMCP.BuildTimeout,
+		MemoryLimitMB:      s.Cfg.LocalMCP.MemoryLimitMB,
 		FetchSecrets: func(ctx context.Context, connectorID string) (map[string]string, error) {
 			return s.host.HostMCPServerSecrets(ctx, connectorID)
+		},
+		FetchArchive: func(ctx context.Context, connectorID string, version int) ([]byte, error) {
+			return s.host.HostMCPServerArchive(ctx, connectorID, version)
 		},
 		OnChange: func() { s.report(context.Background()) },
 		Log:      s.Log,
@@ -1175,6 +1182,12 @@ func (s *Supervisor) report(ctx context.Context) {
 	} else {
 		r.LocalMCP = "disabled"
 	}
+	if s.Cfg.LocalMCP.AllowCustomUploads && !s.Cfg.LocalMCP.SharedHosted {
+		r.CustomMCP = "enabled"
+	} else {
+		r.CustomMCP = "disabled"
+	}
+	r.SharedHosted = s.Cfg.LocalMCP.SharedHosted
 	if s.mcpMgr != nil {
 		r.MCPServers = s.mcpMgr.Report()
 	}

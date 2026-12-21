@@ -20,6 +20,7 @@ import (
 type Store struct {
 	mu           sync.Mutex
 	connectors   map[ids.ID]workshop.Connector
+	connVersions map[ids.ID][]workshop.ConnectorVersion
 	connLocks    map[ids.ID]*sync.Mutex
 	oauthPending map[ids.ID]workshop.OAuthPending
 	grants       map[ids.ID]workshop.Grant
@@ -35,7 +36,8 @@ type Store struct {
 
 // New returns an empty store.
 func New() *Store {
-	return &Store{connectors: map[ids.ID]workshop.Connector{}, connLocks: map[ids.ID]*sync.Mutex{},
+	return &Store{connectors: map[ids.ID]workshop.Connector{}, connVersions: map[ids.ID][]workshop.ConnectorVersion{},
+		connLocks:    map[ids.ID]*sync.Mutex{},
 		oauthPending: map[ids.ID]workshop.OAuthPending{}, grants: map[ids.ID]workshop.Grant{},
 		exts: map[ids.ID]workshop.Extension{}, versions: map[ids.ID][]workshop.Version{}, docs: map[string]workshop.StoreDoc{},
 		automations: map[ids.ID]workshop.Automation{}}
@@ -93,6 +95,7 @@ func (s *Store) UpdateConnector(_ context.Context, c workshop.Connector) error {
 	cur.OAuthClientID, cur.OAuthClientSecretID, cur.OAuthTokenSecretID = c.OAuthClientID, c.OAuthClientSecretID, c.OAuthTokenSecretID
 	cur.OAuthScopes, cur.OAuthIssuer, cur.OAuthTokenEndpoint = c.OAuthScopes, c.OAuthIssuer, c.OAuthTokenEndpoint
 	cur.HostID, cur.Command, cur.Args, cur.Env, cur.SecretEnv, cur.Sandbox, cur.Network = c.HostID, c.Command, c.Args, c.Env, c.SecretEnv, c.Sandbox, c.Network
+	cur.CustomProject, cur.ActiveVersion = c.CustomProject, c.ActiveVersion
 	cur.ApprovalOff, cur.RiskOverrides, cur.UpdatedAt = c.ApprovalOff, c.RiskOverrides, c.UpdatedAt
 	s.connectors[c.ID] = copyConnector(cur)
 	return nil

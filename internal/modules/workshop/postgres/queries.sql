@@ -2,17 +2,18 @@
 INSERT INTO connector (id, workspace_id, slug, title, kind, base_url, auth, header_name, secret_id,
                        oauth_client_id, oauth_client_secret_id, oauth_token_secret_id, oauth_scopes,
                        oauth_issuer, oauth_token_endpoint, oauth_notified,
-                       host_id, command, args, env, secret_env, sandbox, network,
+                       host_id, command, args, env, secret_env, sandbox, network, custom_project, active_version,
                        approval_off, risk_overrides, tools_cache, state, last_error, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31);
+        $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33);
 
 -- name: UpdateConnector :execrows
 UPDATE connector SET title = $3, base_url = $4, auth = $5, header_name = $6, secret_id = $7,
                      oauth_client_id = $8, oauth_client_secret_id = $9, oauth_token_secret_id = $10,
                      oauth_scopes = $11, oauth_issuer = $12, oauth_token_endpoint = $13,
                      host_id = $14, command = $15, args = $16, env = $17, secret_env = $18, sandbox = $19, network = $20,
-                     approval_off = $21, risk_overrides = $22, updated_at = $23
+                     custom_project = $21, active_version = $22,
+                     approval_off = $23, risk_overrides = $24, updated_at = $25
 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
 
 -- name: SetConnectorState :execrows
@@ -34,6 +35,28 @@ SELECT * FROM connector WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY 
 
 -- name: DeleteConnector :execrows
 UPDATE connector SET deleted_at = $3, updated_at = $3 WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL;
+
+-- name: InsertConnectorVersion :exec
+INSERT INTO connector_version (id, workspace_id, connector_id, version, source_kind,
+                               archive_sha256, archive_format, archive_size, git_url, git_ref,
+                               runtime, install_command, build_command, start_command, start_args,
+                               risk_accepted_by, risk_accepted_at, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19);
+
+-- name: GetConnectorVersion :one
+SELECT * FROM connector_version WHERE workspace_id = $1 AND connector_id = $2 AND version = $3;
+
+-- name: ListConnectorVersions :many
+SELECT * FROM connector_version WHERE workspace_id = $1 AND connector_id = $2 ORDER BY version DESC;
+
+-- name: AcceptConnectorVersionRisk :execrows
+UPDATE connector_version SET risk_accepted_by = $4, risk_accepted_at = $5
+WHERE workspace_id = $1 AND connector_id = $2 AND version = $3;
+
+-- name: CountArchiveRefs :one
+SELECT count(*) FROM connector_version cv
+JOIN connector c ON c.id = cv.connector_id
+WHERE cv.archive_sha256 = $1 AND c.deleted_at IS NULL;
 
 -- name: InsertOAuthPending :exec
 INSERT INTO workshop_oauth_pending (id, workspace_id, connector_id, actor_id, state_hash,

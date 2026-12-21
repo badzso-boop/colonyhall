@@ -806,6 +806,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workshop/connectors/inspect-archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Owner and admins (non-hosted servers). Validates an uploaded .zip or
+         *     .tar.gz MCP server archive (size, unpacked size, file count, path
+         *     safety, no symlinks) and detects Node.js or Python run defaults.
+         */
+        post: operations["inspectConnectorArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workshop/connectors": {
         parameters: {
             query?: never;
@@ -872,6 +893,55 @@ export interface paths {
         put?: never;
         /** @description Owner and admins. Fetches an MCP connector's tool list again. */
         post: operations["refreshConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workshop/connectors/{connectorId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Owner and admins. Lists all versions of a custom MCP server connector, newest first. */
+        get: operations["listConnectorVersions"];
+        put?: never;
+        /**
+         * @description Machine owner only (non-hosted servers). Uploads a new archive or
+         *     records a Git repository version for a custom MCP server project.
+         *     Accepts either multipart/form-data (for archive uploads) or
+         *     application/json (for Git sources). Audited.
+         */
+        post: operations["createConnectorVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workshop/connectors/{connectorId}/versions/{version}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Machine owner only. Activates or rolls back to a custom MCP server
+         *     version. The first start of any version requires accept_risk: true,
+         *     which is recorded in the audit log.
+         */
+        post: operations["activateConnectorVersion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2887,6 +2957,26 @@ export interface paths {
         };
         /** @description Guard (host token). Fetches the secret environment variables of a local stdio MCP connector belonging to this host. */
         get: operations["getHostMcpServerSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host/mcp-servers/{connectorId}/versions/{version}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        /** @description Guard (host token). Streams the verified archive of a risk-accepted custom MCP server version belonging to this host. */
+        get: operations["getHostMcpServerArchive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7514,6 +7604,13 @@ export interface components {
              * @enum {string}
              */
             local_mcp?: "enabled" | "disabled";
+            /**
+             * @description Issue #107: whether local_mcp.allow_custom_uploads is true in guard.yaml
+             * @enum {string}
+             */
+            custom_mcp?: "enabled" | "disabled";
+            /** @description Issue #107: true when the guard runs on a shared hosted machine */
+            shared_hosted?: boolean;
             mcp_servers?: components["schemas"]["HostMcpServerReport"][];
             rejected: {
                 agent_id: string;
@@ -7779,13 +7876,32 @@ export interface components {
             sandbox: boolean;
             network: string[];
             revision: string;
+            project?: components["schemas"]["HostMcpProject"];
+        };
+        HostMcpProject: {
+            version: number;
+            /** @enum {string} */
+            source_kind: "archive" | "git";
+            archive_sha256?: string;
+            /** @enum {string} */
+            archive_format?: "zip" | "tar.gz";
+            git_url?: string;
+            git_ref?: string;
+            /** @enum {string} */
+            runtime: "node" | "python";
+            install_command?: string;
+            build_command?: string;
+            start_command: string;
+            start_args: string[];
         };
         HostMcpServerReport: {
             connector_id: string;
             /** @enum {string} */
-            state: "starting" | "running" | "crashed" | "refused";
+            state: "building" | "starting" | "running" | "build_failed" | "crashed" | "refused";
             error?: string;
             stderr?: string[];
+            active_version?: number;
+            build_output?: string[];
         };
         HostMcpPendingRequest: {
             request_id: string;
@@ -8814,10 +8930,14 @@ export interface components {
             secret_env_keys?: string[];
             sandbox?: boolean;
             network?: string[];
+            custom_project?: boolean;
+            active_version?: number;
             /** @enum {string} */
-            stdio_state?: "starting" | "running" | "crashed" | "refused";
+            stdio_state?: "building" | "starting" | "running" | "build_failed" | "crashed" | "refused";
             stdio_error?: string;
             stdio_stderr?: string[];
+            stdio_build_output?: string[];
+            stdio_active_version?: number;
             /** @description Write and external calls run without a human's approval (owner's choice) */
             approval_off: boolean;
             /** @enum {string} */
@@ -8837,6 +8957,72 @@ export interface components {
             secrets_available: boolean;
             /** @description The server has COLONY_PUBLIC_URL and COLONY_SECRET_KEYS: OAuth connectors may sign in */
             oauth_available: boolean;
+            /** @description True when custom MCP server project uploads are allowed (false on shared hosted servers) */
+            custom_mcp_available: boolean;
+        };
+        InspectArchiveResponse: {
+            sha256: string;
+            /** @enum {string} */
+            format: "zip" | "tar.gz";
+            /** Format: int64 */
+            archive_bytes: number;
+            /** Format: int64 */
+            unpacked_bytes: number;
+            file_count: number;
+            /** @enum {string} */
+            runtime?: "node" | "python";
+            install_command?: string;
+            build_command?: string;
+            start_command?: string;
+            start_args?: string[];
+        };
+        ConnectorVersion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connector_id: string;
+            version: number;
+            /** @enum {string} */
+            source_kind: "archive" | "git";
+            archive_sha256?: string;
+            archive_format?: string;
+            /** Format: int64 */
+            archive_size?: number;
+            git_url?: string;
+            git_ref?: string;
+            /** @enum {string} */
+            runtime: "node" | "python";
+            install_command?: string;
+            build_command?: string;
+            start_command: string;
+            start_args: string[];
+            /** Format: uuid */
+            risk_accepted_by?: string;
+            /** Format: date-time */
+            risk_accepted_at?: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ConnectorVersionList: {
+            versions: components["schemas"]["ConnectorVersion"][];
+        };
+        CreateConnectorVersionRequest: {
+            /** @enum {string} */
+            source_kind: "archive" | "git";
+            git_url?: string;
+            git_ref?: string;
+            /** @enum {string} */
+            runtime: "node" | "python";
+            install_command?: string;
+            build_command?: string;
+            start_command: string;
+            start_args?: string[];
+            accept_risk?: boolean;
+        };
+        ActivateConnectorVersionRequest: {
+            accept_risk?: boolean;
         };
         OAuthStartResponse: {
             authorize_url: string;
@@ -8907,6 +9093,8 @@ export interface components {
             /** @description Default true */
             sandbox?: boolean;
             network?: string[];
+            /** @description True for a custom uploaded/Git MCP server project (#107) */
+            custom_project?: boolean;
         };
         UpdateConnectorRequest: {
             title?: string;
@@ -13264,6 +13452,36 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    inspectConnectorArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectArchiveResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listConnectors: {
         parameters: {
             query?: never;
@@ -13412,6 +13630,110 @@ export interface operations {
                     "application/json": components["schemas"]["Connector"];
                 };
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listConnectorVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorVersionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createConnectorVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConnectorVersionRequest"];
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                    /** @enum {string} */
+                    source_kind?: "archive" | "git";
+                    git_url?: string;
+                    git_ref?: string;
+                    /** @enum {string} */
+                    runtime?: "node" | "python";
+                    install_command?: string;
+                    build_command?: string;
+                    start_command?: string;
+                    /** @description JSON array of strings */
+                    start_args?: string;
+                    /** @description 'true' to accept risk and activate immediately */
+                    accept_risk?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorVersion"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    activateConnectorVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ActivateConnectorVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorVersion"];
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
@@ -16521,6 +16843,33 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHostMcpServerArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectorId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archive bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };

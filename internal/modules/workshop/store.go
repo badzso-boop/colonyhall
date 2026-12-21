@@ -44,6 +44,13 @@ type Store interface {
 	ListConnectors(ctx context.Context, workspaceID ids.ID) ([]Connector, error)
 	DeleteConnector(ctx context.Context, workspaceID, id ids.ID, at time.Time) error
 
+	// Custom MCP server project versions (#107).
+	InsertConnectorVersion(ctx context.Context, v ConnectorVersion) error
+	GetConnectorVersion(ctx context.Context, workspaceID, connectorID ids.ID, version int) (ConnectorVersion, error)
+	ListConnectorVersions(ctx context.Context, workspaceID, connectorID ids.ID) ([]ConnectorVersion, error)
+	AcceptConnectorVersionRisk(ctx context.Context, workspaceID, connectorID ids.ID, version int, acceptedBy ids.ID, acceptedAt time.Time) error
+	CountArchiveRefs(ctx context.Context, sha256Hex string) (int64, error)
+
 	InsertOAuthPending(ctx context.Context, p OAuthPending) error
 	GetOAuthPendingByHash(ctx context.Context, workspaceID ids.ID, stateHash []byte) (OAuthPending, error)
 	DeleteOAuthPending(ctx context.Context, workspaceID, id ids.ID) error

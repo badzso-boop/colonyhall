@@ -76,9 +76,16 @@ type Config struct {
 	LocalMCP LocalMCPConfig `yaml:"local_mcp"`
 }
 
-// LocalMCPConfig controls local stdio MCP servers on this machine (#106).
+// LocalMCPConfig controls local stdio MCP servers (#106) and custom uploaded
+// MCP server projects (#107) on this machine.
 type LocalMCPConfig struct {
-	Enabled bool `yaml:"enabled"`
+	Enabled            bool          `yaml:"enabled"`
+	AllowCustomUploads bool          `yaml:"allow_custom_uploads"`
+	SharedHosted       bool          `yaml:"shared_hosted"`
+	BuildTimeout       time.Duration `yaml:"build_timeout"`
+	// MemoryLimitMB caps the data segment of a custom project's install,
+	// build and server processes (prlimit, Linux only).
+	MemoryLimitMB int `yaml:"memory_limit_mb"`
 }
 
 // tmuxSocketRe limits tmux_socket to a plain file name (tmux -L).
