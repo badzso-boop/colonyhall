@@ -12,7 +12,7 @@ import { useConversationOrder, useFocusEnabled } from "@/features/conversation";
 import { useActors, useSession, useVersion } from "@/features/identity";
 import { searchPath } from "@/features/search";
 import { openOverlay, useAppOverlay } from "./overlays";
-import { adminPages, featureOn, pages } from "./sidebar/pages";
+import { adminPages, featureOn, pages, sectionTabsFor, type Section } from "./sidebar/pages";
 
 type Item = { id: string; group: "conversations" | "agents" | "pages" | "search"; label: string; icon: typeof Hash; run: () => void };
 
@@ -51,6 +51,11 @@ export function CommandPalette() {
       ...adminPages
         .filter((p) => (p.ownerOnly ? role === "owner" : role === "owner" || role === "admin"))
         .map((p) => ({ id: `p-${p.id}`, group: "pages" as const, label: t(`pages.${p.id}`), icon: p.icon, run: () => navigate(p.route) })),
+      // Issue 127: the pages that became tabs (Machines, Decisions, Tokens…) are still found here.
+      ...(["agents", "settings", "audit"] as Section[])
+        // A section's first tab is already a page entry above, except Settings.
+        .flatMap((sec) => sectionTabsFor(sec, role, features ?? {}).filter((tab) => !tab.end || sec === "settings"))
+        .map((tab) => ({ id: `t-${tab.route}`, group: "pages" as const, label: t(tab.label), icon: tab.icon, run: () => navigate(tab.route) })),
     ];
     const query = q.trim();
     if (!query) return all.slice(0, 30);

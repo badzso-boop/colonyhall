@@ -63,7 +63,6 @@ function Conversation({ channel, actors, meId, headerExtra }: { channel: Channel
   useShortcut("mod+shift+x", "conversation", "terminals", () => agent && dispatch(openTerminals(agent.id)), Boolean(agent));
   useShortcut("r", "conversation", "replyThread");
   // Round 55, part F: handled by the focused message itself, listed here for the help.
-  useShortcut("s", "conversation", "saveMessage");
   useShortcut("l", "conversation", "copyLink");
   useShortcut("f", "conversation", "forwardMessage");
   useShortcut("p", "conversation", "pinMessage");

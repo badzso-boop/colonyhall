@@ -134,7 +134,9 @@
       "steps": "Steps",
       "noSteps": "This run has no steps.",
       "instructions": "Instructions version"
-    }
+    },
+    "showDetails": "Details: charts, agents, budgets",
+    "hideDetails": "Hide details"
   },
   "settings": {
     "title": "Settings",

@@ -160,12 +160,13 @@ Ikonok: **Lucide** (`lucide-react`), sűrű helyen 16 px, máshol 20 px. A logó
 ## 9. A keret (31. kör)
 
 - **Fejléc (48 px):**
-  - ☰, logó és munkaterület, morzsasor;
+  - ☰, logó és munkaterület; a vissza nyíl csak telefonon (a csatorna nevét a fejléc nem ismétli, az az oldal saját fejlécében van);
   - középen a kereső, ami a parancspalettát nyitja (Ctrl K);
-  - jobbra: Válaszra vár (számláló), „⚡ N dolgozik”, adminnak a Claude-keret gyűrűje (borostyán 80 %-tól) és a „Mind áll” `HoldButton`, végül a felhasználói menü.
+  - jobbra: Válaszra vár (számláló), adminnak a keretmérő (`Gauge` ikon, borostyán 80 %-tól; menüje gépenként és előfizetésenként, Claude és Antigravity-csoport, mutatja az 5 órás és a heti keretet a visszaállás idejével) és a „Mind áll” `HoldButton`, végül a felhasználói menü (benne a Beállítások).
+  - Az „⚡ N dolgozik” jelző, az ablakdokk és a külön Beállítások gomb a 127-es issue óta nincs a fejlécben.
   - Vészleállításkor az egész fejléc `accent` színű, „Feloldás” gombbal.
 - **Oldalsáv (260 px):**
-  - a Munkaterület oldalai, majd a saját szekciók;
+  - a Tevékenység (a volt Szálak oldal a „Szálak” szűrője), a beszélgetések, majd a Munkaterület oldalai (a Műhely elöl) és az Adminisztráció; osztott nézet és Mentettek bejegyzés, a „…” menü (mind olvasott) nincs;
   - Csatornák (`#` vagy lakat);
   - Közvetlen üzenetek (kör avatar);
   - AI-beszélgetések: „Te és az agentek” (négyzet avatar állapotpöttyel), „Agentek egymás közt” (két átfedő avatar, `@a ↔ @b`, szem ikon, ha csak megfigyelés).
@@ -189,7 +190,7 @@ Ikonok: **Lucide** (`lucide-react`), sűrű helyen 16 px, máshol 20 px. A logó
 
 ### Lebegő ablak (`layout/windows`, állapot: `shared/windows`)
 
-- **Kinek van:** Feladatok, Naptár, Jegyzetek; fajtánként legfeljebb egy, több fajta lehet egyszerre nyitva. Megnyitás: az oldalsáv ⧉ gombja (hoverre látszik), a fejléc dokkja, az oldal fejlécének ⧉ gombja vagy a parancspaletta.
+- **Kinek van:** Feladatok, Naptár, Jegyzetek; fajtánként legfeljebb egy, több fajta lehet egyszerre nyitva. Megnyitás: az oldalsáv ⧉ gombja (hoverre látszik), az oldal fejlécének ⧉ gombja vagy a parancspaletta. A kis méretre tett ablak saját buborékként marad a képernyőn (a fejlécdokk megszűnt).
 - **Méret:** alapból 340×440 (jegyzetek 360×420), legalább 280×200, legfeljebb a nézet. A címsor 34 px, `surface-raised`, `border-strong` keret, `shadow-overlay`, `rounded-lg`.
 - **Elhelyezés:** az első jobbra fent nyílik; ha egy nyitott ablak már ott van, az új **mellé balra** kerül, ha nincs hely, egy címsornyit lépcsőzetesen eltolva. Ahova a felhasználó húzta, ott marad (böngészőnként, `localStorage`).
 - **Mozgatás, méretezés:** címsorral húzható, a címsor mindig elérhető marad, 16 px-en belül a szélekhez tapad; méretezés mind a 8 élről és sarokról. Billentyűzet: fókuszált címsoron Alt+nyilak mozgat, Alt+Shift+nyilak méretez (16 px lépés).
@@ -263,7 +264,9 @@ Asztalon `max-w-3xl`, 70 vh (a nagy Dialog fölött), telefonon teljes képerny�
 - **Oldalsáv sora:** húzható; a „…” menüben Profil (DM-nél), Áthelyezés…, Feljebb/Lejjebb és a némítás. A némított sor `fg-subtle` 🔕 ikonnal, és csak a megemlítés számít bele a jelvénybe.
 - **Kártyák:** az engedélykérés, a kérdés, a tömörítés és a Gitea-link ugyanazt a keretes kártyát használja. A függő engedélykérés kerete `warning` színű, a döntés után semleges, a döntő nevével.
 - **Hivatkozás-chipek:** `Q-12`, `D-12`, `[error:<id>]` kis, keretes chip ikonnal; kódblokkban és linkben nem alakulnak át.
-- **Szálak oldal:** középre igazított kártyalista, csatornanév, gyökérüzenet, a legutóbbi 2 válasz, „N új válasz” piros jelvény, „Mind / Olvasatlan” szűrő.
+- **Szálak (a Tevékenység szűrője):** kártyalista, csatornanév, gyökérüzenet, a legutóbbi 2 válasz, „N új válasz” piros jelvény; a régi `/threads` cím ide irányít.
+- **Kérdés-kártya (Válaszra vár):** felül idő · `@kérdező · #csatorna` link a szálra; sorszám, avatar és „eszkalálva” címke nincs, a lejárt kérdés csak egy kis piros órát kap. Alatta a kérdés, a válaszlehetőségek egymás alatt, teljes szélességű gombként (az alapértelmezett `accent` keretet és „alapértelmezés” jelvényt kap), végül a szöveges válasz. Csak a nyitott kérdések látszanak, megválaszolt fül nincs.
+- **Összevont oldalak (`SectionTabs`):** egy oldalsáv-bejegyzés, fölötte linkfülek (minden fülnek saját címe van): Agentek | Gépek; Beállítások: Saját | Munkaterület | Tokenek; Audit | Döntések | Munkamenetek. A régi címek (`/decisions`, `/sessions`, `/admin/settings`, `/admin/tokens`) átirányítanak.
 
 ## 13. Admin oldalak és grafikonok (35. kör)
 
@@ -278,11 +281,11 @@ Asztalon `max-w-3xl`, 70 vh (a nagy Dialog fölött), telefonon teljes képerny�
 
 - **Perjel-menü** (`features/conversation`, a lista a `shared/lib/commands` regiszterből): a szerkesztő fölött nyíló lista, soronként a használat monóban (`/remind 20m …`) és egy sor leírás `fg-muted` színnel; nyíl, Enter, Tab és érintés is választ. A teljesen beírt parancsot az Enter lefuttatja, nem egészíti ki újra. Csak az látszik, amit az ember futtathat (`/stop`, `/emergency`: admin). Hibás használat: `danger` toast a használattal, a szöveg megmarad.
 - **Emojiválasztó** (`features/emoji`, `EmojiButton`): kis Popover (320 px), felül kereső, alatta a csoportok ikonsora (Lucide), a rács 8 oszlopos, 36 px-es gombokkal, a csoportcím ragadós. Elöl a „Legutóbbiak” és a „Gyakoriak”. A rajzolás a rendszer emojibetűjével, kép nincs. A választó és az adat külön, lustán töltött darab; addig `Skeleton`. A szerkesztő `:szó` javaslata ugyanaz a lista, mint az `@` említésé: emoji, `:shortcode:` monóban, a név `fg-muted`.
-- **Üzenet eszközsora:** a két gyorsreakció mellett a reakcióválasztó (`SmilePlus`), utána a „…” menü (válasz szálban, link másolása, továbbítás, mentés, emlékeztető, kitűzés). Nyitott menü vagy választó mellett az eszközsor látható marad.
+- **Üzenet eszközsora:** a két gyorsreakció mellett a reakcióválasztó (`SmilePlus`), utána a „…” menü (válasz szálban, link másolása, továbbítás, emlékeztető, kitűzés; a „mentés későbbre” a 127-es issue óta nincs). Nyitott menü vagy választó mellett az eszközsor látható marad.
 - **Kitűzés és „fontos”:** a fejlécben gombostű ikon a számmal, mellette panel a kitűzött üzenetekkel. Az agent fontos üzenete bal oldalt `warning` csíkot és `warning` tónusú „Fontos” jelvényt kap zászló ikonnal.
-- **Tevékenység-elemek:** soronként ikon a fajtával, ki, hol, mikor, az olvasatlan félkövér pöttyel. Szűrő a fajtákra, „Mind olvasott”. Az oldalsáv és a böngészőfül címe mutatja az olvasatlan számot.
+- **Tevékenység-elemek:** soronként ikon a fajtával, ki, hol, mikor, az olvasatlan félkövér pöttyel. Szűrő a fajtákra (az első a „Szálak”: a saját szálak kártyalistája, `?view=threads`) és „Csak olvasatlan”. Az oldalsáv és a böngészőfül címe mutatja az olvasatlan számot.
 - **Ugrógombok:** az „Új üzenetek” elválasztó `accent-text` felirat `accent` vonallal; felül középen „Első olvasatlan” kapszula (`accent` alap, mellette pipa: olvasottnak jelöl), alul „Legújabb (N)” kapszula, mindkettő `shadow-overlay`. Gyorsbillentyű: `Shift+Esc` az első olvasatlanhoz, `Esc` olvasottnak jelöl; mindkettő a súgóban.
-- **Piszkozat:** az oldalsáv sorában kis ceruza (`fg-subtle`), a „Piszkozatok” bejegyzés a „Szálak” mellett.
+- **Piszkozat:** az oldalsáv sorában kis ceruza (`fg-subtle`).
 
 ## 15. Ami még jön
 

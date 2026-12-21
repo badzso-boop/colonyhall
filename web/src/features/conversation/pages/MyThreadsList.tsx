@@ -4,13 +4,13 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Check, CheckCheck, MessagesSquare } from "lucide-react";
+import { Check, MessagesSquare } from "lucide-react";
 import { useActors, useSession } from "@/features/identity";
 import { localeOf } from "@/shared/i18n";
 import { cn, hueVar } from "@/shared/lib";
 import { usePanes } from "@/shared/panes";
-import { Avatar, Badge, Button, EmptyState, PageHeader, Skeleton, toast } from "@/shared/ui";
-import { useMarkAllThreadsRead, useMarkThreadRead, useMyThreads, type MyThread } from "../api";
+import { Avatar, Badge, Button, EmptyState, Skeleton, toast } from "@/shared/ui";
+import { useMarkThreadRead, useMyThreads, type MyThread } from "../api";
 import { useAttachments } from "../attachments";
 import { Composer } from "../components/Composer";
 import { MessageItem, type Viewer } from "../components/MessageItem";
@@ -82,62 +82,33 @@ function ThreadCard({ thread, actors, viewer, onOpen }: { thread: MyThread; acto
   );
 }
 
-/** "Szálaim" (round 34, 2b): the threads the viewer wrote, replied in or was mentioned in. */
-export default function ThreadsPage() {
+/**
+ * "Szálaim" (round 34, 2b): the threads the viewer wrote, replied in or was
+ * mentioned in, each with its latest replies and an inline reply box. Since
+ * issue 127 there is no separate Threads page: the Activity page shows this list
+ * under its "Szálak" filter, so the replies are seen in context.
+ */
+export default function MyThreadsList({ unreadOnly }: { unreadOnly: boolean }) {
   const { t } = useTranslation("conversation");
-  const [unreadOnly, setUnreadOnly] = useState(false);
   const threads = useMyThreads(unreadOnly);
-  const markAll = useMarkAllThreadsRead();
   const actors = useActors();
   const session = useSession();
   // The inline composer writes here, so the viewer can write in these threads.
   const viewer = useViewer(true);
   const [, dispatch] = usePanes();
   const list = threads.data?.pages.flatMap((p) => p.threads) ?? [];
-  const unread = threads.data?.pages[0]?.unread_threads ?? 0;
+  if (!threads.data || !actors.data || !session.data) return <Skeleton className="h-24 w-full" />;
+  if (list.length === 0) return <EmptyState icon={<MessagesSquare className="size-6" />} title={t(unreadOnly ? "threads.noneUnread" : "threads.none")} body={t("threads.noneBody")} />;
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PageHeader
-        title={t("threads.title")}
-        actions={
-          <Button size="sm" variant="ghost" disabled={unread === 0} loading={markAll.isPending} onClick={() => markAll.mutate(undefined, { onError: (e) => toast(e.message, { tone: "danger" }) })}>
-            <CheckCheck aria-hidden className="size-4" />
-            {t("threads.markAll")}
-          </Button>
-        }
-      />
-      <div role="radiogroup" aria-label={t("threads.filter")} className="flex gap-1 px-4 pt-3">
-        {[false, true].map((u) => (
-          <button
-            key={String(u)}
-            type="button"
-            role="radio"
-            aria-checked={unreadOnly === u}
-            onClick={() => setUnreadOnly(u)}
-            className={cn("rounded-full border px-3 py-1 text-meta", unreadOnly === u ? "border-accent bg-accent-soft font-semibold" : "border-border text-fg-muted")}
-          >
-            {t(u ? "threads.unreadOnly" : "threads.all")}
-          </button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {!threads.data || !actors.data || !session.data ? (
-          <Skeleton className="h-24 w-full" />
-        ) : list.length === 0 ? (
-          <EmptyState icon={<MessagesSquare className="size-6" />} title={t(unreadOnly ? "threads.noneUnread" : "threads.none")} body={t("threads.noneBody")} />
-        ) : (
-          <div className="mx-auto flex max-w-3xl flex-col gap-3">
-            {list.map((th) => (
-              <ThreadCard key={th.root.id} thread={th} actors={actors.data} viewer={viewer} onOpen={() => dispatch({ type: "openThread", rootId: th.root.id })} />
-            ))}
-            {threads.hasNextPage ? (
-              <Button variant="ghost" loading={threads.isFetchingNextPage} onClick={() => void threads.fetchNextPage()}>
-                {t("threads.loadMore")}
-              </Button>
-            ) : null}
-          </div>
-        )}
-      </div>
+    <div className="mx-auto flex max-w-3xl flex-col gap-3">
+      {list.map((th) => (
+        <ThreadCard key={th.root.id} thread={th} actors={actors.data} viewer={viewer} onOpen={() => dispatch({ type: "openThread", rootId: th.root.id })} />
+      ))}
+      {threads.hasNextPage ? (
+        <Button variant="ghost" loading={threads.isFetchingNextPage} onClick={() => void threads.fetchNextPage()}>
+          {t("threads.loadMore")}
+        </Button>
+      ) : null}
     </div>
   );
 }

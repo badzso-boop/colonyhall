@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { CircleHelp } from "lucide-react";
 import { api, unwrap } from "@/shared/api";
 import { useNow } from "@/shared/hooks";
-import { Button, EmptyState, Sheet, Skeleton, Tab, TabList, TabPanel, Tabs } from "@/shared/ui";
+import { Button, EmptyState, Sheet, Skeleton } from "@/shared/ui";
 import { questionKeys, useAnsweredQuestions, useOpenQuestions } from "../api";
 import { answeredSince, isQuestion, type Question } from "../model";
 import { closeQuestions, rememberAnswer, useQuestionsSheet } from "../store";
@@ -24,21 +23,21 @@ function useAnyQuestion(ref: string | null) {
 }
 
 /**
- * "Válaszra vár" (round 34, part 3): a Sheet with Nyitott (to humans
- * and escalated) and Megválaszolt (last 7 days). A Q-12 chip opens it with
- * that question on top. A question answered here stays visible (answered)
- * until the Sheet closes, so the answer shows in place.
+ * "Válaszra vár" (round 34, part 3; issue 127: only the open questions, no
+ * answered tab): the questions to humans and the escalated ones, oldest
+ * first. A Q-12 chip opens it with that question on top (an answered one is
+ * still found for the chip). A question answered here stays visible
+ * (answered) until the Sheet closes, so the answer shows in place.
  */
 export function QuestionsSheet() {
   const { t } = useTranslation("questions");
   const { open, focus, answered: answeredHere } = useQuestionsSheet();
   const now = useNow();
-  const [tab, setTab] = useState("open");
   const waiting = useOpenQuestions();
-  const answered = useAnsweredQuestions(open);
+  const answered = useAnsweredQuestions(open && focus !== null);
   const recent = answeredSince(answered.data ?? [], now);
   const focused = focus ? (waiting.data?.find((q) => isQuestion(q, focus)) ?? recent.find((q) => isQuestion(q, focus)) ?? null) : null;
-  const lookup = useAnyQuestion(focus && !focused && waiting.isSuccess && answered.isSuccess ? focus : null);
+  const lookup = useAnyQuestion(focus && !focused && waiting.isSuccess && (answered.isSuccess || !focus) ? focus : null);
   const shownFocus = focused ?? lookup.data ?? null;
 
   const openList = [...(waiting.data ?? [])];
@@ -55,7 +54,7 @@ export function QuestionsSheet() {
             <QuestionCard question={show(shownFocus)} highlight onNavigate={closeQuestions} onAnswered={remember} />
           ) : lookup.isPending && lookup.fetchStatus !== "idle" ? (
             <Skeleton className="h-24" />
-          ) : waiting.isSuccess && answered.isSuccess && !lookup.isFetching ? (
+          ) : waiting.isSuccess && (answered.isSuccess || !focus) && !lookup.isFetching ? (
             <EmptyState title={t("notFound", { q: focus })} />
           ) : (
             <Skeleton className="h-24" />
@@ -65,28 +64,15 @@ export function QuestionsSheet() {
           </Button>
         </section>
       ) : null}
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabList label={t("title")}>
-          <Tab value="open">{t("tabs.open", { count: waiting.data?.length ?? 0 })}</Tab>
-          <Tab value="answered">{t("tabs.answered")}</Tab>
-        </TabList>
-        <TabPanel value="open" className="flex flex-col gap-3 pt-3">
-          {waiting.isPending ? <Skeleton className="h-24" /> : null}
-          {waiting.isSuccess && !openList.length ? <EmptyState icon={<CircleHelp className="size-8" />} title={t("empty")} /> : null}
-          {openList
-            .filter((q) => q.id !== shownFocus?.id)
-            .map((q) => (
-              <QuestionCard key={q.id} question={show(q)} onNavigate={closeQuestions} onAnswered={remember} />
-            ))}
-        </TabPanel>
-        <TabPanel value="answered" className="flex flex-col gap-3 pt-3">
-          {answered.isPending ? <Skeleton className="h-24" /> : null}
-          {answered.isSuccess && !recent.length ? <EmptyState title={t("emptyAnswered")} /> : null}
-          {recent.map((q) => (
-            <QuestionCard key={q.id} question={q} onNavigate={closeQuestions} />
+      <div className="flex flex-col gap-3">
+        {waiting.isPending ? <Skeleton className="h-24" /> : null}
+        {waiting.isSuccess && !openList.length ? <EmptyState icon={<CircleHelp className="size-8" />} title={t("empty")} /> : null}
+        {openList
+          .filter((q) => q.id !== shownFocus?.id)
+          .map((q) => (
+            <QuestionCard key={q.id} question={show(q)} onNavigate={closeQuestions} onAnswered={remember} />
           ))}
-        </TabPanel>
-      </Tabs>
+      </div>
     </Sheet>
   );
 }

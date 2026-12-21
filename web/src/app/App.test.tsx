@@ -103,7 +103,7 @@ test("Ctrl+K opens the palette and ? the shortcut help with the registered short
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
-test("the header's settings button opens /settings, where a sidebar page is switched off on the server", async () => {
+test("Settings in the profile menu opens /settings, where a sidebar page is switched off on the server", async () => {
   let hidden: string[] = [];
   const puts: string[][] = [];
   vi.stubGlobal(
@@ -132,7 +132,10 @@ test("the header's settings button opens /settings, where a sidebar page is swit
   const conversations = within(sidebar).getByRole("navigation");
   expect(conversations.compareDocumentPosition(tasksLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Beállítások" }));
+  // Issue 127: Settings is in the profile picture's menu, not a header button.
+  expect(screen.queryByRole("button", { name: "Beállítások" })).toBeNull();
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Felhasználói menü" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Beállítások" }));
   expect(await screen.findByRole("heading", { name: "Oldalsáv" }, { timeout: 5000 })).toBeTruthy();
   fireEvent.click(screen.getByRole("switch", { name: "Feladatok" }));
   await waitFor(() => expect(within(sidebar).queryByRole("link", { name: "Feladatok" })).toBeNull());

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Activity, ArrowDown, ArrowUp, CircleAlert, CircleCheck, CircleDashed, Globe } from "lucide-react";
+import { Activity, ArrowDown, ArrowUp, ChevronDown, ChevronUp, CircleAlert, CircleCheck, CircleDashed, Globe } from "lucide-react";
 import { useActors } from "@/features/identity";
 import { useChannels } from "@/features/conversation";
 import { useHosts } from "@/features/hosts";
@@ -79,6 +79,7 @@ function RunsBody() {
   const [groupBy, setGroupBy] = useState<GroupBy>("agent");
   // Személy (round 38): the agents of one person, for the tiles, the chart and the list.
   const [owner, setOwner] = useState("");
+  const [details, setDetails] = useState(false);
   const range = periodDays(period, today);
   const days = useMemo(() => dayList(range.from, range.to), [range.from, range.to]);
   const usage = useUsage(range.fetchDays, groupBy, owner);
@@ -179,6 +180,14 @@ function RunsBody() {
         )}
       </div>
 
+      {/* Issue 127: the tiles and the run list by default; charts, the per-agent table, budgets and the machines' limits on request. */}
+      <Button size="sm" variant="ghost" className="self-start" aria-expanded={details} onClick={() => setDetails(!details)}>
+        {details ? <ChevronUp aria-hidden className="size-4" /> : <ChevronDown aria-hidden className="size-4" />}
+        {t(details ? "runs.hideDetails" : "runs.showDetails")}
+      </Button>
+
+      {details ? (
+        <>
       <MachineLimits />
 
       <div className="grid min-w-0 gap-3 xl:grid-cols-2">
@@ -205,6 +214,8 @@ function RunsBody() {
 
       <AgentsTable rows={agentRows(agentGroups, days)} name={actorName} rate={rate} />
       <Budgets />
+        </>
+      ) : null}
       <RunList from={range.from} to={range.to} rate={rate} owner={owner} />
     </div>
   );

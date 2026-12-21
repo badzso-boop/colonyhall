@@ -54,16 +54,24 @@ afterEach(() => {
   act(() => closeQuestions());
 });
 
-test("open questions with options, default, countdown and thread link; an answer shows in place", async () => {
-  const { posts } = setup({ open: [q({})], escalated: [q({ id: "q5", number: 5, formatted_number: "Q-5", to_human: false, state: "escalated", options: [] })] });
+test("open questions: text, the options one under the other with the default marked, the thread link; no number, escalation or answered tab", async () => {
+  const { posts } = setup({
+    open: [q({})],
+    escalated: [q({ id: "q5", number: 5, formatted_number: "Q-5", to_human: false, state: "escalated", options: [], deadline: new Date(Date.now() - 60_000).toISOString() })],
+  });
   act(() => openQuestions());
   const card = await screen.findByRole("article", { name: "Q-12" });
   expect(within(card).getByText("Melyik adatbázis?")).toBeTruthy();
-  expect(within(card).getByText("Alapértelmezés: Postgres")).toBeTruthy();
-  expect(within(card).getByText(/határidő: (59:5\d|1:00:00)/)).toBeTruthy();
+  const options = within(card).getByRole("group", { name: "Válaszlehetőségek" });
+  expect(within(options).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(options).getByRole("button", { name: /Postgres/ }).textContent).toContain("alapértelmezés");
   expect(within(card).getByRole("link", { name: /#general/ }).getAttribute("href")).toBe("/c/c1?thread=t1");
-  expect(screen.getByRole("article", { name: "Q-5" }).textContent).toContain("eszkalálva");
-  expect(screen.getByRole("tab", { name: "Nyitott (2)" })).toBeTruthy();
+  expect(card.textContent).not.toContain("Q-12");
+  expect(card.textContent).not.toContain("határidő");
+  const escalated = screen.getByRole("article", { name: "Q-5" });
+  expect(escalated.textContent).not.toContain("eszkalálva");
+  expect(within(escalated).getByLabelText("lejárt a határidő")).toBeTruthy();
+  expect(screen.queryByRole("tab")).toBeNull();
 
   fireEvent.click(within(card).getByRole("button", { name: "SQLite" }));
   await waitFor(() => expect(posts).toEqual([{ path: "/api/v1/questions/q12/answer", body: { answer: "SQLite" } }]));

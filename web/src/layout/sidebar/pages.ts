@@ -17,10 +17,8 @@ import {
   Layers,
   ListChecks,
   NotebookPen,
-  Palette,
   ScrollText,
   BookOpen,
-  Search,
   Server,
   Settings,
   Users,
@@ -45,11 +43,17 @@ export type PageEntry = {
 /** The server features that are on; a missing one counts as off. */
 export type Features = Partial<Schemas["Features"]>;
 
+/**
+ * The Workspace group (issue 127: fewer entries). Search is in the header,
+ * Machines is a tab of Agents, Decisions and Sessions are tabs of the Audit,
+ * the design system is not in the navigation (its /design page stays for
+ * development).
+ */
 export const pages: PageEntry[] = [
   { id: "focus", route: "/focus", icon: Compass, feature: "focus", defaultHidden: true },
-  { id: "search", route: "/search", icon: Search },
+  // Round 56: the Workshop (owner and admins); issue 127: near the top, it is a large feature.
+  { id: "workshop", route: "/workshop", icon: Hammer, adminOnly: true },
   { id: "agents", route: "/agents", icon: Bot },
-  { id: "sessions", route: "/sessions", icon: Layers, feature: "focus" },
   { id: "tasks", route: "/tasks", icon: ListChecks, window: "tasks" },
   {
     id: "calendar",
@@ -60,27 +64,15 @@ export const pages: PageEntry[] = [
   { id: "notes", route: "/notes", icon: NotebookPen, window: "notes" },
   { id: "schedules", route: "/schedules", icon: Clock },
   { id: "wiki", route: "/wiki", icon: BookOpen },
-  { id: "decisions", route: "/decisions", icon: Gavel },
   // Focus part 1 (docs/27): behind COLONY_FEATURE_FOCUS.
   { id: "projects", route: "/projects", icon: FolderGit2, feature: "focus" },
   { id: "leases", route: "/leases", icon: KeyRound },
   { id: "rules", route: "/rules", icon: ScrollText, adminOnly: true },
-  // Round 38: a person sees the machines they own (the server filters).
-  { id: "hosts", route: "/hosts", icon: Server },
-  // Round 56: the Workshop (owner and admins).
-  { id: "workshop", route: "/workshop", icon: Hammer, adminOnly: true },
-  { id: "design", route: "/design", icon: Palette },
 ];
 
-/** The "Adminisztráció" group (round 35, part 1). */
+/** The "Adminisztráció" group (round 35, part 1; issue 127: settings and tokens moved to Settings). */
 export const adminPages: PageEntry[] = [
   { id: "adminRuns", route: "/admin/runs", icon: Activity, adminOnly: true },
-  {
-    id: "adminSettings",
-    route: "/admin/settings",
-    icon: Settings,
-    adminOnly: true,
-  },
   {
     id: "adminUsers",
     route: "/admin/users",
@@ -88,15 +80,46 @@ export const adminPages: PageEntry[] = [
     adminOnly: true,
     ownerOnly: true,
   },
-  {
-    id: "adminTokens",
-    route: "/admin/tokens",
-    icon: KeySquare,
-    adminOnly: true,
-  },
   { id: "adminAudit", route: "/admin/audit", icon: FileClock, adminOnly: true },
   { id: "adminStatus", route: "/admin/status", icon: Gauge, adminOnly: true },
 ];
+
+/** The pages merged under one entry, shown as tabs (issue 127). */
+export type Section = "agents" | "settings" | "audit";
+
+export type SectionTab = {
+  route: string;
+  icon: typeof ListChecks;
+  /** The i18n key in the layout namespace. */
+  label: string;
+  /** Matches only this exact address (the section's own first page). */
+  end?: boolean;
+  adminOnly?: boolean;
+  feature?: keyof Schemas["Features"];
+};
+
+export const sectionTabs: Record<Section, SectionTab[]> = {
+  agents: [
+    { route: "/agents", icon: Bot, label: "pages.agents", end: true },
+    { route: "/hosts", icon: Server, label: "pages.hosts" },
+  ],
+  settings: [
+    { route: "/settings", icon: Settings, label: "settings.tabs.mine", end: true },
+    { route: "/settings/workspace", icon: Settings, label: "settings.tabs.workspace", adminOnly: true },
+    { route: "/settings/tokens", icon: KeySquare, label: "pages.adminTokens", adminOnly: true },
+  ],
+  audit: [
+    { route: "/admin/audit", icon: FileClock, label: "pages.adminAudit", end: true },
+    { route: "/admin/audit/decisions", icon: Gavel, label: "pages.decisions" },
+    { route: "/admin/audit/sessions", icon: Layers, label: "pages.sessions", feature: "focus" },
+  ],
+};
+
+/** The tabs of a section the viewer may open. */
+export function sectionTabsFor(section: Section, role: string | undefined, features: Features = {}): SectionTab[] {
+  const admin = role === "owner" || role === "admin";
+  return sectionTabs[section].filter((tab) => (!tab.adminOnly || admin) && (!tab.feature || features[tab.feature] === true));
+}
 
 /** Whether an entry's server feature (if any) is on. */
 export function featureOn(p: PageEntry, features: Features): boolean {

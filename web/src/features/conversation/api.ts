@@ -493,14 +493,6 @@ export function useMarkThreadRead() {
   });
 }
 
-export function useMarkAllThreadsRead() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async () => unwrap(await api.POST("/me/threads/read")).marked,
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["conversation", "myThreads"] }),
-  });
-}
-
 export type Draft = Schemas["Draft"];
 export const draftsKey = ["conversation", "drafts"] as const;
 
@@ -572,18 +564,6 @@ export function useNotifyLevel(channelId: string) {
       qc.setQueryData<Schemas["Channel"][]>(conversationKeys.channels, (list) =>
         list?.map((c) => (c.id === channelId ? { ...c, notify_level: level, muted: level === "none" ? true : undefined, muted_until: undefined } : c)),
       );
-      void qc.invalidateQueries({ queryKey: conversationKeys.channels });
-    },
-  });
-}
-
-/** "Mind olvasott": every conversation of the viewer read. */
-export function useMarkAllRead() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async () => unwrap(await api.POST("/me/channels/read")).marked,
-    onSuccess: () => {
-      qc.setQueryData<Schemas["Channel"][]>(conversationKeys.channels, (list) => list?.map((c) => ({ ...c, unread: 0, mentions: 0 })));
       void qc.invalidateQueries({ queryKey: conversationKeys.channels });
     },
   });

@@ -15,7 +15,7 @@
     "decisions": "Decisions",
     "projects": "Projects",
     "leases": "Leases",
-    "rules": "Rules",
+    "rules": "System prompt",
     "design": "Design system",
     "agents": "Agents",
     "hosts": "Machines",
@@ -29,10 +29,6 @@
   },
   "search": "Search or command…",
   "questions": "Waiting for you",
-  "working": "{{count}} working",
-  "workingNone": "Nobody is working now",
-  "workingIn": "#{{channel}}",
-  "claude": "Claude 5 h: {{five}} % · resets {{reset}} · weekly {{week}} %",
   "windows": {
     "tasks": "Tasks",
     "sessions": "Sessions",
@@ -48,7 +44,6 @@
     "close": "Close",
     "restore": "Restore {{name}}",
     "popOut": "Pop out {{name}}",
-    "dock": "Floating windows",
     "move": "Move the window (Alt+arrows), resize (Alt+Shift+arrows)"
   },
   "stop": "Stop all",
@@ -166,9 +161,22 @@
       "focus": "Focus",
       "enableFocusFirst": "Enable the Focus sidebar toggle above to set it as your landing view."
     },
-    "workspace": {
-      "title": "Workspace",
-      "body": "Compaction, file fetching, delegation, Gitea, prices, files, operator access"
+    "tabs": {
+      "mine": "Mine",
+      "workspace": "Workspace"
     }
+  },
+  "sections": {
+    "agents": "Agents and machines",
+    "settings": "Settings",
+    "audit": "Audit"
+  },
+  "usage": {
+    "title": "Usage limits",
+    "fiveHour": "5-hour limit",
+    "week": "Weekly limit",
+    "resets": "Resets: {{when}}",
+    "none": "No machine has reported its limits yet.",
+    "loading": "Loading…"
   }
 }

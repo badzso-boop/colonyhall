@@ -7,11 +7,9 @@ import { ExternalLink } from "lucide-react";
 import { cn } from "@/shared/lib";
 import { openWindow } from "@/shared/windows";
 import { ActivityEntry } from "@/features/activity";
-import { ConversationList, DraftsEntry, ThreadsEntry, useFocusEnabled, useHiddenPages } from "@/features/conversation";
+import { ConversationList, DraftsEntry, useFocusEnabled, useHiddenPages } from "@/features/conversation";
 import { useSession, useVersion } from "@/features/identity";
-import { SavedEntry } from "@/features/saved";
 import { pagesFor, visiblePages, type PageEntry } from "./pages";
-import { SplitEntry } from "./SplitEntry";
 
 function PageGroup({ title, entries }: { title: string; entries: PageEntry[] }) {
   const { t } = useTranslation("layout");
@@ -57,8 +55,8 @@ function PageGroup({ title, entries }: { title: string; entries: PageEntry[] }) 
 }
 
 /**
- * The sidebar, top to bottom: the viewer's own views (activity, threads, split
- * view, drafts, saved), the conversations (sections, channels, DMs, AI
+ * The sidebar, top to bottom: the viewer's own views (activity, which since
+ * issue 127 also holds the threads, and drafts), the conversations (sections, channels, DMs, AI
  * conversations, agents among themselves), then the workspace and
  * administration pages the viewer did not switch off on the settings page.
  */
@@ -72,10 +70,7 @@ export function Sidebar() {
   return (
     <div className="flex h-full flex-col overflow-y-auto px-2 pt-2 pb-6">
       <ActivityEntry />
-      <ThreadsEntry />
-      <SplitEntry />
       <DraftsEntry />
-      <SavedEntry />
       <ConversationList />
       <PageGroup title={t("workspace")} entries={visiblePages(groups.workspace, hidden, focusEnabled)} />
       <PageGroup title={t("administration")} entries={visiblePages(groups.admin, hidden, focusEnabled)} />

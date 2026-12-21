@@ -7,13 +7,13 @@ import { MemoryRouter } from "react-router";
 import { identityKeys } from "@/features/identity";
 import { TooltipProvider } from "@/shared/ui";
 import type { Actor } from "../model";
-import ThreadsPage from "./ThreadsPage";
+import MyThreadsList from "./MyThreadsList";
 
 const me = { id: "me", kind: "human", handle: "norbi", display_name: "Norbi", role: "owner", state: "active", created_at: "" } as Actor;
 const bot = { ...me, id: "a1", kind: "agent", handle: "trader", display_name: "trader" } as Actor;
 const msg = (id: string, author: string, body: string, extra = {}) => ({ id, channel_id: "c1", author_id: author, kind: "text", body, mentions: [], reply_count: 0, created_at: "2026-11-01T10:00:00Z", ...extra });
 
-test("Szálaim lists the threads with their unread replies; marking one, the filter and mark-all call the API", async () => {
+test("the thread list shows the threads with their unread replies; marking one read calls the API", async () => {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -42,7 +42,7 @@ test("Szálaim lists the threads with their unread replies; marking one, the fil
     <QueryClientProvider client={qc}>
       <TooltipProvider>
       <MemoryRouter>
-        <ThreadsPage />
+        <MyThreadsList unreadOnly={false} />
       </MemoryRouter>
       </TooltipProvider>
     </QueryClientProvider>,
@@ -56,9 +56,5 @@ test("Szálaim lists the threads with their unread replies; marking one, the fil
   fireEvent.click(screen.getByRole("button", { name: "Olvasottnak jelölés" }));
   await waitFor(() => expect(calls).toContain("POST /api/v1/messages/r1/thread/read"));
 
-  fireEvent.click(screen.getByRole("radio", { name: "Olvasatlan" }));
-  await waitFor(() => expect(calls.some((c) => c.includes("/me/threads?") && c.includes("unread=true"))).toBe(true));
-  fireEvent.click(screen.getByRole("button", { name: /Mind olvasottnak jelölése/ }));
-  await waitFor(() => expect(calls).toContain("POST /api/v1/me/threads/read"));
   vi.unstubAllGlobals();
 });

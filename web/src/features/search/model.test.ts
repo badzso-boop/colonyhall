@@ -62,8 +62,8 @@ test("each kind links to its place in the app", () => {
   expect(hitHref(hit({}))).toBeNull();
   expect(hitHref(hit({ kind: "summary", channel_id: "c2" }))).toBe("/c/c2");
   expect(hitHref(hit({ kind: "wiki", ref: "deploy notes" }))).toBe("/wiki/deploy%20notes");
-  expect(hitHref(hit({ kind: "decision", ref: "D-12" }))).toBe("/decisions#D-12");
-  expect(hitHref(hit({ kind: "decision" }))).toBe("/decisions");
+  expect(hitHref(hit({ kind: "decision", ref: "D-12" }))).toBe("/admin/audit/decisions#D-12");
+  expect(hitHref(hit({ kind: "decision" }))).toBe("/admin/audit/decisions");
 });
 
 test("stage scores: only the stages present, in pipeline order", () => {

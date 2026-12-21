@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { Check, FolderOpen, Keyboard, LogOut, Monitor, Moon, RefreshCw, Sun, UserRound } from "lucide-react";
+import { Check, FolderOpen, Keyboard, LogOut, Monitor, Moon, RefreshCw, Settings, Sun, UserRound } from "lucide-react";
 import { languages, setLanguage } from "@/shared/i18n";
 import { checkForUpdate } from "@/shared/pwa";
 import { applyTheme, readTheme, type Theme } from "@/shared/theme";
@@ -58,6 +58,9 @@ export function UserMenu() {
             {t("myFiles")}
           </MenuItem>
         ) : null}
+        <MenuItem onSelect={() => navigate("/settings")} icon={<Settings aria-hidden className="size-4" />}>
+          {t("settings.open")}
+        </MenuItem>
         <MenuSeparator />
         <p className="px-2 pt-1 text-meta text-fg-subtle">{t("theme")}</p>
         {(["system", "light", "dark"] as const).map((th) => {

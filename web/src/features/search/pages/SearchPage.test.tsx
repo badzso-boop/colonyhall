@@ -59,7 +59,7 @@ test("results grouped by kind, highlighted, linked, with scores only where prese
   expect(within(wiki).queryByLabelText("Pontszámok")).toBeNull();
   expect(within(wiki).queryByRole("mark")).toBeNull();
   expect(within(wiki).getByRole("link").getAttribute("href")).toBe("/wiki/deploy");
-  expect(within(screen.getByRole("article", { name: "D-12" })).getByRole("link").getAttribute("href")).toBe("/decisions#D-12");
+  expect(within(screen.getByRole("article", { name: "D-12" })).getByRole("link").getAttribute("href")).toBe("/admin/audit/decisions#D-12");
   expect(screen.queryByRole("note")).toBeNull();
 });
 

@@ -15,7 +15,7 @@
     "decisions": "Döntések",
     "projects": "Projektek",
     "leases": "Foglalások",
-    "rules": "Szabályok",
+    "rules": "System prompt",
     "design": "Design system",
     "agents": "Agentek",
     "hosts": "Gépek",
@@ -29,10 +29,6 @@
   },
   "search": "Keresés vagy parancs…",
   "questions": "Válaszra vár",
-  "working": "{{count}} dolgozik",
-  "workingNone": "Most senki nem dolgozik",
-  "workingIn": "#{{channel}}",
-  "claude": "Claude 5 óra: {{five}} % · újraindul {{reset}} · heti {{week}} %",
   "windows": {
     "tasks": "Feladatok",
     "sessions": "Munkamenetek",
@@ -48,7 +44,6 @@
     "close": "Bezárás",
     "restore": "{{name}} visszaállítása",
     "popOut": "{{name}} kiugrasztása",
-    "dock": "Lebegő ablakok",
     "move": "Ablak mozgatása (Alt+nyilak), méretezés (Alt+Shift+nyilak)"
   },
   "stop": "Mind áll",
@@ -166,9 +161,22 @@
       "focus": "Fókusz",
       "enableFocusFirst": "Kapcsold be feljebb a Fókusz nézetet, hogy kezdőnézetként választhasd."
     },
-    "workspace": {
-      "title": "Munkaterület",
-      "body": "Tömörítés, fájllekérés, feladatátadás, Gitea, árak, fájlok, üzemeltetői hozzáférés"
+    "tabs": {
+      "mine": "Saját",
+      "workspace": "Munkaterület"
     }
+  },
+  "sections": {
+    "agents": "Agentek és gépek",
+    "settings": "Beállítások",
+    "audit": "Audit"
+  },
+  "usage": {
+    "title": "Keretek",
+    "fiveHour": "5 órás keret",
+    "week": "Heti keret",
+    "resets": "Újraindul: {{when}}",
+    "none": "Egyik gép sem jelentett még keretet.",
+    "loading": "Betöltés…"
   }
 }

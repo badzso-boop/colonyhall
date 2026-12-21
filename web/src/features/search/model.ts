@@ -85,7 +85,7 @@ export function hitHref(hit: SearchHit): string | null {
     case "wiki":
       return hit.ref ? `/wiki/${encodeURIComponent(hit.ref)}` : "/wiki";
     case "decision":
-      return hit.ref ? `/decisions#${encodeURIComponent(hit.ref)}` : "/decisions";
+      return hit.ref ? `/admin/audit/decisions#${encodeURIComponent(hit.ref)}` : "/admin/audit/decisions";
   }
 }
 

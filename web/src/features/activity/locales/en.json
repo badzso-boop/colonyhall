@@ -2,7 +2,6 @@
   "title": "Activity",
   "filter": "Filter",
   "unreadOnly": "Unread only",
-  "markAll": "Mark all as read",
   "loadMore": "Load more",
   "empty": "No new activity",
   "emptyBody": "Mentions of you, replies in your threads, reactions, questions and approvals waiting for you, agents' important messages and your reminders land here.",
@@ -15,7 +14,7 @@
   "filters": {
     "all": "All",
     "mention": "Mentions",
-    "thread_reply": "Thread replies",
+    "threads": "Threads",
     "reaction": "Reactions",
     "approval": "Approvals",
     "question": "Questions",

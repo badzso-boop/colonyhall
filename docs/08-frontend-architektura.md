@@ -85,13 +85,14 @@ web/
     │
     ├── layout/
     │   ├── Shell.tsx          # fejléc + oldalsáv + fő oszlop + panelhelyek
-    │   ├── header/            # Header, Breadcrumb, CommandPalette, ActivityPopover…
+    │   ├── header/            # Header, UsageMenu, UserMenu, CommandPalette…
+    │   ├── SectionTabs.tsx    # összevont oldalak linkfülei (Agentek|Gépek, Beállítások, Audit); a fülek listája: sidebar/pages.ts
     │   ├── sidebar/           # az oldalsáv kerete és csoportjai
     │   ├── panes/             # WorkPane.tsx: a munkapanel fülsávja (a szabályok a shared/panes-ben)
     │   └── windows/           # windows.ts (tiszta reducer), FloatingWindow.tsx
     │
     ├── features/
-    │   ├── conversation/      # csatornák, üzenetek, szálak, szerkesztő, csatolás, némítás, Szálaim
+    │   ├── conversation/      # csatornák, üzenetek, szálak, szerkesztő, csatolás, némítás, Szálaim (a Tevékenység „Szálak” nézete)
     │   ├── agents/            # áttekintő panel, agentlista, létrehozó és beállító ablak
     │   ├── hosts/             # gépek, mappaválasztó
     │   ├── planner/           # feladatok, naptár
