@@ -19,8 +19,6 @@
     "newDm": "New direct message",
     "newAgentDm": "New conversation with an agent",
     "toggle": "Collapse or expand {{name}}",
-    "save": "Save for later",
-    "unsave": "Remove from saved",
     "remind": "Remind me…",
     "copyLink": "Copy link",
     "linkCopied": "Link copied",
@@ -246,7 +244,6 @@
     "reply": "Reply",
     "open": "Open",
     "markRead": "Mark as read",
-    "markAll": "Mark all as read",
     "filter": "Filter",
     "all": "All",
     "unreadOnly": "Unread",
@@ -328,11 +325,7 @@
     "all": "All messages",
     "mentions": "Only mentions",
     "none": "Nothing (mute)",
-    "current": "current",
-    "markAllRead": "Mark all as read",
-    "markedAll_one": "{{count}} conversation marked read",
-    "markedAll_other": "{{count}} conversations marked read",
-    "menu": "Conversations menu"
+    "current": "current"
   },
   "unread": {
     "first_one": "First unread ({{count}} new)",

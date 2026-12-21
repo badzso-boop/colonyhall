@@ -12,8 +12,73 @@ export type { Preview } from "@/features/previews";
 export const hostKeys = {
   list: ["hosts", "list"] as const,
   limits: ["hosts", "claude-limits"] as const,
+  usage: ["hosts", "usage"] as const,
   dirs: (hostId: string, path: string) => ["hosts", hostId, "dirs", path] as const,
 };
+
+/** One subscription's limits on one machine, for the header's usage menu (issue 127). */
+export type UsageRow = {
+  key: string;
+  host: string;
+  client: "claude" | "agy";
+  /** The Antigravity quota group's name; empty for Claude. */
+  group: string;
+  /** Used share in percent (0-100), null when the guard did not report it. */
+  fiveHour: number | null;
+  week: number | null;
+  fiveHourResets?: string;
+  weekResets?: string;
+};
+
+const pct = (x: number) => Math.max(0, Math.min(100, Math.round(x * 100)));
+
+/**
+ * Every machine's Claude and Antigravity limits as rows: each guard runs
+ * under its own login, so each machine is one subscription. Machines that
+ * report neither are left out.
+ */
+export function usageRows(hosts: Schemas["Host"][]): UsageRow[] {
+  const rows: UsageRow[] = [];
+  for (const h of [...hosts].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (h.state !== "approved") continue;
+    const c = h.report.claude_limits;
+    if (c?.five_hour || c?.seven_day) {
+      rows.push({
+        key: `${h.id}:claude`,
+        host: h.name,
+        client: "claude",
+        group: "",
+        fiveHour: c.five_hour ? pct(c.five_hour.utilization) : null,
+        week: c.seven_day ? pct(c.seven_day.utilization) : null,
+        fiveHourResets: c.five_hour?.resets_at,
+        weekResets: c.seven_day?.resets_at,
+      });
+    }
+    for (const g of h.report.agy_usage ?? []) {
+      rows.push({
+        key: `${h.id}:agy:${g.name}`,
+        host: h.name,
+        client: "agy",
+        group: g.name,
+        fiveHour: g.five_hour ? 100 - pct(g.five_hour.remaining) : null,
+        week: g.weekly ? 100 - pct(g.weekly.remaining) : null,
+        fiveHourResets: g.five_hour?.resets_at,
+        weekResets: g.weekly?.resets_at,
+      });
+    }
+  }
+  return rows;
+}
+
+/** The usage rows of all machines (admins), re-read every minute. */
+export function useUsageRows(enabled: boolean) {
+  return useQuery({
+    queryKey: hostKeys.usage,
+    enabled,
+    refetchInterval: 60_000,
+    queryFn: async () => usageRows(unwrap(await api.GET("/hosts")).hosts),
+  });
+}
 
 /** The most used Claude 5-hour window across the machines (admins), or null. */
 export function pickClaudeLimits(hosts: Schemas["Host"][]): ClaudeLimits | null {
@@ -69,6 +134,7 @@ export function useHostDirs(hostId: string, path: string, enabled = true) {
 function invalidateHosts(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: hostKeys.list });
   void qc.invalidateQueries({ queryKey: hostKeys.limits });
+  void qc.invalidateQueries({ queryKey: hostKeys.usage });
 }
 
 /** Rename or recolour a machine (admins). */

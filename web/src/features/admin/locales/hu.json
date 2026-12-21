@@ -134,7 +134,9 @@
       "steps": "Lépések",
       "noSteps": "Ehhez a futáshoz nincsenek lépések.",
       "instructions": "Utasítások verziója"
-    }
+    },
+    "showDetails": "Részletek: grafikonok, agentek, keretek",
+    "hideDetails": "Részletek elrejtése"
   },
   "settings": {
     "title": "Beállítások",

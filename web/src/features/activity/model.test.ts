@@ -15,7 +15,7 @@ test("an item leads to its message, in its thread, or nowhere once unreadable", 
 });
 
 test("the operator's access leads to where the owner sees and closes it (round 51b)", () => {
-  expect(activityTarget({ id: "i", kind: "operator_access", created_at: "", read: false, available: false })).toBe("/admin/settings?section=uzemelteto");
+  expect(activityTarget({ id: "i", kind: "operator_access", created_at: "", read: false, available: false })).toBe("/settings/workspace?section=uzemelteto");
 });
 
 test("repeated schedule failure leads to the schedules page", () => {

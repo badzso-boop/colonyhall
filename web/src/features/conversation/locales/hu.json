@@ -19,8 +19,6 @@
     "newDm": "Új közvetlen üzenet",
     "newAgentDm": "Új beszélgetés agenttel",
     "toggle": "{{name}} csoport összecsukása vagy kinyitása",
-    "save": "Mentés későbbre",
-    "unsave": "Mentés megszüntetése",
     "remind": "Emlékeztess…",
     "copyLink": "Link másolása",
     "linkCopied": "Link a vágólapon",
@@ -246,7 +244,6 @@
     "reply": "Válasz",
     "open": "Megnyitás",
     "markRead": "Olvasottnak jelölés",
-    "markAll": "Mind olvasottnak jelölése",
     "filter": "Szűrés",
     "all": "Mind",
     "unreadOnly": "Olvasatlan",
@@ -328,11 +325,7 @@
     "all": "Minden üzenet",
     "mentions": "Csak ha megemlítenek",
     "none": "Semmi (némítás)",
-    "current": "jelenlegi",
-    "markAllRead": "Mind olvasottnak jelölése",
-    "markedAll_one": "{{count}} beszélgetés olvasottnak jelölve",
-    "markedAll_other": "{{count}} beszélgetés olvasottnak jelölve",
-    "menu": "Beszélgetések menü"
+    "current": "jelenlegi"
   },
   "unread": {
     "first_one": "Első olvasatlan ({{count}} új)",

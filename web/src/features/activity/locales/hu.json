@@ -2,7 +2,6 @@
   "title": "Tevékenység",
   "filter": "Szűrés",
   "unreadOnly": "Csak olvasatlan",
-  "markAll": "Mind olvasottnak jelölése",
   "loadMore": "Továbbiak betöltése",
   "empty": "Nincs új tevékenység",
   "emptyBody": "Ide kerülnek a megemlítéseid, a szálaidra jött válaszok, a reakciók, a rád váró kérdések és jóváhagyások, az agentek fontos üzenetei és az emlékeztetőid.",
@@ -15,7 +14,7 @@
   "filters": {
     "all": "Mind",
     "mention": "Megemlítés",
-    "thread_reply": "Szálválasz",
+    "threads": "Szálak",
     "reaction": "Reakció",
     "approval": "Jóváhagyás",
     "question": "Kérdés",

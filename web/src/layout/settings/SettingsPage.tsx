@@ -3,8 +3,7 @@
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { ChevronRight, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import { Button, PageHeader, Select, Switch, toast } from "@/shared/ui";
 import { useDefaultView, useFocusEnabled, useHiddenPages, useSetDefaultView, useSetFocusEnabled, useSetPageVisible, type DefaultView } from "@/features/conversation";
 import { useSession, useVersion } from "@/features/identity";
@@ -63,7 +62,6 @@ export default function SettingsPage() {
     }
     change.mutate({ id, visible }, { onError: () => toast(t("settings.sidebar.failed"), { tone: "danger" }) });
   };
-  const admin = role === "owner" || role === "admin";
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader icon={<Settings className="size-5" />} title={t("settings.title")} />
@@ -105,23 +103,6 @@ export default function SettingsPage() {
                 </Select>
               </label>
               {!focusEnabled ? <p className="text-meta text-fg-subtle">{t("settings.defaultView.enableFocusFirst")}</p> : null}
-            </section>
-          ) : null}
-          {admin ? (
-            <section aria-labelledby="settings-workspace" className="flex flex-col gap-2">
-              <h2 id="settings-workspace" className="text-title font-semibold">
-                {t("settings.workspace.title")}
-              </h2>
-              <Link
-                to="/admin/settings"
-                className="flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2.5 text-ui hover:border-border-strong"
-              >
-                <span className="flex-1">
-                  <span className="block font-medium">{t("pages.adminSettings")}</span>
-                  <span className="block text-meta text-fg-muted">{t("settings.workspace.body")}</span>
-                </span>
-                <ChevronRight aria-hidden className="size-4 text-fg-subtle" />
-              </Link>
             </section>
           ) : null}
         </div>

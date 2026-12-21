@@ -1,8 +1,7 @@
 {
   "title": "Válaszra vár",
   "tabs": {
-    "open": "Nyitott ({{count}})",
-    "answered": "Megválaszolt"
+    "open": "Nyitott ({{count}})"
   },
   "state": {
     "open": "nyitott",
@@ -12,17 +11,13 @@
     "withdrawn": "visszavonva",
     "merged": "összevonva"
   },
-  "deadline": "határidő: {{left}}",
   "overdue": "lejárt a határidő",
-  "thread": "a szál: #{{channel}}",
-  "default": "Alapértelmezés: {{option}}",
   "options": "Válaszlehetőségek",
   "freeText": "Szöveges válasz…",
   "freeTextLabel": "Válasz erre: {{q}}",
   "send": "Válasz",
   "answeredBy": "{{who}} válaszolt {{when}}:",
   "empty": "Nincs válaszra váró kérdés.",
-  "emptyAnswered": "Az elmúlt 7 napban nem volt megválaszolt kérdés.",
   "focused": "A kért kérdés",
   "notFound": "{{q}} nem található.",
   "showAll": "Összes kérdés",
@@ -45,5 +40,6 @@
     "cancel": "Mégse",
     "wrongToast": "A karmester visszakapta a választ újragondolásra.",
     "loadError": "A kérdéseket nem sikerült betölteni."
-  }
+  },
+  "defaultBadge": "alapértelmezés"
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import {
   AuditPage,
   RunsPage,
@@ -12,11 +12,7 @@ import {
 } from "@/features/admin";
 import { ActivityPage } from "@/features/activity";
 import { AgentsPage } from "@/features/agents";
-import {
-  ConversationPage,
-  DraftsPage,
-  ThreadsPage,
-} from "@/features/conversation";
+import { ConversationPage, DraftsPage } from "@/features/conversation";
 import { DecisionsPage } from "@/features/decisions";
 import { DesignPage } from "@/features/design";
 import { FocusMetricsPage, FocusPage } from "@/features/focus";
@@ -36,9 +32,15 @@ import { WorkItemPage } from "@/features/work";
 import { WikiIndexPage, WikiTopicPage } from "@/features/wiki";
 import { CalendarPage, TasksPage } from "@/features/planner";
 import { WorkshopPage } from "@/features/workshop";
-import { PreferencesPage, Shell, SplitPage } from "@/layout";
+import { PreferencesPage, SectionTabs, Shell, SplitPage } from "@/layout";
 import { Home } from "./Home";
 import { RequireSession } from "./session";
+
+/** An old address (issue 127 moved the page): keeps the query and the hash, so links in old messages still work. */
+function MovedTo({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} replace />;
+}
 
 // Route → the page a feature exports from its index.ts (lazy loaded).
 // /login, /invite (round 51), /break-glass (round 51b) and /design are public; everything else needs a session.
@@ -59,12 +61,16 @@ export function AppRoutes() {
         <Route index element={<Home />} />
         <Route path="c/:channelId" element={<ConversationPage />} />
         <Route path="split" element={<SplitPage />} />
-        <Route path="threads" element={<ThreadsPage />} />
+        <Route path="threads" element={<Navigate to="/activity?view=threads" replace />} />
         <Route path="drafts" element={<DraftsPage />} />
         <Route path="saved" element={<SavedPage />} />
         <Route path="activity" element={<ActivityPage />} />
-        <Route path="agents" element={<AgentsPage />} />
-        <Route path="sessions" element={<SessionsPage />} />
+        <Route element={<SectionTabs section="agents" />}>
+          <Route path="agents" element={<AgentsPage />} />
+          <Route path="hosts" element={<HostsPage />} />
+          <Route path="hosts/:hostId" element={<HostsPage />} />
+        </Route>
+        <Route path="sessions" element={<Navigate to="/admin/audit/sessions" replace />} />
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
         <Route path="focus" element={<FocusPage />} />
         <Route path="focus/metrics" element={<FocusMetricsPage />} />
@@ -82,20 +88,26 @@ export function AppRoutes() {
         <Route path="wiki/:slug" element={<WikiTopicPage />} />
         <Route path="leases" element={<LeasesPage />} />
         <Route path="rules" element={<RulesPage />} />
-        <Route path="decisions" element={<DecisionsPage />} />
+        <Route path="decisions" element={<MovedTo to="/admin/audit/decisions" />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/:projectId/tests" element={<ProjectTestsPage />} />
         <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="search" element={<SearchPage />} />
-        <Route path="hosts" element={<HostsPage />} />
         <Route path="workshop" element={<WorkshopPage />} />
-        <Route path="hosts/:hostId" element={<HostsPage />} />
-        <Route path="settings" element={<PreferencesPage />} />
+        <Route element={<SectionTabs section="settings" />}>
+          <Route path="settings" element={<PreferencesPage />} />
+          <Route path="settings/workspace" element={<SettingsPage />} />
+          <Route path="settings/tokens" element={<TokensPage />} />
+        </Route>
         <Route path="admin/runs" element={<RunsPage />} />
-        <Route path="admin/settings" element={<SettingsPage />} />
+        <Route path="admin/settings" element={<MovedTo to="/settings/workspace" />} />
         <Route path="admin/users" element={<UsersPage />} />
-        <Route path="admin/tokens" element={<TokensPage />} />
-        <Route path="admin/audit" element={<AuditPage />} />
+        <Route path="admin/tokens" element={<MovedTo to="/settings/tokens" />} />
+        <Route element={<SectionTabs section="audit" />}>
+          <Route path="admin/audit" element={<AuditPage />} />
+          <Route path="admin/audit/decisions" element={<DecisionsPage />} />
+          <Route path="admin/audit/sessions" element={<SessionsPage />} />
+        </Route>
         <Route path="admin/status" element={<StatusPage />} />
         <Route path="*" element={<Home />} />
       </Route>

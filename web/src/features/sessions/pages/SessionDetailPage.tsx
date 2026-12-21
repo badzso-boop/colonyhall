@@ -20,7 +20,7 @@ export default function SessionDetailPage() {
         icon={<Layers className="size-5" />}
         title={t("title")}
         actions={
-          <Link to="/sessions" className="inline-flex items-center gap-1 text-ui text-accent-text hover:underline">
+          <Link to="/admin/audit/sessions" className="inline-flex items-center gap-1 text-ui text-accent-text hover:underline">
             <ArrowLeft aria-hidden className="size-4" />
             {t("backToList")}
           </Link>

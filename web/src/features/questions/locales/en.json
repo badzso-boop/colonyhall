@@ -1,8 +1,7 @@
 {
   "title": "Waiting for you",
   "tabs": {
-    "open": "Open ({{count}})",
-    "answered": "Answered"
+    "open": "Open ({{count}})"
   },
   "state": {
     "open": "open",
@@ -12,17 +11,13 @@
     "withdrawn": "withdrawn",
     "merged": "merged"
   },
-  "deadline": "deadline: {{left}}",
   "overdue": "past the deadline",
-  "thread": "thread: #{{channel}}",
-  "default": "Default: {{option}}",
   "options": "Options",
   "freeText": "Type an answer…",
   "freeTextLabel": "Answer to {{q}}",
   "send": "Answer",
   "answeredBy": "{{who}} answered {{when}}:",
   "empty": "No questions are waiting for an answer.",
-  "emptyAnswered": "No questions were answered in the last 7 days.",
   "focused": "The question asked for",
   "notFound": "{{q}} was not found.",
   "showAll": "All questions",
@@ -45,5 +40,6 @@
     "cancel": "Cancel",
     "wrongToast": "The orchestrator got the answer back to rethink.",
     "loadError": "Could not load the questions."
-  }
+  },
+  "defaultBadge": "default"
 }

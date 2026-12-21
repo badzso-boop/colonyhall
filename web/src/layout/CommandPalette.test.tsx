@@ -65,5 +65,5 @@ test("plain Enter still jumps to the best match", () => {
   setup();
   fireEvent.change(field(), { target: { value: "döntések" } });
   fireEvent.keyDown(field(), { key: "Enter" });
-  expect(screen.getByTestId("where").textContent).toBe("/decisions");
+  expect(screen.getByTestId("where").textContent).toBe("/admin/audit/decisions");
 });

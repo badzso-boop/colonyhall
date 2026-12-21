@@ -4,13 +4,13 @@
 import { createContext, useContext, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
-import { ArrowDown, ArrowUp, BellOff, CheckCheck, ChevronDown, ChevronRight, Eye, Hash, Lock, LockKeyhole, MoreHorizontal, Pencil, PencilLine, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BellOff, ChevronDown, ChevronRight, Eye, Hash, Lock, LockKeyhole, MoreHorizontal, Pencil, PencilLine, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/shared/lib";
 import { useLocalStorage, useNow } from "@/shared/hooks";
 import { Avatar, Badge, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tooltip, toast } from "@/shared/ui";
 import { useActivity } from "@/features/agents";
 import { useActors, useSession } from "@/features/identity";
-import { useChannels, useDrafts, useMarkAllRead, useMoveConversation, useReorderSections, useSections } from "../api";
+import { useChannels, useDrafts, useMoveConversation, useReorderSections, useSections } from "../api";
 import { isMuted, rowBadge } from "../channel";
 import { NewConversationDialog } from "./NewConversationDialog";
 import { ProfileAnchor } from "./ProfilePopover";
@@ -322,42 +322,6 @@ function Group({ group, actors, meId, sections, human }: GroupProps) {
   );
 }
 
-/** The conversations' own menu (round 55, part I): "Mind olvasottnak jelölése". */
-function ListMenu({ anyUnread }: { anyUnread: boolean }) {
-  const { t } = useTranslation("conversation");
-  const markAll = useMarkAllRead();
-  return (
-    <div className="mt-3 flex justify-end">
-      <Menu>
-        <MenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={t("notify.menu")}
-            title={t("notify.menu")}
-            className="grid size-6 place-items-center rounded-sm text-fg-subtle hover:bg-surface-sunken hover:text-fg"
-          >
-            <MoreHorizontal aria-hidden className="size-3.5" />
-          </button>
-        </MenuTrigger>
-        <MenuContent align="end">
-          <MenuItem
-            icon={<CheckCheck aria-hidden className="size-4" />}
-            disabled={!anyUnread}
-            onSelect={() =>
-              markAll.mutate(undefined, {
-                onSuccess: (n) => toast(t("notify.markedAll", { count: n })),
-                onError: (e) => toast(e.message, { tone: "danger" }),
-              })
-            }
-          >
-            {t("notify.markAllRead")}
-          </MenuItem>
-        </MenuContent>
-      </Menu>
-    </div>
-  );
-}
-
 /** The conversation groups of the sidebar (round 31, part 4; sections: 34, part 2). */
 export function ConversationList() {
   const { t } = useTranslation("conversation");
@@ -380,7 +344,6 @@ export function ConversationList() {
   const props = { actors: actors.data, meId, sections: list, human };
   return (
     <nav aria-label={t("groups.channels")}>
-      {human ? <ListMenu anyUnread={(channels.data ?? []).some((c) => c.unread > 0 || c.mentions > 0)} /> : null}
       <DndProvider>
         {groups.filter((g) => g.custom).map((g) => (
           <Group key={g.id} group={g} {...props} />

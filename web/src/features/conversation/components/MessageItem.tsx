@@ -4,7 +4,7 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { AlarmClock, ArrowUpRight, Bookmark, BookmarkCheck, Forward, Link2, CornerDownRight, CornerUpLeft, Download, FileText, FileX, Flag, MessageSquare, MoreHorizontal, Pin, PinOff, SquareTerminal, Undo2 } from "lucide-react";
+import { AlarmClock, ArrowUpRight, Forward, Link2, CornerDownRight, CornerUpLeft, Download, FileText, FileX, Flag, MessageSquare, MoreHorizontal, Pin, PinOff, SquareTerminal, Undo2 } from "lucide-react";
 import { chipRefs, cn, fullTime, hueVar, messageChipRef, messageHref, messageTime, messageURL, relativeTime, type Chip, type FileLink } from "@/shared/lib";
 import { Avatar, Badge, Button, IconButton, Lightbox, Markdown, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip, toast } from "@/shared/ui";
 import { EmojiButton } from "@/features/emoji";
@@ -169,11 +169,10 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
       tabIndex={-1}
       onKeyDown={(e) => {
         // Keys on the focused message (listed in the shortcut help): r reply
-        // in thread, s save, l copy link, f forward, p pin.
+        // in thread, l copy link, f forward, p pin (issue 127: no saving).
         if (e.ctrlKey || e.metaKey || e.altKey || e.target !== e.currentTarget || retracted) return;
         const act: Record<string, (() => void) | undefined> = {
           r: summary && onOpenThread ? () => onOpenThread(m.thread_root_id ?? m.id) : undefined,
-          s: viewer.human ? saveActions.toggle : undefined,
           l: viewer.human ? copyLink : undefined,
           f: viewer.human ? () => setForwarding(true) : undefined,
           p: canPin ? togglePin : undefined,
@@ -409,9 +408,6 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
                 </MenuItem>
                 <MenuItem icon={<Forward aria-hidden className="size-4" />} onSelect={() => setForwarding(true)}>
                   {t("actions.forward")}
-                </MenuItem>
-                <MenuItem icon={saveActions.saved ? <BookmarkCheck aria-hidden className="size-4" /> : <Bookmark aria-hidden className="size-4" />} onSelect={saveActions.toggle}>
-                  {t(saveActions.saved ? "actions.unsave" : "actions.save")}
                 </MenuItem>
                 <MenuItem icon={<AlarmClock aria-hidden className="size-4" />} onSelect={saveActions.remind}>
                   {t("actions.remind")}

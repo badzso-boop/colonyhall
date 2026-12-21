@@ -4,5 +4,6 @@
 import { lazy } from "react";
 
 export { Shell } from "./Shell";
+export { SectionTabs } from "./SectionTabs";
 export const SplitPage = lazy(() => import("./split/SplitPage"));
 export const PreferencesPage = lazy(() => import("./settings/SettingsPage"));
