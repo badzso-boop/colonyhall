@@ -26,7 +26,8 @@
     "adminTokens": "Tokens",
     "adminAudit": "Audit",
     "adminStatus": "System status",
-    "focusMetrics": "Focus metrics"
+    "focusMetrics": "Focus metrics",
+    "deletedChannels": "Deleted channels"
   },
   "search": "Search or command…",
   "questions": "Waiting for you",

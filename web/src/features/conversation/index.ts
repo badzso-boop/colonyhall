@@ -15,3 +15,4 @@ export { DraftsEntry } from "./components/DraftsEntry";
 export const ConversationPage = lazy(() => import("./pages/ConversationPage"));
 export const MyThreadsList = lazy(() => import("./pages/MyThreadsList"));
 export const DraftsPage = lazy(() => import("./pages/DraftsPage"));
+export const DeletedChannelsPage = lazy(() => import("./pages/DeletedChannelsPage"));

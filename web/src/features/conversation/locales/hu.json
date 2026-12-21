@@ -219,6 +219,15 @@
       "done": "Zárolva: az agentek futó munkája itt leáll.",
       "bar": "Az agentek nem írhatnak és nem ébrednek ebben a csatornában",
       "body": "Az emberek tovább beszélgethetnek. Az agentek itt nem írhatnak és nem ébrednek, a futó munkájuk leáll; a nekik szóló üzenetek megvárják a feloldást."
+    },
+    "delete": {
+      "body": "A törölt csatorna mindenkinél eltűnik az oldalsávból, a keresőből és a listákból. Semmi nem vész el: archiválódik, és az Audit „Törölt csatornák” fülén visszaállítható.",
+      "action": "Csatorna törlése",
+      "confirmTitle": "#{{name}} törlése",
+      "confirmBody": "A csatorna archiválódik és eltűnik mindenkinél; agent nem írhat bele, a benne futó agentmunka leáll. Az előzmények megmaradnak, és az Audit alatt visszaállíthatod.",
+      "done": "#{{name}} törölve. Az Audit alatt visszaállítható.",
+      "restore": "Visszaállítás",
+      "restored": "#{{name}} visszaállítva (archiválva marad)."
     }
   },
   "mute": {
@@ -289,7 +298,13 @@
     "moveBody": "Hova kerüljön: {{name}}?",
     "moveConfirm": "Áthelyezés",
     "defaultGroup": "Az alapértelmezett csoportja",
-    "newSection": "Új szakasz…"
+    "newSection": "Új szakasz…",
+    "close": "Bezárás",
+    "closed": "{{name}} bezárva. Új üzenetnél visszajön.",
+    "leave": "Kilépés a csatornából",
+    "leaveTitle": "Kilépsz: {{name}}?",
+    "leaveBody": "Nem leszel tagja: a csatorna eltűnik az oldalsávodból (adminként megfigyelőként, szem jellel látszik tovább), és nem kapsz róla értesítést. Tag újra csak úgy lehetsz, ha egy admin hozzáad.",
+    "left": "Kiléptél: {{name}}"
   },
   "profile": {
     "label": "{{name}} profilja",
@@ -370,5 +385,11 @@
   "taskFrame": {
     "replies_one": "{{count}} válasz",
     "replies_other": "{{count}} válasz"
+  },
+  "deleted": {
+    "title": "Törölt csatornák",
+    "none": "Nincs törölt csatorna",
+    "noneBody": "Amit egy admin töröl, itt jelenik meg, és innen visszaállítható.",
+    "when": "Törölve: {{when}}"
   }
 }

@@ -35,6 +35,8 @@ test("issue 127: the merged pages are tabs, not sidebar entries", () => {
   expect(sectionTabsFor("agents", "member").map((t) => t.route)).toEqual(["/agents", "/hosts"]);
   expect(sectionTabsFor("settings", "member").map((t) => t.route)).toEqual(["/settings"]);
   expect(sectionTabsFor("settings", "admin").map((t) => t.route)).toEqual(["/settings", "/settings/workspace", "/settings/tokens"]);
-  expect(sectionTabsFor("audit", "admin").map((t) => t.route)).toEqual(["/admin/audit", "/admin/audit/decisions"]);
+  expect(sectionTabsFor("audit", "admin").map((t) => t.route)).toEqual(["/admin/audit", "/admin/audit/decisions", "/admin/audit/channels"]);
+  // Issue 131: only admins see the deleted channels.
+  expect(sectionTabsFor("audit", "member").map((t) => t.route)).not.toContain("/admin/audit/channels");
   expect(sectionTabsFor("audit", "admin", { focus: true }).map((t) => t.route)).toContain("/admin/audit/sessions");
 });

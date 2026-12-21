@@ -20,7 +20,7 @@ const sections: Schemas["SidebarSection"][] = [
 
 type Call = { method: string; path: string; body: unknown };
 
-function setup(fail = false) {
+function setup(fail = false, list: Schemas["Channel"][] = [channel("c1", "alpha"), channel("c2", "beta")]) {
   const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
@@ -30,7 +30,7 @@ function setup(fail = false) {
       const text = req.method === "GET" ? "" : await req.text();
       calls.push({ method: req.method, path, body: text ? JSON.parse(text) : null });
       if (req.method === "GET" && path === "/sidebar/sections") return Response.json({ sections });
-      if (req.method === "GET" && path === "/channels") return Response.json({ channels: [channel("c1", "alpha"), channel("c2", "beta")] });
+      if (req.method === "GET" && path === "/channels") return Response.json({ channels: list });
       if (fail) return Response.json({ title: "nope", status: 500 }, { status: 500 });
       if (req.method === "POST" && path === "/sidebar/sections") return Response.json({ id: "s3", name: "Új", position: 2, collapsed: false, items: [] }, { status: 201 });
       if (req.method === "PATCH") return Response.json({ ...sections[0], name: "Meló" });
@@ -41,7 +41,7 @@ function setup(fail = false) {
   qc.setQueryData(identityKeys.actors, new Map([["me", me]]));
   qc.setQueryData(identityKeys.session, { actor: me, csrf_token: "x" });
   qc.setQueryData(conversationKeys.sections, sections);
-  qc.setQueryData(conversationKeys.channels, [channel("c1", "alpha"), channel("c2", "beta")]);
+  qc.setQueryData(conversationKeys.channels, list);
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -129,4 +129,26 @@ test("create, rename and delete a section", async () => {
   expect(within(del).getByText(/visszakerülnek az alapértelmezett csoportjukba/)).toBeTruthy();
   fireEvent.click(within(del).getByRole("button", { name: "Szakasz törlése" }));
   await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/sidebar/sections/s1")).toBe(true));
+});
+
+test("issue 131: the row menu leaves a channel after a confirmation", async () => {
+  const { calls } = setup();
+  openMenu("beta műveletei");
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Kilépés a csatornából" }));
+  const dialog = await screen.findByRole("dialog", { name: "Kilépsz: beta?" });
+  expect(calls.some((c) => c.path === "/channels/c2/leave")).toBe(false);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Kilépés a csatornából" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/channels/c2/leave")).toBe(true));
+  await waitFor(() => expect(useToasts.getState().items.map((i) => i.text)).toContain("Kiléptél: beta"));
+});
+
+test("issue 131: a DM's row menu closes it without a confirmation, and has no leave", async () => {
+  const { calls } = setup(false, [channel("c1", "alpha"), { ...channel("d1", "dm-x"), kind: "dm", member_ids: ["me"] } as Schemas["Channel"]]);
+  const menus = await screen.findAllByRole("button", { name: /műveletei$/ });
+  const dmMenu = menus.find((b) => !/alpha|szakasz/.test(b.getAttribute("aria-label") ?? ""))!;
+  fireEvent.pointerDown(dmMenu, { button: 0, ctrlKey: false, pointerType: "mouse" });
+  const close = await screen.findByRole("menuitem", { name: "Bezárás" });
+  expect(screen.queryByRole("menuitem", { name: "Kilépés a csatornából" })).toBeNull();
+  fireEvent.click(close);
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/channels/d1/close")).toBe(true));
 });

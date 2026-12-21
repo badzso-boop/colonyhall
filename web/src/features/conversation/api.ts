@@ -12,6 +12,7 @@ export const PAGE_SIZE = 50;
 
 export const conversationKeys = {
   channels: ["conversation", "channels"] as const,
+  deletedChannels: ["conversation", "channels", "deleted"] as const,
   sections: ["conversation", "sections"] as const,
   sidebarPreferences: ["conversation", "sidebarPreferences"] as const,
   focusPreference: ["conversation", "sidebarPreferences", "focus"] as const,
@@ -395,6 +396,57 @@ export function useSetArchived(channelId: string) {
           : await api.POST("/channels/{channelId}/unarchive", { params: { path: { channelId } } }),
       ),
     onSuccess: () => refresh(channelId),
+  });
+}
+
+/**
+ * Issue 131: an admin deletes a channel with a mark (it is archived too) or
+ * restores it; the deleted ones are listed under Audit.
+ */
+export function useSetDeleted(channelId: string) {
+  const qc = useQueryClient();
+  const refresh = useChannelRefresh();
+  return useMutation({
+    mutationFn: async (del: boolean) =>
+      unwrap(
+        del
+          ? await api.POST("/channels/{channelId}/delete", { params: { path: { channelId } } })
+          : await api.POST("/channels/{channelId}/restore", { params: { path: { channelId } } }),
+      ),
+    onSuccess: () => {
+      refresh(channelId);
+      void qc.invalidateQueries({ queryKey: conversationKeys.deletedChannels });
+    },
+  });
+}
+
+export function useDeletedChannels(enabled = true) {
+  return useQuery({
+    queryKey: conversationKeys.deletedChannels,
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/channels", { params: { query: { deleted: true } } })).channels,
+  });
+}
+
+/** Issue 131: the caller leaves a channel (people only). */
+export function useLeaveChannel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (channelId: string) => {
+      unwrap(await api.POST("/channels/{channelId}/leave", { params: { path: { channelId } } }));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: conversationKeys.channels }),
+  });
+}
+
+/** Issue 131: the caller hides a DM until something new is written in it. */
+export function useCloseDM() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (channelId: string) => {
+      unwrap(await api.POST("/channels/{channelId}/close", { params: { path: { channelId } } }));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: conversationKeys.channels }),
   });
 }
 

@@ -396,6 +396,13 @@ Előfeltétel: a szerveren `COLONY_GITEA_WRITE_TOKEN`; két projekt két Gitea-r
 - [ ] **K-210** **Keret-figyelmeztetés a tervnek:** szerdától péntekig, amikor egy kódoló fiókjának heti kerete 60% fölé megy (Fókusz → Keret), a futó terv szálában az ellenőr agent (ha van) ébresztést kap „Budget (midweek_weekly_over_60)” szöveggel, és legfeljebb egy órán belül a „Mehet”-et adó ember összevont értesítésében megjelenik a `[budget]` sor; ugyanazon a napon másodszor nem.
 - [ ] **K-211** **Mérőszámok a Fókusz kezdetétől:** az élesítés utáni első induláskor a Fókusz → Mérőszámok oldal munkamenet-részén a régi (`untitled-…`) munkamenetek és a Fókusz előtti futások nem számítanak bele; a „Névtelen munkamenetek” és a „Futás eleji kontextus” csak az azóta indult munkát mutatja.
 
+
+## 40. DM bezárása, kilépés, csatorna törlése (issue 131)
+
+- [ ] **K-212** **DM bezárása:** az oldalsávban egy agenttel közös DM „…” menüjében „Bezárás”: a DM eltűnik az oldalsávból és a Ctrl K-ból. Ha az agent ír bele, a DM visszajön (olvasatlan jelzéssel); ha a „+” gombbal újra megnyitod, szintén.
+- [ ] **K-213** **Kilépés:** egy nyilvános csatorna „…” menüjében „Kilépés a csatornából”, megerősítés után nem admin felhasználónál a csatorna eltűnik (adminnál megfigyelőként, szem jellel marad), benne csendes „👋 @… kilépett a csatornából” sor. Agentnek nincs ilyen lehetősége.
+- [ ] **K-214** **Törlés és visszaállítás:** adminként egy csatorna beállításainak Archiválás fülén „Csatorna törlése”: a csatorna mindenkinél eltűnik (más böngészőben is, újratöltés nélkül), a benne futó agentmunka leáll. Audit → „Törölt csatornák”: ott van, „Visszaállítás” után archiváltként visszakerül (Archiválás fül → Visszaállítás teszi írhatóvá). Nem admin felhasználónak az Audit fül nem látszik.
+
 ---
 
 ## Futások

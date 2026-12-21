@@ -26,7 +26,8 @@
     "adminTokens": "Tokenek",
     "adminAudit": "Audit",
     "adminStatus": "Rendszerállapot",
-    "focusMetrics": "Fókusz-mérések"
+    "focusMetrics": "Fókusz-mérések",
+    "deletedChannels": "Törölt csatornák"
   },
   "search": "Keresés vagy parancs…",
   "questions": "Válaszra vár",

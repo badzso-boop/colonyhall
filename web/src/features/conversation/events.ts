@@ -88,6 +88,16 @@ export function registerConversationEvents(qc: QueryClient): () => void {
     onEvent("channel.updated", (e) => channelChanged(e.data.channel_id)),
     onEvent("channel.archived", (e) => channelChanged(e.data.channel_id)),
     onEvent("channel.unarchived", (e) => channelChanged(e.data.channel_id)),
+    // Issue 131: a deleted or restored channel, a DM the viewer closed in another tab.
+    onEvent("channel.deleted", (e) => {
+      channelChanged(e.data.channel_id);
+      void qc.invalidateQueries({ queryKey: conversationKeys.deletedChannels });
+    }),
+    onEvent("channel.restored", (e) => {
+      channelChanged(e.data.channel_id);
+      void qc.invalidateQueries({ queryKey: conversationKeys.deletedChannels });
+    }),
+    onEvent("channel.dm_closed", channels),
     onEvent("channel.locked", (e) => channelChanged(e.data.channel_id)),
     onEvent("channel.unlocked", (e) => channelChanged(e.data.channel_id)),
     // Only the viewer's own mutes arrive (their other tabs).
