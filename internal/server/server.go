@@ -1014,6 +1014,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Bus:            b,
 		Auth:           idSvc,
 		Conversation:   cvSvc,
+		Directory:      idSvc,
 		Clock:          opt.Clock,
 		Logger:         opt.Logger,
 		OriginPatterns: opt.OriginPatterns,

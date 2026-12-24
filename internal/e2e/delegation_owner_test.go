@@ -6,8 +6,12 @@ package e2e
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"colonyhall/internal/apispec"
 	"colonyhall/internal/server"
@@ -251,5 +255,33 @@ func TestDelegationOwnerGrantEndsWithOwnership(t *testing.T) {
 	}
 	if s := f.answer(f.adamTok, "Jóváhagyom"); s != http.StatusForbidden {
 		t.Fatalf("a former owner approves: %d, want 403", s)
+	}
+}
+
+// Live test, 2026-12-24: the owner is not in the agents' DM, so the request
+// showed up on their open page only after a reload.
+func TestDelegationOwnerHearsOfTheRequest(t *testing.T) {
+	f := newOwnersFixture(t)
+	general := f.generalID()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	socks := map[string]*websocket.Conn{}
+	for name, tok := range map[string]string{"bea": f.beaTok, "adam": f.adamTok} {
+		f.addMember(general, f.actorIDByHandle(name), true)
+		socks[name] = f.dialWS(ctx, tok)
+	}
+	f.write(f.bodzaTok, "Please help")
+	f.answer(f.adamTok, "Jóváhagyom")
+	f.send(server.DevAdminToken, general, map[string]any{"body": "marker"})
+	for name, want := range map[string][]string{"bea": nil, "adam": {"delegation.created", "delegation.approved"}} {
+		var got []string
+		for _, ev := range eventsUntilMessage(t, ctx, socks[name], "marker") {
+			if strings.HasPrefix(ev.EventType, "delegation.") {
+				got = append(got, ev.EventType)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s hears %v, want %v", name, got, want)
+		}
 	}
 }
