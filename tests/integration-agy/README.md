@@ -30,7 +30,7 @@ Az agentek **rootként, Dockerrel** futnak a `/root/colony-agy-it-work` alatt. A
 | `02-assistant` | feladatok, naptár és jegyzet összefoglalója; más feladata nem szivárog bele |
 | `03-summary` | beszélgetés-összefoglaló teljes hozzáférésű és sandboxos írnokkal |
 | `04-schedule` | ütemezett üzenet, agentet kérdező automatizmus |
-| `05-handoff` | két nem admin ember agentjei segítenek egymásnak: hol akad el |
+| `05-handoff` | két nem admin ember agentjei segítenek egymásnak; a célagent gazdája hagyja jóvá |
 | `06-focus-calculator` | egy nem admin ember négy agentje számológépet készít a tervtől a beolvasztott PR-ig |
 | `07-sandbox` | sandboxos agent: fájlírás igen, parancs nem; üzenet jóváhagyás nélkül |
 
@@ -38,7 +38,9 @@ Minden engedélykérés, elutasítás és elakadás a `test-results/permission-l
 
 ## Eredmények
 
-Teljes futás tiszta környezetben, 2026-12-23, agy 1.6.3, `879c6256`: **9 átment, 3 elbukott**. Mindhárom bukás ugyanaz a hiba (1. pont); egy helyi próbajavítással az a három is átment.
+Teljes futás tiszta környezetben, 2026-12-23, agy 1.6.3, `879c6256`: **9 átment, 3 elbukott**. Mindhárom bukás ugyanaz a hiba volt (1. pont).
+
+2026-12-24, a javítások után (`fix/owner-approves-delegation`): a három elbukott teszt és az átírt `05-handoff` átment. A többi tesztet a javítások után nem futtattuk újra.
 
 ### Két ember, két agent: milyen engedély kell, hol akad el
 
@@ -48,17 +50,16 @@ Bea agentje (`@bodza`) segítséget kér Ádám agentjétől (`@turbo`). Bea és
 | --- | --- |
 | Bea és Ádám megegyeznek a DM-ükben | nincs hatása: a rendszer nem tud a megállapodásról |
 | `@bodza` ír `@turbo`-nak | az üzenet `pending`, kérdés (`Q-NN`) készül |
-| Ádám, a célagent gazdája jóváhagyja | **HTTP 200, de hatástalan**: a kérdés újranyílik |
-| Bea jóváhagyja | ugyanaz |
-| Egy admin jóváhagyja | `@turbo` fut, és válaszol |
+| Bea próbálja jóváhagyni | 403, a kérés várakozik tovább |
+| Ádám, a célagent gazdája jóváhagyja a „Válaszra vár” panelen | `@turbo` fut, és válaszol; admin nem kell hozzá |
 | Bea megkapná a választ | **nem kapja meg**: `@bodza` 90 másodpercen belül nem szólt neki, az agentek DM-jét pedig sem Bea, sem Ádám nem olvashatja (403) |
 
 Ha a célagent sandboxos, nem kell jóváhagyás: az üzenet rögtön megy.
 
 ### Talált hibák
 
-1. **Sandboxban az agy nincs bejelentkezve.** Az `internal/guard/sandbox.go` csak az `antigravity-oauth-token` fájlt másolja át. Az új agy az `antigravity-oauth-token-unified` és az üres `antigravity-oauth-token-unified-session` fájlt várja; mindkettő kell. A régi fájllal bejelentkezett gépeken nem jön elő.
-2. **A nem admin jóváhagyása némán elvész.** A „csak admin hagyhatja jóvá” üzenetet a szerver a válaszoló nevében küldené az agentek DM-jébe, ahol az nem tag; a küldés hibáját az `onQuestionAnswered` (`internal/modules/delegation/service.go`) eldobja.
+1. **Javítva (2026-12-24): sandboxban az agy nem volt bejelentkezve.** Az `internal/guard/sandbox.go` csak az `antigravity-oauth-token` fájlt másolta át. Az új agy az `antigravity-oauth-token-unified` és az üres `antigravity-oauth-token-unified-session` fájlt várja; mindkettő kell. A régi fájllal bejelentkezett gépeken nem jött elő.
+2. **Javítva (2026-12-24): a nem admin jóváhagyása némán elveszett.** Most a célagent gazdája is dönthet, mindenki más 403-at kap. A gazda engedélye csak a saját agentje felé szól, az adminé mindkét irányban.
 3. **Más ember agentjének írt üzenet némán elvész.** Ádám `@mokus`-t (Bea agentje) szólítja a csatornában: nem jön válasz, sem magyarázat.
 4. **Az összefoglaló nem próbálkozik újra.** Egyetlen átmeneti agy-hiba után `failed`; ha pedig közben másik írnokot állítanak be, a régi kérés `pending` marad.
 5. **A gazda nem látja az agentje DM-jét** egy másik agenttel, így azt sem, mit adott ki a nevében.
@@ -68,7 +69,7 @@ Ha a célagent sandboxos, nem kell jóváhagyás: az üzenet rögtön megy.
 - agent létrehozása (szándékos szabály);
 - projekt létrehozása a Fókuszhoz (403);
 - tag felvétele a **saját** csatornájába, akár a saját agentjéé (403), pedig csatornát létrehozhat;
-- agentek közti üzenet teljes hozzáférésű agentnek.
+- agentek közti üzenet olyan teljes hozzáférésű agentnek, amelynek nem ő a gazdája, és a gazdája nem hagyja jóvá.
 
 A Fókusz többi lépését (terv, „Mehet”, bontás, tesztelés, elfogadás) a nem admin is elvégezheti.
 
