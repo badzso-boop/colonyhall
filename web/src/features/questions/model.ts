@@ -7,13 +7,14 @@ export type Question = Schemas["Question"];
 
 /**
  * "Válaszra vár": the open questions to humans and the ones escalated to
- * humans, each once, oldest first (the dev page's rule).
+ * humans, each once, oldest first (the dev page's rule). Not the approvals
+ * this person may not decide: they wait for an admin or the agent's owner.
  */
 export function waitingForHumans(open: Question[], escalated: Question[]): Question[] {
   const seen = new Set<string>();
   const out: Question[] = [];
   for (const q of [...open, ...escalated]) {
-    if (seen.has(q.id) || !(q.to_human || q.state === "escalated")) continue;
+    if (seen.has(q.id) || q.can_answer === false || !(q.to_human || q.state === "escalated")) continue;
     seen.add(q.id);
     out.push(q);
   }

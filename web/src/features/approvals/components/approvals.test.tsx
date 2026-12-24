@@ -63,8 +63,8 @@ const delegation = (over: Partial<Schemas["Delegation"]> = {}): Schemas["Delegat
   question_id: "q7", state: "pending", created_at: "", ...over,
 });
 
-test("delegation: admins approve by answering its question; others see the waiting chip", async () => {
-  const { calls } = setup(<DelegationActions message={{ id: "m1" }} admin />, (_r, u) => (u.pathname.endsWith("/delegations") ? json({ delegations: [delegation()] }) : undefined));
+test("delegation: those who may decide it approve by answering its question; others see the waiting chip", async () => {
+  const { calls } = setup(<DelegationActions message={{ id: "m1" }} />, (_r, u) => (u.pathname.endsWith("/delegations") ? json({ delegations: [delegation({ can_decide: true })] }) : undefined));
   fireEvent.click(await screen.findByRole("button", { name: "Jóváhagyom" }));
   await waitFor(() => expect(calls.find((c) => c.method === "POST")).toEqual({ method: "POST", path: "/api/v1/questions/q7/answer", body: { answer: "Jóváhagyom" } }));
 });
@@ -72,9 +72,9 @@ test("delegation: admins approve by answering its question; others see the waiti
 test("delegation states after the decision", async () => {
   setup(
     <>
-      <DelegationActions message={{ id: "m1" }} admin={false} />
-      <DelegationActions message={{ id: "m2" }} admin />
-      <DelegationActions message={{ id: "m3" }} admin />
+      <DelegationActions message={{ id: "m1" }} />
+      <DelegationActions message={{ id: "m2" }} />
+      <DelegationActions message={{ id: "m3" }} />
     </>,
     () =>
       json({

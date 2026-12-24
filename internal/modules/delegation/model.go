@@ -68,7 +68,8 @@ type DelegationView struct {
 	Delegation
 	FromAgentHandle  string
 	ToAgentHandle    string
-	ApproverHandle   string
+	ApproverHandle   string // who can approve it (the target's owner, else an admin), or who decided it
+	CanDecide        bool   // the caller may approve or deny it
 	DecidedByHandle  *string
 	ApprovedByGrant  bool
 	GrantIdleMinutes *int

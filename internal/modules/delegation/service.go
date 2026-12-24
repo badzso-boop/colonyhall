@@ -39,6 +39,7 @@ var (
 type Conversation interface {
 	conversation.Reader
 	SendMessage(ctx context.Context, by identity.Actor, in conversation.SendInput) (conversation.SendResult, error)
+	PostSilentSystemMessage(ctx context.Context, workspaceID, channelID, threadRootID, authorID ids.ID, body string) (conversation.Message, error)
 }
 
 // Directory defines the identity lookup methods needed by delegation.
@@ -106,6 +107,59 @@ func (s *Service) IsDelegationQuestion(ctx context.Context, questionID ids.ID) (
 		return false, err
 	}
 	return true, nil
+}
+
+// mayApprove reports whether a person may let another agent give target a
+// task: an admin, or the person target belongs to, who may also give it
+// tasks directly (decision, 2026-12-24).
+func mayApprove(by, target identity.Actor) bool {
+	return by.CanWrite() == nil && by.SeesAgent(target)
+}
+
+// MayDecide reports whether questionID asks for a delegation's approval and,
+// if so, whether by may decide it.
+func (s *Service) MayDecide(ctx context.Context, by identity.Actor, questionID ids.ID) (isDelegation, allowed bool, err error) {
+	del, err := s.Store.GetByQuestionID(ctx, questionID)
+	if errors.Is(err, db.ErrNotFound) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	target, err := s.Directory.ActorByID(ctx, del.ToAgentID)
+	if err != nil {
+		return true, false, err
+	}
+	return true, mayApprove(by, target), nil
+}
+
+// coveringGrant finds an active grant that lets a message through to
+// recipient. A grant is stored for the pair, but it reaches only as far as
+// its approver's say: an admin's covers both directions, an owner's only
+// the tasks for the agents they own. So an owner's approval never opens
+// the other person's agent. Checked at every use: a grant stops working
+// when its approver is no longer an admin or the owner.
+func (s *Service) coveringGrant(ctx context.Context, workspaceID, fromID ids.ID, recipient identity.Actor, conv ConversationKey, st Settings, now time.Time) (Grant, bool, error) {
+	grants, err := s.Store.ListActiveGrants(ctx, workspaceID, fromID, recipient.ID, conv.ChannelID, conv.ThreadRootID, now)
+	if err != nil {
+		return Grant{}, false, err
+	}
+	for _, g := range grants {
+		if !g.IsActive(now, st.GrantIdleMinutes) {
+			continue
+		}
+		approver, err := s.Directory.ActorByID(ctx, g.ApprovedBy)
+		if errors.Is(err, db.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return Grant{}, false, err
+		}
+		if mayApprove(approver, recipient) {
+			return g, true, nil
+		}
+	}
+	return Grant{}, false, nil
 }
 
 // HandleEvent processes incoming events.
@@ -206,8 +260,11 @@ func (s *Service) onMessageCreated(ctx context.Context, e eventlog.Event, p conv
 			return err
 		}
 		now := s.Clock.Now()
-		activeGrant, err := s.Store.GetActiveGrant(ctx, e.WorkspaceID, author.ID, rec.Actor.ID, conv.ChannelID, conv.ThreadRootID, now)
-		if err == nil && activeGrant.IsActive(now, st.GrantIdleMinutes) {
+		activeGrant, covered, err := s.coveringGrant(ctx, e.WorkspaceID, author.ID, rec.Actor, conv, st, now)
+		if err != nil {
+			return err
+		}
+		if covered {
 			// Covered by active grant! Deliver directly without creating delegation or question.
 			if err := s.Store.UpdateGrantLastUsed(ctx, activeGrant.ID, now); err != nil {
 				return err
@@ -431,22 +488,14 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 		return err
 	}
 
-	isAdminHuman := answerer.Kind == identity.KindHuman && answerer.IsAdmin()
-	if !isAdminHuman {
-		// Non-admin answer: question remains pending, inform the answerer
-		_ = s.Question.Reopen(ctx, qID)
-		sendThreadRoot := del.ThreadRootID
-		if sendThreadRoot == ids.Nil {
-			sendThreadRoot = del.MessageID
-		}
-		_, _ = s.Conversation.SendMessage(ctx, answerer, conversation.SendInput{
-			ChannelID:      del.ChannelID,
-			ThreadRootID:   sendThreadRoot,
-			Body:           systext.T(s.language(ctx, del.WorkspaceID), systext.DelegationAdmin),
-			NoThreadFollow: true,
-			Silent:         true,
-		})
-		return nil
+	toAgent, err := s.Directory.ActorByID(ctx, del.ToAgentID)
+	if err != nil {
+		return err
+	}
+	if !mayApprove(answerer, toAgent) {
+		// The question module refuses such an answer (MayDecide); this one
+		// lost the right between the answer and its event.
+		return s.Question.Reopen(ctx, qID)
 	}
 
 	isApprove := IsApproveAnswer(p.Answer)
@@ -495,14 +544,17 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 			return err
 		}
 
-		// Create active grant if none exists for pair & conversation
+		// Create an active grant if none covers this direction yet
 		st, err := s.getSettings(ctx, del.WorkspaceID)
 		if err != nil {
 			return err
 		}
 		canonA, canonB := CanonicalPair(del.FromAgentID, del.ToAgentID)
-		existingGrant, err := s.Store.GetActiveGrant(ctx, del.WorkspaceID, canonA, canonB, del.ChannelID, del.ThreadRootID, now)
-		if err != nil || !existingGrant.IsActive(now, st.GrantIdleMinutes) {
+		existingGrant, covered, err := s.coveringGrant(ctx, del.WorkspaceID, del.FromAgentID, toAgent, ConversationKey{ChannelID: del.ChannelID, ThreadRootID: del.ThreadRootID}, st, now)
+		if err != nil {
+			return err
+		}
+		if !covered {
 			grantID := s.IDs.New()
 			expiresAt := now.Add(time.Duration(st.GrantMaxHours) * time.Hour)
 			grant := Grant{
@@ -552,6 +604,13 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 				if otherDel.ID == del.ID {
 					continue
 				}
+				otherTo, err := s.Directory.ActorByID(ctx, otherDel.ToAgentID)
+				if err != nil {
+					return err
+				}
+				if !mayApprove(answerer, otherTo) {
+					continue // the other direction: its own owner or an admin decides
+				}
 				aff, err := s.Store.ApproveViaGrant(ctx, otherDel.ID, answerer.ID, now)
 				if err != nil {
 					return err
@@ -598,7 +657,7 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 		return nil
 	}
 
-	// Admin denied
+	// Denied
 	affected, err := s.Store.UpdateStateConditional(ctx, del.ID, StatePending, StateDenied, &answerer.ID, now)
 	if err != nil {
 		return err
@@ -613,20 +672,11 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 	}
 
 	denyText := systext.T(s.language(ctx, del.WorkspaceID), systext.DelegationDenied, answerer.Handle)
-	sendRes, err := s.Conversation.SendMessage(ctx, answerer, conversation.SendInput{
-		ChannelID:      del.ChannelID,
-		ThreadRootID:   sendThreadRoot,
-		Body:           denyText,
-		NoThreadFollow: true,
-		Silent:         true,
-	})
+	// A system message: an owner is usually no member of the agents' DM, so
+	// they could not write there themselves.
+	denied, err := s.Conversation.PostSilentSystemMessage(ctx, del.WorkspaceID, del.ChannelID, sendThreadRoot, answerer.ID, denyText)
 	if err != nil {
 		return err
-	}
-
-	var answerMsgID ids.ID
-	if sendRes.Message != nil {
-		answerMsgID = sendRes.Message.ID
 	}
 
 	// Source agent gets an answer item
@@ -635,7 +685,7 @@ func (s *Service) onQuestionAnswered(ctx context.Context, e eventlog.Event, p qu
 		WorkspaceID: del.WorkspaceID,
 		RecipientID: del.FromAgentID,
 		ItemKind:    delivery.ItemAnswer,
-		ItemID:      answerMsgID,
+		ItemID:      denied.ID,
 		ChannelID:   del.ChannelID,
 		FromActorID: answerer.ID,
 		Flags:       delivery.FlagUnread | delivery.FlagWake,
@@ -822,8 +872,21 @@ func (s *Service) List(ctx context.Context, by identity.Actor, state *string, me
 		return nil, err
 	}
 	handles := make(map[ids.ID]string, len(actors))
+	byID := make(map[ids.ID]identity.Actor, len(actors))
+	var ownerIDs []ids.ID
 	for _, a := range actors {
-		handles[a.ID] = a.Handle
+		handles[a.ID], byID[a.ID] = a.Handle, a
+		if a.OwnerID != ids.Nil {
+			ownerIDs = append(ownerIDs, a.OwnerID)
+		}
+	}
+	owners, err := s.Directory.ActorsByIDs(ctx, ownerIDs)
+	if err != nil {
+		return nil, err
+	}
+	ownerHandles := make(map[ids.ID]string, len(owners))
+	for _, o := range owners {
+		ownerHandles[o.ID] = o.Handle
 	}
 
 	var defaultApprover string
@@ -848,6 +911,10 @@ func (s *Service) List(ctx context.Context, by identity.Actor, state *string, me
 			FromAgentHandle: handles[it.FromAgentID],
 			ToAgentHandle:   handles[it.ToAgentID],
 			ApproverHandle:  defaultApprover,
+			CanDecide:       it.State == StatePending && mayApprove(by, byID[it.ToAgentID]),
+		}
+		if h := ownerHandles[byID[it.ToAgentID].OwnerID]; h != "" {
+			v.ApproverHandle = h
 		}
 		if it.DecidedBy != nil {
 			h := handles[*it.DecidedBy]

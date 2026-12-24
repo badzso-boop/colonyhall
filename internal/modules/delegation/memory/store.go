@@ -244,7 +244,7 @@ func (s *Store) GetGrantByID(_ context.Context, id ids.ID) (delegation.Grant, er
 	return cloneGrant(g), nil
 }
 
-func (s *Store) GetActiveGrant(_ context.Context, workspaceID, agentA, agentB, channelID ids.ID, threadRootID ids.ID, now time.Time) (delegation.Grant, error) {
+func (s *Store) ListActiveGrants(_ context.Context, workspaceID, agentA, agentB, channelID ids.ID, threadRootID ids.ID, now time.Time) ([]delegation.Grant, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -262,13 +262,10 @@ func (s *Store) GetActiveGrant(_ context.Context, workspaceID, agentA, agentB, c
 		}
 		matches = append(matches, cloneGrant(g))
 	}
-	if len(matches) == 0 {
-		return delegation.Grant{}, db.ErrNotFound
-	}
 	sort.Slice(matches, func(i, j int) bool {
 		return matches[i].ApprovedAt.After(matches[j].ApprovedAt)
 	})
-	return matches[0], nil
+	return matches, nil
 }
 
 func (s *Store) UpdateGrantLastUsed(_ context.Context, id ids.ID, lastUsedAt time.Time) error {

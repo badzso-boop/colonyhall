@@ -294,11 +294,11 @@ func TestDelegationNonAdminCannotApprove(t *testing.T) {
 	}
 	q := qList.Questions[0]
 
-	// Non-admin tries to answer
+	// Neither an admin nor the target's owner
 	if s := e.do("POST", fmt.Sprintf("/api/v1/questions/%s/answer", q.Id), createdUser.Token, apispec.AnswerQuestionRequest{
 		Answer: "Jóváhagyom",
-	}, nil); s != http.StatusOK {
-		t.Fatalf("non-admin answer: %d", s)
+	}, nil); s != http.StatusForbidden {
+		t.Fatalf("non-admin answer: %d, want 403", s)
 	}
 
 	if err := e.app.Drain(ctx); err != nil {
@@ -319,10 +319,10 @@ func TestDelegationNonAdminCannotApprove(t *testing.T) {
 		t.Fatalf("target should not be woken by non-admin approval")
 	}
 
-	// Question is reopened!
+	// The question is still open
 	e.do("GET", "/api/v1/questions?state=open", server.DevAdminToken, nil, &qList)
 	if len(qList.Questions) != 1 {
-		t.Fatalf("question should be reopened for admin approval")
+		t.Fatalf("question should stay open for an approver")
 	}
 
 	// Now admin approves!

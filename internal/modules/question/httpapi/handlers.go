@@ -20,7 +20,7 @@ import (
 )
 
 func init() {
-	httpx.RegisterForbidden(question.ErrForbidden)
+	httpx.RegisterForbidden(question.ErrForbidden, question.ErrNotApprover)
 	httpx.RegisterValidation(question.ErrEmptyText, question.ErrEmptyAnswer, question.ErrInvalidOption, question.ErrBadDeadline,
 		question.ErrNoPlanRef, question.ErrBadQuote, question.ErrNotPlanQuestion, errBadPlanID)
 	httpx.RegisterStatus(http.StatusConflict, question.ErrQuestionAlreadyOpen, question.ErrQuestionNotOpen, question.ErrNotFlaggable)
@@ -59,7 +59,17 @@ func Register(mux *http.ServeMux, svc *question.Service, dir identity.Directory,
 		}
 		specQuestions := make([]apispec.Question, 0, len(list))
 		for _, q := range list {
-			specQuestions = append(specQuestions, toSpec(r.Context(), q, dir, conv))
+			sq := toSpec(r.Context(), q, dir, conv)
+			cannot, err := svc.CannotDecide(r.Context(), httpx.Actor(r), q)
+			if err != nil {
+				httpx.Error(w, r, err)
+				return
+			}
+			if cannot {
+				canAnswer := false // httpx.Ptr leaves out zero values
+				sq.CanAnswer = &canAnswer
+			}
+			specQuestions = append(specQuestions, sq)
 		}
 		httpx.JSON(w, http.StatusOK, apispec.QuestionList{Questions: specQuestions})
 	}))

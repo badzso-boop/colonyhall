@@ -63,7 +63,7 @@ type Delivery struct {
 	ItemID      ids.ID
 	ChannelID   ids.ID
 	FromActorID ids.ID // who caused it: the author, the reactor, …
-	DelegatedBy ids.ID // admin human who approved it (for delegated items)
+	DelegatedBy ids.ID // human who approved it: an admin or the agent's owner (for delegated items)
 	ViaGrant    bool   // whether this delegated item was delivered via an active delegation grant
 	Flags       Flags
 	EventSeq    int64
@@ -90,7 +90,7 @@ type InboxItem struct {
 	Body         string
 	ThreadRootID ids.ID
 	MessageAt    time.Time
-	DelegatedBy  string // handle of the approving admin (for delegated items)
+	DelegatedBy  string // handle of the approver (for delegated items)
 	ReplyOrigin  *ReplyOrigin
 	// RequestOrigin is set on another agent's request sent from a thread
 	// the recipient may write in (RequestMessageID is the request itself):

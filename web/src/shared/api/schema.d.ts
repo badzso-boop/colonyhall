@@ -4114,7 +4114,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Answer an open or escalated question. */
+        /** @description Answer an open or escalated question. The approval of an agent's task for a full-access agent: only an admin or that agent's owner, else 403. */
         post: operations["answerQuestion"];
         delete?: never;
         options?: never;
@@ -7199,7 +7199,7 @@ export interface components {
             dm: boolean;
             /** Format: date-time */
             at: string;
-            /** @description Handle of the approving admin for kind=delegated */
+            /** @description Handle of the approver (an admin or the agent's owner) for kind=delegated */
             delegated_by?: string;
             /** @description Whether this delegated item was delivered via an active delegation grant */
             via_grant?: boolean;
@@ -8788,6 +8788,8 @@ export interface components {
             to_actor_id?: string | null;
             to_actor_handle?: string | null;
             to_human: boolean;
+            /** @description In the list: false when the question asks for the approval of an agent's task and the caller may not decide it (only an admin or the target agent's owner may); else absent */
+            can_answer?: boolean;
             /** Format: uuid */
             channel_id: string;
             channel_name: string;
@@ -10303,7 +10305,10 @@ export interface components {
             /** Format: uuid */
             decided_by?: string;
             decided_by_handle?: string;
+            /** @description Who can approve it (the target agent's owner, else an admin); once decided, who decided it */
             approver_handle?: string;
+            /** @description Whether the caller may approve or deny it now: it is pending, and they are an admin or own the target agent */
+            can_decide?: boolean;
             /** Format: date-time */
             decided_at?: string;
             /** Format: date-time */

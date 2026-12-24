@@ -67,59 +67,6 @@ func (q *Queries) ClaimAnswer(ctx context.Context, arg ClaimAnswerParams) (int64
 	return result.RowsAffected(), nil
 }
 
-const getActiveGrantByPairAndConversation = `-- name: GetActiveGrantByPairAndConversation :one
-SELECT id, workspace_id, channel_id, thread_root_id, agent_a_id, agent_b_id, delegation_id, approved_by, approved_at, last_used_at, expires_at, revoked_by, revoked_at FROM delegation_grant
-WHERE workspace_id = $1
-  AND agent_a_id = $2
-  AND agent_b_id = $3
-  AND channel_id = $4
-  AND (
-      ($5::uuid IS NULL AND thread_root_id IS NULL)
-      OR (thread_root_id = $5::uuid)
-  )
-  AND revoked_at IS NULL
-  AND expires_at > $6::timestamptz
-ORDER BY approved_at DESC
-LIMIT 1
-`
-
-type GetActiveGrantByPairAndConversationParams struct {
-	WorkspaceID  uuid.UUID
-	AgentAID     uuid.UUID
-	AgentBID     uuid.UUID
-	ChannelID    uuid.UUID
-	ThreadRootID *uuid.UUID
-	Now          time.Time
-}
-
-func (q *Queries) GetActiveGrantByPairAndConversation(ctx context.Context, arg GetActiveGrantByPairAndConversationParams) (DelegationGrant, error) {
-	row := q.db.QueryRow(ctx, getActiveGrantByPairAndConversation,
-		arg.WorkspaceID,
-		arg.AgentAID,
-		arg.AgentBID,
-		arg.ChannelID,
-		arg.ThreadRootID,
-		arg.Now,
-	)
-	var i DelegationGrant
-	err := row.Scan(
-		&i.ID,
-		&i.WorkspaceID,
-		&i.ChannelID,
-		&i.ThreadRootID,
-		&i.AgentAID,
-		&i.AgentBID,
-		&i.DelegationID,
-		&i.ApprovedBy,
-		&i.ApprovedAt,
-		&i.LastUsedAt,
-		&i.ExpiresAt,
-		&i.RevokedBy,
-		&i.RevokedAt,
-	)
-	return i, err
-}
-
 const getDelegationByID = `-- name: GetDelegationByID :one
 SELECT id, workspace_id, message_id, channel_id, thread_root_id, from_agent_id, to_agent_id, question_id, state, decided_by, decided_at, created_at, via_grant FROM delegation WHERE id = $1
 `
@@ -325,6 +272,71 @@ func (q *Queries) InsertGrant(ctx context.Context, arg InsertGrantParams) error 
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const listActiveGrantsByPairAndConversation = `-- name: ListActiveGrantsByPairAndConversation :many
+SELECT id, workspace_id, channel_id, thread_root_id, agent_a_id, agent_b_id, delegation_id, approved_by, approved_at, last_used_at, expires_at, revoked_by, revoked_at FROM delegation_grant
+WHERE workspace_id = $1
+  AND agent_a_id = $2
+  AND agent_b_id = $3
+  AND channel_id = $4
+  AND (
+      ($5::uuid IS NULL AND thread_root_id IS NULL)
+      OR (thread_root_id = $5::uuid)
+  )
+  AND revoked_at IS NULL
+  AND expires_at > $6::timestamptz
+ORDER BY approved_at DESC
+`
+
+type ListActiveGrantsByPairAndConversationParams struct {
+	WorkspaceID  uuid.UUID
+	AgentAID     uuid.UUID
+	AgentBID     uuid.UUID
+	ChannelID    uuid.UUID
+	ThreadRootID *uuid.UUID
+	Now          time.Time
+}
+
+func (q *Queries) ListActiveGrantsByPairAndConversation(ctx context.Context, arg ListActiveGrantsByPairAndConversationParams) ([]DelegationGrant, error) {
+	rows, err := q.db.Query(ctx, listActiveGrantsByPairAndConversation,
+		arg.WorkspaceID,
+		arg.AgentAID,
+		arg.AgentBID,
+		arg.ChannelID,
+		arg.ThreadRootID,
+		arg.Now,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DelegationGrant
+	for rows.Next() {
+		var i DelegationGrant
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ChannelID,
+			&i.ThreadRootID,
+			&i.AgentAID,
+			&i.AgentBID,
+			&i.DelegationID,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.LastUsedAt,
+			&i.ExpiresAt,
+			&i.RevokedBy,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDelegationsByMessageID = `-- name: ListDelegationsByMessageID :many

@@ -4035,7 +4035,7 @@ List questions in the workspace, optionally filtered by state.
 
 `answerQuestion` · Auth: signed in
 
-Answer an open or escalated question.
+Answer an open or escalated question. The approval of an agent's task for a full-access agent: only an admin or that agent's owner, else 403.
 
 | Parameter | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
@@ -7629,7 +7629,8 @@ kind is public (the default) or private; dm is refused with 400, DMs come from P
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `approved_by_grant` | boolean |  | Whether this delegation was approved through an existing grant |
-| `approver_handle` | string |  |  |
+| `approver_handle` | string |  | Who can approve it (the target agent's owner, else an admin); once decided, who decided it |
+| `can_decide` | boolean |  | Whether the caller may approve or deny it now: it is pending, and they are an admin or own the target agent |
 | `channel_id` | string (uuid) | yes |  |
 | `created_at` | string (date-time) | yes |  |
 | `decided_at` | string (date-time) |  |  |
@@ -9717,7 +9718,7 @@ Type: string
 | `body` | string | yes |  |
 | `channel` | string | yes |  |
 | `channel_id` | string (uuid) | yes |  |
-| `delegated_by` | string |  | Handle of the approving admin for kind=delegated |
+| `delegated_by` | string |  | Handle of the approver (an admin or the agent's owner) for kind=delegated |
 | `dm` | boolean | yes |  |
 | `id` | string (uuid) | yes |  |
 | `item_id` | string (uuid) | yes |  |
@@ -10590,6 +10591,7 @@ Type: string
 | `answered_by_handle` | string, nullable |  |  |
 | `asked_by` | string (uuid) | yes |  |
 | `asked_by_handle` | string | yes |  |
+| `can_answer` | boolean |  | In the list: false when the question asks for the approval of an agent's task and the caller may not decide it (only an admin or the target agent's owner may); else absent |
 | `channel_id` | string (uuid) | yes |  |
 | `channel_name` | string | yes |  |
 | `created_at` | string (date-time) | yes |  |

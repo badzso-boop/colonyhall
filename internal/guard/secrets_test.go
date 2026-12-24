@@ -19,7 +19,7 @@ func secretHome(t *testing.T) string {
 	t.Helper()
 	home := normalizePath(t.TempDir())
 	for _, f := range []string{".config/colonyhall/host.token", ".config/colonyhall/gitea/token", ".claude/.credentials.json",
-		".claude.json", ".gemini/antigravity-cli/antigravity-oauth-token", ".codex/auth.json", "project/main.go", ".config/other/x"} {
+		".claude.json", ".gemini/antigravity-cli/antigravity-oauth-token", ".gemini/antigravity-cli/antigravity-oauth-token-unified", ".codex/auth.json", "project/main.go", ".config/other/x"} {
 		p := filepath.Join(home, f)
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
@@ -52,7 +52,7 @@ func TestGuardSecretsCannotBeGranted(t *testing.T) {
 func TestClientLoginFilesCannotBeFetched(t *testing.T) {
 	home := secretHome(t)
 	roots := []string{home}
-	for _, p := range []string{".claude/.credentials.json", ".claude.json", ".gemini/antigravity-cli/antigravity-oauth-token",
+	for _, p := range []string{".claude/.credentials.json", ".claude.json", ".gemini/antigravity-cli/antigravity-oauth-token", ".gemini/antigravity-cli/antigravity-oauth-token-unified",
 		".codex/auth.json", ".config/colonyhall/host.token", ".config/colonyhall/gitea/token"} {
 		// A full-access agent: its scope is every root of the machine.
 		if _, _, _, code := CheckFileFetch(filepath.Join(home, p), roots, nil, false, home, nil, ""); code == "" {

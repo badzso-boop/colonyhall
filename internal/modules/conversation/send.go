@@ -389,6 +389,16 @@ func MessageCreatedPayload(m Message) MessageCreated {
 // thread woke the orchestrator, the reviewer and the worker, who had all
 // written there, and each ran only to say the note was not for it).
 func (s *Service) PostSystemMessage(ctx context.Context, workspaceID, channelID, threadRootID, authorID ids.ID, body string, fileIDs []ids.ID) (Message, error) {
+	return s.postSystem(ctx, workspaceID, channelID, threadRootID, authorID, body, fileIDs, false)
+}
+
+// PostSilentSystemMessage posts a system message that is delivered to
+// nobody (no inbox items, no wake): a note for whoever reads the chat.
+func (s *Service) PostSilentSystemMessage(ctx context.Context, workspaceID, channelID, threadRootID, authorID ids.ID, body string) (Message, error) {
+	return s.postSystem(ctx, workspaceID, channelID, threadRootID, authorID, body, nil, true)
+}
+
+func (s *Service) postSystem(ctx context.Context, workspaceID, channelID, threadRootID, authorID ids.ID, body string, fileIDs []ids.ID, silent bool) (Message, error) {
 	now := s.Clock.Now()
 	sysMsg := Message{
 		ID:           s.IDs.New(),
@@ -424,6 +434,7 @@ func (s *Service) PostSystemMessage(ctx context.Context, workspaceID, channelID,
 		}
 		payload := MessageCreatedPayload(sysMsg)
 		payload.NoThreadFollow = true
+		payload.Silent = silent
 		_, err = s.appendEvent(txCtx, by, channelID, EventMessageCreated, "message", sysMsg.ID, payload)
 		return err
 	})

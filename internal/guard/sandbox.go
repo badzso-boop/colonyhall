@@ -367,7 +367,15 @@ func (s *Sandbox) clientMounts(client, agentDir string, allowWebRead, allowPlann
 			} else {
 				_ = r.Remove("config/mcp_config.json")
 			}
-			return copyInto(r, filepath.Join(realCLI, "antigravity-oauth-token"), "antigravity-cli/antigravity-oauth-token", true)
+			// The login: older clients keep it in the first file; newer ones
+			// (1.6.2) in the second, and only read it when the empty third
+			// one is there too.
+			for _, f := range []string{"antigravity-oauth-token", "antigravity-oauth-token-unified", "antigravity-oauth-token-unified-session"} {
+				if err := copyInto(r, filepath.Join(realCLI, f), "antigravity-cli/"+f, true); err != nil {
+					return err
+				}
+			}
+			return nil
 		})
 		if err != nil {
 			return nil, nil, err
