@@ -3605,7 +3605,7 @@ paths:
     post:
       operationId: answerQuestion
       tags: [question]
-      description: Answer an open or escalated question.
+      description: "Answer an open or escalated question. The approval of an agent's task for a full-access agent: only an admin or that agent's owner, else 403."
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/AnswerQuestionRequest" } } }
@@ -6438,7 +6438,7 @@ components:
         mentioned: { type: boolean }
         dm: { type: boolean }
         at: { type: string, format: date-time }
-        delegated_by: { type: string, description: "Handle of the approving admin for kind=delegated" }
+        delegated_by: { type: string, description: "Handle of the approver (an admin or the agent's owner) for kind=delegated" }
         via_grant: { type: boolean, description: "Whether this delegated item was delivered via an active delegation grant" }
         reply_origin: { $ref: "#/components/schemas/ReplyOrigin" }
         request_origin:
@@ -7858,6 +7858,7 @@ components:
         to_actor_id: { type: string, format: uuid, nullable: true }
         to_actor_handle: { type: string, nullable: true }
         to_human: { type: boolean }
+        can_answer: { type: boolean, description: "In the list: false when the question asks for the approval of an agent's task and the caller may not decide it (only an admin or the target agent's owner may); else absent" }
         channel_id: { type: string, format: uuid }
         channel_name: { type: string }
         thread_root_id: { type: string, format: uuid }
@@ -9406,6 +9407,10 @@ components:
           type: string
         approver_handle:
           type: string
+          description: "Who can approve it (the target agent's owner, else an admin); once decided, who decided it"
+        can_decide:
+          type: boolean
+          description: "Whether the caller may approve or deny it now: it is pending, and they are an admin or own the target agent"
         decided_at:
           type: string
           format: date-time

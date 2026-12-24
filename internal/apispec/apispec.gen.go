@@ -5694,8 +5694,13 @@ type DecisionsResponse struct {
 // Delegation defines model for Delegation.
 type Delegation struct {
 	// ApprovedByGrant Whether this delegation was approved through an existing grant
-	ApprovedByGrant *bool               `json:"approved_by_grant,omitempty"`
-	ApproverHandle  *string             `json:"approver_handle,omitempty"`
+	ApprovedByGrant *bool `json:"approved_by_grant,omitempty"`
+
+	// ApproverHandle Who can approve it (the target agent's owner, else an admin); once decided, who decided it
+	ApproverHandle *string `json:"approver_handle,omitempty"`
+
+	// CanDecide Whether the caller may approve or deny it now: it is pending, and they are an admin or own the target agent
+	CanDecide       *bool               `json:"can_decide,omitempty"`
 	ChannelId       openapi_types.UUID  `json:"channel_id"`
 	CreatedAt       time.Time           `json:"created_at"`
 	DecidedAt       *time.Time          `json:"decided_at,omitempty"`
@@ -7872,7 +7877,7 @@ type InboxItem struct {
 	Channel    string              `json:"channel"`
 	ChannelId  openapi_types.UUID  `json:"channel_id"`
 
-	// DelegatedBy Handle of the approving admin for kind=delegated
+	// DelegatedBy Handle of the approver (an admin or the agent's owner) for kind=delegated
 	DelegatedBy *string            `json:"delegated_by,omitempty"`
 	Dm          bool               `json:"dm"`
 	Id          openapi_types.UUID `json:"id"`
@@ -8841,12 +8846,15 @@ type Question struct {
 	AnsweredByHandle *string             `json:"answered_by_handle,omitempty"`
 	AskedBy          openapi_types.UUID  `json:"asked_by"`
 	AskedByHandle    string              `json:"asked_by_handle"`
-	ChannelId        openapi_types.UUID  `json:"channel_id"`
-	ChannelName      string              `json:"channel_name"`
-	CreatedAt        time.Time           `json:"created_at"`
-	Deadline         *time.Time          `json:"deadline,omitempty"`
-	DefaultOption    *string             `json:"default_option,omitempty"`
-	EscalatedAt      *time.Time          `json:"escalated_at,omitempty"`
+
+	// CanAnswer In the list: false when the question asks for the approval of an agent's task and the caller may not decide it (only an admin or the target agent's owner may); else absent
+	CanAnswer     *bool              `json:"can_answer,omitempty"`
+	ChannelId     openapi_types.UUID `json:"channel_id"`
+	ChannelName   string             `json:"channel_name"`
+	CreatedAt     time.Time          `json:"created_at"`
+	Deadline      *time.Time         `json:"deadline,omitempty"`
+	DefaultOption *string            `json:"default_option,omitempty"`
+	EscalatedAt   *time.Time         `json:"escalated_at,omitempty"`
 
 	// EscalationNote The orchestrator's summary for the human, or why it was escalated.
 	EscalationNote *string    `json:"escalation_note,omitempty"`

@@ -122,8 +122,11 @@ func ParseReference(ref string) (id ids.ID, number int, isNumber bool, err error
 
 // Errors.
 var (
-	ErrNotFound            = errors.New("question not found")
-	ErrForbidden           = errors.New("not allowed")
+	ErrNotFound  = errors.New("question not found")
+	ErrForbidden = errors.New("not allowed")
+	// ErrNotApprover refuses the answer to an agent's request to give a
+	// full-access agent a task.
+	ErrNotApprover         = errors.New("only an admin or the agent's owner can approve or deny this")
 	ErrQuestionNotOpen     = errors.New("question is not open")
 	ErrQuestionAlreadyOpen = errors.New("thread already has an open question from you, withdraw it first")
 	ErrEmptyText           = errors.New("question text cannot be empty")

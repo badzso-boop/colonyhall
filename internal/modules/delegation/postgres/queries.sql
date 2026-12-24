@@ -71,7 +71,7 @@ INSERT INTO delegation_grant (
 -- name: GetGrantByID :one
 SELECT * FROM delegation_grant WHERE id = $1;
 
--- name: GetActiveGrantByPairAndConversation :one
+-- name: ListActiveGrantsByPairAndConversation :many
 SELECT * FROM delegation_grant
 WHERE workspace_id = $1
   AND agent_a_id = $2
@@ -83,8 +83,7 @@ WHERE workspace_id = $1
   )
   AND revoked_at IS NULL
   AND expires_at > sqlc.arg('now')::timestamptz
-ORDER BY approved_at DESC
-LIMIT 1;
+ORDER BY approved_at DESC;
 
 -- name: UpdateGrantLastUsed :execrows
 UPDATE delegation_grant

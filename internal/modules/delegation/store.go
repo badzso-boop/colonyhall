@@ -26,7 +26,9 @@ type Store interface {
 	// Grants
 	InsertGrant(ctx context.Context, g Grant) error
 	GetGrantByID(ctx context.Context, id ids.ID) (Grant, error)
-	GetActiveGrant(ctx context.Context, workspaceID, agentA, agentB, channelID ids.ID, threadRootID ids.ID, now time.Time) (Grant, error)
+	// ListActiveGrants returns the pair's grants in the conversation that are
+	// neither revoked nor past their maximum life, newest first.
+	ListActiveGrants(ctx context.Context, workspaceID, agentA, agentB, channelID ids.ID, threadRootID ids.ID, now time.Time) ([]Grant, error)
 	UpdateGrantLastUsed(ctx context.Context, id ids.ID, lastUsedAt time.Time) error
 	RevokeGrantConditional(ctx context.Context, id ids.ID, revokedBy ids.ID, revokedAt time.Time) (int64, error)
 	ListGrants(ctx context.Context, workspaceID ids.ID, activeOnly bool, now time.Time) ([]Grant, error)

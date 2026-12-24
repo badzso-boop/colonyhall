@@ -57,6 +57,7 @@ func ToAPI(v delegation.DelegationView) apispec.Delegation {
 		DecidedBy:        v.DecidedBy,
 		DecidedByHandle:  v.DecidedByHandle,
 		ApproverHandle:   appHandle,
+		CanDecide:        &v.CanDecide,
 		DecidedAt:        v.DecidedAt,
 		CreatedAt:        v.CreatedAt,
 		ApprovedByGrant:  approvedByGrant,

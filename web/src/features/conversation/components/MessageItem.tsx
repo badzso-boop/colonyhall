@@ -298,7 +298,7 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
         ) : null}
         {m.link_cards?.length && !retracted ? <LinkCards cards={m.link_cards} /> : null}
         {m.blocks?.length && !retracted ? <MessageBlocks messageId={m.id} blocks={m.blocks} body={m.body} canAct={viewer.human} /> : null}
-        {viewer.human && fromAgent && !retracted ? <DelegationActions message={m} admin={viewer.admin} /> : null}
+        {viewer.human && fromAgent && !retracted ? <DelegationActions message={m} /> : null}
         {summary && m.thread_root_id && m.also_in_channel && onOpenThread ? (
           <button type="button" onClick={() => onOpenThread(m.thread_root_id!)} className="mt-1 inline-flex items-center gap-1 text-meta text-accent-text hover:underline">
             <CornerDownRight aria-hidden className="size-3.5" />

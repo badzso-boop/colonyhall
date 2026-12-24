@@ -16,6 +16,10 @@ test("waiting: open to humans plus escalated, once each, oldest first", () => {
   expect(waitingForHumans([a, toAgent], [esc, a]).map((x) => x.id)).toEqual(["c", "a"]);
 });
 
+test("waiting: not an approval this person may not decide", () => {
+  expect(waitingForHumans([q({ id: "a", can_answer: false }), q({ id: "b" })], []).map((x) => x.id)).toEqual(["b"]);
+});
+
 test("answered in the last 7 days, newest first", () => {
   const now = new Date("2026-11-01T12:00:00Z");
   const list = [

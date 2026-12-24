@@ -294,30 +294,32 @@ func testDelegation(t *testing.T, b Backend) {
 		t.Fatalf("unexpected grant retrieved: %+v", gotGrant)
 	}
 
-	// GetActiveGrant
-	activeG, err := b.Delegation.GetActiveGrant(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, msg.ID, t0.Add(time.Hour))
+	// ListActiveGrants
+	activeG, err := b.Delegation.ListActiveGrants(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, msg.ID, t0.Add(time.Hour))
 	must(t, err)
-	if activeG.ID != grantID {
-		t.Fatalf("expected grant %s, got %s", grantID, activeG.ID)
+	if len(activeG) != 1 || activeG[0].ID != grantID {
+		t.Fatalf("expected grant %s, got %+v", grantID, activeG)
 	}
 
 	// Reverse pair lookup works
-	activeGRev, err := b.Delegation.GetActiveGrant(ctx, f.ws.ID, agent2.ID, f.agent.ID, f.channel.ID, msg.ID, t0.Add(time.Hour))
+	activeGRev, err := b.Delegation.ListActiveGrants(ctx, f.ws.ID, agent2.ID, f.agent.ID, f.channel.ID, msg.ID, t0.Add(time.Hour))
 	must(t, err)
-	if activeGRev.ID != grantID {
-		t.Fatalf("expected grant %s on reverse lookup, got %s", grantID, activeGRev.ID)
+	if len(activeGRev) != 1 || activeGRev[0].ID != grantID {
+		t.Fatalf("expected grant %s on reverse lookup, got %+v", grantID, activeGRev)
 	}
 
-	// Different conversation returns not found
-	_, err = b.Delegation.GetActiveGrant(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, gen.New(), t0.Add(time.Hour))
-	if !errors.Is(err, db.ErrNotFound) {
-		t.Fatalf("expected ErrNotFound for wrong thread, got %v", err)
+	// Different conversation: none
+	none, err := b.Delegation.ListActiveGrants(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, gen.New(), t0.Add(time.Hour))
+	must(t, err)
+	if len(none) != 0 {
+		t.Fatalf("expected no grant for wrong thread, got %+v", none)
 	}
 
-	// Lookup after ExpiresAt returns ErrNotFound
-	_, err = b.Delegation.GetActiveGrant(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, msg.ID, t0.Add(9*time.Hour))
-	if !errors.Is(err, db.ErrNotFound) {
-		t.Fatalf("expected ErrNotFound after expires_at, got %v", err)
+	// After ExpiresAt: none
+	none, err = b.Delegation.ListActiveGrants(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, msg.ID, t0.Add(9*time.Hour))
+	must(t, err)
+	if len(none) != 0 {
+		t.Fatalf("expected no grant after expires_at, got %+v", none)
 	}
 
 	// Update last used
@@ -357,10 +359,11 @@ func testDelegation(t *testing.T, b Backend) {
 		t.Fatalf("expected 0 affected on second revoke, got %d", affRevokeAgain)
 	}
 
-	// GetActiveGrant now returns ErrNotFound
-	_, err = b.Delegation.GetActiveGrant(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, msg.ID, revokeTime)
-	if !errors.Is(err, db.ErrNotFound) {
-		t.Fatalf("expected ErrNotFound for revoked grant, got %v", err)
+	// ListActiveGrants no longer returns it
+	none, err = b.Delegation.ListActiveGrants(ctx, f.ws.ID, f.agent.ID, agent2.ID, f.channel.ID, msg.ID, revokeTime)
+	must(t, err)
+	if len(none) != 0 {
+		t.Fatalf("expected no grant for revoked grant, got %+v", none)
 	}
 
 	// One answer per request (2026-11-18): the first claim wins, the same

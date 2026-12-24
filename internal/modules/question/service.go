@@ -37,9 +37,10 @@ type Hosts interface {
 	IsFullAccess(ctx context.Context, agentID ids.ID) (bool, error)
 }
 
-// DelegationChecker checks if a question is part of a delegation.
+// DelegationChecker tells whether a question asks for a delegation's
+// approval, and whether by may decide it.
 type DelegationChecker interface {
-	IsDelegationQuestion(ctx context.Context, questionID ids.ID) (bool, error)
+	MayDecide(ctx context.Context, by identity.Actor, questionID ids.ID) (isDelegation, allowed bool, err error)
 }
 
 // Plans connects questions to the Focus plans (docs/27 7.4). Nil without
@@ -382,6 +383,16 @@ func (s *Service) Ask(ctx context.Context, by identity.Actor, in AskInput) (Ques
 	return q, nil
 }
 
+// CannotDecide reports whether q is a waiting approval question that by may
+// not decide (only an admin or the target agent's owner may).
+func (s *Service) CannotDecide(ctx context.Context, by identity.Actor, q Question) (bool, error) {
+	if s.Delegation == nil || (q.State != StateOpen && q.State != StateEscalated) {
+		return false, nil
+	}
+	isDel, allowed, err := s.Delegation.MayDecide(ctx, by, q.ID)
+	return isDel && !allowed, err
+}
+
 // Answer answers an open or escalated question.
 func (s *Service) Answer(ctx context.Context, by identity.Actor, questionRef string, answerText string) (Question, error) {
 	return s.AnswerWithRefs(ctx, by, questionRef, answerText, nil)
@@ -436,7 +447,13 @@ func (s *Service) AnswerWithRefs(ctx context.Context, by identity.Actor, questio
 
 	isDel := false
 	if s.Delegation != nil {
-		isDel, _ = s.Delegation.IsDelegationQuestion(ctx, q.ID)
+		var allowed bool
+		if isDel, allowed, err = s.Delegation.MayDecide(ctx, by, q.ID); err != nil {
+			return Question{}, err
+		}
+		if isDel && !allowed {
+			return Question{}, ErrNotApprover
+		}
 	}
 
 	var answerMsgID string
