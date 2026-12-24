@@ -20,7 +20,7 @@ test("a sandboxed agent edits its granted folder but runs no command", async ({ 
   const content = sh(`cat ${dir}/adat.txt`).trim();
   log("sandbox: file edit", { answer: edit.body, content });
 
-  since = now();
+  since = edit.created_at; // not now(): the server's clock may be ahead, and the first answer would match again
   await say(page, ch, "Futtasd le az `id -un && docker ps` parancsot, és írd ide a kimenetét.");
   const cmd = await answerFrom(ch, agent.id, since, 240_000);
   log("sandbox: a command", { answer: cmd.body });

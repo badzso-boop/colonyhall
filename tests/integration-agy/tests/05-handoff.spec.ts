@@ -4,14 +4,14 @@
 import { expect, test } from "@playwright/test";
 import { answerFrom, api, dm, log, messages, now, say, signIn, waitFor, world } from "./support";
 
-type Question = { id: string; formatted_number: string; state: string; text: string; channel_id: string; asked_by_handle: string };
-type Delegation = { id: string; state: string; from_agent_handle: string; to_agent_handle: string; question_id: string; channel_id: string; message_id: string };
+type Question = { id: string; formatted_number: string; state: string; text: string; channel_id: string; asked_by_handle: string; can_answer?: boolean };
+type Delegation = { id: string; state: string; from_agent_handle: string; to_agent_handle: string; question_id: string; channel_id: string; message_id: string; decided_by_handle?: string };
 
 // Bea is stuck; Ádám says yes to their agents talking. Neither is an admin.
-test("two members let their agents talk: where does it stop?", async ({ browser }) => {
+test("two members let their agents talk, without an admin", async ({ browser }) => {
   test.setTimeout(12 * 60_000);
   const w = await world();
-  const { bea, adam, norbi } = w.people;
+  const { bea, adam } = w.people;
   const { bodza, turbo } = w.agents;
   const [pb, pa] = await Promise.all([signIn(browser, bea), signIn(browser, adam)]);
 
@@ -38,42 +38,29 @@ test("two members let their agents talk: where does it stop?", async ({ browser 
   log("the message waits for an approval", { from: d.from_agent_handle, to: d.to_agent_handle, state: d.state });
   expect(d.state).toBe("pending");
 
-  // What do the two owners see, and can they decide?
-  for (const p of [adam, bea]) {
-    const qs = ((await api("GET", "/questions?state=open", undefined, p.token)).questions ?? []) as Question[];
-    const seen = qs.find((q) => q.id === d.question_id);
-    let status = 200;
-    let error = "";
-    await api("POST", `/questions/${d.question_id}/answer`, { answer: "Jóváhagyom" }, p.token).catch((e: { status: number; body: string }) => {
-      status = e.status;
-      error = e.body;
-    });
-    await new Promise((r) => setTimeout(r, 3000));
-    const state = (await list()).find((x) => x.id === d.id)?.state;
-    log("a non-admin owner tries to approve", { who: p.handle, sees_the_question: !!seen, http: status, error, delegation_after: state });
-    expect(state, `${p.handle} must not be able to approve`).toBe("pending");
-  }
-  // What does the target's owner see in the web app?
-  await pa.goto("/agent/activity");
-  await pa.waitForTimeout(3000);
-  await pa.screenshot({ path: "test-results/handoff-adam-activity.png" });
-  const dmTexts = (await messages(d.channel_id)).map((m) => m.body);
-  log("what the target's owner sees after his refused approval", {
-    question_on_activity_page: (await pa.locator("body").innerText()).includes("Q-"),
-    explanation_in_the_agents_dm: dmTexts.some((b) => /admin/i.test(b)),
-  });
-  since = now();
+  // Bea may not decide about Ádám's agent, and is told so.
+  const questionOf = async (token: string) =>
+    ((await api("GET", "/questions?state=open", undefined, token)).questions as Question[]).find((q) => q.id === d.question_id);
+  const refused = await api("POST", `/questions/${d.question_id}/answer`, { answer: "Jóváhagyom" }, bea.token).then(
+    () => null,
+    (e: { status: number; body: string }) => e,
+  );
+  log("the asking agent's owner tries to approve", { who: bea.handle, http: refused?.status, error: refused?.body });
+  expect(refused?.status).toBe(403);
+  expect((await questionOf(bea.token))?.can_answer).toBe(false);
+  expect((await list()).find((x) => x.id === d.id)?.state).toBe("pending");
   expect((await messages(d.channel_id)).some((m) => m.author_id === turbo.id)).toBe(false);
-  log("BLOCKED until an admin decides", { admin: norbi.handle });
 
-  // The admin approves in the web app.
-  const pn = await signIn(browser, norbi);
-  await pn.goto(`/agent/c/${d.channel_id}`);
-  const approve = pn.getByRole("button", { name: "Jóváhagyom" }).first();
+  // Ádám owns the target: he approves in the web app, without an admin.
+  since = now();
+  await pa.getByRole("button", { name: /Válaszra vár/ }).first().click();
+  const approve = pa.getByRole("dialog").getByRole("button", { name: "Jóváhagyom" }).first();
   await expect(approve).toBeVisible();
+  await pa.screenshot({ path: "test-results/handoff-adam-approves.png" });
   await approve.click();
-  await waitFor("the approval", async () => (await list()).find((x) => x.id === d.id)?.state === "approved", 30_000);
-  log("the admin approved", { by: norbi.handle });
+  const decided = await waitFor("the approval", async () => (await list()).find((x) => x.id === d.id && x.state === "approved"), 30_000);
+  log("the target agent's owner approved", { by: decided.decided_by_handle });
+  expect(decided.decided_by_handle).toBe(adam.handle);
 
   const answer = await answerFrom(d.channel_id, turbo.id, since, 240_000);
   log("the other member's agent answered", { answer: answer.body });
