@@ -34,9 +34,12 @@ export function useAnsweredQuestions(enabled: boolean) {
 
 export function registerQuestionEvents(qc: QueryClient): () => void {
   const refetch = () => void qc.invalidateQueries({ queryKey: questionKeys.all });
-  const offs = ["question.asked", "question.answered", "question.escalated", "question.expired", "question.withdrawn", "question.merged", "question.flagged"].map((t) =>
-    onUntypedEvent(t, refetch),
-  );
+  // An agent's owner hears of a request to approve only by its delegation.*
+  // events: they are usually not in the agents' DM, where the question is.
+  const offs = [
+    "question.asked", "question.answered", "question.escalated", "question.expired", "question.withdrawn", "question.merged", "question.flagged",
+    "delegation.created", "delegation.approved", "delegation.denied", "delegation.expired",
+  ].map((t) => onUntypedEvent(t, refetch));
   offs.push(onResync(refetch));
   return () => offs.forEach((off) => off());
 }

@@ -41,6 +41,7 @@ import (
 	"colonyhall/internal/httpx"
 	"colonyhall/internal/modules/activity"
 	"colonyhall/internal/modules/conversation"
+	"colonyhall/internal/modules/delegation"
 	"colonyhall/internal/modules/delivery"
 	"colonyhall/internal/modules/draft"
 	"colonyhall/internal/modules/identity"
@@ -71,6 +72,7 @@ type Gateway struct {
 	Bus          bus.Bus
 	Auth         identity.RequestAuthenticator
 	Conversation conversation.Reader
+	Directory    identity.Directory
 	Clock        clock.Clock
 	Logger       *slog.Logger
 	// OriginPatterns allows cross-origin browsers (e.g. a Vite dev server).
@@ -821,6 +823,23 @@ func (c *connection) visible(ctx context.Context, e eventlog.Event) (bool, error
 			c.mu.Unlock()
 			return true, nil
 		}
+	}
+	if strings.HasPrefix(e.Type, "delegation.") && c.actor.Kind == identity.KindHuman {
+		// The target agent's owner may decide a delegation, usually without
+		// being in the agents' DM: this is how their open page hears of it.
+		var p delegation.EventPayload
+		if json.Unmarshal(e.Payload, &p) != nil {
+			return false, nil
+		}
+		id, err := ids.Parse(p.ToAgentID)
+		if err != nil {
+			return false, nil // a grant event: admins only
+		}
+		target, err := c.g.Directory.ActorByID(ctx, id)
+		if errors.Is(err, db.ErrNotFound) {
+			return false, nil
+		}
+		return err == nil && c.actor.SeesAgent(target), err
 	}
 	if e.ChannelID == ids.Nil {
 		// Workspace-wide announcements (e.g. the emergency stop) and test
