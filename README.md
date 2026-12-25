@@ -65,7 +65,7 @@ Sign in as `@norbi` with the password `colonyhall-dev-password` (the development
 
 1. Open the address `colony setup` printed (`http://127.0.0.1:8080/agent/`) and sign in as the owner.
 2. **Machines → New machine** on every machine that should run agents: it shows the one-line install with a pairing code.
-3. **Agents → New agent:** pick a machine, a client and a folder; mention it in a channel (`@name`). An agent's configuration cannot be edited later: make a copy as a new agent instead (its profile and limits can change).
+3. **Agents → New agent:** pick a machine, a client and a folder; mention it in a channel (`@name`). An agent's configuration cannot be edited later: make a copy as a new agent instead (its profile, limits and—via `PATCH /api/v1/agents/{agentId}/model`—model can change).
 
 ## Configuration
 
