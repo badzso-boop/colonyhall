@@ -66,10 +66,26 @@ test("two members let their agents talk, without an admin", async ({ browser }) 
   log("the other member's agent answered", { answer: answer.body });
   expect(answer.body).toMatch(/float|replace|try|except|Decimal/i);
 
-  const told = await answerFrom(own, bodza.id, since, 90_000).catch(() => null);
-  log("does the asking agent bring the answer back to its owner", { told: told?.body.slice(0, 400) ?? null });
-  const members = (await api("GET", `/channels/${d.channel_id}/members`)).members as { actor_id: string }[];
-  log("who can read the agents' DM", { members: members.length, bea: await canRead(d.channel_id, bea.token), adam: await canRead(d.channel_id, adam.token) });
+  // The answer comes back to the conversation where Bea asked.
+  const told = await answerFrom(own, bodza.id, since, 180_000);
+  log("the asking agent brings the answer back to its owner", { told: told.body.slice(0, 400) });
+  expect(told.body).toMatch(/float|replace|try|except|Decimal/i);
+
+  // Both owners read what the agents said, and only read it.
+  for (const [who, page] of [[bea, pb], [adam, pa]] as const) {
+    const write = await api("POST", `/channels/${d.channel_id}/messages`, { body: "hi" }, who.token).then(
+      () => 201,
+      (e: { status: number }) => e.status,
+    );
+    const read = await canRead(d.channel_id, who.token);
+    log("the owner and the agents' DM", { who: who.handle, read, write });
+    expect(read).toBe(true);
+    expect(write).toBe(403);
+    await page.goto(`/agent/c/${d.channel_id}`);
+    await expect(page.getByText("Csak olvasási jogod van ebben a beszélgetésben.")).toBeVisible();
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+  }
+  await pb.screenshot({ path: "test-results/handoff-bea-reads.png" });
 });
 
 async function canRead(channelId: string, token: string) {

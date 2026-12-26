@@ -42,6 +42,8 @@ Teljes futás tiszta környezetben, 2026-12-23, agy 1.6.3, `879c6256`: **9 átme
 
 2026-12-24, a javítások után (`fix/owner-approves-delegation`): a három elbukott teszt és az átírt `05-handoff` átment. A többi tesztet a javítások után nem futtattuk újra.
 
+2026-12-26 (`feature/owner-reads-agent-dms`): a tovább szigorított `05-handoff` átment, a többit nem futtattuk újra.
+
 ### Két ember, két agent: milyen engedély kell, hol akad el
 
 Bea agentje (`@bodza`) segítséget kér Ádám agentjétől (`@turbo`). Bea és Ádám megegyeztek, egyikük sem admin.
@@ -52,7 +54,8 @@ Bea agentje (`@bodza`) segítséget kér Ádám agentjétől (`@turbo`). Bea és
 | `@bodza` ír `@turbo`-nak | az üzenet `pending`, kérdés (`Q-NN`) készül |
 | Bea próbálja jóváhagyni | 403, a kérés várakozik tovább |
 | Ádám, a célagent gazdája jóváhagyja a „Válaszra vár” panelen | `@turbo` fut, és válaszol; admin nem kell hozzá |
-| Bea megkapná a választ | **nem kapja meg**: `@bodza` 90 másodpercen belül nem szólt neki, az agentek DM-jét pedig sem Bea, sem Ádám nem olvashatja (403) |
+| Bea megkapja a választ | `@bodza` abban a DM-ben mondja el neki, ahol kérte |
+| Bea és Ádám megnyitja az agentek DM-jét | mindketten olvashatják, írni egyikük sem tud (403) |
 
 Ha a célagent sandboxos, nem kell jóváhagyás: az üzenet rögtön megy.
 
@@ -62,7 +65,8 @@ Ha a célagent sandboxos, nem kell jóváhagyás: az üzenet rögtön megy.
 2. **Javítva (2026-12-24): a nem admin jóváhagyása némán elveszett.** Most a célagent gazdája is dönthet, mindenki más 403-at kap. A gazda engedélye csak a saját agentje felé szól, az adminé mindkét irányban.
 3. **Más ember agentjének írt üzenet némán elvész.** Ádám `@mokus`-t (Bea agentje) szólítja a csatornában: nem jön válasz, sem magyarázat.
 4. **Az összefoglaló nem próbálkozik újra.** Egyetlen átmeneti agy-hiba után `failed`; ha pedig közben másik írnokot állítanak be, a régi kérés `pending` marad.
-5. **A gazda nem látja az agentje DM-jét** egy másik agenttel, így azt sem, mit adott ki a nevében.
+5. **Javítva (2026-12-26): a gazda nem látta az agentje DM-jét** egy másik agenttel. Most olvashatja, de nem írhatja; ha ember is van a DM-ben, nem látja.
+6. **Javítva (2026-12-26): a kérő agent nem hozta vissza a választ.** A DM fő folyamából küldött kérésnél a szerver nem jegyezte meg, honnan indult, és a válasz-tétel egyáltalán nem vitte ezt az adatot.
 
 ### Amihez a nem adminnak admin kell
 
