@@ -84,7 +84,8 @@ type LocalMCPConfig struct {
 	SharedHosted       bool          `yaml:"shared_hosted"`
 	BuildTimeout       time.Duration `yaml:"build_timeout"`
 	// MemoryLimitMB caps the data segment of a custom project's install,
-	// build and server processes (prlimit, Linux only).
+	// build and server processes (prlimit, Linux only; default 1024). Node
+	// 24 does not start below about 640.
 	MemoryLimitMB int `yaml:"memory_limit_mb"`
 }
 

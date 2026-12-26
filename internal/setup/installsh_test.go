@@ -179,6 +179,7 @@ func runInstall(t *testing.T, f *fakeGitHub, env []string, args ...string) insta
 		"COLONY_PREFIX=" + prefix,
 		"COLONY_INSECURE_HTTP=1",
 	}, env...)
+	detachTerminal(cmd) // else install.sh asks for a token on the developer's terminal and waits
 	out, err := cmd.CombinedOutput()
 	return installRun{home: home, prefix: prefix, out: string(out), err: err}
 }
