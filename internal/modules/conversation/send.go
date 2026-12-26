@@ -36,7 +36,7 @@ type SendInput struct {
 	// OriginChannelID and OriginThreadID record where an agent request came from.
 	// Set by agents through MCP send when target differs from origin.
 	OriginChannelID ids.ID
-	OriginThreadID  ids.ID
+	OriginThreadID  ids.ID // Nil: the main stream of a DM
 	// AnswersMessageID links an agent's answer to the message it responds
 	// to in another channel; kept only if the agent can read that message.
 	AnswersMessageID ids.ID
@@ -142,6 +142,15 @@ func (s *Service) SendMessage(ctx context.Context, by identity.Actor, in SendInp
 		}
 	}
 	var originChannelID, originThreadID ids.ID
+	if by.Kind == identity.KindAgent && in.OriginChannelID != ids.Nil && in.OriginThreadID == ids.Nil && c.ID != in.OriginChannelID {
+		// A run for a DM's main stream has no thread; only a DM may be
+		// named without one, and only by its member.
+		if orig, err := s.channelFor(ctx, by.WorkspaceID, in.OriginChannelID); err == nil && orig.Kind == KindDM {
+			if origMem, err := s.membership(ctx, orig.ID, by.ID); err == nil && origMem.IsMember {
+				originChannelID = orig.ID
+			}
+		}
+	}
 	if by.Kind == identity.KindAgent && in.OriginChannelID != ids.Nil && in.OriginThreadID != ids.Nil {
 		// Store origin only when target differs from origin.
 		if c.ID != in.OriginChannelID || in.ThreadRootID != in.OriginThreadID {
@@ -155,7 +164,7 @@ func (s *Service) SendMessage(ctx context.Context, by identity.Actor, in SendInp
 		}
 	}
 	var answersID ids.ID
-	if by.Kind == identity.KindAgent && in.AnswersMessageID != ids.Nil && in.ThreadRootID != ids.Nil {
+	if by.Kind == identity.KindAgent && in.AnswersMessageID != ids.Nil && (in.ThreadRootID != ids.Nil || c.Kind == KindDM) {
 		answersID = s.checkedAnswers(ctx, by, c.ID, in.ThreadRootID, in.AnswersMessageID)
 	}
 	var msg Message

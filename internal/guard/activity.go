@@ -18,7 +18,7 @@ type activityEntry struct {
 
 func (a *Agent) activityTarget(it Item) (string, string) {
 	if r := it.Route(); r != nil && r.ChannelID != "" {
-		return r.ChannelID, r.ThreadRootID
+		return r.ChannelID, ThreadRoot(it)
 	}
 	chID := it.ChannelID
 	thID := it.ThreadRootID

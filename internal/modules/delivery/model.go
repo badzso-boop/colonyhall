@@ -72,6 +72,7 @@ type Delivery struct {
 }
 
 // ReplyOrigin describes the origin thread where an agent's request originated.
+// ThreadRootID is Nil for the main stream of a DM.
 type ReplyOrigin struct {
 	ChannelID        ids.ID
 	Channel          string

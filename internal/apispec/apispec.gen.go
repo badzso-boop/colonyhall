@@ -8971,7 +8971,9 @@ type ReplyOrigin struct {
 	Channel          string             `json:"channel"`
 	ChannelId        openapi_types.UUID `json:"channel_id"`
 	RequestMessageId openapi_types.UUID `json:"request_message_id"`
-	ThreadRootId     openapi_types.UUID `json:"thread_root_id"`
+
+	// ThreadRootId Absent when the request left from the main stream of a DM: the answer goes there
+	ThreadRootId *openapi_types.UUID `json:"thread_root_id,omitempty"`
 }
 
 // ReportRunRequest defines model for ReportRunRequest.

@@ -6446,11 +6446,11 @@ components:
           allOf: [{ $ref: "#/components/schemas/ReplyOrigin" }]
     ReplyOrigin:
       type: object
-      required: [channel_id, channel, thread_root_id, request_message_id]
+      required: [channel_id, channel, request_message_id]
       properties:
         channel_id: { type: string, format: uuid }
         channel: { type: string }
-        thread_root_id: { type: string, format: uuid }
+        thread_root_id: { type: string, format: uuid, description: "Absent when the request left from the main stream of a DM: the answer goes there" }
         request_message_id: { type: string, format: uuid }
     Inbox:
       type: object

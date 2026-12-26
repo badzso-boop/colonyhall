@@ -351,7 +351,7 @@ func (b bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // routed), the thread of the item, or the item itself in a channel. A
 // top-level DM has no thread.
 func bridgeConversation(it Item) (channelID, threadID string) {
-	if r := it.Route(); r != nil && r.ChannelID != "" && r.ThreadRootID != "" {
+	if r := it.Route(); r != nil && r.ChannelID != "" {
 		return r.ChannelID, r.ThreadRootID
 	}
 	if it.ThreadRootID != "" {
