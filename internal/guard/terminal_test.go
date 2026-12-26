@@ -215,11 +215,19 @@ func TestTerminalOutputCappedLinesAndSize(t *testing.T) {
 	}
 
 	// Read with max 1000 lines cap
-	out, err := tm.Output("bot", "many-lines", 2000)
-	if err != nil {
-		t.Fatalf("Output failed: %v", err)
+	// The end of the output may reach the log a moment after the command ended.
+	var lines []string
+	for {
+		out, err := tm.Output("bot", "many-lines", 2000)
+		if err != nil {
+			t.Fatalf("Output failed: %v", err)
+		}
+		lines = strings.Split(strings.TrimSpace(out), "\n")
+		if lines[len(lines)-1] == "line 1500" || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 1000 {
 		t.Fatalf("expected capped at 1000 lines, got %d lines", len(lines))
 	}
