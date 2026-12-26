@@ -186,8 +186,10 @@ func TestRunSlotsQueuedRunStartsWhenASlotFrees(t *testing.T) {
 	b := newBusyAgent(t, slots, []Item{busyItem("i1", busyTh1)}, func() (RunResult, error) { return RunResult{Text: "done"}, nil })
 	b.agent.DisableWS = true
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = b.agent.Run(ctx) }()
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); _ = b.agent.Run(ctx) }()
+	// The run still writes its state: the temp folder must outlive it.
+	defer func() { cancel(); <-stopped }()
 
 	waitFor := func(what string, cond func() bool) {
 		t.Helper()
