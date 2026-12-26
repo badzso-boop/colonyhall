@@ -16,6 +16,7 @@ import { ThreadSessionBadge } from "@/features/sessions";
 import { useChannels, useMarkThreadRead, useThread } from "../api";
 import { forgetThread, rememberThread } from "../openThreads";
 import { useAttachments } from "../attachments";
+import { isReadOnly } from "../channel";
 import { useViewer } from "../viewer";
 import { openAgent, openFiles, openTerminals } from "../workPanes";
 import { ActivityLine } from "./ActivityLine";
@@ -37,10 +38,12 @@ export function ThreadPane({ rootId, hideClose = false, focus = false }: { rootI
   const actors = useActors();
   const channels = useChannels();
   const session = useSession();
-  const viewer = useViewer(session.data?.actor.role !== "observer");
   const channelId = thread.data?.root.channel_id ?? "";
   const tray = useAttachments(channelId);
   const channel = channels.data?.find((c) => c.id === channelId);
+  const role = session.data?.actor.role;
+  const readOnly = channel ? isReadOnly(channel, role) : role === "observer";
+  const viewer = useViewer(!readOnly);
   // A link to a reply (?thread=…&msg=…): scroll to it and mark it for a moment.
   const [params] = useSearchParams();
   const target = params.get("msg");
@@ -146,7 +149,7 @@ export function ThreadPane({ rootId, hideClose = false, focus = false }: { rootI
         threadRootId={rootId}
         placeholder={t("composer.threadPlaceholder")}
         tray={tray}
-        readOnly={Boolean(channel?.archived_at)}
+        readOnly={readOnly || Boolean(channel?.archived_at)}
         // A plan's thread (Focus) stays in the plan: no "send to the channel too" there.
         alsoToChannel={!focus && channel && channel.kind !== "dm" ? channel.name : undefined}
       />

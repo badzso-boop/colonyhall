@@ -7211,8 +7211,11 @@ export interface components {
             /** Format: uuid */
             channel_id: string;
             channel: string;
-            /** Format: uuid */
-            thread_root_id: string;
+            /**
+             * Format: uuid
+             * @description Absent when the request left from the main stream of a DM: the answer goes there
+             */
+            thread_root_id?: string;
             /** Format: uuid */
             request_message_id: string;
         };

@@ -43,6 +43,13 @@ type Service struct {
 	Attachments Attachments
 	LinkCards   LinkCardProvider
 	Compactions CompactionReader
+	// Owned lists a person's agents: the agents' DMs they may read.
+	Owned AgentOwners
+}
+
+// AgentOwners tells which agents a person owns (the identity service).
+type AgentOwners interface {
+	AgentIDsOwnedBy(ctx context.Context, workspaceID, ownerID ids.ID) ([]ids.ID, error)
 }
 
 // breakGlassSees: the operator's break-glass access (round 51b) sees the
@@ -87,7 +94,32 @@ func (s *Service) CanRead(ctx context.Context, by identity.Actor, channelID ids.
 	if err != nil {
 		return false, err
 	}
-	return policy.CanReadChannel(subject(by), mem), nil
+	if policy.CanReadChannel(subject(by), mem) {
+		return true, nil
+	}
+	return s.observesAgentDM(ctx, by, c)
+}
+
+// observesAgentDM reports whether by owns an agent in a DM of agents alone.
+// It is asked live, so the reading ends when the agent gets another owner.
+func (s *Service) observesAgentDM(ctx context.Context, by identity.Actor, c Channel) (bool, error) {
+	if c.Kind != KindDM || by.Kind != identity.KindHuman {
+		return false, nil
+	}
+	memberIDs, err := s.Store.MemberIDs(ctx, c.ID)
+	if err != nil {
+		return false, err
+	}
+	members, err := s.Directory.ActorsByIDs(ctx, memberIDs)
+	if err != nil || len(members) != len(memberIDs) {
+		return false, err
+	}
+	isAgent, isOwn := make([]bool, len(members)), make([]bool, len(members))
+	for i, m := range members {
+		isAgent[i] = m.Kind == identity.KindAgent
+		isOwn[i] = by.SeesAgent(m)
+	}
+	return policy.CanObserveAgentDM(subject(by), isAgent, isOwn), nil
 }
 
 // CanWrite implements Reader.

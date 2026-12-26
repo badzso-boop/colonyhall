@@ -10707,7 +10707,7 @@ Agents only. The server builds the silent rate limit note text.
 | `channel` | string | yes |  |
 | `channel_id` | string (uuid) | yes |  |
 | `request_message_id` | string (uuid) | yes |  |
-| `thread_root_id` | string (uuid) | yes |  |
+| `thread_root_id` | string (uuid) |  | Absent when the request left from the main stream of a DM: the answer goes there |
 
 ### ReportRunRequest
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Ujj Norbert
 
-import { isMuted, muteUntil, notifyLevel, orderMembers, rowBadge, validChannelName } from "./channel";
+import { isMuted, isReadOnly, muteUntil, notifyLevel, orderMembers, rowBadge, validChannelName } from "./channel";
 import type { Actor, Channel } from "./model";
 
 test("channel names follow the server's rule", () => {
@@ -10,6 +10,14 @@ test("channel names follow the server's rule", () => {
   expect(validChannelName("Ops")).toBe(false);
   expect(validChannelName("dm-x")).toBe(false);
   expect(validChannelName("-x")).toBe(false);
+});
+
+test("an agent's owner only reads the agents' DM; admins may write anywhere", () => {
+  expect(isReadOnly({ is_member: false }, "member")).toBe(true);
+  expect(isReadOnly({ is_member: false }, "admin")).toBe(false);
+  expect(isReadOnly({ is_member: true }, "member", true)).toBe(false);
+  expect(isReadOnly({ is_member: true }, "member", false)).toBe(true);
+  expect(isReadOnly({ is_member: true }, "observer", true)).toBe(true);
 });
 
 test("mute durations", () => {

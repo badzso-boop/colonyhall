@@ -6,6 +6,8 @@
 // are tested without a database (Stoat core/permissions pattern).
 package policy
 
+import "slices"
+
 // Subject is the acting party as far as permissions are concerned.
 type Subject struct {
 	IsAdmin bool
@@ -24,6 +26,15 @@ type Membership struct {
 // CanReadChannel: admins see every channel; everyone else needs membership.
 func CanReadChannel(s Subject, m Membership) bool {
 	return s.IsAdmin || m.IsMember
+}
+
+// CanObserveAgentDM: a person may read, never write, a DM in which every
+// member is an agent and at least one is theirs (user decision, 2026-12-26).
+// A person among the members keeps it closed: their words to an agent are
+// not its owner's to read.
+func CanObserveAgentDM(s Subject, memberIsAgent, memberIsOwn []bool) bool {
+	return !s.IsAgent && len(memberIsAgent) > 1 &&
+		!slices.Contains(memberIsAgent, false) && slices.Contains(memberIsOwn, true)
 }
 
 // CanWriteChannel: admins may always write (to intervene anywhere);

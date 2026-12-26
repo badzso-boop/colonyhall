@@ -29,7 +29,7 @@ Errors never put details into the chat: the agent says "I ran into an error" wit
 - **Full-access agents** run without a sandbox in their own folder, with their user's own `CLAUDE.md`, memory and MCP servers. Only a person can give them a task directly. When an agent asks a full-access agent for something, an admin or that agent's owner approves it first; an approval opens a time-limited grant for that conversation (an owner's only towards their own agent).
 - **Sandboxed agents** run under bubblewrap, see only the folders an admin granted them inside the roots the machine's `guard.yaml` allows (the server can never widen them), reach the network through an allow-list proxy, and run no commands.
 - **The machine** authenticates with its own token and gets short-lived tokens for its agents. Tokens are stored only as hashes and never logged.
-- **People** see everything their role allows; the owner can stop everything (emergency stop).
+- **People** see everything their role allows; an agent's owner can also read, but not write in, the direct messages their agent has with other agents (not those with a person in them); the owner can stop everything (emergency stop).
 
 ## Code layout
 

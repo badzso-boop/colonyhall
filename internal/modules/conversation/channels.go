@@ -80,6 +80,9 @@ func (s *Service) ListChannels(ctx context.Context, by identity.Actor, archived 
 	if err != nil {
 		return nil, err
 	}
+	if all, err = s.withObservedDMs(ctx, by, all); err != nil {
+		return nil, err
+	}
 	archived = archived && by.IsAdmin()
 	views := all[:0]
 	for _, v := range all {
@@ -98,6 +101,42 @@ func (s *Service) ListChannels(ctx context.Context, by identity.Actor, archived 
 		}
 	}
 	return views, nil
+}
+
+// withObservedDMs adds the DMs the caller reads as an agent's owner; like an
+// admin's view of a foreign DM they are not theirs: no unread, no mentions.
+func (s *Service) withObservedDMs(ctx context.Context, by identity.Actor, list []ChannelView) ([]ChannelView, error) {
+	if by.Kind != identity.KindHuman || by.IsAdmin() || by.BreakGlass != nil || s.Owned == nil {
+		return list, nil
+	}
+	owned, err := s.Owned.AgentIDsOwnedBy(ctx, by.WorkspaceID, by.ID)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[ids.ID]bool, len(list))
+	for _, v := range list {
+		seen[v.ID] = true
+	}
+	for _, agentID := range owned {
+		of, err := s.Store.ChannelsForActor(ctx, by.WorkspaceID, agentID, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range of {
+			if seen[v.ID] || v.Kind != KindDM {
+				continue
+			}
+			seen[v.ID] = true
+			ok, err := s.observesAgentDM(ctx, by, v.Channel)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				list = append(list, ChannelView{Channel: v.Channel})
+			}
+		}
+	}
+	return list, nil
 }
 
 // ResolveChannel finds a channel by name (with or without '#') and checks read access.
