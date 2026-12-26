@@ -220,3 +220,10 @@ test("an agent viewer has no message menu", () => {
   setup(msg({ body: "x" }), { ...human, human: false });
   expect(screen.queryByRole("button", { name: "További műveletek" })).toBeNull();
 });
+
+test("a reader sees the reactions and cannot change them", () => {
+  setup(msg({ body: "x", reactions: [{ emoji: "👍", count: 1, actor_ids: ["ag"] }] }), { ...human, admin: false, canWrite: false });
+  expect(screen.getByRole("button", { name: /👍 1/ })).toHaveProperty("disabled", true);
+  expect(screen.queryByRole("button", { name: "Reakció" })).toBeNull();
+  expect(within(screen.getByRole("toolbar", { hidden: true })).getAllByRole("button", { hidden: true })).toHaveLength(1);
+});

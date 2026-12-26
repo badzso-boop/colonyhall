@@ -22,14 +22,18 @@ import (
 )
 
 // ThreadRoot returns the identifier for grouping items by thread:
-// - ThreadRootID if set,
-// - the origin thread if reply_origin or request_origin is set (Item.Route),
-// - ThreadRootID if set,
-// - or the DM ChannelID for top-level DMs,
-// - or the item's own message ID (ItemID, fallback to ID) for top-level messages.
+//   - ThreadRootID if set,
+//   - the origin thread if reply_origin or request_origin is set (Item.Route),
+//     or the origin DM when the request left from its main stream,
+//   - ThreadRootID if set,
+//   - or the DM ChannelID for top-level DMs,
+//   - or the item's own message ID (ItemID, fallback to ID) for top-level messages.
 func ThreadRoot(it Item) string {
-	if r := it.Route(); r != nil && r.ThreadRootID != "" {
-		return r.ThreadRootID
+	if r := it.Route(); r != nil {
+		if r.ThreadRootID != "" {
+			return r.ThreadRootID
+		}
+		return r.ChannelID // the main stream of a DM
 	}
 	if it.ThreadRootID != "" {
 		return it.ThreadRootID
@@ -314,14 +318,19 @@ func DirectPromptWithBranch(items []Item, branch string, exchangeDir ...string) 
 		fmt.Fprintf(&b, "<colonyhall_message from=%q channel=%q message=%q%s>\n%s\n</colonyhall_message>\n\n",
 			attr(from), attr(ch), attr(msgID), extraAttr, text(it.Body, maxItemBody))
 	}
-	var hasReplyOrigin bool
+	var hasReplyOrigin, fromDM bool
 	for _, it := range items {
 		if it.ReplyOrigin != nil {
 			hasReplyOrigin = true
-			break
+			fromDM = fromDM || it.ReplyOrigin.ThreadRootID == ""
 		}
 	}
-	if hasReplyOrigin {
+	switch {
+	case fromDM:
+		// Live test, 2026-12-24: the person who asked never heard of the answer.
+		b.WriteString("This answers the request you sent from this conversation. The person who asked you has not seen it: " +
+			"your reply is posted here, so tell them the result, then continue the task.\n\n")
+	case hasReplyOrigin:
 		b.WriteString("This answers the request you sent from this thread; record the result and continue the task here.\n\n")
 	}
 	for _, it := range items {
@@ -434,7 +443,6 @@ func (a *Agent) runDirectGroup(ctx context.Context, stateDir, stateFile string, 
 	actThreadID := threadRoot
 	if r := group[0].Route(); r != nil {
 		actChanID = r.ChannelID
-		actThreadID = r.ThreadRootID
 	}
 	return a.withActivity(ctx, actChanID, actThreadID, func() error {
 		return a.doRunDirectGroup(ctx, stateDir, stateFile, state, group, threadRoot)
@@ -837,7 +845,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 		if last.Route() != nil {
 			replyTarget.ChannelID = targetChannelID
 			replyTarget.ThreadRootID = targetThreadID
-			replyTarget.DM = false
+			replyTarget.DM = targetThreadID == "" // the main stream of a DM
 		}
 		replyMsgID, replyErr := a.replyLongWithID(ctx, replyTarget, timeoutMsg, "gd-"+last.ID)
 		if last.Route() != nil && last.ItemID != "" {
@@ -902,7 +910,7 @@ func (a *Agent) doRunDirectGroup(ctx context.Context, stateDir, stateFile string
 	if last.Route() != nil {
 		replyTarget.ChannelID = targetChannelID
 		replyTarget.ThreadRootID = targetThreadID
-		replyTarget.DM = false
+		replyTarget.DM = targetThreadID == "" // the main stream of a DM
 		replyTarget.AnswersMessageID = last.ItemID
 	}
 	// Never stay silent: an empty answer means the run got stuck, and the

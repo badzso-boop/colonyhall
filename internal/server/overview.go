@@ -91,6 +91,10 @@ func registerOverview(
 			}
 			var common []apispec.OverviewCommonChannel
 			for _, ch := range chans {
+				// A DM is common only to its members, not to an agent's owner.
+				if ch.Kind == conversation.KindDM && !slices.Contains(ch.MemberIDs, targetActor.ID) {
+					continue
+				}
 				if ok, _ := cvSvc.CanRead(ctx, targetActor, ch.ID); ok {
 					common = append(common, apispec.OverviewCommonChannel{
 						Id:   ch.ID,
@@ -122,6 +126,9 @@ func registerOverview(
 		agentCommon := []apispec.OverviewCommonChannel{}
 		rank := map[ids.ID]int{} // 0: the caller's DM with the agent, 1: other channels the caller is in, 2: the rest (admins)
 		for _, ch := range chans {
+			if !ch.IsMember && !caller.IsAdmin() {
+				continue // an owner only reads it: no relay may run through it
+			}
 			members, err := cvSvc.MemberIDs(ctx, ch.ID)
 			if err != nil || !slices.Contains(members, targetActor.ID) {
 				continue

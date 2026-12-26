@@ -297,8 +297,8 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
           </div>
         ) : null}
         {m.link_cards?.length && !retracted ? <LinkCards cards={m.link_cards} /> : null}
-        {m.blocks?.length && !retracted ? <MessageBlocks messageId={m.id} blocks={m.blocks} body={m.body} canAct={viewer.human} /> : null}
-        {viewer.human && fromAgent && !retracted ? <DelegationActions message={m} admin={viewer.admin} /> : null}
+        {m.blocks?.length && !retracted ? <MessageBlocks messageId={m.id} blocks={m.blocks} body={m.body} canAct={viewer.human && viewer.canWrite} /> : null}
+        {viewer.human && fromAgent && !retracted ? <DelegationActions message={m} /> : null}
         {summary && m.thread_root_id && m.also_in_channel && onOpenThread ? (
           <button type="button" onClick={() => onOpenThread(m.thread_root_id!)} className="mt-1 inline-flex items-center gap-1 text-meta text-accent-text hover:underline">
             <CornerDownRight aria-hidden className="size-3.5" />
@@ -327,6 +327,7 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
                   key={r.emoji}
                   type="button"
                   aria-pressed={mine}
+                  disabled={!viewer.canWrite}
                   title={r.actor_ids.map((id) => `@${actors.get(id)?.handle ?? "?"}`).join(", ")}
                   onClick={() => react.mutate({ messageId: m.id, emoji: r.emoji, mine })}
                   className={cn("tabular inline-flex h-6 items-center gap-1 rounded-full border px-2 text-meta", mine ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong")}
@@ -371,7 +372,7 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
           aria-label={t("message.actions")}
           className="absolute -top-3 right-4 hidden items-center gap-0.5 rounded-md border border-border bg-surface-raised p-0.5 shadow-raised group-focus-within:flex group-hover:flex has-[[data-state=open]]:flex"
         >
-          {REACTIONS.map((e) => {
+          {viewer.canWrite ? REACTIONS.map((e) => {
             const mine = m.reactions?.some((r) => r.emoji === e && r.actor_ids.includes(viewer.id)) ?? false;
             return (
               <Tooltip key={e} content={t(`message.reaction.${e === "👍" ? "agree" : "disagree"}`)}>
@@ -386,12 +387,14 @@ export const MessageItem = memo(function MessageItem({ message: m, actors, handl
                 </button>
               </Tooltip>
             );
-          })}
-          <EmojiButton
-            size="sm"
-            label={t("message.reaction.add")}
-            onPick={(e) => react.mutate({ messageId: m.id, emoji: e, mine: m.reactions?.some((r) => r.emoji === e && r.actor_ids.includes(viewer.id)) ?? false })}
-          />
+          }) : null}
+          {viewer.canWrite ? (
+            <EmojiButton
+              size="sm"
+              label={t("message.reaction.add")}
+              onPick={(e) => react.mutate({ messageId: m.id, emoji: e, mine: m.reactions?.some((r) => r.emoji === e && r.actor_ids.includes(viewer.id)) ?? false })}
+            />
+          ) : null}
           {viewer.human ? (
             <Menu>
               <MenuTrigger asChild>

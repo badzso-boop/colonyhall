@@ -108,3 +108,33 @@ echo "claudeconfig:$CLAUDE_CONFIG_DIR"
 		t.Errorf("real settings changed: %s", raw)
 	}
 }
+
+// The client's login must reach its own config in the sandbox: agy 1.6.2
+// moved it to a new file and reads that one only next to its empty
+// "-session" marker, so every sandboxed agy run asked for a login (live
+// test, 2026-12-23).
+func TestSandboxCopiesAntigravityLogin(t *testing.T) {
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+	real := filepath.Join(home, ".gemini", "antigravity-cli")
+	if err := os.MkdirAll(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"antigravity-oauth-token-unified": "TOKEN", "antigravity-oauth-token-unified-session": ""}
+	for f, v := range files {
+		if err := os.WriteFile(filepath.Join(real, f), []byte(v), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sb := &Sandbox{Bwrap: "bwrap", Home: home, Root: filepath.Join(base, "sandbox")}
+	dir := filepath.Join(sb.Root, "bot")
+	if _, _, err := sb.Command("antigravity", dir, dir, nil, "agy", nil); err != nil {
+		t.Fatal(err)
+	}
+	for f, want := range files {
+		raw, err := os.ReadFile(filepath.Join(dir+".config", "gemini", "antigravity-cli", f))
+		if err != nil || string(raw) != want {
+			t.Errorf("%s in the sandbox: %q, %v", f, raw, err)
+		}
+	}
+}

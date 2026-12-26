@@ -11,6 +11,16 @@ export function isChannelTab(v: string | null): v is ChannelTab {
   return channelTabs.includes(v as ChannelTab);
 }
 
+/**
+ * No composer, reactions or pins: an observer, a member without write access,
+ * or a person who only reads the DM of their agents (they are no member of
+ * it). Admins may write in any conversation.
+ */
+export function isReadOnly(channel: Pick<Channel, "is_member">, role: Actor["role"] | undefined, memberCanWrite?: boolean): boolean {
+  const admin = role === "owner" || role === "admin";
+  return role === "observer" || memberCanWrite === false || (!channel.is_member && !admin);
+}
+
 /** The server's channel name rule: 2-32 of a-z, 0-9 and "-", not starting with "-" or "dm-". */
 export function validChannelName(name: string): boolean {
   return /^[a-z0-9][a-z0-9-]{1,31}$/.test(name) && !name.startsWith("dm-");

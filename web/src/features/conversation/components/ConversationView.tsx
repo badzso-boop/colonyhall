@@ -12,7 +12,7 @@ import { useActors, useSession } from "@/features/identity";
 import { PreviewHeaderButton } from "@/features/previews";
 import { useChannels, useMembers } from "../api";
 import { useAttachments } from "../attachments";
-import { isChannelTab, type ChannelTab } from "../channel";
+import { isChannelTab, isReadOnly, type ChannelTab } from "../channel";
 import { conversationTitle, type Actor, type Channel } from "../model";
 import { useRestoredThread } from "../useRestoredThread";
 import { useViewer } from "../viewer";
@@ -40,10 +40,9 @@ function Conversation({ channel, actors, meId, headerExtra }: { channel: Channel
   );
   const agent = conversationAgent(agents);
   const mine = members.data?.find((m) => m.actor_id === meId);
-  // Read only: an observer, or a member without write access (admins observing a DM can write).
-  const readOnly = session.data?.actor.role === "observer" || (mine !== undefined && !mine.can_write);
   const role = session.data?.actor.role;
   const admin = role === "owner" || role === "admin";
+  const readOnly = isReadOnly(channel, role, mine?.can_write);
   const [params, setParams] = useSearchParams();
   const settingsTab = params.get("channel-settings");
   const setSettings = (tab: ChannelTab | null) =>

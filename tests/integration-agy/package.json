@@ -1,0 +1,17 @@
+{
+  "name": "colonyhall-integration-agy",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Integration tests with real Antigravity (agy) agents. Uses model quota: never part of CI.",
+  "scripts": {
+    "up": "node stack/up.mjs",
+    "down": "node stack/down.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.0",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

@@ -40,8 +40,9 @@ test-unit:       ## Go tests without the end-to-end tests (CI job go-test)
 test-e2e:        ## Go end-to-end tests (CI job go-e2e)
 	$(GO) test ./internal/e2e/
 
+# e2e alone needs close to the default 10 minutes when every `make ci` job runs.
 test-race:       ## Every Go test with the race detector (CI job go-race)
-	$(GO) test -race ./...
+	$(GO) test -race -timeout 20m ./...
 
 WEB_DEPS = web/node_modules/.package-lock.json
 

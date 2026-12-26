@@ -35,7 +35,7 @@ func ToAPI(it delivery.InboxItem) apispec.InboxItem {
 		replyOrigin = &apispec.ReplyOrigin{
 			ChannelId:        it.ReplyOrigin.ChannelID,
 			Channel:          it.ReplyOrigin.Channel,
-			ThreadRootId:     it.ReplyOrigin.ThreadRootID,
+			ThreadRootId:     httpx.Ptr(it.ReplyOrigin.ThreadRootID),
 			RequestMessageId: it.ReplyOrigin.RequestMessageID,
 		}
 	}
@@ -44,7 +44,7 @@ func ToAPI(it delivery.InboxItem) apispec.InboxItem {
 		requestOrigin = &apispec.ReplyOrigin{
 			ChannelId:        it.RequestOrigin.ChannelID,
 			Channel:          it.RequestOrigin.Channel,
-			ThreadRootId:     it.RequestOrigin.ThreadRootID,
+			ThreadRootId:     httpx.Ptr(it.RequestOrigin.ThreadRootID),
 			RequestMessageId: it.RequestOrigin.RequestMessageID,
 		}
 	}

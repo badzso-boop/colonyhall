@@ -536,9 +536,9 @@ func (s *Service) Inbox(ctx context.Context, by identity.Actor, limit int) ([]In
 			item.ThreadRootID = m.ThreadRootID
 			item.MessageAt = m.CreatedAt
 
-			if by.Kind == identity.KindAgent && (d.ItemKind == ItemMessage || d.ItemKind == ItemDelegated) {
+			if by.Kind == identity.KindAgent && (d.ItemKind == ItemMessage || d.ItemKind == ItemDelegated || d.ItemKind == ItemAnswer) {
 				item.ReplyOrigin = s.replyOrigin(ctx, by, d, m, getChannel)
-				if item.ReplyOrigin == nil {
+				if item.ReplyOrigin == nil && d.ItemKind != ItemAnswer {
 					item.RequestOrigin = s.requestOrigin(ctx, by, m, getChannel)
 				}
 			}
@@ -724,8 +724,9 @@ const ReplyOriginWindow = 12 * time.Hour
 // replyOrigin finds the thread an agent's request was sent from when m answers
 // it: m is in the thread of the request, or m is a top-level DM message after
 // the request and within ReplyOriginWindow. Approved replies ("delegated"
-// items) count as well: that is how an agent's answer reaches a full-access
-// agent.
+// items) and answer items count as well: that is how an agent's answer, or a
+// refused request, reaches a full-access agent. A request sent from the main
+// stream of a DM has no thread: the answer goes to that main stream.
 func (s *Service) replyOrigin(ctx context.Context, by identity.Actor, d Delivery, m conversation.Message, getChannel func(ids.ID) (conversation.Channel, error)) *ReplyOrigin {
 	var req conversation.Message
 	if m.ThreadRootID != ids.Nil {
@@ -745,15 +746,17 @@ func (s *Service) replyOrigin(ctx context.Context, by identity.Actor, d Delivery
 		}
 		req = latest
 	}
-	if req.OriginChannelID == ids.Nil || req.OriginThreadID == ids.Nil || req.DeletedAt != nil {
+	if req.OriginChannelID == ids.Nil || req.DeletedAt != nil {
 		return nil
 	}
 	if canRead, err := s.Conversation.CanRead(ctx, by, req.OriginChannelID); err != nil || !canRead {
 		return nil
 	}
-	origThread, err := s.Conversation.MessageByID(ctx, req.OriginThreadID)
-	if err != nil || origThread.DeletedAt != nil || origThread.ChannelID != req.OriginChannelID {
-		return nil
+	if req.OriginThreadID != ids.Nil {
+		origThread, err := s.Conversation.MessageByID(ctx, req.OriginThreadID)
+		if err != nil || origThread.DeletedAt != nil || origThread.ChannelID != req.OriginChannelID {
+			return nil
+		}
 	}
 	origChan, err := getChannel(req.OriginChannelID)
 	// An archived origin cannot take the answer: it stays a plain DM item.

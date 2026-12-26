@@ -36,11 +36,13 @@ const (
 	mcpStateCrashed     = "crashed"
 	mcpStateRefused     = "refused"
 
-	mcpMaxStderrLines       = 50
-	mcpMaxRestarts          = 5
-	mcpRestartWindow        = 10 * time.Minute
-	defaultMCPBuildTimeout  = 5 * time.Minute
-	defaultMCPMemoryLimitMB = 512
+	mcpMaxStderrLines      = 50
+	mcpMaxRestarts         = 5
+	mcpRestartWindow       = 10 * time.Minute
+	defaultMCPBuildTimeout = 5 * time.Minute
+	// Node 24 reserves about 570 MB of address space at start (V8's code
+	// range), and prlimit --data counts it: at 512 no Node project started.
+	defaultMCPMemoryLimitMB = 1024
 )
 
 // MCPManagerConfig wires MCPManager into Supervisor (or unit tests).

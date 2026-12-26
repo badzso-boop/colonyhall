@@ -58,7 +58,6 @@ const (
 	AgyQuota           Key = "quota.agy"              // model, reset time
 	AgyQuotaRetry      Key = "quota.agyRetry"         // model, reset time
 	DelegationAsk      Key = "delegation.ask"         // from handle, to handle, task text
-	DelegationAdmin    Key = "delegation.adminOnly"   // -
 	ApproveOption      Key = "delegation.approve"     // - (an answer option; delegation.IsApproveAnswer must know it)
 	DenyOption         Key = "delegation.deny"        // - (an answer option)
 	DelegationDenied   Key = "delegation.denied"      // answerer handle
@@ -104,7 +103,6 @@ var catalog = map[string]map[Key]string{
 		AgyQuota:           "⏸ Az Antigravity kerete (%s) elfogyott, %s-kor folytatom.",
 		AgyQuotaRetry:      "⏸ Az Antigravity kerete (%s) elfogyott, %s-kor újrapróbálom.",
 		DelegationAsk:      "@%s feladatot adna @%s-nak: »%s« Jóváhagyod?",
-		DelegationAdmin:    "csak admin hagyhatja jóvá",
 		ApproveOption:      "Jóváhagyom",
 		DenyOption:         "Elutasítom",
 		DelegationDenied:   "@%s elutasította",
@@ -152,7 +150,6 @@ var catalog = map[string]map[Key]string{
 		AgyQuota:           "⏸ The Antigravity quota (%s) ran out, I'll continue at %s.",
 		AgyQuotaRetry:      "⏸ The Antigravity quota (%s) ran out, I'll retry at %s.",
 		DelegationAsk:      "@%s would give @%s a task: “%s” Approve?",
-		DelegationAdmin:    "only an admin can approve this",
 		ApproveOption:      "Approve",
 		DenyOption:         "Deny",
 		DelegationDenied:   "@%s rejected it",

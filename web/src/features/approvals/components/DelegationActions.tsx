@@ -11,10 +11,11 @@ import { DELEGATION_APPROVE, DELEGATION_DENY, delegationOf } from "../model";
 
 /**
  * Under the source agent's message (rounds 24–26): while the delegation
- * waits, admins get Jóváhagyom / Elutasítom (the answer to its question),
- * others "jóváhagyásra vár"; afterwards the state chip.
+ * waits, those who may decide it (admins and the target agent's owner) get
+ * Jóváhagyom / Elutasítom (the answer to its question), others "jóváhagyásra
+ * vár"; afterwards the state chip.
  */
-export function DelegationActions({ message, admin }: { message: { id: string; client_msg_id?: string }; admin: boolean }) {
+export function DelegationActions({ message }: { message: { id: string; client_msg_id?: string } }) {
   const { t, i18n } = useTranslation("approvals");
   const locale = localeOf(i18n.language);
   const delegations = useDelegations(true);
@@ -31,7 +32,7 @@ export function DelegationActions({ message, admin }: { message: { id: string; c
   return (
     <div role="group" aria-label={t("delegation.label", { target })} className="mt-1.5 flex flex-wrap items-center gap-2 text-meta">
       {d.state === "pending" ? (
-        admin ? (
+        d.can_decide ? (
           <>
             <span className="text-fg-muted">{t("delegation.ask", { target })}</span>
             <Button size="sm" variant="primary" disabled={answer.isPending} onClick={() => decide(DELEGATION_APPROVE)}>

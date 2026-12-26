@@ -232,9 +232,9 @@ func (s *Store) GetGrantByID(ctx context.Context, id ids.ID) (delegation.Grant, 
 	return toGrant(r), nil
 }
 
-func (s *Store) GetActiveGrant(ctx context.Context, workspaceID, agentA, agentB, channelID ids.ID, threadRootID ids.ID, now time.Time) (delegation.Grant, error) {
+func (s *Store) ListActiveGrants(ctx context.Context, workspaceID, agentA, agentB, channelID ids.ID, threadRootID ids.ID, now time.Time) ([]delegation.Grant, error) {
 	canonicalA, canonicalB := delegation.CanonicalPair(agentA, agentB)
-	r, err := s.q(ctx).GetActiveGrantByPairAndConversation(ctx, sqlcgen.GetActiveGrantByPairAndConversationParams{
+	rows, err := s.q(ctx).ListActiveGrantsByPairAndConversation(ctx, sqlcgen.ListActiveGrantsByPairAndConversationParams{
 		WorkspaceID:  uuid.UUID(workspaceID),
 		AgentAID:     uuid.UUID(canonicalA),
 		AgentBID:     uuid.UUID(canonicalB),
@@ -242,13 +242,14 @@ func (s *Store) GetActiveGrant(ctx context.Context, workspaceID, agentA, agentB,
 		ThreadRootID: ids.NilAsNull(threadRootID),
 		Now:          now,
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return delegation.Grant{}, db.ErrNotFound
-	}
 	if err != nil {
-		return delegation.Grant{}, err
+		return nil, err
 	}
-	return toGrant(r), nil
+	out := make([]delegation.Grant, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toGrant(r))
+	}
+	return out, nil
 }
 
 func (s *Store) UpdateGrantLastUsed(ctx context.Context, id ids.ID, lastUsedAt time.Time) error {
